@@ -751,6 +751,9 @@ class ProfileDetailsPanel extends StatelessWidget {
     required this.onLocationTap,
     required this.onPhoneTap,
     required this.onEmailTap,
+    this.firstMetricLabel = 'Total Sales',
+    this.secondMetricLabel = 'Views',
+    this.darkCard = false,
     super.key,
   });
 
@@ -759,16 +762,21 @@ class ProfileDetailsPanel extends StatelessWidget {
   final VoidCallback onLocationTap;
   final VoidCallback onPhoneTap;
   final VoidCallback onEmailTap;
+  final String firstMetricLabel;
+  final String secondMetricLabel;
+  final bool darkCard;
 
   @override
   Widget build(BuildContext context) {
     final isDark = AppColors.isDark(context);
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.surfaceFor(context),
+        color: darkCard
+            ? const Color(0xFF224D3D)
+            : AppColors.surfaceFor(context),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         border: isDark
-            ? const Border(top: BorderSide(color: AppColors.darkBorder))
+            ? Border(top: BorderSide(color: const Color(0x335DB184)))
             : null,
       ),
       child: Column(
@@ -780,7 +788,10 @@ class ProfileDetailsPanel extends StatelessWidget {
             child: _ProfileMetricsRow(
               sales: profile.totalSales,
               views: profile.views,
+              salesLabel: firstMetricLabel,
+              viewsLabel: secondMetricLabel,
               onShare: onShare,
+              darkCard: darkCard,
             ),
           ),
           const SizedBox(height: 23),
@@ -792,18 +803,21 @@ class ProfileDetailsPanel extends StatelessWidget {
                   icon: Icons.location_on_outlined,
                   text: profile.location,
                   onTap: onLocationTap,
+                  darkCard: darkCard,
                 ),
                 const SizedBox(height: 5),
                 ContactRow(
                   icon: Icons.phone_outlined,
                   text: profile.phone,
                   onTap: onPhoneTap,
+                  darkCard: darkCard,
                 ),
                 const SizedBox(height: 5),
                 ContactRow(
                   icon: Icons.mail_outline_rounded,
                   text: profile.email,
                   onTap: onEmailTap,
+                  darkCard: darkCard,
                 ),
               ],
             ),
@@ -814,7 +828,7 @@ class ProfileDetailsPanel extends StatelessWidget {
             child: Text(
               'About',
               style: GoogleFonts.poppins(
-                color: AppColors.textFor(context),
+                color: darkCard ? Colors.white : AppColors.textFor(context),
                 fontSize: 16,
                 height: 1.5,
                 letterSpacing: -0.2,
@@ -828,7 +842,9 @@ class ProfileDetailsPanel extends StatelessWidget {
             child: Text(
               profile.about,
               style: GoogleFonts.poppins(
-                color: AppColors.textFor(context),
+                color: darkCard
+                    ? const Color(0xFFD8E9DF)
+                    : AppColors.textFor(context),
                 fontSize: 14.5,
                 height: 1.52,
                 letterSpacing: -0.12,
@@ -1622,12 +1638,18 @@ class _ProfileMetricsRow extends StatelessWidget {
   const _ProfileMetricsRow({
     required this.sales,
     required this.views,
+    required this.salesLabel,
+    required this.viewsLabel,
     required this.onShare,
+    this.darkCard = false,
   });
 
   final String sales;
   final String views;
+  final String salesLabel;
+  final String viewsLabel;
   final VoidCallback onShare;
+  final bool darkCard;
 
   @override
   Widget build(BuildContext context) {
@@ -1639,16 +1661,18 @@ class _ProfileMetricsRow extends StatelessWidget {
           CompactMetric(
             icon: Icons.trending_up_rounded,
             value: sales,
-            label: 'Total Sales',
+            label: salesLabel,
+            darkCard: darkCard,
           ),
           const SizedBox(width: 9),
           CompactMetric(
             icon: Icons.visibility_outlined,
             value: views,
-            label: 'Views',
+            label: viewsLabel,
+            darkCard: darkCard,
           ),
           const Spacer(),
-          ShareProfileButton(onPressed: onShare),
+          ShareProfileButton(onPressed: onShare, darkCard: darkCard),
         ],
       );
     }
@@ -1677,12 +1701,14 @@ class CompactMetric extends StatelessWidget {
     required this.icon,
     required this.value,
     required this.label,
+    this.darkCard = false,
     super.key,
   });
 
   final IconData icon;
   final String value;
   final String label;
+  final bool darkCard;
 
   @override
   Widget build(BuildContext context) {
@@ -1696,13 +1722,25 @@ class CompactMetric extends StatelessWidget {
             width: 38,
             height: 38,
             decoration: BoxDecoration(
-              color: isDark
+              color: darkCard
+                  ? const Color(0x335DB184)
+                  : isDark
                   ? AppColors.darkSurfaceElevated
                   : AppPalette.softTile,
               borderRadius: BorderRadius.circular(8),
-              border: isDark ? Border.all(color: AppColors.darkBorder) : null,
+              border: darkCard
+                  ? Border.all(color: const Color(0x335DB184))
+                  : isDark
+                  ? Border.all(color: AppColors.darkBorder)
+                  : null,
             ),
-            child: Icon(icon, size: 20, color: AppColors.textFor(context)),
+            child: Icon(
+              icon,
+              size: 20,
+              color: darkCard
+                  ? const Color(0xFF9FD5B7)
+                  : AppColors.textFor(context),
+            ),
           ),
           const SizedBox(width: 9),
           Expanded(
@@ -1714,7 +1752,7 @@ class CompactMetric extends StatelessWidget {
                   value,
                   maxLines: 1,
                   style: GoogleFonts.poppins(
-                    color: AppColors.textFor(context),
+                    color: darkCard ? Colors.white : AppColors.textFor(context),
                     fontSize: 13,
                     height: 1.15,
                     letterSpacing: -0.2,
@@ -1726,7 +1764,9 @@ class CompactMetric extends StatelessWidget {
                   label,
                   maxLines: 1,
                   style: GoogleFonts.poppins(
-                    color: AppColors.mutedFor(context),
+                    color: darkCard
+                        ? const Color(0xFFD8E9DF)
+                        : AppColors.mutedFor(context),
                     fontSize: 8.2,
                     height: 1.15,
                     fontWeight: FontWeight.w400,
@@ -1742,9 +1782,14 @@ class CompactMetric extends StatelessWidget {
 }
 
 class ShareProfileButton extends StatelessWidget {
-  const ShareProfileButton({required this.onPressed, super.key});
+  const ShareProfileButton({
+    required this.onPressed,
+    this.darkCard = false,
+    super.key,
+  });
 
   final VoidCallback onPressed;
+  final bool darkCard;
 
   @override
   Widget build(BuildContext context) {
@@ -1758,11 +1803,15 @@ class ShareProfileButton extends StatelessWidget {
           width: 102,
           height: 28,
           decoration: BoxDecoration(
-            color: isDark
+            color: darkCard
+                ? const Color(0x335DB184)
+                : isDark
                 ? AppPalette.greenLeft.withValues(alpha: 0.22)
                 : AppPalette.shareMint,
             borderRadius: BorderRadius.circular(16),
-            border: isDark
+            border: darkCard
+                ? Border.all(color: const Color(0x665DB184))
+                : isDark
                 ? Border.all(
                     color: AppPalette.greenLeft.withValues(alpha: 0.32),
                   )
@@ -1790,7 +1839,11 @@ class ShareProfileButton extends StatelessWidget {
                 Text(
                   'Share Profile',
                   style: GoogleFonts.poppins(
-                    color: isDark ? AppColors.darkText : AppPalette.text,
+                    color: darkCard
+                        ? Colors.white
+                        : isDark
+                        ? AppColors.darkText
+                        : AppPalette.text,
                     fontSize: 8.5,
                     height: 1,
                     letterSpacing: -0.1,
@@ -1811,12 +1864,14 @@ class ContactRow extends StatelessWidget {
     required this.icon,
     required this.text,
     required this.onTap,
+    this.darkCard = false,
     super.key,
   });
 
   final IconData icon;
   final String text;
   final VoidCallback onTap;
+  final bool darkCard;
 
   @override
   Widget build(BuildContext context) {
@@ -1835,7 +1890,9 @@ class ContactRow extends StatelessWidget {
                 child: Icon(
                   icon,
                   size: 20,
-                  color: isDark
+                  color: darkCard
+                      ? const Color(0xFF9FD5B7)
+                      : isDark
                       ? AppColors.darkMutedText
                       : AppPalette.contactIcon,
                 ),
@@ -1847,7 +1904,7 @@ class ContactRow extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.poppins(
-                    color: AppColors.textFor(context),
+                    color: darkCard ? Colors.white : AppColors.textFor(context),
                     fontSize: 14.5,
                     height: 1.25,
                     letterSpacing: -0.15,

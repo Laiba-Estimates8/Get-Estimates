@@ -10,6 +10,8 @@ import 'package:app/features/architect_workspace/presentation/pages/architect_se
 import 'package:app/features/architect_workspace/presentation/pages/architect_inquiry_chat_sheet.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_design_upload_page.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_motion.dart';
+import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
+import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:app/core/router/route_names.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:flutter/material.dart';
@@ -31,21 +33,42 @@ class _ArchitectWorkspaceShellPageState
 
   @override
   Widget build(BuildContext context) {
+    final navData = _navData(context);
     final pages = <Widget>[
       ArchitectDashboardScreen(
         onMenuTap: () => _scaffoldKey.currentState?.openDrawer(),
+        onOpenDesigns: () => setState(() => _selectedIndex = 5),
+        onOpenProjects: () => setState(() => _selectedIndex = 2),
+        onOpenProfile: () => setState(() => _selectedIndex = 3),
+        onOpenServices: () => setState(() => _selectedIndex = 6),
       ),
-      const _ArchitectLeadsPage(),
+      _ArchitectLeadsPage(
+        onBack: () => setState(() => _selectedIndex = 0),
+        onSectionSelected: (section) {
+          if (section == 'My Designs') setState(() => _selectedIndex = 5);
+          if (section == 'Portfolio') setState(() => _selectedIndex = 4);
+        },
+      ),
       const ArchitectProjectsPage(),
       ArchitectProfilePage(
+        onBack: () => setState(() => _selectedIndex = 0),
         onUploadDesign: () => setState(() => _selectedIndex = 8),
+        onSignOut: _signOut,
       ),
       ArchitectPortfolioStudioPage(
         onBack: () => setState(() => _selectedIndex = 0),
+        onSectionSelected: (section) {
+          if (section == 'My Leads') setState(() => _selectedIndex = 1);
+          if (section == 'My Designs') setState(() => _selectedIndex = 5);
+        },
       ),
       ArchitectDesignLibraryPage(
         onBack: () => setState(() => _selectedIndex = 0),
         onUpload: () => setState(() => _selectedIndex = 8),
+        onSectionSelected: (section) {
+          if (section == 'My Leads') setState(() => _selectedIndex = 1);
+          if (section == 'Portfolio') setState(() => _selectedIndex = 4);
+        },
       ),
       ArchitectServicesRatesPage(
         onBack: () => setState(() => _selectedIndex = 0),
@@ -71,39 +94,88 @@ class _ArchitectWorkspaceShellPageState
           setState(() => _selectedIndex = index);
         },
       ),
-      body: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 360),
-        switchInCurve: Curves.easeOutCubic,
-        switchOutCurve: Curves.easeInCubic,
-        transitionBuilder: (child, animation) => FadeTransition(
-          opacity: animation,
-          child: SlideTransition(
-            position: Tween<Offset>(
-              begin: const Offset(.035, 0),
-              end: Offset.zero,
-            ).animate(animation),
-            child: child,
-          ),
-        ),
-        child: KeyedSubtree(
-          key: ValueKey(_selectedIndex),
-          child: ArchitectReveal(
-            duration: const Duration(milliseconds: 480),
-            distance: 12,
-            child: IndexedStack(index: _selectedIndex, children: pages),
-          ),
-        ),
-      ),
-      // Drawer tools are full-screen workspaces. Keeping the primary tab bar
-      // visible there makes the layout feel stacked and leaves too little
-      // breathing room for the actual tool content.
-      bottomNavigationBar: _selectedIndex >= 4
-          ? null
-          : _ArchitectBottomNav(
-              selectedIndex: _selectedIndex,
-              onSelected: (index) => setState(() => _selectedIndex = index),
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 360),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (child, animation) => FadeTransition(
+                opacity: animation,
+                child: SlideTransition(
+                  position: Tween<Offset>(
+                    begin: const Offset(.035, 0),
+                    end: Offset.zero,
+                  ).animate(animation),
+                  child: child,
+                ),
+              ),
+              child: KeyedSubtree(
+                key: ValueKey(_selectedIndex),
+                child: ArchitectReveal(
+                  duration: const Duration(milliseconds: 480),
+                  distance: 12,
+                  child: IndexedStack(index: _selectedIndex, children: pages),
+                ),
+              ),
             ),
+          ),
+          if (_selectedIndex < 4 || _selectedIndex == 5 || _selectedIndex == 7)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: FabricatorBottomNav(
+                data: navData,
+                activeTab: _activeNavTab,
+                onTabSelected: _onNavSelected,
+                tabLabels: const {
+                  FabricatorNavTab.estimates: 'Design library',
+                  FabricatorNavTab.bids: 'Leads',
+                },
+                hiddenTabs: const {FabricatorNavTab.bids},
+              ),
+            ),
+        ],
+      ),
     );
+  }
+
+  ResponsivePageData _navData(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final padding = MediaQuery.paddingOf(context);
+    return ResponsivePageData(
+      width: size.width,
+      height: size.height,
+      scaleX: size.width / 375,
+      scaleY: size.height / 812,
+      topOffset: padding.top,
+      bottomOffset: padding.bottom,
+    );
+  }
+
+  FabricatorNavTab get _activeNavTab {
+    return switch (_selectedIndex) {
+      1 => FabricatorNavTab.bids,
+      2 => FabricatorNavTab.projects,
+      3 => FabricatorNavTab.profile,
+      5 => FabricatorNavTab.estimates,
+      7 => FabricatorNavTab.profile,
+      _ => FabricatorNavTab.home,
+    };
+  }
+
+  void _onNavSelected(FabricatorNavTab tab) {
+    setState(() {
+      _selectedIndex = switch (tab) {
+        FabricatorNavTab.home => 0,
+        FabricatorNavTab.estimates => 5,
+        FabricatorNavTab.bids => 1,
+        FabricatorNavTab.projects => 2,
+        FabricatorNavTab.profile => 3,
+      };
+    });
   }
 
   Future<void> _signOut() async {
@@ -316,86 +388,14 @@ class _DrawerItem extends StatelessWidget {
   }
 }
 
-class _ArchitectBottomNav extends StatelessWidget {
-  const _ArchitectBottomNav({
-    required this.selectedIndex,
-    required this.onSelected,
+class _ArchitectLeadsPage extends StatelessWidget {
+  const _ArchitectLeadsPage({
+    required this.onBack,
+    required this.onSectionSelected,
   });
 
-  final int selectedIndex;
-  final ValueChanged<int> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    const items = [
-      (Icons.home_outlined, 'Home'),
-      (Icons.inbox_outlined, 'Leads'),
-      (Icons.folder_outlined, 'Projects'),
-      (Icons.person_outline, 'Profile'),
-    ];
-    return SafeArea(
-      top: false,
-      child: Container(
-        margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-        decoration: BoxDecoration(
-          color: AppColors.surfaceFor(context),
-          borderRadius: BorderRadius.circular(26),
-          border: Border.all(color: AppColors.borderFor(context)),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x140F172A),
-              blurRadius: 18,
-              offset: Offset(0, 7),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            for (var i = 0; i < items.length; i++)
-              Expanded(
-                child: InkWell(
-                  onTap: () => onSelected(i),
-                  borderRadius: BorderRadius.circular(18),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 7),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          items[i].$1,
-                          size: 22,
-                          color: selectedIndex == i
-                              ? AppColors.primaryGrStart
-                              : AppColors.mutedFor(context),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          items[i].$2,
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: selectedIndex == i
-                                ? FontWeight.w700
-                                : FontWeight.w500,
-                            color: selectedIndex == i
-                                ? AppColors.primaryGrStart
-                                : AppColors.mutedFor(context),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ArchitectLeadsPage extends StatelessWidget {
-  const _ArchitectLeadsPage();
+  final VoidCallback onBack;
+  final ValueChanged<String> onSectionSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -409,22 +409,26 @@ class _ArchitectLeadsPage extends StatelessWidget {
           builder: (context, snapshot) {
             final leads = snapshot.data ?? const <ArchitectInquiry>[];
             return ListView(
-              padding: const EdgeInsets.fromLTRB(20, 22, 20, 28),
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
               children: [
+                ArchitectWorkspaceChrome(
+                  title: 'My Leads',
+                  selected: 'My Leads',
+                  onBack: onBack,
+                  onSectionSelected: onSectionSelected,
+                ),
+                const SizedBox(height: 18),
+                const ArchitectWorkspaceSearch(hint: 'Search leads...'),
+                const SizedBox(height: 20),
                 Text(
-                  'Homeowner leads',
+                  'Homeowner inquiries',
                   style: TextStyle(
                     color: AppColors.textFor(context),
-                    fontSize: 24,
+                    fontSize: 18,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  'Review project briefs and respond to the right opportunities.',
-                  style: TextStyle(color: AppColors.mutedFor(context)),
-                ),
-                const SizedBox(height: 22),
+                const SizedBox(height: 12),
                 if (snapshot.hasError)
                   const Text('Leads could not be loaded. Please try again.'),
                 if (!snapshot.hasError && leads.isEmpty)
@@ -438,7 +442,12 @@ class _ArchitectLeadsPage extends StatelessWidget {
                   ),
                 for (final lead in leads)
                   Card(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(22),
+                    ),
                     child: ListTile(
+                      contentPadding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
                       // Open the conversation directly. Leads no longer stop
                       // at an intermediate details sheet before messaging.
                       onTap: () => showArchitectInquiryChat(context, lead),

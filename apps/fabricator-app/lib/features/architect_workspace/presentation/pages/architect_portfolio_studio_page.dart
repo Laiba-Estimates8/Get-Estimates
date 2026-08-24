@@ -1,13 +1,19 @@
 import 'package:app/features/architect_workspace/data/architect_workspace_store.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_motion.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_action_sheets.dart';
+import 'package:app/core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
 
 class ArchitectPortfolioStudioPage extends StatefulWidget {
-  const ArchitectPortfolioStudioPage({super.key, required this.onBack});
+  const ArchitectPortfolioStudioPage({
+    super.key,
+    required this.onBack,
+    required this.onSectionSelected,
+  });
 
   final VoidCallback onBack;
+  final ValueChanged<String> onSectionSelected;
 
   @override
   State<ArchitectPortfolioStudioPage> createState() =>
@@ -38,90 +44,94 @@ class _ArchitectPortfolioStudioPageState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          tooltip: 'Back to dashboard',
-          icon: const Icon(Icons.arrow_back_rounded),
-          onPressed: widget.onBack,
-        ),
-        title: const Text('Portfolio studio'),
-      ),
-      body: store.portfolio.isEmpty
-          ? const Center(
-              child: Text(
-                'Import your complete portfolio from the Architect Profile.',
-              ),
-            )
-          : ArchitectReveal(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(18, 8, 18, 30),
+      backgroundColor: AppColors.pageBackground(context),
+      body: SafeArea(
+        child: store.portfolio.isEmpty
+            ? ListView(
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 30),
                 children: [
-                  const Text(
-                    'Complete portfolio',
-                    style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900),
+                  ArchitectWorkspaceChrome(
+                    title: 'Portfolio',
+                    selected: 'Portfolio',
+                    onBack: widget.onBack,
+                    onSectionSelected: widget.onSectionSelected,
                   ),
-                  const SizedBox(height: 7),
-                  Text(
-                    'Your professional portfolio documents are presented here exactly as homeowners will open them.',
-                    style: TextStyle(color: Colors.grey.shade600, height: 1.4),
-                  ),
-                  const SizedBox(height: 20),
-                  ...store.portfolio.asMap().entries.map<Widget>((entry) {
-                    final index = entry.key;
-                    final item = entry.value;
-                    return Card(
-                      margin: const EdgeInsets.only(bottom: 12),
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(22),
-                      ),
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.all(14),
-                        onTap: item.documentUrl == null
-                            ? null
-                            : () => _openPortfolio(context, item),
-                        leading: const CircleAvatar(
-                          radius: 26,
-                          backgroundColor: Color(0xFFEAF4EF),
-                          child: Icon(
-                            Icons.picture_as_pdf_rounded,
-                            color: Color(0xFF3F7F62),
-                          ),
-                        ),
-                        title: Text(
-                          item.title,
-                          style: const TextStyle(fontWeight: FontWeight.w800),
-                        ),
-                        subtitle: Padding(
-                          padding: const EdgeInsets.only(top: 5),
-                          child: Text(
-                            item.fileName ?? 'Portfolio document',
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        trailing: PopupMenuButton<String>(
-                          onSelected: (value) {
-                            if (value == 'edit') _editPortfolio(index, item);
-                            if (value == 'delete') _deletePortfolio(index);
-                          },
-                          itemBuilder: (context) => const [
-                            PopupMenuItem(
-                              value: 'edit',
-                              child: Text('Edit portfolio'),
-                            ),
-                            PopupMenuItem(
-                              value: 'delete',
-                              child: Text('Delete portfolio'),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  }),
+                  const SizedBox(height: 18),
+                  const ArchitectWorkspaceSearch(hint: 'Search portfolio...'),
+                  const SizedBox(height: 22),
+                  const _PortfolioEmptyState(),
                 ],
+              )
+            : ArchitectReveal(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 30),
+                  children: [
+                    ArchitectWorkspaceChrome(
+                      title: 'Portfolio',
+                      selected: 'Portfolio',
+                      onBack: widget.onBack,
+                      onSectionSelected: widget.onSectionSelected,
+                    ),
+                    const SizedBox(height: 18),
+                    const ArchitectWorkspaceSearch(hint: 'Search portfolio...'),
+                    const SizedBox(height: 22),
+                    ...store.portfolio.asMap().entries.map<Widget>((entry) {
+                      final index = entry.key;
+                      final item = entry.value;
+                      return Card(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(22),
+                        ),
+                        child: ListTile(
+                          contentPadding: const EdgeInsets.all(14),
+                          onTap: item.documentUrl == null
+                              ? null
+                              : () => _openPortfolio(context, item),
+                          leading: const CircleAvatar(
+                            radius: 26,
+                            backgroundColor: Color(0xFFEAF4EF),
+                            child: Icon(
+                              Icons.picture_as_pdf_rounded,
+                              color: Color(0xFF3F7F62),
+                            ),
+                          ),
+                          title: Text(
+                            item.title,
+                            style: const TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                          subtitle: Padding(
+                            padding: const EdgeInsets.only(top: 5),
+                            child: Text(
+                              item.fileName ?? 'Portfolio document',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          trailing: PopupMenuButton<String>(
+                            onSelected: (value) {
+                              if (value == 'edit') _editPortfolio(index, item);
+                              if (value == 'delete') _deletePortfolio(index);
+                            },
+                            itemBuilder: (context) => const [
+                              PopupMenuItem(
+                                value: 'edit',
+                                child: Text('Edit portfolio'),
+                              ),
+                              PopupMenuItem(
+                                value: 'delete',
+                                child: Text('Delete portfolio'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }),
+                  ],
+                ),
               ),
-            ),
+      ),
     );
   }
 
@@ -193,6 +203,50 @@ class _ArchitectPortfolioStudioPageState
   }
 }
 
+class _PortfolioEmptyState extends StatelessWidget {
+  const _PortfolioEmptyState();
+
+  @override
+  Widget build(BuildContext context) {
+    return ArchitectSurface(
+      padding: const EdgeInsets.fromLTRB(22, 30, 22, 30),
+      child: Column(
+        children: [
+          Container(
+            width: 78,
+            height: 78,
+            decoration: BoxDecoration(
+              color: AppColors.primaryGrStart.withValues(alpha: .12),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.picture_as_pdf_rounded,
+              color: AppColors.primaryGrEnd,
+              size: 36,
+            ),
+          ),
+          const SizedBox(height: 18),
+          Text(
+            'Your portfolio is ready for its first story',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: AppColors.textFor(context),
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Import a PDF from your profile to give homeowners a complete view of your work.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppColors.mutedFor(context), height: 1.4),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _PortfolioPdfViewerPage extends StatelessWidget {
   const _PortfolioPdfViewerPage({required this.title, required this.url});
 
@@ -204,13 +258,16 @@ class _PortfolioPdfViewerPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-        backgroundColor: const Color(0xFFF1F6F3),
+        backgroundColor: AppColors.pageBackground(context),
       ),
-      body: SfPdfViewer.network(
-        url,
-        canShowScrollHead: true,
-        canShowScrollStatus: true,
-        enableDoubleTapZooming: true,
+      backgroundColor: AppColors.pageBackground(context),
+      body: SafeArea(
+        child: SfPdfViewer.network(
+          url,
+          canShowScrollHead: true,
+          canShowScrollStatus: true,
+          enableDoubleTapZooming: true,
+        ),
       ),
     );
   }

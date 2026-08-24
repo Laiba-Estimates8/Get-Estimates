@@ -19,6 +19,7 @@ class MaterialPricingDoc {
     required this.baseInstallationFeePkr,
     this.hardwarePkrSqft = 80,
     this.labourPkrSqft = 80,
+    this.aluminumFrameDiscountPercent = 0,
     required this.linesById,
     required this.aluminumPanelHandleProfiles,
     required this.glassPricing,
@@ -48,6 +49,12 @@ class MaterialPricingDoc {
   final double baseInstallationFeePkr;
   final double hardwarePkrSqft;
   final double labourPkrSqft;
+
+  /// Discount applied only to the aluminium frame component.
+  ///
+  /// It is read from `app_config/material_pricing` and intentionally defaults
+  /// to zero when the pricing document does not define a percentage.
+  final double aluminumFrameDiscountPercent;
   final Map<String, MaterialPricingLine> linesById;
 
   /// V2 aluminum section pricing rows from the workbook.
@@ -738,6 +745,11 @@ class MaterialPricingDoc {
     return int.tryParse('$raw') ?? fallback;
   }
 
+  static double? _doubleOr(dynamic raw) {
+    if (raw is num) return raw.toDouble();
+    return double.tryParse('$raw'.trim());
+  }
+
   static List<Map<String, dynamic>> _listOfMaps(dynamic raw) {
     if (raw is! List) return const [];
     return [
@@ -874,6 +886,7 @@ class MaterialPricingDoc {
       baseInstallationFeePkr: 0,
       hardwarePkrSqft: 80,
       labourPkrSqft: 80,
+      aluminumFrameDiscountPercent: 0,
       linesById: {for (final l in lines) l.id: l},
       aluminumPanelHandleProfiles: _defaultAluminumPanelHandleProfiles(),
       glassPricing: gp,
@@ -908,6 +921,15 @@ class MaterialPricingDoc {
     final labour = (labourRaw != null && labourRaw >= 0)
         ? labourRaw
         : def.labourPkrSqft;
+    final discountRaw = _doubleOr(
+      data['aluminumFrameDiscountPercent'] ??
+          data['companyDiscountPercent'] ??
+          data['discountPercent'],
+    );
+    final aluminumFrameDiscountPercent =
+        (discountRaw != null && discountRaw >= 0)
+        ? discountRaw.clamp(0, 100).toDouble()
+        : def.aluminumFrameDiscountPercent;
 
     final map = Map<String, MaterialPricingLine>.from(def.linesById);
     final rawLines = data['lines'];
@@ -1029,6 +1051,7 @@ class MaterialPricingDoc {
       baseInstallationFeePkr: base,
       hardwarePkrSqft: hardware,
       labourPkrSqft: labour,
+      aluminumFrameDiscountPercent: aluminumFrameDiscountPercent,
       linesById: map,
       aluminumPanelHandleProfiles: typedHandleProfiles.isEmpty
           ? def.aluminumPanelHandleProfiles

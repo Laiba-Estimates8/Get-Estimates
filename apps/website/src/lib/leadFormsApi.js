@@ -13,21 +13,14 @@ function getFirebaseConfig() {
   return { projectId, apiKey };
 }
 
-async function createFirestoreDocument(collectionId, payload) {
-  const { projectId, apiKey } = getFirebaseConfig();
+async function createFirestoreDocument(kind, payload) {
+  getFirebaseConfig();
   const response = await fetch(
-    `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${collectionId}?key=${apiKey}`,
+    "/api/public-lead",
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        fields: Object.fromEntries(
-          Object.entries(payload).map(([key, value]) => [
-            key,
-            { stringValue: value == null ? "" : String(value) },
-          ]),
-        ),
-      }),
+      body: JSON.stringify({ kind, ...payload }),
     },
   );
 
@@ -39,7 +32,7 @@ async function createFirestoreDocument(collectionId, payload) {
 }
 
 export function submitContactLead(formData) {
-  return createFirestoreDocument("contact_submissions", {
+  return createFirestoreDocument("contact", {
     ...formData,
     source: "website_contact_form",
     submittedAt: new Date().toISOString(),
@@ -47,7 +40,7 @@ export function submitContactLead(formData) {
 }
 
 export function submitNewsletterLead(email) {
-  return createFirestoreDocument("newsletter_subscribers", {
+  return createFirestoreDocument("newsletter", {
     email,
     source: "website_newsletter_form",
     submittedAt: new Date().toISOString(),

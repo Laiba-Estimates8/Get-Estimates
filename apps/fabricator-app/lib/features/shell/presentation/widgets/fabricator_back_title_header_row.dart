@@ -40,65 +40,7 @@ class FabricatorBackTitleHeaderRow extends StatefulWidget {
 
 class _FabricatorBackTitleHeaderRowState
     extends State<FabricatorBackTitleHeaderRow> {
-  final OverlayPortalController _overlayController = OverlayPortalController();
-  final GlobalKey _backAnchorKey = GlobalKey();
-  Offset? _fixedBackPosition;
-  bool _captureScheduled = false;
-  bool _visibilitySyncScheduled = false;
-  bool _shouldShowOverlay = false;
-
   ResponsivePageData get data => widget.data;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _scheduleBackPositionCapture();
-  }
-
-  @override
-  void didUpdateWidget(covariant FabricatorBackTitleHeaderRow oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (_fixedBackPosition == null) {
-      _scheduleBackPositionCapture();
-    }
-  }
-
-  void _scheduleBackPositionCapture() {
-    if (_captureScheduled || _fixedBackPosition != null) return;
-    _captureScheduled = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _captureScheduled = false;
-      if (!mounted || _fixedBackPosition != null) return;
-      final box =
-          _backAnchorKey.currentContext?.findRenderObject() as RenderBox?;
-      if (box == null || !box.hasSize) {
-        _scheduleBackPositionCapture();
-        return;
-      }
-      setState(() => _fixedBackPosition = box.localToGlobal(Offset.zero));
-      _scheduleOverlayVisibility(_routeIsVisible);
-    });
-  }
-
-  bool get _routeIsVisible {
-    final route = ModalRoute.of(context);
-    return (route?.isCurrent ?? true) && TickerMode.valuesOf(context).enabled;
-  }
-
-  void _scheduleOverlayVisibility(bool shouldShow) {
-    _shouldShowOverlay = shouldShow;
-    if (_visibilitySyncScheduled) return;
-    _visibilitySyncScheduled = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _visibilitySyncScheduled = false;
-      if (!mounted) return;
-      if (_shouldShowOverlay && _fixedBackPosition != null) {
-        if (!_overlayController.isShowing) _overlayController.show();
-      } else if (_overlayController.isShowing) {
-        _overlayController.hide();
-      }
-    });
-  }
 
   Widget _backButton(double backSize, Color resolvedForegroundColor) {
     return InkWell(
@@ -110,37 +52,6 @@ class _FabricatorBackTitleHeaderRowState
         decoration: BoxDecoration(
           border: Border.all(color: resolvedForegroundColor),
           borderRadius: BorderRadius.circular(data.sr(10)),
-        ),
-        child: Icon(
-          Icons.arrow_back_ios_new_rounded,
-          size: data.sr(13).clamp(11.0, 13.0),
-          color: resolvedForegroundColor,
-        ),
-      ),
-    );
-  }
-
-  Widget _overlayBackButton(
-    double backSize,
-    Color resolvedForegroundColor,
-    Color backgroundColor,
-  ) {
-    return InkWell(
-      onTap: widget.onBack,
-      borderRadius: BorderRadius.circular(data.sr(10)),
-      child: Container(
-        width: backSize,
-        height: backSize,
-        decoration: BoxDecoration(
-          color: backgroundColor,
-          borderRadius: BorderRadius.circular(data.sr(10)),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x24000000),
-              blurRadius: 8,
-              offset: Offset(0, 2),
-            ),
-          ],
         ),
         child: Icon(
           Icons.arrow_back_ios_new_rounded,
@@ -175,7 +86,6 @@ class _FabricatorBackTitleHeaderRowState
 
   @override
   Widget build(BuildContext context) {
-    _scheduleOverlayVisibility(_routeIsVisible);
     final backSize = data.sr(27).clamp(24.0, 27.0);
     final showTitle = widget.title.trim().isNotEmpty;
     final resolvedForegroundColor =
@@ -183,20 +93,7 @@ class _FabricatorBackTitleHeaderRowState
         (Theme.of(context).brightness == Brightness.dark
             ? Colors.white
             : const Color(0xFF1F1F39));
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final fixedForegroundColor = isDark
-        ? Colors.white
-        : const Color(0xFF1F1F39);
-    final fixedBackgroundColor = isDark
-        ? const Color(0xEE20252B)
-        : const Color(0xF7FFFFFF);
-
-    final inlineBack = _fixedBackPosition == null
-        ? KeyedSubtree(
-            key: _backAnchorKey,
-            child: _backButton(backSize, resolvedForegroundColor),
-          )
-        : SizedBox(key: _backAnchorKey, width: backSize, height: backSize);
+    final inlineBack = _backButton(backSize, resolvedForegroundColor);
 
     Widget content;
 
@@ -251,25 +148,6 @@ class _FabricatorBackTitleHeaderRowState
       );
     }
 
-    return OverlayPortal(
-      controller: _overlayController,
-      overlayChildBuilder: (context) {
-        final position = _fixedBackPosition;
-        if (position == null) return const SizedBox.shrink();
-        return Positioned(
-          left: position.dx,
-          top: position.dy,
-          child: Material(
-            color: Colors.transparent,
-            child: _overlayBackButton(
-              backSize,
-              fixedForegroundColor,
-              fixedBackgroundColor,
-            ),
-          ),
-        );
-      },
-      child: content,
-    );
+    return content;
   }
 }

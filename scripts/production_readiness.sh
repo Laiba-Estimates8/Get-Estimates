@@ -73,7 +73,18 @@ check_release_policy_artifacts() {
     test -f docs/production/homeowner-store-submission-pack.md
 }
 
+check_production_certification_static() {
+  grep -q 'allow read, write: if false' firestore.rules &&
+    grep -q 'allow read, write: if false' storage.rules &&
+    grep -q '^ENABLE_OTP_REVIEW_TEST_LOGIN=false$' backend/firebase/functions/.env.example &&
+    grep -q 'gitleaks/gitleaks-action' .github/workflows/production-readiness.yml &&
+    grep -q 'REQUIRE_DURABLE_RATE_LIMITER = "true"' apps/homeowner-app/cloudflare-whatchimp-bot/wrangler.toml &&
+    grep -q '^\[\[ratelimits\]\]' apps/homeowner-app/cloudflare-whatchimp-bot/wrangler.toml &&
+    ! grep -q 'replace-with-cloudflare-rate-limit-namespace-id' apps/homeowner-app/cloudflare-whatchimp-bot/wrangler.toml
+}
+
 run "No tracked credentials or signing keys" check_no_tracked_secrets
+run "Production certification static gate" check_production_certification_static
 run "Android store signing fail-closed gate" check_android_store_signing_gate
 run "iOS privacy manifest is bundled" check_ios_privacy_manifest
 run "Native app and Firebase identifiers agree" check_native_app_identity
@@ -87,6 +98,8 @@ if [[ "$mode" == "full" ]]; then
   run "Admin panel production build" bash -lc 'cd apps/admin-panel && npm run build'
   run "Cloud Functions production dependency audit" bash -lc 'cd backend/firebase/functions && npm audit --omit=dev --audit-level=high'
   run "Cloud Functions TypeScript build" bash -lc 'cd backend/firebase/functions && npm run build'
+  run "Cloudflare Worker production dependency audit" bash -lc 'cd apps/homeowner-app/cloudflare-whatchimp-bot && npm audit --omit=dev --audit-level=high'
+  run "Cloudflare Worker TypeScript build" bash -lc 'cd apps/homeowner-app/cloudflare-whatchimp-bot && npm run typecheck'
   run "Firestore and Storage rules emulator tests" bash -lc 'cd backend/firebase/rules-tests && npm test'
   run "Homeowner Flutter analysis" bash -lc 'cd apps/homeowner-app && flutter analyze --no-pub'
   run "Homeowner Flutter tests" bash -lc 'cd apps/homeowner-app && flutter test --no-pub'

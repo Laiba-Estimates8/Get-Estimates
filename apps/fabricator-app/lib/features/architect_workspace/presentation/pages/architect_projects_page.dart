@@ -13,6 +13,7 @@ class ArchitectProjectsPage extends StatefulWidget {
 
 class _ArchitectProjectsPageState extends State<ArchitectProjectsPage> {
   final _store = ArchitectWorkspaceStore.instance;
+  int _selectedTab = 0;
 
   @override
   void initState() {
@@ -29,109 +30,29 @@ class _ArchitectProjectsPageState extends State<ArchitectProjectsPage> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
             children: [
-              const Text(
-                'My projects',
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF16222A),
-                ),
-              ),
-              const SizedBox(height: 5),
-              const Text(
-                'Manage active, planning, and completed work separately.',
-                style: TextStyle(color: Color(0xFF5F7380)),
-              ),
-              const SizedBox(height: 20),
-              Card(
-                color: const Color(0xFF3F7F62),
-                child: Padding(
-                  padding: const EdgeInsets.all(18),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.architecture,
-                        color: Colors.white,
-                        size: 30,
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${_store.projects.length} active workspace projects',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            const Text(
-                              'Projects here remain independent from portfolio showcase imports.',
-                              style: TextStyle(
-                                color: Color(0xFFEAF4EF),
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+              const _ProjectsHeader(),
+              const SizedBox(height: 18),
+              const ArchitectWorkspaceSearch(hint: 'Search projects...'),
+              const SizedBox(height: 18),
+              _ProjectStatusTabs(
+                selected: _selectedTab,
+                onChanged: (value) => setState(() => _selectedTab = value),
               ),
               const SizedBox(height: 18),
-              if (_store.projects.isEmpty) const _ProjectEmptyState(),
-              ..._store.projects.asMap().entries.map((entry) {
-                final index = entry.key;
+              ..._filteredProjects.asMap().entries.map((entry) {
                 final project = entry.value;
-                return Card(
-                  child: ListTile(
-                    onTap: () => _editProject(index),
-                    leading: const CircleAvatar(
-                      backgroundColor: Color(0xFFEAF4EF),
-                      child: Icon(
-                        Icons.folder_outlined,
-                        color: Color(0xFF4F9672),
-                      ),
-                    ),
-                    title: Text(
-                      project.title,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    subtitle: Text(
-                      [
-                        project.client,
-                        project.description,
-                        if (project.assetUrls.isNotEmpty)
-                          project.assetUrls.length.toString() +
-                              ' visual assets',
-                      ].where((value) => value.trim().isNotEmpty).join(' · '),
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Color(0xFF5F7380)),
-                    ),
-                    trailing: PopupMenuButton<String>(
-                      onSelected: (value) {
-                        if (value == 'edit') _editProject(index);
-                        if (value == 'delete') _deleteProject(index);
-                      },
-                      itemBuilder: (context) => const [
-                        PopupMenuItem(
-                          value: 'edit',
-                          child: Text('Edit project'),
-                        ),
-                        PopupMenuItem(
-                          value: 'delete',
-                          child: Text('Delete project'),
-                        ),
-                      ],
-                    ),
+                final originalIndex = _store.projects.indexOf(project);
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: _ProjectVisualCard(
+                    project: project,
+                    onTap: () => _editProject(originalIndex),
+                    onEdit: () => _editProject(originalIndex),
+                    onDelete: () => _deleteProject(originalIndex),
                   ),
                 );
               }),
+              if (_filteredProjects.isEmpty) const _ProjectEmptyState(),
               const SizedBox(height: 18),
               OutlinedButton.icon(
                 onPressed: () => _store.syncNow(),
@@ -143,6 +64,17 @@ class _ArchitectProjectsPageState extends State<ArchitectProjectsPage> {
         ),
       ),
     );
+  }
+
+  List<ArchitectProjectItem> get _filteredProjects {
+    final closed = {'completed', 'closed', 'archived'};
+    return _store.projects
+        .where(
+          (project) => _selectedTab == 1
+              ? closed.contains(project.status.toLowerCase())
+              : !closed.contains(project.status.toLowerCase()),
+        )
+        .toList(growable: false);
   }
 
   Future<void> _editProject(int index) async {
@@ -217,8 +149,9 @@ class _ArchitectProjectsPageState extends State<ArchitectProjectsPage> {
     title.dispose();
     client.dispose();
     description.dispose();
-    if (result == null || result.title.isEmpty || result.description.isEmpty)
+    if (result == null || result.title.isEmpty || result.description.isEmpty) {
       return;
+    }
     await _store.updateProject(index, result);
   }
 
@@ -230,6 +163,232 @@ class _ArchitectProjectsPageState extends State<ArchitectProjectsPage> {
           'The project and its presentation entry will be removed from your architect workspace.',
     );
     if (shouldDelete) await _store.deleteProject(index);
+  }
+}
+
+class _ProjectsHeader extends StatelessWidget {
+  const _ProjectsHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      'My Projects',
+      textAlign: TextAlign.center,
+      style: TextStyle(
+        color: Theme.of(context).colorScheme.onSurface,
+        fontSize: 28,
+        fontWeight: FontWeight.w900,
+      ),
+    );
+  }
+}
+
+class _ProjectStatusTabs extends StatelessWidget {
+  const _ProjectStatusTabs({required this.selected, required this.onChanged});
+
+  final int selected;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: const Color(0xFFE7EFEB),
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Row(
+        children: [
+          for (final item in [(0, 'Active projects'), (1, 'Closed projects')])
+            Expanded(
+              child: GestureDetector(
+                onTap: () => onChanged(item.$1),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  padding: const EdgeInsets.symmetric(vertical: 15),
+                  decoration: BoxDecoration(
+                    color: selected == item.$1
+                        ? const Color(0xFF4F9672)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    item.$2,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: selected == item.$1
+                          ? Colors.white
+                          : const Color(0xFF5F7380),
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ProjectVisualCard extends StatefulWidget {
+  const _ProjectVisualCard({
+    required this.project,
+    required this.onTap,
+    required this.onEdit,
+    required this.onDelete,
+  });
+
+  final ArchitectProjectItem project;
+  final VoidCallback onTap;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+
+  @override
+  State<_ProjectVisualCard> createState() => _ProjectVisualCardState();
+}
+
+class _ProjectVisualCardState extends State<_ProjectVisualCard> {
+  final _controller = PageController();
+  int _page = 0;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final assets = widget.project.assetUrls;
+    return Card(
+      margin: EdgeInsets.zero,
+      elevation: 0,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      child: InkWell(
+        onTap: widget.onTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              height: 188,
+              child: assets.isEmpty
+                  ? const ColoredBox(
+                      color: Color(0xFFEAF4EF),
+                      child: Center(
+                        child: Icon(
+                          Icons.architecture_rounded,
+                          color: Color(0xFF4F9672),
+                          size: 48,
+                        ),
+                      ),
+                    )
+                  : Stack(
+                      children: [
+                        PageView.builder(
+                          controller: _controller,
+                          itemCount: assets.length,
+                          onPageChanged: (value) =>
+                              setState(() => _page = value),
+                          itemBuilder: (context, index) => Image.network(
+                            assets[index],
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) =>
+                                const ColoredBox(
+                                  color: Color(0xFFEAF4EF),
+                                  child: Icon(
+                                    Icons.broken_image_outlined,
+                                    color: Color(0xFF4F9672),
+                                  ),
+                                ),
+                          ),
+                        ),
+                        if (assets.length > 1)
+                          Positioned(
+                            bottom: 12,
+                            left: 0,
+                            right: 0,
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                for (
+                                  var index = 0;
+                                  index < assets.length;
+                                  index++
+                                )
+                                  AnimatedContainer(
+                                    duration: const Duration(milliseconds: 180),
+                                    margin: const EdgeInsets.symmetric(
+                                      horizontal: 3,
+                                    ),
+                                    width: _page == index ? 18 : 7,
+                                    height: 7,
+                                    decoration: BoxDecoration(
+                                      color: _page == index
+                                          ? Colors.white
+                                          : Colors.white54,
+                                      borderRadius: BorderRadius.circular(99),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(15, 13, 8, 14),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.project.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Color(0xFF16222A),
+                            fontWeight: FontWeight.w800,
+                            fontSize: 16,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${widget.project.status} · ${widget.project.client}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Color(0xFF5F7380),
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  PopupMenuButton<String>(
+                    onSelected: (value) {
+                      if (value == 'edit') widget.onEdit();
+                      if (value == 'delete') widget.onDelete();
+                    },
+                    itemBuilder: (context) => const [
+                      PopupMenuItem(value: 'edit', child: Text('Edit project')),
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: Text('Delete project'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

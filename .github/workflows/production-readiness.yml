@@ -15,6 +15,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  repository-security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Scan repository for leaked secrets
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
   security-and-web:
     runs-on: ubuntu-latest
     steps:
@@ -48,6 +59,14 @@ jobs:
         run: |
           npm audit --omit=dev --audit-level=high
           npm run build
+      - name: Cloudflare Worker dependencies
+        working-directory: apps/homeowner-app/cloudflare-whatchimp-bot
+        run: npm ci
+      - name: Cloudflare Worker security checks
+        working-directory: apps/homeowner-app/cloudflare-whatchimp-bot
+        run: |
+          npm audit --omit=dev --audit-level=high
+          npm run typecheck
 
   firebase-rules:
     runs-on: ubuntu-latest

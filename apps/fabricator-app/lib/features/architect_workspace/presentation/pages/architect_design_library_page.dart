@@ -1,18 +1,22 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/architect_workspace/data/architect_workspace_store.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_action_sheets.dart';
+import 'package:app/features/architect_workspace/presentation/pages/architect_motion.dart';
 
 class ArchitectDesignLibraryPage extends StatelessWidget {
   const ArchitectDesignLibraryPage({
     super.key,
     required this.onBack,
     this.onUpload,
+    this.onSectionSelected,
   });
 
   final VoidCallback onBack;
   final VoidCallback? onUpload;
+  final ValueChanged<String>? onSectionSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -21,71 +25,157 @@ class ArchitectDesignLibraryPage extends StatelessWidget {
       return const Center(child: Text('Sign in to view your design library.'));
     }
     return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          tooltip: 'Back to dashboard',
-          icon: const Icon(Icons.arrow_back_rounded),
-          onPressed: onBack,
-        ),
-        title: const Text('Design library'),
-        backgroundColor: Colors.transparent,
-        actions: [
-          if (onUpload != null)
-            Padding(
-              padding: const EdgeInsets.only(right: 10),
-              child: FilledButton.icon(
-                onPressed: onUpload,
-                icon: const Icon(Icons.add_photo_alternate_outlined, size: 17),
-                label: const Text('Upload'),
-              ),
-            ),
-        ],
-      ),
-      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        stream: FirebaseFirestore.instance
-            .collection('product_drafts')
-            .where('uid', isEqualTo: uid)
-            .snapshots(),
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            return const Center(
-              child: Text('Design library could not be loaded.'),
-            );
-          }
-          final docs = (snapshot.data?.docs ?? const [])
-              .where((doc) => doc.data()['role'] == 'architect')
-              .toList(growable: false);
-          if (docs.isEmpty) {
-            return const _EmptyLibrary();
-          }
-          final sorted = [...docs]
-            ..sort((a, b) => _time(b).compareTo(_time(a)));
-          return ListView.separated(
-            padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
-            itemCount: sorted.length,
-            separatorBuilder: (context, index) => const SizedBox(height: 12),
-            itemBuilder: (context, index) {
-              final data = sorted[index].data();
-              final status = (data['status'] ?? 'pending')
-                  .toString()
-                  .toLowerCase();
-              final name = (data['fileName'] ?? 'Untitled design').toString();
-              final path = (data['assetPath'] ?? name).toString();
-              final url = (data['assetUrl'] ?? '').toString();
-              return _DesignCard(
-                index: index,
-                name: name,
-                path: path,
-                status: status == 'draft' ? 'pending' : status,
-                url: url,
-                description:
-                    (data['description'] ?? data['descriptionText'] ?? '')
-                        .toString(),
-                createdAt: _time(sorted[index]),
+      backgroundColor: AppColors.pageBackground(context),
+      body: SafeArea(
+        child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: FirebaseFirestore.instance
+              .collection('product_drafts')
+              .where('uid', isEqualTo: uid)
+              .where('role', isEqualTo: 'architect')
+              .where('ownerRole', isEqualTo: 'architect')
+              .where('type', isEqualTo: 'architect_design')
+              .snapshots(),
+          builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return ListView(
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
+                children: [
+                  ArchitectWorkspaceChrome(
+                    title: 'My Designs',
+                    selected: 'My Designs',
+                    onBack: onBack,
+                    onSectionSelected: onSectionSelected ?? (_) {},
+                    showBack: false,
+                  ),
+                  const SizedBox(height: 18),
+                  const ArchitectWorkspaceSearch(hint: 'Search designs...'),
+                  const SizedBox(height: 24),
+                  ArchitectSurface(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      children: [
+                        // const Icon(
+                        //   Icons.cloud_off_rounded,
+                        //   color: AppColors.primaryGrEnd,
+                        //   size: 42,
+                        // ),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'Your designs are temporarily unavailable',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 7),
+                        Text(
+                          'Please check your connection and try again. Your uploaded designs remain safe in Firebase.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: AppColors.mutedFor(context),
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               );
-            },
-          );
-        },
+            }
+            final docs = snapshot.data?.docs ?? const [];
+            if (docs.isEmpty) {
+              return ListView(
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
+                children: [
+                  ArchitectWorkspaceChrome(
+                    title: 'My Designs',
+                    selected: 'My Designs',
+                    onBack: onBack,
+                    onSectionSelected: onSectionSelected ?? (_) {},
+                  ),
+                  const SizedBox(height: 18),
+                  ArchitectWorkspaceSearch(hint: 'Search designs...'),
+                  const SizedBox(height: 22),
+                  if (onUpload != null)
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        onPressed: onUpload,
+                        style: TextButton.styleFrom(
+                          foregroundColor: AppColors.primaryGrEnd,
+                        ),
+                        icon: const Icon(Icons.add_rounded),
+                        label: const Text('Upload design'),
+                      ),
+                    ),
+                  const _EmptyLibrary(),
+                ],
+              );
+            }
+            final sorted = [...docs]
+              ..sort((a, b) => _time(b).compareTo(_time(a)));
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
+              children: [
+                ArchitectWorkspaceChrome(
+                  title: 'My Designs',
+                  selected: 'My Designs',
+                  onBack: onBack,
+                  onSectionSelected: onSectionSelected ?? (_) {},
+                  showBack: false,
+                ),
+                const SizedBox(height: 18),
+                ArchitectWorkspaceSearch(hint: 'Search designs...'),
+                if (onUpload != null)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      onPressed: onUpload,
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColors.primaryGrEnd,
+                      ),
+                      icon: const Icon(Icons.add_rounded),
+                      label: const Text('Upload design'),
+                    ),
+                  ),
+                const SizedBox(height: 10),
+                GridView.count(
+                  crossAxisCount: MediaQuery.sizeOf(context).width > 620
+                      ? 3
+                      : 2,
+                  crossAxisSpacing: 14,
+                  mainAxisSpacing: 14,
+                  childAspectRatio: .72,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  children: sorted.asMap().entries.map((entry) {
+                    final index = entry.key;
+                    final data = entry.value.data();
+                    final status = (data['status'] ?? 'pending')
+                        .toString()
+                        .toLowerCase();
+                    final name = (data['fileName'] ?? 'Untitled design')
+                        .toString();
+                    final path = (data['assetPath'] ?? name).toString();
+                    final url = (data['assetUrl'] ?? '').toString();
+                    return _DesignCard(
+                      index: index,
+                      name: name,
+                      path: path,
+                      status: status == 'draft' ? 'pending' : status,
+                      url: url,
+                      description:
+                          (data['description'] ?? data['descriptionText'] ?? '')
+                              .toString(),
+                      createdAt: _time(entry.value),
+                    );
+                  }).toList(),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -126,11 +216,6 @@ class _DesignCard extends StatelessWidget {
         : rejected
         ? const Color(0xFFC34E54)
         : const Color(0xFFB77B23);
-    final icon = approved
-        ? Icons.verified_rounded
-        : rejected
-        ? Icons.cancel_rounded
-        : Icons.hourglass_top_rounded;
     return TweenAnimationBuilder<double>(
       duration: Duration(milliseconds: 420 + (index.clamp(0, 5) * 70)),
       curve: Curves.easeOutCubic,
@@ -150,79 +235,109 @@ class _DesignCard extends StatelessWidget {
           onTap: () => _preview(context, color),
           child: Padding(
             padding: const EdgeInsets.all(16),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  width: 56,
-                  height: 56,
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: .12),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: url.isEmpty
-                      ? Icon(
-                          Icons.design_services_rounded,
+                Stack(
+                  children: [
+                    SizedBox(
+                      height: 154,
+                      width: double.infinity,
+                      child: url.isEmpty
+                          ? ColoredBox(
+                              color: color.withValues(alpha: .12),
+                              child: Icon(
+                                Icons.design_services_rounded,
+                                color: color,
+                                size: 42,
+                              ),
+                            )
+                          : Image.network(
+                              url,
+                              fit: BoxFit.cover,
+                              errorBuilder: (context, error, stackTrace) =>
+                                  ColoredBox(
+                                    color: color.withValues(alpha: .12),
+                                    child: Icon(
+                                      Icons.design_services_rounded,
+                                      color: color,
+                                      size: 42,
+                                    ),
+                                  ),
+                            ),
+                    ),
+                    Positioned(
+                      top: 10,
+                      left: 10,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
                           color: color,
-                          size: 28,
-                        )
-                      : Image.network(
-                          url,
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) => Icon(
-                            Icons.design_services_rounded,
-                            color: color,
-                            size: 28,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          status.toUpperCase(),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: .5,
                           ),
                         ),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(13, 12, 6, 13),
+                  child: Row(
                     children: [
-                      Text(
-                        name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 15,
+                      Expanded(
+                        child: Text(
+                          name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 15,
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 6),
-                      Row(
-                        children: [
-                          Icon(icon, size: 16, color: color),
-                          const SizedBox(width: 5),
-                          Text(
-                            status[0].toUpperCase() + status.substring(1),
-                            style: TextStyle(
-                              color: color,
-                              fontWeight: FontWeight.w700,
-                            ),
+                      PopupMenuButton<String>(
+                        onSelected: (value) {
+                          if (value == 'edit') _editDescription(context);
+                          if (value == 'delete') _delete(context);
+                        },
+                        itemBuilder: (context) => const [
+                          PopupMenuItem(
+                            value: 'edit',
+                            child: Text('Edit description'),
+                          ),
+                          PopupMenuItem(
+                            value: 'delete',
+                            child: Text('Delete design'),
                           ),
                         ],
                       ),
                     ],
                   ),
                 ),
-                PopupMenuButton<String>(
-                  onSelected: (value) {
-                    if (value == 'edit') _editDescription(context);
-                    if (value == 'delete') _delete(context);
-                  },
-                  itemBuilder: (context) => const [
-                    PopupMenuItem(
-                      value: 'edit',
-                      child: Text('Edit description'),
+                if (description.trim().isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(13, 0, 13, 14),
+                    child: Text(
+                      description,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: AppColors.mutedFor(context),
+                        fontSize: 12,
+                      ),
                     ),
-                    PopupMenuItem(
-                      value: 'delete',
-                      child: Text('Delete design'),
-                    ),
-                  ],
-                ),
+                  ),
               ],
             ),
           ),
@@ -440,10 +555,12 @@ class _EmptyLibrary extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.auto_awesome_mosaic_rounded,
-              size: 58,
-              color: Colors.green.shade400,
+            Image.asset(
+              'assets/images/architect_design_library_3d.png',
+              width: 156,
+              height: 156,
+              fit: BoxFit.contain,
+              filterQuality: FilterQuality.high,
             ),
             const SizedBox(height: 16),
             const Text(

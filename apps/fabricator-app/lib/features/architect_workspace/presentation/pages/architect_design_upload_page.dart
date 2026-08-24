@@ -106,35 +106,15 @@ class _ArchitectDesignUploadPageState extends State<ArchitectDesignUploadPage> {
       body: SafeArea(
         child: ArchitectReveal(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(18, 18, 18, 34),
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.fromLTRB(22, 22, 22, 44),
             children: [
-              Row(
-                children: [
-                  _BackButton(onTap: widget.onBack),
-                  const SizedBox(width: 15),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Upload a design',
-                          style: TextStyle(
-                            color: AppColors.textFor(context),
-                            fontSize: 27,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: -.7,
-                          ),
-                        ),
-                        Text(
-                          'Build a complete story for every visual.',
-                          style: TextStyle(color: muted, fontSize: 13),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+              ArchitectPageHeader(
+                title: 'Upload a design',
+                subtitle: 'Build a complete story for every visual.',
+                onBack: widget.onBack,
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 22),
               _UploadHero(count: _files.length, onTap: _pickImages),
               if (_files.isNotEmpty) ...[
                 const SizedBox(height: 12),
@@ -155,107 +135,131 @@ class _ArchitectDesignUploadPageState extends State<ArchitectDesignUploadPage> {
                   ),
                 ),
               ],
-              const SizedBox(height: 24),
-              _SectionLabel(label: 'DESIGN STORY'),
-              const SizedBox(height: 10),
-              _Field(
-                controller: _title,
-                label: 'Design title',
-                hint: 'e.g. Warm minimal courtyard residence',
-                icon: Icons.title_rounded,
-              ),
-              const SizedBox(height: 13),
-              DropdownButtonFormField<String>(
-                initialValue: _category,
-                decoration: _decoration(
-                  label: 'Category',
-                  icon: Icons.category_outlined,
-                ),
-                items: _categories
-                    .map(
-                      (item) =>
-                          DropdownMenuItem(value: item, child: Text(item)),
-                    )
-                    .toList(),
-                onChanged: _saving
-                    ? null
-                    : (value) => setState(() => _category = value!),
-              ),
-              const SizedBox(height: 13),
-              _Field(
-                controller: _description,
-                label: 'Complete description',
-                hint:
-                    'Explain the concept, materials, mood, and design intent.',
-                icon: Icons.notes_rounded,
-                maxLines: 5,
-              ),
-              const SizedBox(height: 24),
-              _SectionLabel(label: 'DISCOVERABILITY'),
-              const SizedBox(height: 10),
-              _Field(
-                controller: _tags,
-                label: 'Tags',
-                hint: 'modern, luxury, natural light, facade',
-                icon: Icons.sell_outlined,
-                helper: 'Separate tags with commas.',
-              ),
-              const SizedBox(height: 13),
-              _Field(
-                controller: _features,
-                label: 'Key features',
-                hint: 'Courtyard, double-height lounge, stone facade',
-                icon: Icons.auto_awesome_outlined,
-                helper: 'Add the features homeowners should notice.',
-              ),
-              const SizedBox(height: 24),
               Container(
-                padding: const EdgeInsets.all(14),
+                margin: const EdgeInsets.only(top: 24),
+                padding: const EdgeInsets.fromLTRB(18, 20, 18, 20),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEAF4EF),
-                  borderRadius: BorderRadius.circular(17),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Icon(
-                      Icons.verified_user_outlined,
-                      color: Color(0xFF3F8062),
-                      size: 20,
+                  color: AppColors.surfaceFor(context),
+                  borderRadius: BorderRadius.circular(26),
+                  border: Border.all(color: AppColors.borderFor(context)),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x140F5138),
+                      blurRadius: 18,
+                      offset: Offset(0, 8),
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Your design will be marked as an architect submission and sent to the Admin approval queue before homeowners can see it.',
-                        style: TextStyle(
-                          color: muted,
-                          height: 1.35,
-                          fontSize: 12.5,
+                  ],
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _SectionLabel(label: 'DESIGN STORY'),
+                    const SizedBox(height: 10),
+                    _Field(
+                      controller: _title,
+                      label: 'Design title',
+                      hint: 'e.g. Warm minimal courtyard residence',
+                      icon: Icons.title_rounded,
+                    ),
+                    const SizedBox(height: 13),
+                    DropdownButtonFormField<String>(
+                      initialValue: _category,
+                      decoration: _decoration(
+                        label: 'Category',
+                        icon: Icons.category_outlined,
+                      ),
+                      items: _categories
+                          .map(
+                            (item) => DropdownMenuItem(
+                              value: item,
+                              child: Text(item),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: _saving
+                          ? null
+                          : (value) => setState(() => _category = value!),
+                    ),
+                    const SizedBox(height: 13),
+                    _Field(
+                      controller: _description,
+                      label: 'Complete description',
+                      hint:
+                          'Explain the concept, materials, mood, and design intent.',
+                      icon: Icons.notes_rounded,
+                      maxLines: 5,
+                    ),
+                    const SizedBox(height: 24),
+                    _SectionLabel(label: 'DISCOVERABILITY'),
+                    const SizedBox(height: 10),
+                    _Field(
+                      controller: _tags,
+                      label: 'Tags',
+                      hint: 'modern, luxury, natural light, facade',
+                      icon: Icons.sell_outlined,
+                      helper: 'Separate tags with commas.',
+                    ),
+                    const SizedBox(height: 13),
+                    _Field(
+                      controller: _features,
+                      label: 'Key features',
+                      hint: 'Courtyard, double-height lounge, stone facade',
+                      icon: Icons.auto_awesome_outlined,
+                      helper: 'Add the features homeowners should notice.',
+                    ),
+                    const SizedBox(height: 24),
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEAF4EF),
+                        borderRadius: BorderRadius.circular(17),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Icon(
+                            Icons.verified_user_outlined,
+                            color: Color(0xFF3F8062),
+                            size: 20,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Your design will be marked as an architect submission and sent to the Admin approval queue before homeowners can see it.',
+                              style: TextStyle(
+                                color: muted,
+                                height: 1.35,
+                                fontSize: 12.5,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    FilledButton.icon(
+                      onPressed: _saving ? null : _submit,
+                      icon: _saving
+                          ? const SizedBox(
+                              width: 19,
+                              height: 19,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(Icons.cloud_upload_outlined),
+                      label: Text(
+                        _saving ? 'Uploading securely…' : 'Submit design',
+                      ),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(57),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(18),
                         ),
                       ),
                     ),
                   ],
-                ),
-              ),
-              const SizedBox(height: 18),
-              FilledButton.icon(
-                onPressed: _saving ? null : _submit,
-                icon: _saving
-                    ? const SizedBox(
-                        width: 19,
-                        height: 19,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Icon(Icons.cloud_upload_outlined),
-                label: Text(_saving ? 'Uploading securely…' : 'Submit design'),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(57),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(18),
-                  ),
                 ),
               ),
             ],
@@ -270,6 +274,7 @@ class _ArchitectDesignUploadPageState extends State<ArchitectDesignUploadPage> {
     required IconData icon,
   }) => InputDecoration(
     labelText: label,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
     prefixIcon: Icon(icon, color: const Color(0xFF3F8062)),
     filled: true,
     fillColor: AppColors.surfaceFor(context),
@@ -443,6 +448,12 @@ class _Field extends StatelessWidget {
       labelText: label,
       hintText: hint,
       helperText: helper,
+      contentPadding: EdgeInsets.fromLTRB(
+        maxLines > 1 ? 18 : 16,
+        17,
+        16,
+        maxLines > 1 ? 18 : 16,
+      ),
       prefixIcon: Padding(
         padding: const EdgeInsets.only(bottom: 1),
         child: Icon(icon, color: const Color(0xFF3F8062)),

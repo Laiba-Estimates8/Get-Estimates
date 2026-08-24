@@ -1,5 +1,6 @@
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/theme/app_theme_controller.dart';
+import 'package:app/features/architect_workspace/data/architect_workspace_store.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_motion.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -29,11 +30,13 @@ class _ArchitectSettingsPageState extends State<ArchitectSettingsPage> {
   bool _inquiryAlerts = true;
   bool _available = true;
   bool _loading = true;
+  final _store = ArchitectWorkspaceStore.instance;
 
   @override
   void initState() {
     super.initState();
     _loadPreferences();
+    _store.load();
   }
 
   Future<void> _loadPreferences() async {
@@ -54,215 +57,73 @@ class _ArchitectSettingsPageState extends State<ArchitectSettingsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final muted = AppColors.mutedFor(context);
     return Scaffold(
-      backgroundColor: AppColors.pageBackground(context),
-      body: SafeArea(
-        child: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : ArchitectReveal(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(18, 18, 18, 34),
-                  children: [
-                    Row(
-                      children: [
-                        _SettingsBackButton(onTap: widget.onBack),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Settings',
-                                style: TextStyle(
-                                  color: AppColors.textFor(context),
-                                  fontSize: 29,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: -.8,
-                                ),
-                              ),
-                              Text(
-                                'Make your workspace feel like yours.',
-                                style: TextStyle(color: muted, fontSize: 13),
-                              ),
-                            ],
-                          ),
+      backgroundColor: AppColors.primaryGrEnd,
+      body: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF55A579), Color(0xFF2F765A)],
+          ),
+        ),
+        child: SafeArea(
+          child: _loading
+              ? const Center(
+                  child: CircularProgressIndicator(color: Colors.white),
+                )
+              : ArchitectReveal(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(36, 24, 36, 118),
+                    children: [
+                      Text(
+                        'Profile Settings',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 28,
+                          fontWeight: FontWeight.w800,
                         ),
-                        Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            color: AppColors.surfaceFor(context),
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: AppColors.borderFor(context),
-                            ),
-                          ),
-                          child: Icon(
-                            Icons.tune_rounded,
-                            color: AppColors.primaryGrEnd,
-                          ),
+                      ),
+                      const SizedBox(height: 30),
+                      _ArchitectAccountCard(
+                        name: _store.profileName,
+                        role: _store.profileRole,
+                        imageUrl: _store.profilePhotoUrl,
+                        verified: _store.profileComplete,
+                        onEdit: widget.onOpenProfile,
+                      ),
+                      const SizedBox(height: 26),
+                      ValueListenableBuilder<ThemeMode>(
+                        valueListenable:
+                            AppThemeController.instance.themeModeNotifier,
+                        builder: (context, mode, _) => _ArchitectThemeCard(
+                          mode: mode,
+                          onSelect: (next) =>
+                              AppThemeController.instance.setThemeMode(next),
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 24),
-                    _ProfileSettingCard(onTap: widget.onOpenProfile),
-                    const SizedBox(height: 24),
-                    _SettingsSectionLabel(label: 'WORKSPACE'),
-                    const SizedBox(height: 9),
-                    _SettingsCard(
-                      children: [
-                        _SettingsSwitchTile(
-                          icon: Icons.visibility_outlined,
-                          title: 'Available for new inquiries',
-                          subtitle: _available
-                              ? 'Homeowners can contact you'
-                              : 'Your profile is temporarily paused',
-                          value: _available,
-                          onChanged: (value) async {
-                            setState(() => _available = value);
-                            await _setPreference(_availableKey, value);
-                          },
-                        ),
-                        _SettingsDivider(),
-                        _SettingsActionTile(
-                          icon: Icons.person_outline_rounded,
-                          title: 'Edit architect profile',
-                          subtitle: 'Update your public information',
-                          onTap: widget.onOpenProfile,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 22),
-                    _SettingsSectionLabel(label: 'NOTIFICATIONS'),
-                    const SizedBox(height: 9),
-                    _SettingsCard(
-                      children: [
-                        _SettingsSwitchTile(
-                          icon: Icons.notifications_none_rounded,
-                          title: 'Workspace notifications',
-                          subtitle: 'Keep up with profile activity',
-                          value: _notifications,
-                          onChanged: (value) async {
-                            setState(() {
-                              _notifications = value;
-                              if (!value) _inquiryAlerts = false;
-                            });
-                            await _setPreference(_notificationsKey, value);
-                            if (!value) {
-                              await _setPreference(_inquiryAlertsKey, false);
-                            }
-                          },
-                        ),
-                        _SettingsDivider(),
-                        _SettingsSwitchTile(
-                          icon: Icons.mark_email_unread_outlined,
-                          title: 'New inquiry alerts',
-                          subtitle: 'Get notified when a homeowner reaches out',
-                          value: _inquiryAlerts,
-                          onChanged: _notifications
-                              ? (value) async {
-                                  setState(() => _inquiryAlerts = value);
-                                  await _setPreference(
-                                    _inquiryAlertsKey,
-                                    value,
-                                  );
-                                }
-                              : null,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 22),
-                    _SettingsSectionLabel(label: 'PREFERENCES'),
-                    const SizedBox(height: 9),
-                    _SettingsCard(
-                      children: [
-                        ValueListenableBuilder<ThemeMode>(
-                          valueListenable:
-                              AppThemeController.instance.themeModeNotifier,
-                          builder: (context, mode, _) => _SettingsActionTile(
-                            icon: Icons.dark_mode_outlined,
-                            title: 'Appearance',
-                            subtitle: _themeLabel(mode),
-                            onTap: () => _showAppearanceSheet(context, mode),
-                          ),
-                        ),
-                        _SettingsDivider(),
-                        _SettingsActionTile(
-                          icon: Icons.lock_outline_rounded,
-                          title: 'Privacy & security',
-                          subtitle: 'Your account and data controls',
-                          onTap: () => _showInfoSheet(
-                            context,
-                            icon: Icons.shield_outlined,
-                            title: 'Privacy & security',
-                            message:
-                                'Your profile data is only shared with homeowners after approval. You can pause availability at any time from Workspace settings.',
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 22),
-                    _SettingsSectionLabel(label: 'SUPPORT'),
-                    const SizedBox(height: 9),
-                    _SettingsCard(
-                      children: [
-                        _SettingsActionTile(
+                      ),
+                      const SizedBox(height: 26),
+                      _ArchitectHelpCard(
+                        onFaq: () => _showInfoSheet(
+                          context,
                           icon: Icons.help_outline_rounded,
-                          title: 'Help centre',
-                          subtitle:
-                              'Get answers about your architect workspace',
-                          onTap: () => _showInfoSheet(
-                            context,
-                            icon: Icons.auto_awesome_rounded,
-                            title: 'Architect support',
-                            message:
-                                'For help with your profile, verification, inquiries, or uploaded work, contact the Get Estimates support team from your account email.',
-                          ),
+                          title: 'Architect FAQ',
+                          message:
+                              'Find answers about verification, your design library, services, and homeowner inquiries.',
                         ),
-                        _SettingsDivider(),
-                        _SettingsActionTile(
-                          icon: Icons.info_outline_rounded,
-                          title: 'About Get Estimates',
-                          subtitle: 'Architect workspace · v1.0',
-                          onTap: () => _showInfoSheet(
-                            context,
-                            icon: Icons.architecture_rounded,
-                            title: 'Get Estimates',
-                            message:
-                                'A considered workspace for architects to present their work, manage services, and connect with homeowners.',
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 24),
-                    OutlinedButton.icon(
-                      onPressed: () => _confirmSignOut(context),
-                      icon: const Icon(Icons.logout_rounded),
-                      label: const Text('Sign out'),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFFB9574C),
-                        minimumSize: const Size.fromHeight(54),
-                        side: const BorderSide(color: Color(0xFFE5BDB7)),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(17),
+                        onSupport: () => _showInfoSheet(
+                          context,
+                          icon: Icons.chat_bubble_outline_rounded,
+                          title: 'Contact support',
+                          message:
+                              'Our support team can help with your architect workspace and account.',
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 16),
-                    Center(
-                      child: Text(
-                        'Your studio, your standards.',
-                        style: TextStyle(
-                          color: muted,
-                          fontSize: 12,
-                          fontStyle: FontStyle.italic,
-                        ),
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
+        ),
       ),
     );
   }
@@ -416,6 +277,327 @@ class _ArchitectSettingsPageState extends State<ArchitectSettingsPage> {
       ),
     );
     if (shouldSignOut == true) await widget.onSignOut();
+  }
+}
+
+class _ArchitectAccountCard extends StatelessWidget {
+  const _ArchitectAccountCard({
+    required this.name,
+    required this.role,
+    required this.imageUrl,
+    required this.verified,
+    required this.onEdit,
+  });
+
+  final String name;
+  final String role;
+  final String imageUrl;
+  final bool verified;
+  final VoidCallback onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final displayName = name.trim().isEmpty ? 'Architect' : name.trim();
+    final displayRole = role.trim().isEmpty ? 'Architect' : role.trim();
+    final initials = displayName
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty)
+        .take(2)
+        .map((part) => part[0].toUpperCase())
+        .join();
+    return Card(
+      color: const Color(0xFFEAF4EF),
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(30, 28, 30, 30),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                CircleAvatar(
+                  radius: 38,
+                  backgroundColor: AppColors.primaryGrStart,
+                  backgroundImage: imageUrl.trim().isEmpty
+                      ? null
+                      : NetworkImage(imageUrl),
+                  child: imageUrl.trim().isEmpty
+                      ? Text(
+                          initials.isEmpty ? 'AR' : initials,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 20,
+                          ),
+                        )
+                      : null,
+                ),
+                const SizedBox(width: 18),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        displayName,
+                        style: const TextStyle(
+                          color: AppColors.text,
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 7),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 13,
+                          vertical: 7,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryGrEnd,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          verified ? 'Verified architect' : displayRole,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 28),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: onEdit,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.primaryGrStart,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size.fromHeight(58),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(19),
+                  ),
+                ),
+                child: const Text('Edit profile'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ArchitectThemeCard extends StatelessWidget {
+  const _ArchitectThemeCard({required this.mode, required this.onSelect});
+
+  final ThemeMode mode;
+  final ValueChanged<ThemeMode> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      color: const Color(0xFFEAF4EF),
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(30, 28, 30, 30),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Theme Preference',
+              style: TextStyle(
+                color: AppColors.text,
+                fontSize: 21,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 7),
+            Text(
+              'Choose how the app looks across all screens.',
+              style: TextStyle(color: AppColors.mutedFor(context)),
+            ),
+            const SizedBox(height: 22),
+            Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF3F8F5),
+                borderRadius: BorderRadius.circular(25),
+                border: Border.all(color: const Color(0xFFDCEBE2)),
+              ),
+              child: Row(
+                children: [
+                  _ThemeChoice(
+                    icon: Icons.wb_sunny_rounded,
+                    title: 'Light',
+                    detail: 'Bright',
+                    selected: mode == ThemeMode.light,
+                    onTap: () => onSelect(ThemeMode.light),
+                  ),
+                  _ThemeChoice(
+                    icon: Icons.nightlight_round,
+                    title: 'Dark',
+                    detail: 'Night',
+                    selected: mode == ThemeMode.dark,
+                    onTap: () => onSelect(ThemeMode.dark),
+                  ),
+                  _ThemeChoice(
+                    icon: Icons.settings_suggest_rounded,
+                    title: 'Auto',
+                    detail: 'Device',
+                    selected: mode == ThemeMode.system,
+                    onTap: () => onSelect(ThemeMode.system),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ThemeChoice extends StatelessWidget {
+  const _ThemeChoice({
+    required this.icon,
+    required this.title,
+    required this.detail,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String detail;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(21),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          padding: const EdgeInsets.symmetric(vertical: 15),
+          decoration: BoxDecoration(
+            color: selected ? AppColors.primaryGrStart : Colors.transparent,
+            borderRadius: BorderRadius.circular(21),
+          ),
+          child: Column(
+            children: [
+              Icon(
+                icon,
+                color: selected ? Colors.white : AppColors.text,
+                size: 27,
+              ),
+              const SizedBox(height: 7),
+              Text(
+                title,
+                style: TextStyle(
+                  color: selected ? Colors.white : AppColors.text,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                detail,
+                style: TextStyle(
+                  color: selected
+                      ? const Color(0xFFEAF4EF)
+                      : AppColors.mutedText,
+                  fontSize: 12,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ArchitectHelpCard extends StatelessWidget {
+  const _ArchitectHelpCard({required this.onFaq, required this.onSupport});
+
+  final VoidCallback onFaq;
+  final VoidCallback onSupport;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      color: const Color(0xFFEAF4EF),
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(30, 28, 20, 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Help & Support',
+              style: TextStyle(
+                color: AppColors.text,
+                fontSize: 21,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 14),
+            _HelpRow(
+              icon: Icons.help_outline_rounded,
+              title: 'FAQ',
+              subtitle: 'Frequently asked questions',
+              onTap: onFaq,
+            ),
+            const Divider(height: 1, color: Color(0xFFFFFFFF)),
+            _HelpRow(
+              icon: Icons.chat_bubble_outline_rounded,
+              title: 'Contact Support',
+              subtitle: 'Get help from our team',
+              onTap: onSupport,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HelpRow extends StatelessWidget {
+  const _HelpRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      onTap: onTap,
+      leading: Icon(icon, color: AppColors.text, size: 27),
+      title: Text(
+        title,
+        style: const TextStyle(
+          color: AppColors.text,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      subtitle: Text(subtitle),
+      trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.text),
+    );
   }
 }
 

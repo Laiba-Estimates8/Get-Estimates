@@ -1,6 +1,8 @@
 import 'dart:async' show StreamSubscription, unawaited;
 
 import 'package:app/app/router/app_router.dart';
+import 'package:app/app/router/homeowner_shell_route_names.dart';
+import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/shared/models/home_owner_category_map.dart';
 import 'package:app/shared/widgets/estimate_folder_icons.dart';
@@ -246,6 +248,26 @@ class _HomeOwnerInspirationGalleryPageState
           );
           _hasAppliedPendingFromStream = true;
         });
+
+    // Seed the UI from SQLite immediately without waiting for the next stream
+    // emission. The Drift stream only fires after a write completes, so on a
+    // warm cache (e.g. prefetched by the home page) the gallery would show a
+    // spinner until the next background write. Reading the current rows directly
+    // here fills the grid right away; the stream will still update it later.
+    if (_items.isEmpty) {
+      unawaited(
+        HomeownerInspirationGalleryFeatureAccess.getCachedGalleryItems().then((
+          cached,
+        ) {
+          if (!mounted || _items.isNotEmpty || cached.isEmpty) return;
+          _applyLoadedItems(
+            _galleryItemsFromEntities(cached),
+            applyPending: !_hasAppliedPendingFromStream,
+          );
+          _hasAppliedPendingFromStream = true;
+        }),
+      );
+    }
   }
 
   /// Seeds filter chips immediately from route arguments so the user sees
@@ -1247,36 +1269,57 @@ class _HomeOwnerInspirationGalleryPageState
     );
 
     try {
+      // ── Fast path: local cache exists ────────────────────────────────────
+      // Render what we have immediately, then check staleness off-screen in
+      // the background. The stream subscription will push updated items once
+      // the background refresh writes to SQLite.
+      if (!forceRefresh && _items.isNotEmpty) {
+        if (mounted) setState(() => _error = '');
+        unawaited(_backgroundStalenessRefresh(sw));
+        return;
+      }
+
+      // ── Cold-start path: nothing in memory yet ────────────────────────────
+      // Show whatever is in SQLite immediately (zero network wait), then let
+      // refreshGalleryItems fill in / update the cache in the background.
       if (mounted) {
         setState(() {
           _error = '';
-          if (_items.isEmpty) {
-            _loading = true;
-          } else {
-            _refreshing = true;
-          }
+          _loading = true;
         });
       }
-      final shouldRefresh =
-          forceRefresh ||
-          _items.isEmpty ||
-          !_items.any((item) => (item.imageUrl ?? '').trim().isNotEmpty) ||
-          await HomeownerInspirationGalleryFeatureAccess.isCacheStale();
-      if (shouldRefresh) {
-        await HomeownerInspirationGalleryFeatureAccess.refreshGalleryItems(
-          forceRefresh: forceRefresh,
+
+      // Seed from local SQLite first so the grid can render while Firestore
+      // is still being fetched.
+      final cached =
+          await HomeownerInspirationGalleryFeatureAccess.getCachedGalleryItems();
+      if (cached.isNotEmpty && mounted) {
+        _applyLoadedItems(
+          _galleryItemsFromEntities(cached),
+          applyPending: !_hasAppliedPendingFromStream,
         );
-      } else if (_items.isEmpty) {
-        final cached =
-            await HomeownerInspirationGalleryFeatureAccess.getCachedGalleryItems();
-        if (cached.isNotEmpty) {
-          _applyLoadedItems(
-            _galleryItemsFromEntities(cached),
-            applyPending: !_hasAppliedPendingFromStream,
-          );
-          _hasAppliedPendingFromStream = true;
-        }
+        _hasAppliedPendingFromStream = true;
+        // Items are visible — refresh in background, do NOT await.
+        unawaited(_backgroundStalenessRefresh(sw));
+        HomeownerLogger.repositoryLoadSuccess(
+          feature: _feature,
+          route: _route,
+          operation: 'loadGalleryItems',
+          traceId: HomeownerLogger.ensureTraceId('gallery'),
+          durationMs: sw.elapsedMilliseconds,
+          fields: <String, Object?>{
+            'source': 'local_cache_fast',
+            'itemCount': _items.length,
+            'forceRefresh': forceRefresh,
+          },
+        );
+        return;
       }
+
+      // Truly empty cache: must wait for network to get anything to show.
+      await HomeownerInspirationGalleryFeatureAccess.refreshGalleryItems(
+        forceRefresh: forceRefresh,
+      );
       HomeownerLogger.repositoryLoadSuccess(
         feature: _feature,
         route: _route,
@@ -1284,7 +1327,7 @@ class _HomeOwnerInspirationGalleryPageState
         traceId: HomeownerLogger.ensureTraceId('gallery'),
         durationMs: sw.elapsedMilliseconds,
         fields: <String, Object?>{
-          'source': shouldRefresh ? 'local_refresh' : 'local_cache',
+          'source': 'network_cold_start',
           'itemCount': _items.length,
           'forceRefresh': forceRefresh,
         },
@@ -1326,7 +1369,42 @@ class _HomeOwnerInspirationGalleryPageState
     }
   }
 
+  /// Checks staleness and triggers a full refresh entirely off the critical
+  /// path. The stream subscription pushes the updated rows into the UI once
+  /// the SQLite write completes, so nothing here needs to call setState.
+  Future<void> _backgroundStalenessRefresh(Stopwatch sw) async {
+    try {
+      final stale =
+          await HomeownerInspirationGalleryFeatureAccess.isCacheStale();
+      if (!stale || !mounted) return;
+      if (mounted) setState(() => _refreshing = true);
+      await HomeownerInspirationGalleryFeatureAccess.refreshGalleryItems();
+      HomeownerLogger.repositoryLoadSuccess(
+        feature: _feature,
+        route: _route,
+        operation: 'loadGalleryItems_backgroundRefresh',
+        traceId: HomeownerLogger.ensureTraceId('gallery'),
+        durationMs: sw.elapsedMilliseconds,
+        fields: <String, Object?>{'source': 'background_stale_refresh'},
+      );
+    } catch (e, st) {
+      HomeownerLogger.repositoryLoadError(
+        feature: _feature,
+        route: _route,
+        operation: 'loadGalleryItems_backgroundRefresh',
+        traceId: HomeownerLogger.ensureTraceId('gallery'),
+        durationMs: sw.elapsedMilliseconds,
+        error: e,
+        stackTrace: st,
+        fields: <String, Object?>{'source': 'background_stale_refresh'},
+      );
+    } finally {
+      if (mounted) setState(() => _refreshing = false);
+    }
+  }
+
   Future<void> _refreshGalleryItems() => _loadGalleryItems(forceRefresh: true);
+
 
   @override
   void dispose() {
@@ -1763,6 +1841,15 @@ class _HomeOwnerInspirationGalleryPageState
   void _onToggleLike(_GalleryItemData item) {
     if (_boardDesignMode) {
       _toggleBoardDesignFromDetails(_boardDesignPayload(item));
+      return;
+    }
+    if (!LocalStorageService.instance.isLoggedIn) {
+      HomeownerLogger.info('gallery_wishlist_blocked_guest', {
+        'feature': _feature,
+        'route': _route,
+        'designId': item.id,
+      });
+      AppRouter.go(context, HomeownerShellRouteNames.profile);
       return;
     }
     setState(() {

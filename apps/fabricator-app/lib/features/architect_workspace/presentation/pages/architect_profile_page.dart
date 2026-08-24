@@ -1,20 +1,40 @@
 import 'package:flutter/material.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
+import 'package:app/core/di/injector.dart';
+import 'package:app/core/router/route_names.dart';
+import 'package:app/core/storage/local_storage_service.dart';
+import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/architect_workspace/data/architect_workspace_store.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_action_sheets.dart';
+import 'package:app/features/profile/presentation/pages/fabricator_my_profile_page.dart';
+import 'package:app/features/stories/presentation/cubit/fabricator_active_story_cubit.dart';
+import 'package:app/shared/widgets/responsive_page.dart';
 
 const _profileGreen = Color(0xFF4F9672);
 const _profileDarkGreen = Color(0xFF3F7F62);
 const _profileText = Color(0xFF16222A);
 const _profileMuted = Color(0xFF5F7380);
 const _profileBorder = Color(0xFFDCE7EE);
+const _profileCardColor = Color(0xFF224D3D);
+const _profileCardBorder = Color(0x335DB184);
 
 class ArchitectProfilePage extends StatefulWidget {
-  const ArchitectProfilePage({super.key, this.onUploadDesign});
+  const ArchitectProfilePage({
+    super.key,
+    this.onUploadDesign,
+    this.onBack,
+    this.onSignOut,
+  });
 
   final VoidCallback? onUploadDesign;
+  final VoidCallback? onBack;
+  final VoidCallback? onSignOut;
 
   @override
   State<ArchitectProfilePage> createState() => _ArchitectProfilePageState();
@@ -271,10 +291,10 @@ class _ArchitectProfilePageState extends State<ArchitectProfilePage> {
                         children: [
                           CircleAvatar(
                             radius: 25,
-                            backgroundColor: Color(0x33FFFFFF),
+                            backgroundColor: Color.fromARGB(51, 255, 255, 255),
                             child: Icon(
                               Icons.auto_awesome_rounded,
-                              color: Colors.white,
+                              color: Color.fromARGB(255, 0, 0, 0),
                               size: 26,
                             ),
                           ),
@@ -416,6 +436,344 @@ class _ArchitectProfilePageState extends State<ArchitectProfilePage> {
 
   @override
   Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) => getIt<FabricatorActiveStoryCubit>()..start(),
+      child: AnimatedBuilder(
+        animation: _store,
+        builder: (context, _) => ResponsivePage(
+          designWidth: 375,
+          designHeight: 812,
+          backgroundColor: AppColors.primaryGrEnd,
+          statusBarForegroundColor: Colors.white,
+          builder: (context, data) {
+            final profile = _fabricatorProfileData();
+            final pageWidth = MediaQuery.sizeOf(
+              context,
+            ).width.clamp(1.0, 430.0).toDouble();
+            return Scaffold(
+              backgroundColor: Colors.transparent,
+              body: DecoratedBox(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFF55A579), Color(0xFF2F765A)],
+                  ),
+                ),
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: SizedBox(
+                    width: pageWidth,
+                    child: SingleChildScrollView(
+                      physics: const BouncingScrollPhysics(),
+                      padding: const EdgeInsets.only(bottom: 112),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Padding(
+                            padding: EdgeInsets.fromLTRB(
+                              data.sx(20),
+                              data.sy(59),
+                              data.sx(20),
+                              data.sy(26),
+                            ),
+                            child: const Text(
+                              'Architect Profile',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 28,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -.5,
+                              ),
+                            ),
+                          ),
+                          if (_isEditing)
+                            _buildFabricatorStyleEditor(context)
+                          else ...[
+                            Container(
+                              margin: const EdgeInsets.symmetric(
+                                horizontal: 20,
+                              ),
+                              decoration: BoxDecoration(
+                                color: _profileCardColor,
+                                borderRadius: BorderRadius.circular(30),
+                                border: Border.all(color: _profileCardBorder),
+                                boxShadow: const [
+                                  BoxShadow(
+                                    color: Color(0x260F5138),
+                                    blurRadius: 20,
+                                    offset: Offset(0, 10),
+                                  ),
+                                ],
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(30),
+                                child: Theme(
+                                  data: Theme.of(
+                                    context,
+                                  ).copyWith(brightness: Brightness.dark),
+                                  child: Column(
+                                    children: [
+                                      _ArchitectCenteredIdentity(
+                                        profile: profile,
+                                        verified: _store.profileComplete,
+                                        onPhotoTap: _pickProfilePhoto,
+                                        onEdit: _startEditing,
+                                      ),
+                                      ProfileDetailsPanel(
+                                        profile: profile,
+                                        darkCard: true,
+                                        firstMetricLabel: 'Portfolio',
+                                        secondMetricLabel: 'Designs',
+                                        onShare: () => _copyProfileValue(
+                                          'Architect profile',
+                                          '${_store.profileName} · ${_store.profileRole}',
+                                        ),
+                                        onLocationTap: () => _copyProfileValue(
+                                          'Location',
+                                          profile.location,
+                                        ),
+                                        onPhoneTap: () => _copyProfileValue(
+                                          'Phone number',
+                                          profile.phone,
+                                        ),
+                                        onEmailTap: () => _copyProfileValue(
+                                          'Email address',
+                                          profile.email,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 24),
+                            _buildArchitectWorkPanel(context),
+                            const SizedBox(height: 18),
+                            _ArchitectLogoutCard(onTap: _handleSignOut),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Future<void> _handleSignOut() async {
+    if (widget.onSignOut != null) {
+      widget.onSignOut!();
+      return;
+    }
+    await FirebaseAuth.instance.signOut();
+    await LocalStorageService.instance.setIsLoggedIn(false);
+    if (!mounted) return;
+    context.go(RouteNames.loginSignupOne);
+  }
+
+  ProfileData _fabricatorProfileData() {
+    final user = FirebaseAuth.instance.currentUser;
+    final name = _store.profileName.trim();
+    final role = _store.profileRole.trim();
+    final location = _store.profileLocation.trim();
+    final bio = _store.profileBio.trim();
+    return ProfileData(
+      name: name.isEmpty ? 'Architect' : name,
+      profession: role.isEmpty ? 'Architect' : role,
+      products: '${_store.projects.length}',
+      rating: '—',
+      totalSales: '${_store.portfolio.length}',
+      views: '${_store.designs.length}',
+      location: location.isEmpty ? 'Add location' : location,
+      phone: user?.phoneNumber?.trim().isNotEmpty == true
+          ? user!.phoneNumber!
+          : 'Add phone number',
+      email: user?.email?.trim().isNotEmpty == true
+          ? user!.email!
+          : 'Add email address',
+      about: bio.isEmpty
+          ? 'Add a professional introduction about your architectural practice.'
+          : bio,
+      profileImageUrl: _store.profilePhotoUrl,
+      completionPercentage: _profileCompletion,
+    );
+  }
+
+  int get _profileCompletion {
+    var completed = 0;
+    if (_store.profileName.trim().isNotEmpty) completed++;
+    if (_store.profileRole.trim().isNotEmpty) completed++;
+    if (_store.profileLocation.trim().isNotEmpty) completed++;
+    if (_store.profileBio.trim().isNotEmpty) completed++;
+    if (_store.profilePhotoUrl.trim().isNotEmpty) completed++;
+    if (_store.portfolio.isNotEmpty) completed++;
+    if (_store.projects.isNotEmpty) completed++;
+    if (_store.designs.isNotEmpty) completed++;
+    return ((completed / 8) * 100).round();
+  }
+
+  Future<void> _copyProfileValue(String label, String value) async {
+    await Clipboard.setData(ClipboardData(text: value));
+    _notify('$label copied');
+  }
+
+  Widget _buildFabricatorStyleEditor(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(15, 0, 15, 28),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceFor(context),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: AppColors.borderFor(context)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Edit architect profile',
+            style: TextStyle(
+              color: AppColors.textFor(context),
+              fontSize: 19,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 14),
+          _EditableProfileHero(
+            name: _nameController,
+            role: _roleController,
+            location: _locationController,
+          ),
+          const SizedBox(height: 14),
+          _EditableAboutArchitect(
+            bio: _bioController,
+            specialties: _specialtiesController,
+          ),
+          const SizedBox(height: 14),
+          _EditableServiceRate(
+            title: 'Complete architectural package',
+            detail: 'Concept, drawings, 3D views and support',
+            controller: _completeRateController,
+          ),
+          _EditableServiceRate(
+            title: 'Architectural drawings',
+            detail: 'Plans, elevations, sections and details',
+            controller: _drawingsRateController,
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: _cancelEditing,
+                  child: const Text('Cancel'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: _saveInlineProfile,
+                  icon: const Icon(Icons.check_rounded),
+                  label: const Text('Save profile'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildArchitectWorkPanel(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 20),
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
+      decoration: BoxDecoration(
+        color: _profileCardColor,
+        borderRadius: BorderRadius.circular(30),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x33102D24),
+            blurRadius: 18,
+            offset: Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Signature services',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: _startEditing,
+                style: TextButton.styleFrom(foregroundColor: Colors.white),
+                child: const Text('Edit'),
+              ),
+            ],
+          ),
+          _ServiceRate(
+            title: 'Complete architectural package',
+            detail: 'Concept, drawings, 3D views and support',
+            rate: _store.completePackageRate,
+            onTap: _startEditing,
+            dark: true,
+          ),
+          _ServiceRate(
+            title: 'Architectural drawings',
+            detail: 'Plans, elevations, sections and details',
+            rate: _store.drawingsRate,
+            onTap: _startEditing,
+            dark: true,
+          ),
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Portfolio showcase',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              TextButton.icon(
+                onPressed: _importPortfolio,
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: const Text('Import'),
+              ),
+            ],
+          ),
+          if (_store.portfolio.isEmpty)
+            const _EmptyBox(
+              label: 'No portfolio document imported yet.',
+              dark: true,
+            )
+          else
+            for (final item in _store.portfolio)
+              _PortfolioTile(item: item, dark: true),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLegacyProfile(BuildContext context) {
     return AnimatedBuilder(
       animation: _store,
       builder: (context, _) {
@@ -694,6 +1052,99 @@ class _ArchitectProfilePageState extends State<ArchitectProfilePage> {
           ),
         );
       },
+    );
+  }
+}
+
+class _ArchitectCenteredIdentity extends StatelessWidget {
+  const _ArchitectCenteredIdentity({
+    required this.profile,
+    required this.verified,
+    required this.onPhotoTap,
+    required this.onEdit,
+  });
+
+  final ProfileData profile;
+  final bool verified;
+  final VoidCallback onPhotoTap;
+  final VoidCallback onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: _profileCardColor,
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 22),
+      child: Column(
+        children: [
+          Center(
+            child: ProfileAvatar(
+              imageUrl: profile.profileImageUrl,
+              initials: profile.initials,
+              onTap: onPhotoTap,
+              onEdit: onEdit,
+            ),
+          ),
+          const SizedBox(height: 14),
+          Text(
+            profile.name,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: AppColors.textFor(context),
+              fontSize: 25,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -.4,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            profile.profession,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppColors.mutedFor(context), fontSize: 14),
+          ),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+            decoration: BoxDecoration(
+              color: verified
+                  ? const Color(0xFF3F8062)
+                  : const Color(0xFFEAF4EF),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              verified ? 'Verified architect' : 'Profile in progress',
+              style: TextStyle(
+                color: verified ? Colors.white : _profileDarkGreen,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          const SizedBox(height: 18),
+          ProfileCompletionCard(
+            completionPercentage: profile.completionPercentage,
+            onTap: onEdit,
+          ),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              StatCard(
+                value: profile.products,
+                label: 'Projects',
+                icon: Icons.architecture_rounded,
+                iconColor: _profileGreen,
+              ),
+              const SizedBox(width: 12),
+              StatCard(
+                value: profile.rating,
+                label: 'Rating',
+                icon: Icons.star_rounded,
+                iconColor: const Color(0xFFD49A36),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -980,135 +1431,126 @@ class _ProfileIdentity extends StatelessWidget {
     final role = store.profileRole.trim().isEmpty
         ? 'Architect'
         : store.profileRole;
-    final bio = store.profileBio.trim();
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: _profileBorder),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x100F172A),
-            blurRadius: 18,
-            offset: Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              GestureDetector(
-                onTap: onPhotoTap,
-                child: Stack(
-                  children: [
-                    CircleAvatar(
-                      radius: 38,
-                      backgroundColor: const Color(0xFFEAF4EF),
-                      backgroundImage: store.profilePhotoUrl.trim().isEmpty
-                          ? null
-                          : NetworkImage(store.profilePhotoUrl),
-                      child: store.profilePhotoUrl.trim().isEmpty
-                          ? const Icon(
-                              Icons.person_outline,
-                              size: 38,
-                              color: _profileDarkGreen,
-                            )
-                          : null,
-                    ),
-                    Positioned(
-                      right: 0,
-                      bottom: 0,
-                      child: Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: const BoxDecoration(
-                          color: _profileDarkGreen,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.camera_alt_outlined,
-                          color: Colors.white,
-                          size: 15,
-                        ),
-                      ),
-                    ),
-                  ],
+    final location = store.profileLocation.trim();
+    return Card(
+      margin: EdgeInsets.zero,
+      elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                GestureDetector(
+                  onTap: onPhotoTap,
+                  child: CircleAvatar(
+                    radius: 34,
+                    backgroundColor: const Color(0xFFEAF4EF),
+                    backgroundImage: store.profilePhotoUrl.trim().isEmpty
+                        ? null
+                        : NetworkImage(store.profilePhotoUrl),
+                    child: store.profilePhotoUrl.trim().isEmpty
+                        ? const Icon(
+                            Icons.person_outline,
+                            size: 34,
+                            color: _profileDarkGreen,
+                          )
+                        : null,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      name,
-                      style: const TextStyle(
-                        color: _profileText,
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 5),
-                    Text(
-                      role,
-                      style: const TextStyle(
-                        color: _profileDarkGreen,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    if (store.profileLocation.trim().isNotEmpty) ...[
-                      const SizedBox(height: 5),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                       Text(
-                        store.profileLocation,
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          color: _profileMuted,
-                          fontSize: 12,
+                          color: _profileText,
+                          fontSize: 21,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 11,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [_profileGreen, _profileDarkGreen],
+                          ),
+                          borderRadius: BorderRadius.circular(9),
+                        ),
+                        child: Text(
+                          role,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ],
-                  ],
+                  ),
                 ),
+                IconButton(
+                  onPressed: onPhotoTap,
+                  icon: const Icon(
+                    Icons.edit_outlined,
+                    color: _profileDarkGreen,
+                  ),
+                  tooltip: 'Edit profile photo',
+                ),
+              ],
+            ),
+            if (location.isNotEmpty) ...[
+              const SizedBox(height: 13),
+              Row(
+                children: [
+                  const Icon(
+                    Icons.location_on_outlined,
+                    size: 16,
+                    color: _profileMuted,
+                  ),
+                  const SizedBox(width: 7),
+                  Text(
+                    location,
+                    style: const TextStyle(color: _profileMuted, fontSize: 13),
+                  ),
+                ],
               ),
             ],
-          ),
-          if (bio.isNotEmpty) ...[
-            const SizedBox(height: 18),
-            Text(
-              bio,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: _profileMuted,
-                height: 1.45,
-                fontSize: 13,
-              ),
+            const SizedBox(height: 13),
+            Row(
+              children: [
+                const Icon(
+                  Icons.cloud_done_outlined,
+                  size: 16,
+                  color: _profileGreen,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  store.lastSyncedAt == null
+                      ? 'Syncing profile data'
+                      : 'Profile synced with Firebase',
+                  style: const TextStyle(
+                    color: _profileGreen,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
             ),
           ],
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              const Icon(
-                Icons.cloud_done_outlined,
-                size: 16,
-                color: _profileGreen,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                store.lastSyncedAt == null
-                    ? 'Syncing profile data'
-                    : 'Profile synced with Firebase',
-                style: const TextStyle(
-                  color: _profileGreen,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -1342,16 +1784,26 @@ class _ServiceRate extends StatelessWidget {
     required this.detail,
     required this.rate,
     required this.onTap,
+    this.dark = false,
   });
 
   final String title;
   final String detail;
   final String rate;
   final VoidCallback onTap;
+  final bool dark;
 
   @override
   Widget build(BuildContext context) {
     return Card(
+      color: dark ? _profileCardColor : null,
+      shadowColor: dark ? Colors.black38 : null,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: dark
+            ? const BorderSide(color: _profileCardBorder)
+            : BorderSide.none,
+      ),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: onTap,
@@ -1362,13 +1814,13 @@ class _ServiceRate extends StatelessWidget {
               Container(
                 width: 42,
                 height: 42,
-                decoration: const BoxDecoration(
-                  color: Color(0xFFEAF4EF),
+                decoration: BoxDecoration(
+                  color: dark ? _profileCardBorder : const Color(0xFFEAF4EF),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.auto_awesome,
-                  color: _profileGreen,
+                  color: dark ? const Color(0xFF9FD5B7) : _profileGreen,
                   size: 20,
                 ),
               ),
@@ -1379,17 +1831,17 @@ class _ServiceRate extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.w700,
-                        color: _profileText,
+                        color: dark ? Colors.white : _profileText,
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       detail,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
-                        color: _profileMuted,
+                        color: dark ? const Color(0xFFD8E9DF) : _profileMuted,
                       ),
                     ),
                   ],
@@ -1400,15 +1852,18 @@ class _ServiceRate extends StatelessWidget {
                 children: [
                   Text(
                     rate,
-                    style: const TextStyle(
-                      color: _profileDarkGreen,
+                    style: TextStyle(
+                      color: dark ? const Color(0xFFB5E3C7) : _profileDarkGreen,
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
-                  const Text(
+                  Text(
                     '/ sq. ft.',
-                    style: TextStyle(color: _profileMuted, fontSize: 10),
+                    style: TextStyle(
+                      color: dark ? const Color(0xFFB9D1C2) : _profileMuted,
+                      fontSize: 10,
+                    ),
                   ),
                 ],
               ),
@@ -1493,25 +1948,43 @@ class _FeaturedDesign extends StatelessWidget {
 }
 
 class _PortfolioTile extends StatelessWidget {
-  const _PortfolioTile({required this.item});
+  const _PortfolioTile({required this.item, this.dark = false});
   final ArchitectPortfolioItem item;
+  final bool dark;
 
   @override
   Widget build(BuildContext context) => Card(
+    color: dark ? _profileCardColor : null,
+    shadowColor: dark ? Colors.black38 : null,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(16),
+      side: dark
+          ? const BorderSide(color: _profileCardBorder)
+          : BorderSide.none,
+    ),
     child: ListTile(
-      leading: const CircleAvatar(
-        backgroundColor: Color(0xFFEAF4EF),
-        child: Icon(Icons.photo_library_outlined, color: _profileGreen),
+      leading: CircleAvatar(
+        backgroundColor: dark ? _profileCardBorder : const Color(0xFFEAF4EF),
+        child: Icon(
+          Icons.photo_library_outlined,
+          color: dark ? const Color(0xFF9FD5B7) : _profileGreen,
+        ),
       ),
       title: Text(
         item.title,
-        style: const TextStyle(fontWeight: FontWeight.w700),
+        style: TextStyle(
+          fontWeight: FontWeight.w700,
+          color: dark ? Colors.white : _profileText,
+        ),
       ),
       subtitle: Text(
         item.detail.isEmpty ? 'Imported portfolio project' : item.detail,
-        style: const TextStyle(color: _profileMuted),
+        style: TextStyle(color: dark ? const Color(0xFFD8E9DF) : _profileMuted),
       ),
-      trailing: const Icon(Icons.chevron_right, color: _profileMuted),
+      trailing: Icon(
+        Icons.chevron_right,
+        color: dark ? const Color(0xFFB9D1C2) : _profileMuted,
+      ),
     ),
   );
 }
@@ -1557,24 +2030,68 @@ class _ProjectTile extends StatelessWidget {
 }
 
 class _EmptyBox extends StatelessWidget {
-  const _EmptyBox({required this.label});
+  const _EmptyBox({required this.label, this.dark = false});
   final String label;
+  final bool dark;
 
   @override
   Widget build(BuildContext context) => Container(
     width: double.infinity,
     padding: const EdgeInsets.all(18),
     decoration: BoxDecoration(
-      color: const Color(0xFFF8FAF9),
+      color: dark ? _profileCardColor : const Color(0xFFF8FAF9),
       borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: _profileBorder),
+      border: Border.all(color: dark ? _profileCardBorder : _profileBorder),
     ),
     child: Text(
       label,
       textAlign: TextAlign.center,
-      style: const TextStyle(color: _profileMuted, fontSize: 12),
+      style: TextStyle(
+        color: dark ? const Color(0xFFD8E9DF) : _profileMuted,
+        fontSize: 12,
+      ),
     ),
   );
+}
+
+class _ArchitectLogoutCard extends StatelessWidget {
+  const _ArchitectLogoutCard({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 20),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: _profileCardColor,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: _profileCardBorder),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x33102D24),
+            blurRadius: 16,
+            offset: Offset(0, 7),
+          ),
+        ],
+      ),
+      child: OutlinedButton.icon(
+        onPressed: onTap,
+        icon: const Icon(Icons.logout_rounded, size: 19),
+        label: const Text('Log out'),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: Colors.white,
+          side: const BorderSide(color: Color(0x66F4B4B4)),
+          minimumSize: const Size.fromHeight(48),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(15),
+          ),
+          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+        ),
+      ),
+    );
+  }
 }
 
 class _CountPill extends StatelessWidget {

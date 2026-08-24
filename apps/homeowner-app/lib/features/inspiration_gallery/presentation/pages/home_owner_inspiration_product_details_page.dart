@@ -1,4 +1,7 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/app/router/homeowner_shell_route_names.dart';
+import 'package:app/core/storage/local_storage_service.dart';
+import 'package:go_router/go_router.dart';
 import 'package:app/features/estimates/windows/presentation/support/window_estimate_new_tab_seed.dart';
 import 'package:app/features/estimates/windows/domain/support/window_product_tag_defaults.dart';
 import 'package:app/features/inspiration_gallery/domain/entities/architecture_gallery_slide.dart';
@@ -1512,6 +1515,10 @@ class _HomeOwnerInspirationProductDetailsPageState
                 onTap: () {
                   if (w.boardDesignMode) {
                     _toggleBoardDesign();
+                    return;
+                  }
+                  if (!LocalStorageService.instance.isLoggedIn) {
+                    GoRouter.of(context).go(HomeownerShellRouteNames.profile);
                     return;
                   }
                   setState(() {

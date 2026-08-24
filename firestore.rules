@@ -1032,6 +1032,20 @@ service cloud.firestore {
         );
     }
 
+    // A vendor chat is private to the project homeowner, approved staff, or
+    // the fabricator who has an actual response on this specific project.
+    function bidChatParticipant(projectId, vendorId) {
+      return isSignedIn() && (
+        isAdminOrSupport() ||
+        isOfficeBidStaff() ||
+        bidProjectDocOwnedByCaller(projectId) ||
+        (
+          vendorId == request.auth.uid &&
+          fabricatorHasOwnBidProjectResponse(projectId)
+        )
+      );
+    }
+
     // Shared user profiles are the central identity record across all apps.
     // Owners manage their own row; limited office/admin fallbacks keep sign-in
     // and internal directory flows working during role-claim lag.
@@ -1049,16 +1063,40 @@ service cloud.firestore {
         isOfficeSuiteEmail()
       );
       allow create: if isSignedIn() && (
-        request.auth.uid == uid ||
         isProjectAdminUid() ||
         isEmailSuperAdmin() ||
-        isOfficeSuiteEmail()
+        isOfficeSuiteEmail() ||
+        (
+          request.auth.uid == uid &&
+          request.resource.data.keys().hasOnly([
+            'fullName', 'name', 'city', 'phoneE164', 'phoneNumber', 'phone',
+            'photoUrl', 'profileImageUrl', 'photoStoragePath', 'updatedAt',
+            'fcmTokens', 'fcmTokenLastUpdatedAt', 'purchasedAssetStrings',
+            'savedDesignStrings'
+          ])
+        )
       );
       allow update: if isSignedIn() && (
-        request.auth.uid == uid ||
         isProjectAdminUid() ||
         isEmailSuperAdmin() ||
-        isOfficeSuiteEmail()
+        isOfficeSuiteEmail() ||
+        (
+          request.auth.uid == uid &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'fullName', 'name', 'city', 'phoneE164', 'phoneNumber', 'phone',
+            'photoUrl', 'profileImageUrl', 'photoStoragePath', 'updatedAt',
+            'fcmTokens', 'fcmTokenLastUpdatedAt', 'purchasedAssetStrings',
+            'savedDesignStrings'
+          ])
+        ) ||
+        (
+          request.auth.uid == uid &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'accountDeletionRequestedAt', 'accountDeletionScheduledFor',
+            'accountStatus', 'updatedAt'
+          ]) &&
+          request.resource.data.accountStatus == 'pending_deletion'
+        )
       );
       allow delete: if isProjectAdminUid() ||
         isEmailSuperAdmin();
@@ -1205,10 +1243,26 @@ service cloud.firestore {
         isEmailSuperAdmin()
       );
       allow update: if isSignedIn() && (
-        resource.data.homeownerUid == request.auth.uid ||
-        resource.data.architectUid == request.auth.uid ||
         isAdminOrSupport() ||
-        isEmailSuperAdmin()
+        isEmailSuperAdmin() ||
+        (
+          resource.data.homeownerUid == request.auth.uid &&
+          request.resource.data.homeownerUid == resource.data.homeownerUid &&
+          request.resource.data.architectUid == resource.data.architectUid &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'status', 'updatedAt', 'homeownerMessage', 'architectMessage',
+            'scheduledAt', 'lastMessageAt'
+          ])
+        ) ||
+        (
+          resource.data.architectUid == request.auth.uid &&
+          request.resource.data.homeownerUid == resource.data.homeownerUid &&
+          request.resource.data.architectUid == resource.data.architectUid &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'status', 'updatedAt', 'architectMessage', 'scheduledAt',
+            'lastMessageAt'
+          ])
+        )
       );
       allow delete: if isSignedIn() && (
         resource.data.homeownerUid == request.auth.uid ||
@@ -1367,15 +1421,15 @@ service cloud.firestore {
 
     // Public website lead capture. Client apps may submit but cannot read back submissions.
     match /contact_submissions/{submissionId} {
-      allow create: if true;
-      allow read, update, delete: if false;
+      // Public lead capture is written only by the Admin SDK endpoint, which
+      // applies validation and rate limiting. Direct client writes are denied.
+      allow read, create, update, delete: if false;
     }
 
     match /newsletter_subscribers/{subscriberId} {
       // Newsletter signups are intentionally public-write only and are never
       // exposed back to clients through direct Firestore reads.
-      allow create: if true;
-      allow read, update, delete: if false;
+      allow read, create, update, delete: if false;
     }
 
     // Bids visibility for involved users + admin/support.
@@ -1385,11 +1439,24 @@ service cloud.firestore {
         resource.data.customerId == request.auth.uid ||
         resource.data.vendorId == request.auth.uid
       );
-      allow create: if isSignedIn();
+      allow create: if isSignedIn() &&
+        request.resource.data.customerId is string &&
+        request.resource.data.vendorId is string &&
+        (
+          request.resource.data.customerId == request.auth.uid ||
+          request.resource.data.vendorId == request.auth.uid ||
+          isAdminOrSupport()
+        );
       allow update, delete: if isSignedIn() && (
         isAdminOrSupport() ||
-        resource.data.customerId == request.auth.uid ||
-        resource.data.vendorId == request.auth.uid
+        (
+          (
+            resource.data.customerId == request.auth.uid ||
+            resource.data.vendorId == request.auth.uid
+          ) &&
+          request.resource.data.customerId == resource.data.customerId &&
+          request.resource.data.vendorId == resource.data.vendorId
+        )
       );
     }
 
@@ -1421,12 +1488,18 @@ service cloud.firestore {
           'taxonomySource',
           'taxonomyUpdatedAt'
         ]);
-      allow write: if isSignedIn() &&
-        request.resource.data.homeownerId == request.auth.uid;
       allow update, delete: if isSignedIn() && (
         isAdminOrSupport() ||
         isOfficeBidStaff() ||
-        resource.data.homeownerId == request.auth.uid
+        (
+          resource.data.homeownerId == request.auth.uid &&
+          request.resource.data.homeownerId == resource.data.homeownerId &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'status', 'acceptedResponseId', 'acceptedAt', 'acceptedVendorId',
+            'acceptedVendorName', 'acceptedCompanyName',
+            'acceptedQuotationAmount', 'acceptedProposalText', 'updatedAt'
+          ])
+        )
       );
 
       match /responses/{responseId} {
@@ -1469,39 +1542,12 @@ service cloud.firestore {
 
       //1:1 chat between listing homeowner and a fabricator (vendorId = fabricator uid).
       match /vendor_chats/{vendorId} {
-        allow read: if isSignedIn() &&
-          bidProjectDoc(projectId).data.homeownerId == request.auth.uid;
-        allow create, update: if isSignedIn() &&
-          bidProjectDoc(projectId).data.homeownerId == request.auth.uid;
-        allow read: if isSignedIn() && (
-          isAdminOrSupport() ||
-          isOfficeBidStaff() ||
-          bidProjectDoc(projectId).data.homeownerId == request.auth.uid ||
-          vendorId == request.auth.uid
-        );
-        allow create, update: if isSignedIn() && (
-          isAdminOrSupport() ||
-          isOfficeBidStaff() ||
-          bidProjectDoc(projectId).data.homeownerId == request.auth.uid ||
-          vendorId == request.auth.uid
-        );
+        allow read: if bidChatParticipant(projectId, vendorId);
+        allow create, update: if bidChatParticipant(projectId, vendorId);
         allow delete: if false;
         match /messages/{messageId} {
-          allow read: if isSignedIn() &&
-            bidProjectDoc(projectId).data.homeownerId == request.auth.uid;
-          allow create: if isSignedIn() &&
-            request.resource.data.senderId == request.auth.uid &&
-            bidProjectDoc(projectId).data.homeownerId == request.auth.uid &&
-            request.resource.data.text is string &&
-            request.resource.data.text.size() >= 0 &&
-            request.resource.data.text.size() < 8000;
-          allow read: if isSignedIn() && (
-            isAdminOrSupport() ||
-            isOfficeBidStaff() ||
-            bidProjectDoc(projectId).data.homeownerId == request.auth.uid ||
-            vendorId == request.auth.uid
-          );
-          allow create: if isSignedIn() &&
+          allow read: if bidChatParticipant(projectId, vendorId);
+          allow create: if bidChatParticipant(projectId, vendorId) &&
             request.resource.data.text is string &&
             request.resource.data.text.size() > 0 &&
             request.resource.data.text.size() < 8000 &&
@@ -1540,21 +1586,21 @@ service cloud.firestore {
     }
 
     // Fabricator bid chat summary streams also use a collection-group query
-    // over vendor chat roots. Keep list access tied to the vendor document id
-    // and stored vendor owner field.
+    // over vendor chat roots. A collection-group query cannot safely prove the
+    // parent project response for each result, so fabricators must use the
+    // participant-checked callable/scoped project path instead.
     match /{path=**}/vendor_chats/{vendorId} {
       allow list: if isSignedIn() &&
-        vendorId == request.auth.uid &&
-        resource.data.vendorId is string &&
-        resource.data.vendorId == request.auth.uid;
+        (isAdminOrSupport() || isOfficeBidStaff());
     }
 
     // Collection-group compatibility for fabricator-owned vendor chat message
     // queries. Keep this narrow to the vendor path id so a fabricator only
-    // lists messages inside their own bid chat thread paths.
+    // lists messages inside a staff-authorized path; vendor clients use the
+    // participant-checked callable/scoped project path instead.
     match /{path=**}/vendor_chats/{vendorId}/messages/{messageId} {
       allow list: if isSignedIn() &&
-        vendorId == request.auth.uid;
+        (isAdminOrSupport() || isOfficeBidStaff());
     }
 
     // Vetting requests are reviewed in admin panel.
@@ -2214,27 +2260,48 @@ service cloud.firestore {
     }
 
     match /social_daily_platform_links/{dateKey} {
-      // Legacy Social Media Tracking checklist path kept open so reporter
-      // sessions are not blocked by custom role/auth claim timing.
-      allow read, create, update: if true;
-      allow delete: if isSignedIn() && isAdminOrSupport();
+      allow read: if isAdminOrSupport() ||
+        (isSocialReporter() &&
+          resource.data.submittedByUid == request.auth.uid);
+      allow create: if isAdminOrSupport() ||
+        (isSocialReporter() &&
+          request.resource.data.submittedByUid == request.auth.uid);
+      allow update: if isAdminOrSupport() ||
+        (isSocialReporter() &&
+          resource.data.submittedByUid == request.auth.uid &&
+          request.resource.data.submittedByUid == request.auth.uid &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'dateKey', 'platforms', 'contentHint', 'updatedAt', 'submittedByUid'
+          ]));
+      allow delete: if isAdminOrSupport();
     }
 
     match /social_content_planner_days/{dateKey} {
-      // The admin-panel Social Media Tracking planner must stay available to
-      // the signed-in reporter/admin UI even when custom role claims lag.
-      allow read, create, update: if true;
-      allow delete: if isSignedIn() && isAdminOrSupport();
+      allow read, create, update, delete: if isAdminOrSupport() || isSocialReporter();
     }
 
     match /social_reporter_weekly/{uid}/weeks/{weekKey} {
-      allow read, create, update: if true;
-      allow delete: if isSignedIn() && isAdminOrSupport();
+      allow read: if isAdminOrSupport() || (isSocialReporter() && request.auth.uid == uid);
+      allow create: if isAdminOrSupport() ||
+        (isSocialReporter() && request.auth.uid == uid &&
+          request.resource.data.uid == request.auth.uid);
+      allow update: if isAdminOrSupport() ||
+        (isSocialReporter() && request.auth.uid == uid &&
+          resource.data.uid == request.auth.uid &&
+          request.resource.data.uid == request.auth.uid);
+      allow delete: if isAdminOrSupport();
     }
 
     match /social_reporter_monthly/{uid}/months/{monthKey} {
-      allow read, create, update: if true;
-      allow delete: if isSignedIn() && isAdminOrSupport();
+      allow read: if isAdminOrSupport() || (isSocialReporter() && request.auth.uid == uid);
+      allow create: if isAdminOrSupport() ||
+        (isSocialReporter() && request.auth.uid == uid &&
+          request.resource.data.uid == request.auth.uid);
+      allow update: if isAdminOrSupport() ||
+        (isSocialReporter() && request.auth.uid == uid &&
+          resource.data.uid == request.auth.uid &&
+          request.resource.data.uid == request.auth.uid);
+      allow delete: if isAdminOrSupport();
     }
 
     // Daily checklist unlock schedule after super admin approves feasibility (reporter reads own).

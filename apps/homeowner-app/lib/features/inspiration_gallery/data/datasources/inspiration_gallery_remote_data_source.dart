@@ -1,6 +1,5 @@
 import 'dart:async' show TimeoutException;
 import 'dart:math';
-
 import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/core/services/app_error_monitoring.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -27,10 +26,10 @@ bool _isActiveForGallery(Map<String, dynamic> data) {
 }
 
 const Duration _galleryDocsCacheTtl = Duration(minutes: 10);
-const Duration _firestoreGalleryFetchTimeout = Duration(seconds: 30);
+const Duration _firestoreGalleryFetchTimeout = Duration(seconds: 1030);
 const int _fallbackBroadReadLimit = 240;
 const int _completeGalleryReadPageSize = 240;
-const int _initialGalleryReadLimit = 48;
+const int _initialGalleryReadLimit = 1048;
 
 List<QueryDocumentSnapshot<Map<String, dynamic>>>? _cachedGalleryDocs;
 DateTime? _cachedGalleryDocsAt;
@@ -341,15 +340,13 @@ typedef ActiveInspirationFirestoreSources = ({
 
 /// Fast first-paint read used when the local catalog is empty. The complete
 /// catalog is refreshed separately in the background by the repository.
-Future<ActiveInspirationFirestoreSources> fetchInitialInspirationSources() async {
+Future<ActiveInspirationFirestoreSources>
+fetchInitialInspirationSources() async {
   final results = await Future.wait([
     _fetchInitialCollectionSafely('inspiration_gallery'),
     _fetchInitialCollectionSafely('products'),
   ]);
-  return (
-    galleryDocs: results[0],
-    productDocs: results[1],
-  );
+  return (galleryDocs: results[0], productDocs: results[1]);
 }
 
 Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
@@ -373,9 +370,8 @@ _fetchInitialCollectionSafely(String collectionName) async {
   }
 }
 
-Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>> _fetchInitialCollection(
-  String collectionName,
-) async {
+Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
+_fetchInitialCollection(String collectionName) async {
   final collection = FirebaseFirestore.instance.collection(collectionName);
   try {
     final snapshot = await collection
@@ -394,9 +390,7 @@ Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>> _fetchInitialCollectio
       .limit(_initialGalleryReadLimit)
       .get()
       .timeout(_firestoreGalleryFetchTimeout);
-  return snapshot.docs
-      .where((doc) => _isActiveForGallery(doc.data()))
-      .toList()
+  return snapshot.docs.where((doc) => _isActiveForGallery(doc.data())).toList()
     ..sort(_cmpUpdatedAtNewestFirst);
 }
 

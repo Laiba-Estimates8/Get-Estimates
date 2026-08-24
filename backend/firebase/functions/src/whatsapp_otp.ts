@@ -26,6 +26,7 @@ const OTP_EXPIRY_MS = 10 * 60 * 1000;
 const WHATSAPP_RESEND_LOCK_SECONDS = 30;
 const OTP_RETRY_LOCK_SECONDS = 30 * 60;
 const MAX_WHATSAPP_ATTEMPTS = 3;
+const MAX_OTP_VERIFICATION_ATTEMPTS = 5;
 const TESTING_TRUE = "true";
 const DEFAULT_WHATSAPP_OTP_TEMPLATE = "top_authentication";
 const DEFAULT_HOMEOWNER_REVIEW_TEST_PHONE_E164 = "+923000000000";
@@ -54,6 +55,7 @@ interface OtpSessionRecord {
   status?: string;
   expiresAt?: FirebaseFirestore.Timestamp;
   attemptNumber?: number;
+  invalidAttempts?: number;
 }
 
 type AppCheckStatus = "present" | "missing_or_invalid";
@@ -78,7 +80,7 @@ function isTestingModeEnabled(): boolean {
 }
 
 function isReviewTestLoginEnabled(): boolean {
-  return isFlagEnabled(process.env.ENABLE_OTP_REVIEW_TEST_LOGIN, true);
+  return isFlagEnabled(process.env.ENABLE_OTP_REVIEW_TEST_LOGIN, false);
 }
 
 function isFlagEnabled(raw: unknown, defaultValue = true): boolean {
@@ -638,6 +640,7 @@ function isCustomTokenSigningPermissionError(error: unknown): boolean {
 
 export const requestHybridOtp = onCall(
   {
+    enforceAppCheck: true,
     secrets: [
       WHATSAPP_ACCESS_TOKEN,
       WHATSAPP_PHONE_NUMBER_ID,
@@ -986,6 +989,7 @@ export const requestHybridOtp = onCall(
 
 export const verifyHybridOtp = onCall(
   {
+    enforceAppCheck: true,
     secrets: [OTP_HASH_SECRET],
   },
   async (request) => {
@@ -1058,6 +1062,13 @@ export const verifyHybridOtp = onCall(
       throw new HttpsError("failed-precondition", "This OTP was already used.");
     }
 
+    if ((session.invalidAttempts ?? 0) >= MAX_OTP_VERIFICATION_ATTEMPTS) {
+      throw new HttpsError(
+        "resource-exhausted",
+        "Too many invalid OTP attempts. Request a new OTP.",
+      );
+    }
+
     const expiresAtMs = session.expiresAt?.toMillis() ?? 0;
     if (!expiresAtMs || expiresAtMs < Date.now()) {
       await sessionRef.update({
@@ -1086,8 +1097,13 @@ export const verifyHybridOtp = onCall(
       secret: otpConfig.hashSecret,
     });
     if (expectedHash !== trimOrEmpty(session.otpHash)) {
+      const nextInvalidAttempts = (session.invalidAttempts ?? 0) + 1;
       await sessionRef.update({
-        status: "invalid_attempt",
+        status: nextInvalidAttempts >= MAX_OTP_VERIFICATION_ATTEMPTS
+          ? "locked"
+          : "invalid_attempt",
+        invalidAttempts: nextInvalidAttempts,
+        consumed: nextInvalidAttempts >= MAX_OTP_VERIFICATION_ATTEMPTS,
         lastInvalidAttemptAt: admin.firestore.FieldValue.serverTimestamp(),
       });
       functionsV1.logger.warn(
@@ -1103,7 +1119,14 @@ export const verifyHybridOtp = onCall(
           appCheckStatus,
         }),
       );
-      throw new HttpsError("permission-denied", "The OTP is incorrect.");
+      throw new HttpsError(
+        nextInvalidAttempts >= MAX_OTP_VERIFICATION_ATTEMPTS
+          ? "resource-exhausted"
+          : "permission-denied",
+        nextInvalidAttempts >= MAX_OTP_VERIFICATION_ATTEMPTS
+          ? "Too many invalid OTP attempts. Request a new OTP."
+          : "The OTP is incorrect.",
+      );
     }
 
     let verifiedSession: { uid: string; customToken: string };

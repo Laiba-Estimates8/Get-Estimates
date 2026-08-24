@@ -25,7 +25,7 @@ class _SplashPageState extends State<SplashPage>
   static const _seg0 = 'Designs';
   static const _seg1 = ' to ';
   static const _seg2 = 'Estimates';
-  static const _totalChars = 4 + 4 + 8;
+  static const _totalChars = 6 + 4 + 9;
   static const _textPhaseDuration = Duration(milliseconds: 1600);
   static const _typingFraction = 1000.0 / 1600.0;
   static const _holdFraction = 1400.0 / 1600.0;

@@ -421,6 +421,10 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
     DesignWishlist.instance.savedDesignsListenable.addListener(
       _onWishlistChanged,
     );
+    // Warm the gallery cache while the user is on the home screen so that
+    // opening the inspiration gallery feels instant. Only refreshes if the
+    // local cache is stale or empty; no-ops otherwise.
+    unawaited(HomeownerInspirationGalleryFeatureAccess.refreshGalleryItems());
   }
 
   void _onWishlistChanged() {

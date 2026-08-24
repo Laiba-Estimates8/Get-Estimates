@@ -1,4 +1,5 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/config/company_payment_details.dart';
 import 'package:app/shared/widgets/embedded_svg_picture.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
@@ -1180,36 +1181,29 @@ class _CompanyBankDetailsCard extends StatelessWidget {
           _BankDetailRow(
             data: data,
             label: 'Account title',
-            value: 'GetEstimates PK (Pvt) Ltd.',
+            value: CompanyPaymentDetails.accountTitle,
           ),
           SizedBox(height: data.sy(8)),
           _BankDetailRow(
             data: data,
             label: 'Bank name',
-            value: 'Meezan Bank Limited',
+            value: CompanyPaymentDetails.bankName,
           ),
           SizedBox(height: data.sy(8)),
           _BankDetailRow(
             data: data,
             label: 'Account number',
-            value: '0123-4567890-001',
+            value: CompanyPaymentDetails.accountNumber,
           ),
           SizedBox(height: data.sy(8)),
           _BankDetailRow(
             data: data,
             label: 'IBAN',
-            value: 'PK36MEZN0001234567890123',
-          ),
-          SizedBox(height: data.sy(8)),
-          _BankDetailRow(
-            data: data,
-            label: 'Branch',
-            value: 'DHA Phase 5, Lahore',
+            value: CompanyPaymentDetails.iban,
           ),
           SizedBox(height: data.sy(10)),
           Text(
-            'Use your order reference in the transfer narration when available. '
-            'These details are sample data for development.',
+            CompanyPaymentDetails.instructions,
             style: TextStyle(
               color: AppColors.mutedText,
               fontSize: data.sp(11).clamp(10.0, 12.5),
