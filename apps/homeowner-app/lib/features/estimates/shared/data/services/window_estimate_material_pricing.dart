@@ -355,6 +355,71 @@ class WindowEstimateMaterialPricing {
   ///   line ids [MaterialPricingDoc.lineWindowsUpvcSingle] /
   ///   [MaterialPricingDoc.lineWindowsUpvcDouble]. Clear + tinted glass use [glassPricing]
   ///   for both materials ([windowClearGlassPkrSqft], [windowGlassColorAddonPkrSqft]).
+  static double _aluminumFrameTotalBeforeDiscount({
+    required MaterialPricingDoc doc,
+    required Map<String, dynamic> estimate,
+    required String brandKey,
+    required double areaSqFt,
+  }) {
+    final gi = glazingIndex(estimate);
+    final gauge = (estimate['gauge'] ?? '0.9mm').toString().trim();
+    final sectionTotal = aluminumSectionTotalV2(doc, estimate, brandKey);
+    final addonTotal = aluminumAddonTotalV2(
+      doc,
+      estimate,
+      brandKey,
+      areaSqFt,
+    );
+    final legacyFinishTotal =
+        doc.aluminumFinishAddonPkrSqft(
+              frameColorLabel(estimate, 'Aluminum'),
+              gi,
+            ) *
+            areaSqFt;
+    return sectionTotal > 0
+        ? sectionTotal + (addonTotal > 0 ? addonTotal : legacyFinishTotal)
+        : doc.aluminumWindowFramePkrSqft(brandKey, gi, gauge) * areaSqFt +
+            (addonTotal > 0 ? addonTotal : legacyFinishTotal);
+  }
+
+  /// Discount amount in PKR for the aluminium frame portion of one window.
+  static double aluminumFrameDiscountAmount({
+    required MaterialPricingDoc doc,
+    required String materialType,
+    required Map<String, dynamic> estimate,
+    required String brandKey,
+    required double areaSqFt,
+  }) {
+    if (materialType.trim().toLowerCase() != 'aluminum') return 0;
+    return _aluminumFrameTotalBeforeDiscount(
+          doc: doc,
+          estimate: estimate,
+          brandKey: brandKey,
+          areaSqFt: areaSqFt,
+        ) *
+        (doc.aluminumFrameDiscountPercent / 100);
+  }
+
+  /// Sum of aluminium frame discount amounts across all windows for one brand.
+  static double aluminumFrameDiscountAcrossWindowsForBrandKey({
+    required MaterialPricingDoc doc,
+    required String materialType,
+    required List<Map<String, dynamic>> windowEstimates,
+    required String brandKey,
+  }) {
+    var sum = 0.0;
+    for (final estimate in windowEstimates) {
+      sum += aluminumFrameDiscountAmount(
+        doc: doc,
+        materialType: materialType,
+        estimate: estimate,
+        brandKey: brandKey,
+        areaSqFt: areaSqFt(estimate),
+      );
+    }
+    return sum;
+  }
+
   static double totalPkrForBrand({
     required MaterialPricingDoc doc,
     required String materialType,
@@ -364,19 +429,11 @@ class WindowEstimateMaterialPricing {
     required bool hasMesh,
   }) {
     final gi = glazingIndex(estimate);
-    final gauge = (estimate['gauge'] ?? '0.9mm').toString().trim();
     final frameW = (estimate['frame_width'] ?? '60mm').toString().trim();
     final opening = openingKind(estimate);
     final wGlass = estimateWithGlassColorForPricing(estimate);
 
     if (materialType == 'Aluminum') {
-      final sectionTotal = aluminumSectionTotalV2(doc, estimate, brandKey);
-      final addonTotal = aluminumAddonTotalV2(
-        doc,
-        estimate,
-        brandKey,
-        areaSqFt,
-      );
       final glassTotal = glassTotalV2(doc, estimate, areaSqFt, materialType);
       final georgianTotal = georgianBarTotalV2(doc, estimate);
       final hardwareTotal = doc.hardwarePkrSqft * areaSqFt;
@@ -384,16 +441,12 @@ class WindowEstimateMaterialPricing {
       final meshTotal = hasMesh
           ? meshRatePkrSqft(doc, estimate) * areaSqFt
           : 0.0;
-      final legacyFinishTotal =
-          doc.aluminumFinishAddonPkrSqft(
-            frameColorLabel(estimate, materialType),
-            gi,
-          ) *
-          areaSqFt;
-      final frameTotal = sectionTotal > 0
-          ? sectionTotal + (addonTotal > 0 ? addonTotal : legacyFinishTotal)
-          : doc.aluminumWindowFramePkrSqft(brandKey, gi, gauge) * areaSqFt +
-                (addonTotal > 0 ? addonTotal : legacyFinishTotal);
+      final frameTotal = _aluminumFrameTotalBeforeDiscount(
+        doc: doc,
+        estimate: estimate,
+        brandKey: brandKey,
+        areaSqFt: areaSqFt,
+      );
       final discountedFrameTotal =
           frameTotal * (1 - doc.aluminumFrameDiscountPercent / 100);
       final resolvedGlassTotal = glassTotal > 0

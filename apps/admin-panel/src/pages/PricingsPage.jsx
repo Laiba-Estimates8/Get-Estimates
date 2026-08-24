@@ -30,6 +30,10 @@ function clampNonNegNumber(v) {
   return Math.max(0, n);
 }
 
+function clampPercent(v) {
+  return Math.min(100, clampNonNegNumber(v));
+}
+
 function readFormulaLabel(formulaType, formulaRule) {
   const type = String(formulaType ?? "").trim();
   const rule = String(formulaRule ?? "").trim();
@@ -242,7 +246,13 @@ function PricingsPage() {
   }
 
   function updateScalar(key, value) {
-    setPricing((prev) => (prev ? { ...prev, [key]: clampNonNegNumber(value) } : prev));
+    setPricing((prev) => {
+      if (!prev) return prev;
+      const nextValue = key === "aluminumFrameDiscountPercent"
+        ? clampPercent(value)
+        : clampNonNegNumber(value);
+      return { ...prev, [key]: nextValue };
+    });
   }
 
   function updateSelectedAluminumRow(row, patch) {
@@ -386,6 +396,46 @@ function PricingsPage() {
                         disabled={saving}
                       />
                     </label>
+                  </div>
+                  <div className="grid gap-3 rounded-2xl border border-[var(--admin-border)] bg-[rgba(255,255,255,0.65)] p-5">
+                    <div>
+                      <div className="font-semibold text-[var(--admin-text)]">Aluminum frame company discount</div>
+                      <div className="text-sm text-[var(--admin-text-muted)]">
+                        Applied only to the aluminum frame and frame-color add-on cost. Glass, labour, hardware, mesh, and Georgian bar charges stay unchanged.
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {[3, 5, 10, 15].map((percent) => (
+                        <button
+                          key={percent}
+                          type="button"
+                          className={`btn ${Number(pricing.aluminumFrameDiscountPercent ?? 0) === percent ? "btn-accent" : "btn-outline"}`}
+                          onClick={() => updateScalar("aluminumFrameDiscountPercent", percent)}
+                          disabled={saving}
+                        >
+                          {percent}%
+                        </button>
+                      ))}
+                      <label className="flex min-w-[180px] flex-1 items-center gap-2">
+                        <span className="text-sm font-medium text-[var(--admin-text-muted)]">Custom</span>
+                        <input
+                          className="input"
+                          type="number"
+                          min="0"
+                          max="100"
+                          step="0.1"
+                          inputMode="decimal"
+                          value={String(pricing.aluminumFrameDiscountPercent ?? 0)}
+                          onChange={(e) => updateScalar("aluminumFrameDiscountPercent", e.target.value)}
+                          disabled={saving}
+                          aria-label="Custom aluminum frame discount percentage"
+                        />
+                        <span className="text-sm font-semibold text-[var(--admin-text-muted)]">%</span>
+                      </label>
+                    </div>
+                    <div className="text-xs font-medium text-[var(--admin-accent-strong)]">
+                      Current discount: {Number(pricing.aluminumFrameDiscountPercent ?? 0)}%
+                    </div>
                   </div>
                 </section>
                 <section className="pricing-v2-section card flex flex-col gap-4">

@@ -70,6 +70,16 @@ test("Windows aluminum section prices are applied per square foot", () => {
   );
 });
 
+test("Windows aluminum frame discount applies only to the frame total", () => {
+  assert.equal(
+    computeWindowsBudgetPkrFromBidData(
+      { ...pricingWithSftSection, aluminumFrameDiscountPercent: 10 },
+      bidData("sliding_window"),
+    ),
+    1600,
+  );
+});
+
 test("Windows budget uses Zigzag Fly Mesh for Open Hinged windows", () => {
   assert.equal(
     computeWindowsBudgetPkrFromBidData(
