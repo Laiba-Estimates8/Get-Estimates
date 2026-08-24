@@ -200,6 +200,9 @@ function createDocHelpers(merged) {
       ) || 0,
     ),
   );
+  const aluminumBrandDiscounts = merged.aluminumBrandDiscounts && typeof merged.aluminumBrandDiscounts === "object"
+    ? merged.aluminumBrandDiscounts
+    : {};
   const meshZigzagHingedPkrSqft = Number(merged.meshZigzagHingedPkrSqft ?? 750) || 0;
   const georgianBarPkrSqft = Number(merged.georgianBarPkrSqft ?? 0) || 0;
   const glassPricing = merged.glassPricing && typeof merged.glassPricing === "object" ? merged.glassPricing : {};
@@ -424,8 +427,12 @@ function operationLabelFromEstimate(estimate) {
     const hardwareAdd = hardwarePkrSqft * area;
     const labourAdd = labourPkrSqft * area;
     if (area <= 0) return baseInstallationFeePkr;
+    const brandDiscountRaw = Number(aluminumBrandDiscounts[String(brandKey).trim().toLowerCase()]);
+    const brandDiscountPercent = Number.isFinite(brandDiscountRaw)
+      ? Math.min(100, Math.max(0, brandDiscountRaw))
+      : aluminumFrameDiscountPercent;
     const discountedFrame = materialType === "Aluminum"
-      ? frame * (1 - aluminumFrameDiscountPercent / 100)
+      ? frame * (1 - brandDiscountPercent / 100)
       : frame;
     return baseInstallationFeePkr + discountedFrame + clear + meshAdd + georgianAdd + hardwareAdd + labourAdd;
   }

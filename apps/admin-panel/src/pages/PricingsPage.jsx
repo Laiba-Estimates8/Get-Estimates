@@ -255,6 +255,19 @@ function PricingsPage() {
     });
   }
 
+  function updateBrandDiscount(brandId, value) {
+    setPricing((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        aluminumBrandDiscounts: {
+          ...(prev.aluminumBrandDiscounts ?? {}),
+          [brandId]: clampPercent(value),
+        },
+      };
+    });
+  }
+
   function updateSelectedAluminumRow(row, patch) {
     updateArrayRow("aluminumSectionPricesV2", row.__index, patch);
   }
@@ -399,42 +412,32 @@ function PricingsPage() {
                   </div>
                   <div className="grid gap-3 rounded-2xl border border-[var(--admin-border)] bg-[rgba(255,255,255,0.65)] p-5">
                     <div>
-                      <div className="font-semibold text-[var(--admin-text)]">Aluminum frame company discount</div>
+                      <div className="font-semibold text-[var(--admin-text)]">Aluminum brand discounts</div>
                       <div className="text-sm text-[var(--admin-text-muted)]">
-                        Applied only to the aluminum frame and frame-color add-on cost. Glass, labour, hardware, mesh, and Georgian bar charges stay unchanged.
+                        Set a separate discount for each aluminum brand. The percentage applies to that brand&apos;s frame and frame-color add-on cost.
                       </div>
                     </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      {[3, 5, 10, 15].map((percent) => (
-                        <button
-                          key={percent}
-                          type="button"
-                          className={`btn ${Number(pricing.aluminumFrameDiscountPercent ?? 0) === percent ? "btn-accent" : "btn-outline"}`}
-                          onClick={() => updateScalar("aluminumFrameDiscountPercent", percent)}
-                          disabled={saving}
-                        >
-                          {percent}%
-                        </button>
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                      {BRAND_ROWS.map((brand) => (
+                        <label key={brand.id} className="grid gap-1">
+                          <span className="text-sm font-medium text-[var(--admin-text-muted)]">{brand.label}</span>
+                          <div className="flex items-center gap-2">
+                            <input
+                              className="input"
+                              type="number"
+                              min="0"
+                              max="100"
+                              step="0.1"
+                              inputMode="decimal"
+                              value={String(pricing.aluminumBrandDiscounts?.[brand.id] ?? pricing.aluminumFrameDiscountPercent ?? 0)}
+                              onChange={(e) => updateBrandDiscount(brand.id, e.target.value)}
+                              disabled={saving}
+                              aria-label={`${brand.label} aluminum discount percentage`}
+                            />
+                            <span className="text-sm font-semibold text-[var(--admin-text-muted)]">%</span>
+                          </div>
+                        </label>
                       ))}
-                      <label className="flex min-w-[180px] flex-1 items-center gap-2">
-                        <span className="text-sm font-medium text-[var(--admin-text-muted)]">Custom</span>
-                        <input
-                          className="input"
-                          type="number"
-                          min="0"
-                          max="100"
-                          step="0.1"
-                          inputMode="decimal"
-                          value={String(pricing.aluminumFrameDiscountPercent ?? 0)}
-                          onChange={(e) => updateScalar("aluminumFrameDiscountPercent", e.target.value)}
-                          disabled={saving}
-                          aria-label="Custom aluminum frame discount percentage"
-                        />
-                        <span className="text-sm font-semibold text-[var(--admin-text-muted)]">%</span>
-                      </label>
-                    </div>
-                    <div className="text-xs font-medium text-[var(--admin-accent-strong)]">
-                      Current discount: {Number(pricing.aluminumFrameDiscountPercent ?? 0)}%
                     </div>
                   </div>
                 </section>

@@ -80,28 +80,12 @@ final class HomeOwnerEstimatePdfBuilder {
             brandKey: brandKey,
           )
         : null;
-    final brandBudgetTotals =
+    final brandBudgetRows =
         WindowEstimateMaterialPricing.allBrandTotalsAcrossWindows(
           doc: pricingDoc,
           materialType: materialType,
           windowEstimates: windowEstimates,
         );
-    final brandBudgetRows = <({String label, double total, double discount})>[
-      for (final row in brandBudgetTotals)
-        (
-          label: row.label,
-          total: row.total,
-          discount: WindowEstimateMaterialPricing
-              .aluminumFrameDiscountAcrossWindowsForBrandKey(
-                doc: pricingDoc,
-                materialType: materialType,
-                windowEstimates: windowEstimates,
-                brandKey: WindowEstimateMaterialPricing.aluminumCompanyToBrandId(
-                  row.label,
-                ),
-              ),
-        ),
-    ];
     final totalAreaSqFt = windowEstimates.fold<double>(
       0,
       (runningArea, estimate) =>

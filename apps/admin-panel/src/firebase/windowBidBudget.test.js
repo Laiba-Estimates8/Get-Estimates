@@ -80,6 +80,20 @@ test("Windows aluminum frame discount applies only to the frame total", () => {
   );
 });
 
+test("Windows aluminum brand discount overrides the legacy global discount", () => {
+  assert.equal(
+    computeWindowsBudgetPkrFromBidData(
+      {
+        ...pricingWithSftSection,
+        aluminumFrameDiscountPercent: 10,
+        aluminumBrandDiscounts: { chawla: 25 },
+      },
+      bidData("sliding_window"),
+    ),
+    1510,
+  );
+});
+
 test("Windows budget uses Zigzag Fly Mesh for Open Hinged windows", () => {
   assert.equal(
     computeWindowsBudgetPkrFromBidData(
