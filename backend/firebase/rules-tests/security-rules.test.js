@@ -8,13 +8,16 @@ const {
   assertSucceeds,
 } = require("@firebase/rules-unit-testing");
 const {
+  collectionGroup,
   doc,
+  getDocs,
   getDoc,
   setDoc,
   updateDoc,
 } = require("firebase/firestore");
 const {
   ref,
+  getBytes,
   uploadBytes,
 } = require("firebase/storage");
 
@@ -26,6 +29,7 @@ const OFFICE = "office-reviewer";
 const HOMEOWNER = "homeowner-owner";
 const MAG = "mag-catalog-user";
 const ADMIN = "admin-user";
+const SOCIAL_REPORTER = "social-reporter-user";
 
 async function main() {
   const testEnv = await initializeTestEnvironment({
@@ -64,6 +68,10 @@ async function main() {
         role: "admin",
         roles: ["admin"],
         adminPanel: true,
+      });
+      await setDoc(doc(db, "users", SOCIAL_REPORTER), {
+        role: "social_reporter",
+        roles: ["social_reporter"],
       });
       await setDoc(doc(db, "fabricators", OWNER), {
         uid: OWNER,
@@ -117,6 +125,7 @@ async function main() {
     const homeownerDb = testEnv.authenticatedContext(HOMEOWNER).firestore();
     const magDb = testEnv.authenticatedContext(MAG).firestore();
     const adminDb = testEnv.authenticatedContext(ADMIN).firestore();
+    const reporterDb = testEnv.authenticatedContext(SOCIAL_REPORTER).firestore();
 
     // Anonymous clients may browse public catalog content but cannot touch
     // private identity or estimate data.
@@ -125,10 +134,39 @@ async function main() {
     await assertFails(setDoc(doc(guestDb, "saved_estimates", "guest-estimate"), {
       userId: HOMEOWNER,
     }));
+    await assertFails(getDoc(doc(guestDb, "social_daily_platform_links", "2026-08-24")));
+    await assertFails(setDoc(doc(guestDb, "social_content_planner_days", "2026-08-24"), {
+      dateKey: "2026-08-24",
+    }));
+    await assertFails(setDoc(doc(guestDb, "contact_submissions", "invalid-lead"), {
+      email: "not-an-email",
+      source: "attacker",
+      submittedAt: "now",
+      secret: "unexpected",
+    }));
+    await assertFails(setDoc(doc(guestDb, "contact_submissions", "valid-lead"), {
+      email: "visitor@example.com",
+      source: "website_contact_form",
+      submittedAt: new Date().toISOString(),
+    }));
+    await assertFails(setDoc(doc(guestDb, "newsletter_subscribers", "invalid-newsletter"), {
+      email: "visitor@example.com",
+      source: "attacker",
+      submittedAt: new Date().toISOString(),
+      status: "subscribed",
+    }));
 
     // Homeowners can manage only their own account, estimates, and projects.
     await assertSucceeds(getDoc(doc(homeownerDb, "users", HOMEOWNER)));
     await assertFails(getDoc(doc(homeownerDb, "users", OWNER)));
+    await assertSucceeds(updateDoc(doc(homeownerDb, "users", HOMEOWNER), {
+      fullName: "Updated Homeowner",
+    }));
+    await assertFails(updateDoc(doc(homeownerDb, "users", HOMEOWNER), {
+      role: "admin",
+      roles: ["admin"],
+      isAdmin: true,
+    }));
     await assertSucceeds(setDoc(doc(homeownerDb, "saved_estimates", "homeowner-estimate"), {
       userId: HOMEOWNER,
       title: "My estimate",
@@ -140,6 +178,76 @@ async function main() {
     await assertSucceeds(setDoc(doc(homeownerDb, "bid_projects", "homeowner-project"), {
       homeownerId: HOMEOWNER,
       title: "Main gate",
+    }));
+    await assertFails(updateDoc(doc(homeownerDb, "bid_projects", "homeowner-project"), {
+      estimatePayload: {budgetPkr: 1},
+    }));
+
+    await assertFails(setDoc(doc(reporterDb, "social_reporter_weekly", OTHER, "weeks", "2026-08-24"), {
+      uid: OTHER,
+      pdfUrl: "https://example.com/private.pdf",
+    }));
+    await assertSucceeds(setDoc(doc(reporterDb, "social_reporter_weekly", SOCIAL_REPORTER, "weeks", "2026-08-24"), {
+      uid: SOCIAL_REPORTER,
+      pdfUrl: "https://example.com/private.pdf",
+    }));
+    await assertFails(setDoc(doc(reporterDb, "social_daily_platform_links", "2026-08-24"), {
+      dateKey: "2026-08-24",
+      submittedByUid: OTHER,
+    }));
+    await assertSucceeds(setDoc(doc(reporterDb, "social_daily_platform_links", "2026-08-25"), {
+      dateKey: "2026-08-25",
+      submittedByUid: SOCIAL_REPORTER,
+    }));
+    await assertSucceeds(setDoc(doc(adminDb, "social_content_planner_days", "2026-08-24"), {
+      dateKey: "2026-08-24",
+      type: "event",
+    }));
+    await assertSucceeds(updateDoc(doc(homeownerDb, "bid_projects", "homeowner-project"), {
+      status: "Closed",
+      updatedAt: new Date(),
+    }));
+    await assertSucceeds(setDoc(doc(
+      homeownerDb,
+      "bid_projects",
+      "homeowner-project",
+      "vendor_chats",
+      OWNER,
+    ), {
+      vendorId: OWNER,
+    }));
+    await assertFails(setDoc(doc(
+      ownerDb,
+      "bid_projects",
+      "homeowner-project",
+      "vendor_chats",
+      OWNER,
+    ), {
+      vendorId: OWNER,
+    }));
+    await assertFails(getDocs(collectionGroup(ownerDb, "vendor_chats")));
+    await assertFails(setDoc(doc(homeownerDb, "bids", "foreign-bid"), {
+      customerId: OTHER,
+      vendorId: "unrelated-vendor",
+    }));
+    await assertSucceeds(setDoc(doc(homeownerDb, "bids", "owned-bid"), {
+      customerId: HOMEOWNER,
+      vendorId: "assigned-vendor",
+    }));
+    await assertFails(updateDoc(doc(homeownerDb, "bids", "owned-bid"), {
+      customerId: OTHER,
+    }));
+    await assertSucceeds(setDoc(doc(homeownerDb, "architect_inquiries", "homeowner-inquiry"), {
+      homeownerUid: HOMEOWNER,
+      architectUid: "architect-user",
+      status: "new",
+    }));
+    await assertFails(updateDoc(doc(homeownerDb, "architect_inquiries", "homeowner-inquiry"), {
+      architectUid: OTHER,
+    }));
+    await assertSucceeds(updateDoc(doc(homeownerDb, "architect_inquiries", "homeowner-inquiry"), {
+      status: "contacted",
+      updatedAt: new Date(),
     }));
     await assertFails(setDoc(doc(homeownerDb, "inspiration_gallery", "homeowner-curation"), {
       title: "Not allowed",
@@ -285,6 +393,15 @@ async function main() {
     ));
 
     const homeownerStorage = testEnv.authenticatedContext(HOMEOWNER).storage();
+    const homeownerPhoto = `homeowners/profile_photos/${HOMEOWNER}/profile.jpg`;
+    await assertSucceeds(uploadBytes(
+      ref(homeownerStorage, homeownerPhoto),
+      validBytes,
+      {contentType: "image/jpeg"},
+    ));
+    await assertSucceeds(getBytes(ref(homeownerStorage, homeownerPhoto)));
+    await assertFails(getBytes(ref(otherStorage, homeownerPhoto)));
+
     const operationId = "hop_secureoperation123456";
     const proofPath = `homeowners/purchase_orders/payment_proofs/${HOMEOWNER}/${operationId}/proof.jpg`;
     await assertSucceeds(uploadBytes(

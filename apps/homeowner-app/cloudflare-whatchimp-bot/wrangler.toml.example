@@ -5,14 +5,26 @@ compatibility_date = "2026-08-03"
 # Rename this file to wrangler.toml after filling real values.
 # Keep secrets out of this file. Use:
 # wrangler secret put WHATCHIMP_API_TOKEN
+# wrangler secret put WHATCHIMP_WEBHOOK_SECRET
+# Configure a durable Cloudflare Rate Limiting binding in the deployed Worker
+# and keep the Cache API fallback only for local/development environments.
 
 [vars]
 APP_ENV = "production"
 SUPPORT_TEAM_LABEL = "Support Team"
+ALLOWED_ORIGINS = "https://get-estimates-website.web.app,https://getestimates.pk,https://www.getestimates.pk"
+CHAT_RATE_LIMIT_PER_MINUTE = "30"
+REQUIRE_DURABLE_RATE_LIMITER = "true"
 WHATCHIMP_SEND_URL = "https://app.whatchimp.com/api/v1/whatsapp/send"
 WHATCHIMP_ASSIGN_TEAM_MEMBER_URL = "https://app.whatchimp.com/api/v1/whatsapp/subscriber/chat/assign-to-team-member"
 WHATCHIMP_PHONE_NUMBER_ID = "440016-179048-1241312125728948"
 WHATCHIMP_SUPPORT_TEAM_MEMBER_IDS = "307801"
+
+# Example binding; configure the actual namespace/rate limit in Cloudflare.
+# [[ratelimits]]
+# name = "RATE_LIMITER"
+# namespace_id = "replace-with-cloudflare-rate-limit-namespace-id"
+# simple = { period = 60, limit = 30 }
 
 # Optional Cloudflare Workers AI binding. Uncomment after enabling Workers AI.
 # [ai]

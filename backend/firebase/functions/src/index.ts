@@ -4,6 +4,7 @@
  * or legacy `fcmToken` (single string) — matches homeowner app NotificationService.
  */
 import * as admin from "firebase-admin";
+import {createHash} from "node:crypto";
 import {logger} from "firebase-functions";
 import {defineSecret} from "firebase-functions/params";
 import {onDocumentCreated} from "firebase-functions/v2/firestore";
@@ -111,6 +112,101 @@ export {
 const groqApiKey = defineSecret("GROQ_API_KEY");
 const GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
 const DEFAULT_GROQ_MODEL = "llama-3.1-8b-instant";
+
+type PublicRateLimitRequest = {
+  ip?: string;
+  get: (name: string) => string | undefined;
+};
+
+/**
+ * Small server-side guard for intentionally public HTTP endpoints. The key is
+ * a one-way hash of the framework-normalized address; raw addresses are never
+ * persisted. Firestore transactions make concurrent requests count safely.
+ */
+async function consumePublicRateLimit(
+  req: PublicRateLimitRequest,
+  endpoint: string,
+  limit: number,
+  windowMs = 60_000,
+): Promise<boolean> {
+  const address = String(req.ip || "anonymous").trim().slice(0, 128) || "anonymous";
+  const addressHash = createHash("sha256").update(address).digest("hex");
+  const ref = admin.firestore().collection("_public_rate_limits").doc(`${endpoint}_${addressHash}`);
+  const now = Date.now();
+
+  return admin.firestore().runTransaction(async (transaction) => {
+    const snapshot = await transaction.get(ref);
+    const current = snapshot.exists ? snapshot.data() ?? {} : {};
+    const windowStart = Number(current.windowStart ?? 0);
+    const count = Number(current.count ?? 0);
+    if (now - windowStart < windowMs && count >= limit) {
+      return false;
+    }
+    const nextWindowStart = now - windowStart >= windowMs ? now : windowStart || now;
+    transaction.set(ref, {
+      windowStart: nextWindowStart,
+      count: nextWindowStart === now ? 1 : count + 1,
+      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
+    return true;
+  });
+}
+
+function normalizedPublicLeadEmail(value: unknown): string {
+  return String(value ?? "").trim().toLowerCase().slice(0, 254);
+}
+
+/** Public website lead capture. Direct client Firestore writes are disabled. */
+export const publicLeadCapture = onRequest(
+  {invoker: "public", cors: true},
+  async (req, res) => {
+    if (req.method === "OPTIONS") {
+      res.status(204).send("");
+      return;
+    }
+    if (req.method !== "POST") {
+      res.status(405).json({error: "POST only"});
+      return;
+    }
+    if (!await consumePublicRateLimit(req, "public-leads", 20)) {
+      res.status(429).json({error: "Too many requests. Please try again later."});
+      return;
+    }
+
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const kind = String(body.kind ?? "").trim();
+    const email = normalizedPublicLeadEmail(body.email);
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      res.status(400).json({error: "A valid email address is required."});
+      return;
+    }
+
+    const collection = kind === "newsletter" ? "newsletter_subscribers" :
+      kind === "contact" ? "contact_submissions" : "";
+    if (!collection) {
+      res.status(400).json({error: "Invalid lead type."});
+      return;
+    }
+
+    const base = {
+      email,
+      source: kind === "newsletter" ? "website_newsletter_form" : "website_contact_form",
+      submittedAt: new Date().toISOString(),
+    };
+    const payload = kind === "newsletter" ?
+      {...base, status: "subscribed"} :
+      {
+        ...base,
+        name: String(body.name ?? "").trim().slice(0, 120),
+        phone: String(body.phone ?? "").trim().slice(0, 40),
+        message: String(body.message ?? "").trim().slice(0, 4000),
+        projectType: String(body.projectType ?? "").trim().slice(0, 120),
+      };
+
+    await admin.firestore().collection(collection).add(payload);
+    res.status(202).json({ok: true});
+  },
+);
 
 type ChatMessage = {
   role: "user" | "assistant";
@@ -236,6 +332,11 @@ export const chatAssistant = onRequest(
       return;
     }
 
+    if (!await consumePublicRateLimit(req, "chat", 30)) {
+      res.status(429).json({error: "Too many requests. Please try again later."});
+      return;
+    }
+
     const body = (req.body ?? {}) as ChatRequestBody;
     const userMessage = clipText(body.userMessage, 2000).trim();
     if (!userMessage) {
@@ -312,6 +413,11 @@ export const supportChatIngress = onRequest(
 
     if (req.method !== "POST") {
       res.status(405).json({error: "POST only"});
+      return;
+    }
+
+    if (!await consumePublicRateLimit(req, "support-chat", 20)) {
+      res.status(429).json({error: "Too many requests. Please try again later."});
       return;
     }
 
@@ -498,6 +604,10 @@ function maskIpAddress(ipAddress: string): string {
 export const trackSocialQr = onRequest(
   {invoker: "public", cors: false},
   async (req, res) => {
+    if (!await consumePublicRateLimit(req, "social-qr", 120)) {
+      res.status(429).send("Too many requests. Please try again later.");
+      return;
+    }
     const key = detectTrackingKey(req.path);
     const target = QR_REDIRECT_TARGETS[key];
     if (!target) {

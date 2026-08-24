@@ -4,6 +4,7 @@ import 'package:app/features/auth/application/use_cases/homeowner_auth_session_u
 import 'package:app/features/estimates/shared/domain/entities/saved_estimate.dart';
 import 'package:app/features/estimates/shared/presentation/support/homeowner_estimate_feature_access.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 class HomeownerSavedEstimateRecord {
   const HomeownerSavedEstimateRecord({
@@ -67,25 +68,36 @@ class HomeownerDashboardSupport {
 
   final FirebaseFirestore _firestore;
 
-  Stream<HomeownerDashboardHeaderProfile?> watchUserHeaderProfile(
-    String userId,
-  ) {
+  Stream<HomeownerDashboardHeaderProfile?> watchUserHeaderProfile(String _) {
+    final userId = _authenticatedUid();
     return _firestore.collection('users').doc(userId).snapshots().map((snap) {
       final userData = snap.data();
       final authUser = HomeownerAuthSessionUseCase.instance.authenticatedUser;
-      final docName = (userData?['fullName'] ?? userData?['name'] ?? userData?['firstName'])?.toString().trim() ?? '';
-      final docPhoto = (userData?['photoUrl'] ??
-              userData?['profileImageUrl'] ??
-              userData?['photoURL'] ??
-              userData?['profileImage'] ??
-              userData?['avatarUrl'])?.toString().trim() ?? '';
+      final docName =
+          (userData?['fullName'] ?? userData?['name'] ?? userData?['firstName'])
+              ?.toString()
+              .trim() ??
+          '';
+      final docPhoto =
+          (userData?['photoUrl'] ??
+                  userData?['profileImageUrl'] ??
+                  userData?['photoURL'] ??
+                  userData?['profileImage'] ??
+                  userData?['avatarUrl'])
+              ?.toString()
+              .trim() ??
+          '';
 
       final displayName = docName.isNotEmpty
           ? docName
-          : (authUser?.displayName?.trim().isNotEmpty == true ? authUser!.displayName!.trim() : '');
+          : (authUser?.displayName?.trim().isNotEmpty == true
+                ? authUser!.displayName!.trim()
+                : '');
       final photoUrl = docPhoto.isNotEmpty
           ? docPhoto
-          : (authUser?.photoURL?.trim().isNotEmpty == true ? authUser!.photoURL!.trim() : '');
+          : (authUser?.photoURL?.trim().isNotEmpty == true
+                ? authUser!.photoURL!.trim()
+                : '');
 
       return HomeownerDashboardHeaderProfile(
         displayName: displayName.isEmpty ? 'User' : displayName,
@@ -94,7 +106,8 @@ class HomeownerDashboardSupport {
     });
   }
 
-  Stream<bool> watchHasUnreadNotifications(String userId) {
+  Stream<bool> watchHasUnreadNotifications(String _) {
+    final userId = _authenticatedUid();
     return _firestore
         .collection('notifications')
         .where('targetUserId', isEqualTo: userId)
@@ -278,6 +291,12 @@ class HomeownerDashboardSupport {
 
   String? get authenticatedUserId =>
       HomeownerAuthSessionUseCase.instance.authenticatedUser?.uid;
+
+  String _authenticatedUid() {
+    final uid = FirebaseAuth.instance.currentUser?.uid.trim() ?? '';
+    if (uid.isEmpty) throw StateError('Sign in to access homeowner data.');
+    return uid;
+  }
 
   HomeownerVerifiedFabricatorRecord? _mapVerifiedFabricator(
     QueryDocumentSnapshot<Map<String, dynamic>> doc,

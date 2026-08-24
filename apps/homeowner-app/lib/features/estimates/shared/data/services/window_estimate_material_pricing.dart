@@ -384,35 +384,34 @@ class WindowEstimateMaterialPricing {
       final meshTotal = hasMesh
           ? meshRatePkrSqft(doc, estimate) * areaSqFt
           : 0.0;
-      if (sectionTotal > 0 ||
-          addonTotal > 0 ||
-          glassTotal > 0 ||
-          georgianTotal > 0) {
-        return doc.baseInstallationFeePkr +
-            sectionTotal +
-            (addonTotal > 0
-                ? addonTotal
-                : doc.aluminumFinishAddonPkrSqft(
-                        frameColorLabel(estimate, materialType),
-                        gi,
-                      ) *
-                      areaSqFt) +
-            (glassTotal > 0
-                ? glassTotal
-                : (doc.windowClearGlassPkrSqft(materialType, wGlass) +
-                          doc.windowGlassColorAddonPkrSqft(wGlass)) *
-                      areaSqFt) +
-            georgianTotal +
-            meshTotal +
-            hardwareTotal +
-            labourTotal;
-      }
+      final legacyFinishTotal =
+          doc.aluminumFinishAddonPkrSqft(
+            frameColorLabel(estimate, materialType),
+            gi,
+          ) *
+          areaSqFt;
+      final frameTotal = sectionTotal > 0
+          ? sectionTotal + (addonTotal > 0 ? addonTotal : legacyFinishTotal)
+          : doc.aluminumWindowFramePkrSqft(brandKey, gi, gauge) * areaSqFt +
+                (addonTotal > 0 ? addonTotal : legacyFinishTotal);
+      final discountedFrameTotal =
+          frameTotal * (1 - doc.aluminumFrameDiscountPercent / 100);
+      final resolvedGlassTotal = glassTotal > 0
+          ? glassTotal
+          : (doc.windowClearGlassPkrSqft(materialType, wGlass) +
+                    doc.windowGlassColorAddonPkrSqft(wGlass)) *
+                areaSqFt;
+
+      return doc.baseInstallationFeePkr +
+          discountedFrameTotal +
+          resolvedGlassTotal +
+          georgianTotal +
+          meshTotal +
+          hardwareTotal +
+          labourTotal;
     }
 
     double frame = doc.upvcWindowFramePkrSqft(brandKey, gi, frameW, opening);
-    if (materialType == 'Aluminum') {
-      frame = doc.aluminumWindowFramePkrSqft(brandKey, gi, gauge);
-    }
     if (materialType == 'UPVC' && frame <= 0) {
       frame = doc.upvcLegacyLineFramePkrSqft(gi);
     }

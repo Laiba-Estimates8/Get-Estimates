@@ -385,7 +385,6 @@ class HomeownerAuthRepositoryImpl implements HomeownerAuthRepository {
           'phoneE164': request.phoneE164,
           'phoneNumber': request.phoneE164,
           'phone': request.phoneE164,
-          'role': 'homeowner',
           'updatedAt': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true));
         await HomeownerAuthSessionUseCase.instance.synchronizeWithCurrentUser();

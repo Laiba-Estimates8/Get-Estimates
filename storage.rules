@@ -259,7 +259,10 @@ service firebase.storage {
 
     // Homeowner profile-photo uploads are owner-managed profile assets.
     match /homeowners/profile_photos/{uid}/{fileName} {
-      allow read: if true;
+      allow read: if isSignedIn() && (
+        request.auth.uid == uid ||
+        isAdminOrSupport()
+      );
       allow create, update: if isSignedIn() &&
         request.auth.uid == uid &&
         request.resource != null &&
@@ -313,11 +316,24 @@ service firebase.storage {
       allow read, write, delete: if isSignedIn() && isAdminOrSupport();
     }
 
-    // Planner media stays intentionally open for create/update because the
-    // reporter workflow cannot rely on perfectly synchronized custom claims.
+    // Planner media is restricted to the authenticated social-reporter role;
+    // custom-claim lag is covered by the normalized profile fallback.
     match /social_content_planner/{allPaths=**} {
-      // Keep planner mood board uploads independent from custom role claim lag.
-      allow read, create, update: if true;
+      // Planner media is restricted to the authenticated social-reporter role.
+      allow read: if isSignedIn() && (
+        isKnownSocialReporterAuth() ||
+        isSocialReporterStorage()
+      );
+      allow create, update: if isSignedIn() && (
+        isKnownSocialReporterAuth() ||
+        isSocialReporterStorage()
+      ) && request.resource != null &&
+        request.resource.size <= 50 * 1024 * 1024 &&
+        (
+          request.resource.contentType.matches('image/.*') ||
+          request.resource.contentType.matches('video/.*') ||
+          request.resource.contentType == 'application/pdf'
+        );
       allow delete: if isSignedIn() && (
         isKnownSocialReporterAuth() ||
         isSocialReporterStorage()
@@ -326,7 +342,16 @@ service firebase.storage {
 
     // Social reporter weekly/monthly PDFs (single combined PDF per report).
     match /social_reporter_compliance/{uid}/{allPaths=**} {
-      allow read, create, update: if true;
+      allow read: if isSignedIn() && (
+        isKnownSocialReporterAuth() ||
+        isSocialReporterStorage()
+      );
+      allow create, update: if isSignedIn() && (
+        isKnownSocialReporterAuth() ||
+        isSocialReporterStorage()
+      ) && request.resource != null &&
+        request.resource.size <= 25 * 1024 * 1024 &&
+        request.resource.contentType == 'application/pdf';
       allow delete: if isSignedIn() && (request.auth.uid == uid || isAdminOrSupport());
     }
 

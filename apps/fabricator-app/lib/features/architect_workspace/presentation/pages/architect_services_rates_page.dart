@@ -1,5 +1,6 @@
 import 'package:app/features/architect_workspace/data/architect_workspace_store.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_motion.dart';
+import 'package:app/core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 
 class ArchitectServicesRatesPage extends StatefulWidget {
@@ -42,34 +43,37 @@ class _ArchitectServicesRatesPageState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF1F6F3),
+      backgroundColor: AppColors.pageBackground(context),
       body: SafeArea(
         child: ArchitectReveal(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 18, 16, 32),
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 32),
             children: [
-              SizedBox(
-                height: 56,
-                child: Row(
-                  children: [
-                    _BoardBackButton(onTap: widget.onBack),
-                    const Expanded(
-                      child: Text(
-                        'Services & rates',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: Color(0xFF20203B),
-                          fontSize: 27,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: -0.7,
-                        ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  _BoardBackButton(onTap: widget.onBack),
+                  const Expanded(
+                    child: Text(
+                      'Services & rates',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: AppColors.text,
+                        fontSize: 25,
+                        fontWeight: FontWeight.w900,
                       ),
                     ),
-                    const SizedBox(width: 52),
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: 52),
+                ],
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 7),
+              Text(
+                'Set clear pricing homeowners can understand.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.grey.shade600, height: 1.3),
+              ),
+              const SizedBox(height: 22),
               _ServiceBoard(
                 customCount: store.additionalServices.length,
                 onAdd: _showAddService,
@@ -78,7 +82,7 @@ class _ArchitectServicesRatesPageState
               const Text(
                 'Your signature rates',
                 style: TextStyle(
-                  color: Color(0xFF20203B),
+                  color: AppColors.text,
                   fontSize: 21,
                   fontWeight: FontWeight.w900,
                 ),
@@ -453,9 +457,9 @@ class _BoardBackButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: Colors.white,
-    elevation: 5,
-    shadowColor: const Color(0x220F5138),
+    color: const Color(0xFF3F8062),
+    elevation: 3,
+    shadowColor: const Color(0x330F5138),
     shape: const CircleBorder(),
     child: InkWell(
       customBorder: const CircleBorder(),
@@ -466,7 +470,7 @@ class _BoardBackButton extends StatelessWidget {
         child: Icon(
           Icons.arrow_back_ios_new_rounded,
           size: 19,
-          color: Color(0xFF20203B),
+          color: Colors.white,
         ),
       ),
     ),

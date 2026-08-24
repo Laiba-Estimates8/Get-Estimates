@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:app/features/auth/data/support/synthetic_auth_email.dart';
 import 'package:app/core/images/firestore_data_uri_bytes_cache.dart';
 import 'package:app/core/images/firestore_image_uri_resolver.dart';
+import 'package:app/core/config/company_payment_details.dart';
 import 'package:app/features/estimates/shared/data/services/material_pricing_service.dart';
 import 'package:app/features/estimates/shared/data/services/window_estimate_material_pricing.dart';
 import 'package:app/shared/widgets/firestore_image.dart';
@@ -26,16 +27,18 @@ final class HomeOwnerEstimatePdfBuilder {
   static const _logoAsset = 'assets/images/home_owner_logo.png';
   static const _watermarkAsset = 'assets/images/home_owner_pdf_watermark.png';
 
-  /// 90% transparent watermark (10% visible).
-  static const double _watermarkOpacity = 0.1;
+  /// Soft watermark that stays behind the content without reducing contrast.
+  static const double _watermarkOpacity = 0.055;
   static const _borderColor = PdfColor.fromInt(0xFF4C8F70);
   static const _footerAddress = 'Plot#124, Block L, Johar Town, Lahore';
-  static const _maxGridImages = 6;
-  static const _maxGridImagesSinglePage = 4;
+  // Four references keep the primary estimate page balanced; additional
+  // gallery views continue on dedicated pages below it.
+  static const _maxGridImages = 8;
+  static const _maxGridImagesSinglePage = 8;
   static const _pdfImageMaxSide = 520;
   static const _pdfResizeMinBytes = 96 * 1024;
-  static const _gridColumns = 3;
-  static const _gridRows = 2;
+  static const _gridColumns = 2;
+  static const _gridRows = 4;
   static const _pageMargin = 36.0;
   static const _imageRowGap = 8.0;
   static const _cornerRadius = 8.0;
@@ -99,8 +102,9 @@ final class HomeOwnerEstimatePdfBuilder {
       );
       final imageBytes = await _loadGridImageBytes(
         product.imageUris,
-        maxCount: _maxGridImages,
+        maxCount: product.imageUris.length,
       );
+      final firstPageImageBytes = imageBytes.take(_maxGridImages).toList();
       final specRows = _specRowsForWindow(est: est, materialType: materialType);
       final windowAmountPkr = brandKey != null
           ? WindowEstimateMaterialPricing.totalPkrForBrand(
@@ -140,24 +144,57 @@ final class HomeOwnerEstimatePdfBuilder {
                     contact: header.contact,
                   ),
                   pw.SizedBox(height: 14),
-                  pw.Text(
-                    flowTitle,
-                    style: pw.TextStyle(
-                      fontSize: 16,
-                      fontWeight: pw.FontWeight.bold,
-                      color: _borderColor,
+                  pw.Container(
+                    padding: const pw.EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
                     ),
-                  ),
-                  if (estimateTitle.trim().isNotEmpty) ...[
-                    pw.SizedBox(height: 4),
-                    pw.Text(
-                      estimateTitle.trim(),
-                      style: const pw.TextStyle(
-                        fontSize: 11,
-                        color: PdfColors.grey700,
+                    decoration: pw.BoxDecoration(
+                      color: const PdfColor.fromInt(0xFFEAF4EF),
+                      borderRadius: pw.BorderRadius.circular(8),
+                      border: pw.Border.all(
+                        color: const PdfColor.fromInt(0xFFD6E4DC),
+                        width: 0.8,
                       ),
                     ),
-                  ],
+                    child: pw.Row(
+                      crossAxisAlignment: pw.CrossAxisAlignment.center,
+                      children: [
+                        pw.Container(
+                          width: 4,
+                          height: 34,
+                          decoration: pw.BoxDecoration(
+                            color: _borderColor,
+                            borderRadius: pw.BorderRadius.circular(2),
+                          ),
+                        ),
+                        pw.SizedBox(width: 10),
+                        pw.Column(
+                          crossAxisAlignment: pw.CrossAxisAlignment.start,
+                          children: [
+                            pw.Text(
+                              flowTitle,
+                              style: pw.TextStyle(
+                                fontSize: 16,
+                                fontWeight: pw.FontWeight.bold,
+                                color: _borderColor,
+                              ),
+                            ),
+                            if (estimateTitle.trim().isNotEmpty) ...[
+                              pw.SizedBox(height: 3),
+                              pw.Text(
+                                estimateTitle.trim(),
+                                style: const pw.TextStyle(
+                                  fontSize: 10,
+                                  color: PdfColors.grey700,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
                   pw.SizedBox(height: 10),
                   _buildPricingBox(
                     selectionFieldLabel:
@@ -171,21 +208,13 @@ final class HomeOwnerEstimatePdfBuilder {
                         : 'Estimated Amount',
                   ),
                   pw.SizedBox(height: 10),
-                  pw.Text(
-                    windowTitle,
-                    style: pw.TextStyle(
-                      fontSize: 16,
-                      fontWeight: pw.FontWeight.bold,
-                    ),
-                  ),
-                  pw.SizedBox(height: 8),
-                  _buildSpecsTable(specRows),
-                  pw.SizedBox(height: 10),
-                  _buildImageGrid(imageBytes),
-                  pw.SizedBox(height: 14),
-                  _buildDetailsSection(
-                    title: product.title,
-                    description: product.description,
+                  _buildWindowSketchLayout(
+                    windowTitle: windowTitle,
+                    dimensions: est,
+                    specRows: specRows,
+                    imageBytes: firstPageImageBytes,
+                    selectedDesignTitle: product.title,
+                    selectedDesignDescription: product.description,
                   ),
                   pw.Spacer(),
                   _buildFooter(),
@@ -195,6 +224,60 @@ final class HomeOwnerEstimatePdfBuilder {
           },
         ),
       );
+
+      for (
+        var start = _maxGridImages;
+        start < imageBytes.length;
+        start += _maxGridImages
+      ) {
+        final end = (start + _maxGridImages)
+            .clamp(0, imageBytes.length)
+            .toInt();
+        final continuedImageBytes = imageBytes.sublist(start, end);
+        doc.addPage(
+          pw.Page(
+            pageFormat: PdfPageFormat.a4,
+            margin: const pw.EdgeInsets.all(36),
+            build: (context) {
+              return _pageWithWatermark(
+                watermarkBytes: watermarkBytes,
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+                  children: [
+                    _buildHeader(
+                      logoBytes: logoBytes,
+                      dateLabel: dateLabel,
+                      fullName: header.fullName,
+                      contact: header.contact,
+                    ),
+                    pw.SizedBox(height: 14),
+                    pw.Text(
+                      'Design Reference Views',
+                      style: pw.TextStyle(
+                        fontSize: 16,
+                        fontWeight: pw.FontWeight.bold,
+                        color: _borderColor,
+                      ),
+                    ),
+                    pw.SizedBox(height: 4),
+                    pw.Text(
+                      '$windowTitle - continued gallery views',
+                      style: const pw.TextStyle(
+                        fontSize: 11,
+                        color: PdfColors.grey700,
+                      ),
+                    ),
+                    pw.SizedBox(height: 16),
+                    _buildImageGrid(continuedImageBytes),
+                    pw.Spacer(),
+                    _buildFooter(),
+                  ],
+                ),
+              );
+            },
+          ),
+        );
+      }
     }
 
     if (count > 1) {
@@ -265,6 +348,54 @@ final class HomeOwnerEstimatePdfBuilder {
         ),
       );
     }
+
+    doc.addPage(
+      pw.Page(
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.all(36),
+        build: (context) {
+          return _pageWithWatermark(
+            watermarkBytes: watermarkBytes,
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+              children: [
+                _buildHeader(
+                  logoBytes: logoBytes,
+                  dateLabel: dateLabel,
+                  fullName: header.fullName,
+                  contact: header.contact,
+                ),
+                pw.SizedBox(height: 18),
+                pw.Text(
+                  'Payment Instructions',
+                  style: pw.TextStyle(
+                    fontSize: 20,
+                    fontWeight: pw.FontWeight.bold,
+                    color: _borderColor,
+                  ),
+                ),
+                pw.SizedBox(height: 4),
+                pw.Text(
+                  'Use the official company account below for this Windows estimate.',
+                  style: const pw.TextStyle(
+                    fontSize: 11,
+                    color: PdfColors.grey700,
+                  ),
+                ),
+                pw.SizedBox(height: 16),
+                _buildPaymentAmountCard(projectTotalPkr),
+                pw.SizedBox(height: 14),
+                _buildPaymentDetailsCard(),
+                pw.SizedBox(height: 14),
+                _buildPaymentInstructionNote(),
+                pw.Spacer(),
+                _buildFooter(),
+              ],
+            ),
+          );
+        },
+      ),
+    );
 
     return doc.save();
   }
@@ -453,9 +584,9 @@ final class HomeOwnerEstimatePdfBuilder {
     return pw.Container(
       padding: const pw.EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: pw.BoxDecoration(
-        border: pw.Border.all(color: _borderColor, width: 1.2),
+        border: pw.Border.all(color: _borderColor, width: 1),
         borderRadius: pw.BorderRadius.circular(8),
-        color: const PdfColor.fromInt(0xFFF0F5F3),
+        color: _borderColor,
       ),
       child: pw.Row(
         crossAxisAlignment: pw.CrossAxisAlignment.start,
@@ -467,7 +598,10 @@ final class HomeOwnerEstimatePdfBuilder {
               children: [
                 pw.Text(
                   selectionFieldLabel,
-                  style: pw.TextStyle(fontSize: 10, color: PdfColors.grey700),
+                  style: const pw.TextStyle(
+                    fontSize: 9,
+                    color: PdfColor.fromInt(0xFFD6E4DC),
+                  ),
                 ),
                 pw.SizedBox(height: 2),
                 pw.Text(
@@ -475,6 +609,7 @@ final class HomeOwnerEstimatePdfBuilder {
                   style: pw.TextStyle(
                     fontSize: 12,
                     fontWeight: pw.FontWeight.bold,
+                    color: PdfColors.white,
                   ),
                 ),
               ],
@@ -490,12 +625,15 @@ final class HomeOwnerEstimatePdfBuilder {
                   style: pw.TextStyle(
                     fontSize: 8,
                     fontWeight: pw.FontWeight.bold,
-                    color: _borderColor,
+                    color: const PdfColor.fromInt(0xFFD6E4DC),
                   ),
                 ),
                 pw.Text(
                   amountCaption,
-                  style: pw.TextStyle(fontSize: 10, color: PdfColors.grey700),
+                  style: const pw.TextStyle(
+                    fontSize: 9,
+                    color: PdfColor.fromInt(0xFFEAF4EF),
+                  ),
                 ),
                 pw.SizedBox(height: 2),
                 pw.Text(
@@ -503,7 +641,7 @@ final class HomeOwnerEstimatePdfBuilder {
                   style: pw.TextStyle(
                     fontSize: 13,
                     fontWeight: pw.FontWeight.bold,
-                    color: _borderColor,
+                    color: PdfColors.white,
                   ),
                 ),
               ],
@@ -512,6 +650,461 @@ final class HomeOwnerEstimatePdfBuilder {
         ],
       ),
     );
+  }
+
+  static pw.Widget _buildPaymentAmountCard(double? amountPkr) {
+    return pw.Container(
+      padding: const pw.EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: pw.BoxDecoration(
+        color: _borderColor,
+        borderRadius: pw.BorderRadius.circular(8),
+      ),
+      child: pw.Row(
+        children: [
+          pw.Expanded(
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text(
+                  'AMOUNT TO PAY',
+                  style: const pw.TextStyle(
+                    fontSize: 8,
+                    color: PdfColor.fromInt(0xFFD6E4DC),
+                  ),
+                ),
+                pw.SizedBox(height: 3),
+                pw.Text(
+                  _formatPkr(amountPkr),
+                  style: pw.TextStyle(
+                    fontSize: 17,
+                    fontWeight: pw.FontWeight.bold,
+                    color: PdfColors.white,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          pw.Text(
+            'WINDOWS ESTIMATE',
+            style: pw.TextStyle(
+              fontSize: 8,
+              fontWeight: pw.FontWeight.bold,
+              color: const PdfColor.fromInt(0xFFEAF4EF),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static pw.Widget _buildPaymentDetailsCard() {
+    return pw.Container(
+      decoration: pw.BoxDecoration(
+        color: const PdfColor.fromInt(0xFFF5F9F7),
+        border: pw.Border.all(color: const PdfColor.fromInt(0xFFD6E4DC)),
+        borderRadius: pw.BorderRadius.circular(8),
+      ),
+      child: pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+        children: [
+          pw.Container(
+            padding: const pw.EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            decoration: const pw.BoxDecoration(
+              color: PdfColor.fromInt(0xFFEAF4EF),
+              border: pw.Border(
+                bottom: pw.BorderSide(
+                  color: PdfColor.fromInt(0xFFD6E4DC),
+                  width: 0.8,
+                ),
+              ),
+            ),
+            child: pw.Text(
+              'Official bank account',
+              style: pw.TextStyle(
+                fontSize: 12,
+                fontWeight: pw.FontWeight.bold,
+                color: _borderColor,
+              ),
+            ),
+          ),
+          _paymentDetailRow('Bank Name', CompanyPaymentDetails.bankName),
+          _paymentDetailRow(
+            'Account Title',
+            CompanyPaymentDetails.accountTitle,
+          ),
+          _paymentDetailRow(
+            'Account Number',
+            CompanyPaymentDetails.accountNumber,
+          ),
+          _paymentDetailRow('IBAN', CompanyPaymentDetails.iban),
+        ],
+      ),
+    );
+  }
+
+  static pw.Widget _paymentDetailRow(String label, String value) {
+    return pw.Container(
+      padding: const pw.EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: const pw.BoxDecoration(
+        border: pw.Border(
+          bottom: pw.BorderSide(color: PdfColors.grey300, width: 0.5),
+        ),
+      ),
+      child: pw.Row(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.SizedBox(
+            width: 100,
+            child: pw.Text(
+              label,
+              style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700),
+            ),
+          ),
+          pw.Expanded(
+            child: pw.Text(
+              value,
+              style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static pw.Widget _buildPaymentInstructionNote() {
+    return pw.Container(
+      padding: const pw.EdgeInsets.all(14),
+      decoration: pw.BoxDecoration(
+        color: const PdfColor.fromInt(0xFFEAF4EF),
+        borderRadius: pw.BorderRadius.circular(8),
+        border: pw.Border.all(color: const PdfColor.fromInt(0xFFD6E4DC)),
+      ),
+      child: pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.Text(
+            'Next step',
+            style: pw.TextStyle(
+              fontSize: 11,
+              fontWeight: pw.FontWeight.bold,
+              color: _borderColor,
+            ),
+          ),
+          pw.SizedBox(height: 5),
+          pw.Text(
+            CompanyPaymentDetails.instructions,
+            style: const pw.TextStyle(
+              fontSize: 10.5,
+              color: PdfColors.grey800,
+              lineSpacing: 1.3,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static pw.Widget _buildWindowSketchLayout({
+    required String windowTitle,
+    required Map<String, dynamic> dimensions,
+    required List<({String label, String value})> specRows,
+    required List<Uint8List> imageBytes,
+    required String selectedDesignTitle,
+    required String selectedDesignDescription,
+  }) {
+    final widthLabel = _feetLabel(dimensions['width']);
+    final heightLabel = _feetLabel(dimensions['height']);
+    final areaLabel =
+        '${WindowEstimateMaterialPricing.areaSqFt(dimensions).toStringAsFixed(2)} sq ft';
+
+    return pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+      children: [
+        pw.Row(
+          crossAxisAlignment: pw.CrossAxisAlignment.end,
+          children: [
+            pw.Expanded(
+              child: pw.Text(
+                windowTitle,
+                style: pw.TextStyle(
+                  fontSize: 16,
+                  fontWeight: pw.FontWeight.bold,
+                ),
+              ),
+            ),
+            pw.Text(
+              'SELECTED CONFIGURATION',
+              style: pw.TextStyle(
+                fontSize: 7.5,
+                fontWeight: pw.FontWeight.bold,
+                color: _borderColor,
+              ),
+            ),
+          ],
+        ),
+        pw.SizedBox(height: 8),
+        pw.Row(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Expanded(
+              flex: 6,
+              child: _buildDimensionedWindow(
+                widthLabel: widthLabel,
+                heightLabel: heightLabel,
+                areaLabel: areaLabel,
+              ),
+            ),
+            pw.SizedBox(width: 10),
+            pw.Expanded(
+              flex: 3,
+              child: _buildSelectedDesignPreview(
+                imageBytes: imageBytes,
+                title: selectedDesignTitle,
+              ),
+            ),
+          ],
+        ),
+        pw.SizedBox(height: 10),
+        pw.Text(
+          'Selected Specifications',
+          style: pw.TextStyle(
+            fontSize: 13,
+            fontWeight: pw.FontWeight.bold,
+            color: _borderColor,
+          ),
+        ),
+        pw.SizedBox(height: 6),
+        _buildSpecsTable(specRows),
+        if (selectedDesignDescription.trim().isNotEmpty) ...[
+          pw.SizedBox(height: 8),
+          pw.Text(
+            selectedDesignDescription.trim(),
+            maxLines: 2,
+            style: const pw.TextStyle(
+              fontSize: 8.5,
+              color: PdfColors.grey700,
+              lineSpacing: 1.2,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  static pw.Widget _buildDimensionedWindow({
+    required String widthLabel,
+    required String heightLabel,
+    required String areaLabel,
+  }) {
+    const frameColor = PdfColor.fromInt(0xFF334E45);
+    const lineColor = PdfColor.fromInt(0xFF7AA58F);
+    return pw.Container(
+      height: 214,
+      padding: const pw.EdgeInsets.fromLTRB(10, 9, 10, 8),
+      decoration: pw.BoxDecoration(
+        color: const PdfColor.fromInt(0xFFF7FAF8),
+        border: pw.Border.all(color: const PdfColor.fromInt(0xFFD6E4DC)),
+        borderRadius: pw.BorderRadius.circular(_cornerRadius),
+      ),
+      child: pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+        children: [
+          pw.Text(
+            'DIMENSIONED FRAME',
+            style: pw.TextStyle(
+              fontSize: 8,
+              fontWeight: pw.FontWeight.bold,
+              color: _borderColor,
+            ),
+          ),
+          pw.SizedBox(height: 4),
+          pw.Expanded(
+            child: pw.Stack(
+              children: [
+                pw.Positioned(
+                  left: 30,
+                  top: 18,
+                  right: 8,
+                  bottom: 22,
+                  child: pw.Container(
+                    decoration: pw.BoxDecoration(
+                      color: const PdfColor.fromInt(0xFFEAF4EF),
+                      border: pw.Border.all(color: frameColor, width: 2),
+                    ),
+                    child: pw.Row(
+                      children: [
+                        pw.Expanded(
+                          child: pw.Container(
+                            decoration: const pw.BoxDecoration(
+                              border: pw.Border(
+                                right: pw.BorderSide(
+                                  color: frameColor,
+                                  width: 1.2,
+                                ),
+                              ),
+                            ),
+                            child: pw.Center(
+                              child: pw.Text(
+                                '1',
+                                style: pw.TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: pw.FontWeight.bold,
+                                  color: lineColor,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        pw.Expanded(
+                          child: pw.Center(
+                            child: pw.Text(
+                              '2',
+                              style: pw.TextStyle(
+                                fontSize: 16,
+                                fontWeight: pw.FontWeight.bold,
+                                color: lineColor,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                pw.Positioned(
+                  left: 30,
+                  top: 2,
+                  right: 8,
+                  child: _dimensionLine(widthLabel, horizontal: true),
+                ),
+                pw.Positioned(
+                  left: 0,
+                  top: 18,
+                  bottom: 22,
+                  child: _dimensionLine(heightLabel, horizontal: false),
+                ),
+                pw.Positioned(
+                  left: 30,
+                  right: 8,
+                  bottom: 2,
+                  child: pw.Text(
+                    areaLabel,
+                    textAlign: pw.TextAlign.center,
+                    style: const pw.TextStyle(
+                      fontSize: 8,
+                      color: PdfColors.grey700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static pw.Widget _dimensionLine(String label, {required bool horizontal}) {
+    final line = pw.Container(
+      color: const PdfColor.fromInt(0xFF7AA58F),
+      width: horizontal ? null : 0.8,
+      height: horizontal ? 0.8 : null,
+    );
+    if (horizontal) {
+      return pw.Row(
+        crossAxisAlignment: pw.CrossAxisAlignment.center,
+        children: [
+          pw.Text('<', style: const pw.TextStyle(fontSize: 8)),
+          pw.Expanded(child: line),
+          pw.Text('>', style: const pw.TextStyle(fontSize: 8)),
+          pw.SizedBox(width: 4),
+          pw.Text(
+            label,
+            style: pw.TextStyle(
+              fontSize: 8,
+              fontWeight: pw.FontWeight.bold,
+              color: _borderColor,
+            ),
+          ),
+        ],
+      );
+    }
+    return pw.Column(
+      mainAxisAlignment: pw.MainAxisAlignment.center,
+      children: [
+        pw.Text('^', style: const pw.TextStyle(fontSize: 8)),
+        pw.Expanded(child: line),
+        pw.Text('v', style: const pw.TextStyle(fontSize: 8)),
+        pw.SizedBox(height: 3),
+        pw.Text(
+          label,
+          style: pw.TextStyle(
+            fontSize: 8,
+            fontWeight: pw.FontWeight.bold,
+            color: _borderColor,
+          ),
+        ),
+      ],
+    );
+  }
+
+  static pw.Widget _buildSelectedDesignPreview({
+    required List<Uint8List> imageBytes,
+    required String title,
+  }) {
+    final image = imageBytes.isEmpty
+        ? pw.Container(
+            alignment: pw.Alignment.center,
+            color: const PdfColor.fromInt(0xFFF1F5F3),
+            child: pw.Text(
+              'No preview',
+              style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700),
+            ),
+          )
+        : pw.Image(pw.MemoryImage(imageBytes.first), fit: pw.BoxFit.cover);
+    return pw.Container(
+      height: 214,
+      padding: const pw.EdgeInsets.all(8),
+      decoration: pw.BoxDecoration(
+        color: PdfColors.white,
+        border: pw.Border.all(color: const PdfColor.fromInt(0xFFD6E4DC)),
+        borderRadius: pw.BorderRadius.circular(_cornerRadius),
+      ),
+      child: pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+        children: [
+          pw.Text(
+            'SELECTED BY USER',
+            style: pw.TextStyle(
+              fontSize: 7.5,
+              fontWeight: pw.FontWeight.bold,
+              color: _borderColor,
+            ),
+          ),
+          pw.SizedBox(height: 6),
+          pw.Expanded(
+            child: pw.ClipRRect(
+              horizontalRadius: 6,
+              verticalRadius: 6,
+              child: image,
+            ),
+          ),
+          if (title.trim().isNotEmpty) ...[
+            pw.SizedBox(height: 5),
+            pw.Text(
+              title.trim(),
+              maxLines: 2,
+              style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  static String _feetLabel(dynamic raw) {
+    final value = WindowEstimateMaterialPricing.parseFeet('$raw');
+    return value > 0 ? '${value.toStringAsFixed(2)} ft' : '—';
   }
 
   static pw.Widget _buildProjectSummaryTable({
@@ -613,7 +1206,7 @@ final class HomeOwnerEstimatePdfBuilder {
     }
 
     final contentWidth = PdfPageFormat.a4.width - (_pageMargin * 2);
-    final watermarkSize = contentWidth * 0.72;
+    final watermarkSize = contentWidth * 0.58;
 
     return pw.Stack(
       children: [
@@ -642,37 +1235,48 @@ final class HomeOwnerEstimatePdfBuilder {
     required String fullName,
     required String contact,
   }) {
-    return pw.Row(
-      crossAxisAlignment: pw.CrossAxisAlignment.start,
-      children: [
-        if (logoBytes != null)
-          pw.Image(
-            pw.MemoryImage(logoBytes),
-            width: 120,
-            height: 40,
-            fit: pw.BoxFit.contain,
-          )
-        else
-          pw.Text(
-            'Get Estimates',
-            style: pw.TextStyle(
-              fontSize: 14,
-              fontWeight: pw.FontWeight.bold,
-              color: _borderColor,
-            ),
+    return pw.Container(
+      padding: const pw.EdgeInsets.only(bottom: 8),
+      decoration: const pw.BoxDecoration(
+        border: pw.Border(
+          bottom: pw.BorderSide(
+            color: PdfColor.fromInt(0xFFD6E4DC),
+            width: 0.8,
           ),
-        pw.Spacer(),
-        pw.Column(
-          crossAxisAlignment: pw.CrossAxisAlignment.end,
-          children: [
-            _headerMetaLine('Date', dateLabel),
-            pw.SizedBox(height: 4),
-            _headerMetaLine('Full Name', fullName),
-            pw.SizedBox(height: 4),
-            _headerMetaLine('Contact', contact),
-          ],
         ),
-      ],
+      ),
+      child: pw.Row(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          if (logoBytes != null)
+            pw.Image(
+              pw.MemoryImage(logoBytes),
+              width: 120,
+              height: 40,
+              fit: pw.BoxFit.contain,
+            )
+          else
+            pw.Text(
+              'Get Estimates',
+              style: pw.TextStyle(
+                fontSize: 14,
+                fontWeight: pw.FontWeight.bold,
+                color: _borderColor,
+              ),
+            ),
+          pw.Spacer(),
+          pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.end,
+            children: [
+              _headerMetaLine('Date', dateLabel),
+              pw.SizedBox(height: 4),
+              _headerMetaLine('Full Name', fullName),
+              pw.SizedBox(height: 4),
+              _headerMetaLine('Contact', contact),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
@@ -713,13 +1317,23 @@ final class HomeOwnerEstimatePdfBuilder {
           );
         }
       }
-      tableRows.add(pw.TableRow(children: cells));
+      tableRows.add(
+        pw.TableRow(
+          decoration: pw.BoxDecoration(
+            color: (i ~/ _specTableColumns).isEven
+                ? PdfColors.white
+                : const PdfColor.fromInt(0xFFF5F9F7),
+          ),
+          children: cells,
+        ),
+      );
     }
 
     return pw.Container(
       decoration: pw.BoxDecoration(
         border: pw.Border.all(color: _borderColor, width: 1),
         borderRadius: pw.BorderRadius.circular(_cornerRadius),
+        color: PdfColors.white,
       ),
       child: pw.ClipRRect(
         horizontalRadius: _cornerRadius,

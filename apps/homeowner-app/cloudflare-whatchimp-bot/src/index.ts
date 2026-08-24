@@ -1,5 +1,8 @@
 export interface Env {
   AI?: Ai;
+  RATE_LIMITER?: {
+    limit(options: {key: string}): Promise<boolean>;
+  };
   APP_ENV?: string;
   SUPPORT_TEAM_LABEL?: string;
   WHATCHIMP_API_TOKEN?: string;
@@ -9,6 +12,10 @@ export interface Env {
   WHATCHIMP_SUPPORT_TEAM_MEMBER_IDS?: string;
   FIREBASE_PROJECT_ID?: string;
   FIREBASE_WEB_API_KEY?: string;
+  ALLOWED_ORIGINS?: string;
+  CHAT_RATE_LIMIT_PER_MINUTE?: string;
+  REQUIRE_DURABLE_RATE_LIMITER?: string;
+  WHATCHIMP_WEBHOOK_SECRET?: string;
 }
 
 type ChatRole = "user" | "assistant" | "system";
@@ -33,13 +40,25 @@ type CustomerLanguage = "english" | "urdu" | "roman_urdu";
 
 const JSON_HEADERS = {
   "content-type": "application/json; charset=utf-8",
-  "access-control-allow-origin": "*",
   "access-control-allow-methods": "GET,POST,OPTIONS",
   "access-control-allow-headers": "content-type,authorization",
 };
 
 const DEFAULT_FIREBASE_PROJECT_ID = "get-estimates-pk";
 const DEFAULT_FIREBASE_WEB_API_KEY = "AIzaSyBX7GXW_JgTvpFjNcbnLi0OTCQGdozXJgM";
+const MAX_CHAT_BODY_BYTES = 32 * 1024;
+const MAX_WEBHOOK_BODY_BYTES = 256 * 1024;
+const DEFAULT_CHAT_RATE_LIMIT_PER_MINUTE = 30;
+
+function isProduction(env: Env): boolean {
+  return normalizeText(env.APP_ENV).toLowerCase() === "production";
+}
+
+function requiresDurableRateLimiter(env: Env): boolean {
+  const configured = normalizeText(env.REQUIRE_DURABLE_RATE_LIMITER).toLowerCase();
+  if (["false", "0", "no", "off"].includes(configured)) return false;
+  return isProduction(env);
+}
 
 // ---------------------------------------------------------------------------
 // Gallery image fetching from Firestore REST API
@@ -657,6 +676,131 @@ function jsonResponse(body: unknown, init: ResponseInit = {}) {
 
 function normalizeText(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
+}
+
+function allowedOrigin(origin: string, env: Env): boolean {
+  if (!origin) return true;
+  const configured = (env.ALLOWED_ORIGINS ?? "")
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean);
+  const defaults = [
+    "https://get-estimates-website.web.app",
+    "https://getestimates.pk",
+    "https://www.getestimates.pk",
+    "http://localhost:5173",
+    "http://localhost:3000",
+  ];
+  return [...new Set([...configured, ...defaults])].includes(origin);
+}
+
+function clientAddress(request: Request): string {
+  return request.headers.get("cf-connecting-ip") || "anonymous";
+}
+
+function withCors(response: Response, request: Request, env: Env): Response {
+  const origin = request.headers.get("origin") ?? "";
+  const headers = new Headers(response.headers);
+  if (origin && allowedOrigin(origin, env)) {
+    headers.set("access-control-allow-origin", origin);
+    headers.set("vary", "Origin");
+  }
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
+async function enforceWorkerRateLimit(
+  request: Request,
+  env: Env,
+  bucket: string,
+  limit: number,
+): Promise<Response | null> {
+  const minute = Math.floor(Date.now() / 60_000);
+  const address = clientAddress(request);
+  if (env.RATE_LIMITER) {
+    const limited = await env.RATE_LIMITER.limit({
+      key: `${bucket}:${address}`,
+    });
+    return limited
+      ? jsonResponse({ok: false, error: "rate_limited"}, {status: 429})
+      : null;
+  }
+  if (requiresDurableRateLimiter(env)) {
+    return jsonResponse(
+      {ok: false, error: "rate_limiter_not_configured"},
+      {status: 503},
+    );
+  }
+  const key = new Request(
+    `https://get-estimates-whatchimp-bot.local/ratelimit/${bucket}/${address}/${minute}`,
+  );
+  const cache = caches.default;
+  const existing = await cache.match(key);
+  const count = existing ? Number(await existing.text()) || 0 : 0;
+  if (count >= limit) {
+    return jsonResponse({ ok: false, error: "rate_limited" }, { status: 429 });
+  }
+  await cache.put(
+    key,
+    new Response(String(count + 1), {
+      headers: { "cache-control": "public, max-age=60" },
+    }),
+  );
+  return null;
+}
+
+function parsePositiveInt(value: unknown, fallback: number): number {
+  const parsed = Number.parseInt(String(value ?? ""), 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+function constantTimeEqual(left: string, right: string): boolean {
+  if (left.length !== right.length) return false;
+  let result = 0;
+  for (let index = 0; index < left.length; index += 1) {
+    result |= left.charCodeAt(index) ^ right.charCodeAt(index);
+  }
+  return result === 0;
+}
+
+function bytesToHex(bytes: ArrayBuffer): string {
+  return [...new Uint8Array(bytes)]
+    .map((value) => value.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+async function verifyWhatChimpWebhook(
+  request: Request,
+  rawBody: string,
+  env: Env,
+): Promise<boolean> {
+  const secret = normalizeText(env.WHATCHIMP_WEBHOOK_SECRET);
+  const timestamp = normalizeText(request.headers.get("x-whatchimp-timestamp"));
+  const supplied = normalizeText(
+    request.headers.get("x-whatchimp-signature") ||
+      request.headers.get("x-webhook-signature"),
+  ).replace(/^sha256=/i, "");
+  if (!secret || !timestamp || !supplied) return false;
+  const timestampMs = Number(timestamp) * 1000;
+  if (!Number.isFinite(timestampMs) || Math.abs(Date.now() - timestampMs) > 5 * 60_000) {
+    return false;
+  }
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const signature = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    new TextEncoder().encode(`${timestamp}.${rawBody}`),
+  );
+  return constantTimeEqual(bytesToHex(signature), supplied.toLowerCase());
 }
 
 function includesPattern(message: string, patterns: RegExp[]) {
@@ -1747,7 +1891,14 @@ async function isFirstWhatChimpContact(target: {
 // ---------------------------------------------------------------------------
 
 async function handleWhatChimpWebhook(request: Request, env: Env) {
-  const payload = await request.json().catch(() => null);
+  const rawBody = await request.text();
+  if (new TextEncoder().encode(rawBody).byteLength > MAX_WEBHOOK_BODY_BYTES) {
+    return jsonResponse({ ok: false, error: "payload_too_large" }, { status: 413 });
+  }
+  if (!(await verifyWhatChimpWebhook(request, rawBody, env))) {
+    return jsonResponse({ ok: false, error: "invalid_webhook_signature" }, { status: 401 });
+  }
+  const payload = JSON.parse(rawBody) as unknown;
   const incoming = extractWebhookMessage(payload);
   const decision = await decideReply(incoming.text, env);
   const firstContact = await isFirstWhatChimpContact(incoming);
@@ -1789,6 +1940,10 @@ async function handleWhatChimpWebhook(request: Request, env: Env) {
 }
 
 async function handleChatApi(request: Request, env: Env) {
+  const contentLength = Number(request.headers.get("content-length") ?? 0);
+  if (contentLength > MAX_CHAT_BODY_BYTES) {
+    return jsonResponse({ ok: false, error: "payload_too_large" }, { status: 413 });
+  }
   const payload = (await request.json().catch(() => ({}))) as {
     userMessage?: unknown;
     message?: unknown;
@@ -1797,6 +1952,12 @@ async function handleChatApi(request: Request, env: Env) {
   };
   const message = normalizeText(payload.userMessage) || normalizeText(payload.message);
   const extraContext = normalizeText(payload.extraContext);
+  if (message.length > 2000 || extraContext.length > 2500) {
+    return jsonResponse({ ok: false, error: "input_too_large" }, { status: 413 });
+  }
+  if (Array.isArray(payload.history) && payload.history.length > 8) {
+    payload.history = payload.history.slice(-8);
+  }
   const decision = await decideReply(message, env, extraContext);
   const firstContact =
     !Array.isArray(payload.history) || payload.history.length === 0;
@@ -1825,32 +1986,62 @@ export default {
     if (request.method === "OPTIONS") {
       return new Response(null, {
         headers: {
-          "access-control-allow-origin": "*",
           "access-control-allow-methods": "GET,POST,OPTIONS",
           "access-control-allow-headers": "content-type,authorization",
+          ...(request.headers.get("origin") && allowedOrigin(request.headers.get("origin") ?? "", env)
+            ? {
+                "access-control-allow-origin": request.headers.get("origin") ?? "",
+                vary: "Origin",
+              }
+            : {}),
         },
       });
     }
 
     if (url.pathname === "/health") {
-      return jsonResponse({ ok: true, service: "get-estimates-whatchimp-bot" });
+      return withCors(
+        jsonResponse({ok: true, service: "get-estimates-whatchimp-bot"}),
+        request,
+        env,
+      );
     }
 
     if (url.pathname === "/whatchimp/webhook" && request.method === "POST") {
-      return handleWhatChimpWebhook(request, env);
+      const limited = await enforceWorkerRateLimit(
+        request,
+        env,
+        "webhook",
+        120,
+      );
+      if (limited) return limited;
+      return withCors(await handleWhatChimpWebhook(request, env), request, env);
     }
 
     if (url.pathname === "/api/chat" && request.method === "POST") {
-      return handleChatApi(request, env);
+      if (!allowedOrigin(request.headers.get("origin") ?? "", env)) {
+        return jsonResponse({ ok: false, error: "origin_not_allowed" }, { status: 403 });
+      }
+      const limited = await enforceWorkerRateLimit(
+        request,
+        env,
+        "chat",
+        parsePositiveInt(env.CHAT_RATE_LIMIT_PER_MINUTE, DEFAULT_CHAT_RATE_LIMIT_PER_MINUTE),
+      );
+      if (limited) return limited;
+      return withCors(await handleChatApi(request, env), request, env);
     }
 
-    return jsonResponse(
-      {
-        ok: false,
-        error: "not_found",
-        routes: ["/health", "/api/chat", "/whatchimp/webhook"],
-      },
-      { status: 404 },
+    return withCors(
+      jsonResponse(
+        {
+          ok: false,
+          error: "not_found",
+          routes: ["/health", "/api/chat", "/whatchimp/webhook"],
+        },
+        {status: 404},
+      ),
+      request,
+      env,
     );
   },
 };
