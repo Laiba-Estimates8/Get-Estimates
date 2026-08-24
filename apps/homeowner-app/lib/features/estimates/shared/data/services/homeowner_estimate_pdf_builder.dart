@@ -19,8 +19,8 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 /// Builds homeowner estimate PDFs with a shared template (header, pricing box,
-/// specs table, image grid, details, footer). Window estimates use one page
-/// per window plus an optional combined summary page.
+/// specs table, image grid, details, footer). Windows start with a combined
+/// brand budget page followed by one selected-design detail page per window.
 final class HomeOwnerEstimatePdfBuilder {
   HomeOwnerEstimatePdfBuilder._();
 
@@ -80,10 +80,112 @@ final class HomeOwnerEstimatePdfBuilder {
             brandKey: brandKey,
           )
         : null;
+    final brandBudgetTotals =
+        WindowEstimateMaterialPricing.allBrandTotalsAcrossWindows(
+          doc: pricingDoc,
+          materialType: materialType,
+          windowEstimates: windowEstimates,
+        );
+    final brandBudgetRows = <({String label, double total, double discount})>[
+      for (final row in brandBudgetTotals)
+        (
+          label: row.label,
+          total: row.total,
+          discount: WindowEstimateMaterialPricing
+              .aluminumFrameDiscountAcrossWindowsForBrandKey(
+                doc: pricingDoc,
+                materialType: materialType,
+                windowEstimates: windowEstimates,
+                brandKey: WindowEstimateMaterialPricing.aluminumCompanyToBrandId(
+                  row.label,
+                ),
+              ),
+        ),
+    ];
+    final totalAreaSqFt = windowEstimates.fold<double>(
+      0,
+      (runningArea, estimate) =>
+          runningArea + WindowEstimateMaterialPricing.areaSqFt(estimate),
+    );
+    final budgetValues = brandBudgetRows
+        .map((row) => row.total)
+        .where((value) => value > 0)
+        .toList();
+    final minimumBudgetPkr = budgetValues.isEmpty
+        ? null
+        : budgetValues.reduce((a, b) => a < b ? a : b);
+    final maximumBudgetPkr = budgetValues.isEmpty
+        ? null
+        : budgetValues.reduce((a, b) => a > b ? a : b);
 
     final doc = pw.Document();
     final count = windowNames.isEmpty ? 1 : windowNames.length;
-    final windowLines = <_WindowEstimateLine>[];
+
+    doc.addPage(
+      pw.Page(
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.all(36),
+        build: (context) {
+          return _pageWithWatermark(
+            watermarkBytes: watermarkBytes,
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+              children: [
+                _buildHeader(
+                  logoBytes: logoBytes,
+                  dateLabel: dateLabel,
+                  fullName: header.fullName,
+                  contact: header.contact,
+                ),
+                pw.SizedBox(height: 14),
+                _buildEstimateTitleBand(
+                  flowTitle: flowTitle,
+                  estimateTitle: estimateTitle,
+                ),
+                pw.SizedBox(height: 10),
+                _buildPricingBox(
+                  selectionFieldLabel:
+                      materialType.trim().toLowerCase() == 'upvc'
+                      ? 'Material Origin'
+                      : 'Selected Company',
+                  selectionLabel: selectionLabel,
+                  amountPkr: projectTotalPkr,
+                  amountCaption: 'Selected Estimate Amount',
+                ),
+                pw.SizedBox(height: 12),
+                pw.Text(
+                  'Brand Budget Comparison',
+                  style: pw.TextStyle(
+                    fontSize: 17,
+                    fontWeight: pw.FontWeight.bold,
+                  ),
+                ),
+                pw.SizedBox(height: 4),
+                pw.Text(
+                  'All brands are priced for the combined window area after the configured aluminium frame discount.',
+                  style: const pw.TextStyle(
+                    fontSize: 10,
+                    color: PdfColors.grey700,
+                  ),
+                ),
+                pw.SizedBox(height: 10),
+                _buildBrandBudgetTable(
+                  rows: brandBudgetRows,
+                  totalAreaSqFt: totalAreaSqFt,
+                ),
+                pw.SizedBox(height: 12),
+                _buildBudgetRangeCard(
+                  minimumBudgetPkr: minimumBudgetPkr,
+                  maximumBudgetPkr: maximumBudgetPkr,
+                ),
+                pw.Spacer(),
+                _buildFooter(),
+              ],
+            ),
+          );
+        },
+      ),
+    );
 
     for (var i = 0; i < count; i++) {
       final est = i < windowEstimates.length
@@ -106,27 +208,6 @@ final class HomeOwnerEstimatePdfBuilder {
       );
       final firstPageImageBytes = imageBytes.take(_maxGridImages).toList();
       final specRows = _specRowsForWindow(est: est, materialType: materialType);
-      final windowAmountPkr = brandKey != null
-          ? WindowEstimateMaterialPricing.totalPkrForBrand(
-              doc: pricingDoc,
-              materialType: materialType,
-              estimate: est,
-              brandKey: brandKey,
-              areaSqFt: WindowEstimateMaterialPricing.areaSqFt(est),
-              hasMesh: WindowEstimateMaterialPricing.hasMesh(est),
-            )
-          : null;
-
-      windowLines.add(
-        _WindowEstimateLine(
-          title: windowTitle,
-          dimensions: WindowEstimateMaterialPricing.dimensionsAreaSqFtLabel(
-            est,
-          ),
-          amountPkr: windowAmountPkr,
-        ),
-      );
-
       doc.addPage(
         pw.Page(
           pageFormat: PdfPageFormat.a4,
@@ -194,18 +275,6 @@ final class HomeOwnerEstimatePdfBuilder {
                         ),
                       ],
                     ),
-                  ),
-                  pw.SizedBox(height: 10),
-                  _buildPricingBox(
-                    selectionFieldLabel:
-                        materialType.trim().toLowerCase() == 'upvc'
-                        ? 'Material Origin'
-                        : 'Company',
-                    selectionLabel: selectionLabel,
-                    amountPkr: windowAmountPkr,
-                    amountCaption: count > 1
-                        ? 'Estimated Amount (this window)'
-                        : 'Estimated Amount',
                   ),
                   pw.SizedBox(height: 10),
                   _buildWindowSketchLayout(
@@ -278,75 +347,6 @@ final class HomeOwnerEstimatePdfBuilder {
           ),
         );
       }
-    }
-
-    if (count > 1) {
-      doc.addPage(
-        pw.Page(
-          pageFormat: PdfPageFormat.a4,
-          margin: const pw.EdgeInsets.all(36),
-          build: (context) {
-            return _pageWithWatermark(
-              watermarkBytes: watermarkBytes,
-              child: pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-                children: [
-                  _buildHeader(
-                    logoBytes: logoBytes,
-                    dateLabel: dateLabel,
-                    fullName: header.fullName,
-                    contact: header.contact,
-                  ),
-                  pw.SizedBox(height: 14),
-                  pw.Text(
-                    flowTitle,
-                    style: pw.TextStyle(
-                      fontSize: 16,
-                      fontWeight: pw.FontWeight.bold,
-                      color: _borderColor,
-                    ),
-                  ),
-                  if (estimateTitle.trim().isNotEmpty) ...[
-                    pw.SizedBox(height: 4),
-                    pw.Text(
-                      estimateTitle.trim(),
-                      style: const pw.TextStyle(
-                        fontSize: 11,
-                        color: PdfColors.grey700,
-                      ),
-                    ),
-                  ],
-                  pw.SizedBox(height: 12),
-                  pw.Text(
-                    'Estimate Summary',
-                    style: pw.TextStyle(
-                      fontSize: 18,
-                      fontWeight: pw.FontWeight.bold,
-                    ),
-                  ),
-                  pw.SizedBox(height: 4),
-                  pw.Text(
-                    'Combined estimate for all $count windows',
-                    style: const pw.TextStyle(
-                      fontSize: 11,
-                      color: PdfColors.grey700,
-                    ),
-                  ),
-                  pw.SizedBox(height: 12),
-                  _buildProjectSummaryTable(
-                    materialType: materialType,
-                    selectionLabel: selectionLabel,
-                    windowLines: windowLines,
-                    projectTotalPkr: projectTotalPkr,
-                  ),
-                  pw.Spacer(),
-                  _buildFooter(),
-                ],
-              ),
-            );
-          },
-        ),
-      );
     }
 
     doc.addPage(
@@ -1107,93 +1107,191 @@ final class HomeOwnerEstimatePdfBuilder {
     return value > 0 ? '${value.toStringAsFixed(2)} ft' : '—';
   }
 
-  static pw.Widget _buildProjectSummaryTable({
-    required String materialType,
-    required String selectionLabel,
-    required List<_WindowEstimateLine> windowLines,
-    required double? projectTotalPkr,
+  static pw.Widget _buildEstimateTitleBand({
+    required String flowTitle,
+    required String estimateTitle,
   }) {
-    final isUpvc = materialType.trim().toLowerCase() == 'upvc';
-    final fieldLabel = isUpvc ? 'Material Origin' : 'Company';
+    return pw.Container(
+      padding: const pw.EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: pw.BoxDecoration(
+        color: const PdfColor.fromInt(0xFFEAF4EF),
+        borderRadius: pw.BorderRadius.circular(8),
+        border: pw.Border.all(
+          color: const PdfColor.fromInt(0xFFD6E4DC),
+          width: 0.8,
+        ),
+      ),
+      child: pw.Row(
+        crossAxisAlignment: pw.CrossAxisAlignment.center,
+        children: [
+          pw.Container(
+            width: 4,
+            height: 34,
+            decoration: pw.BoxDecoration(
+              color: _borderColor,
+              borderRadius: pw.BorderRadius.circular(2),
+            ),
+          ),
+          pw.SizedBox(width: 10),
+          pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              pw.Text(
+                flowTitle,
+                style: pw.TextStyle(
+                  fontSize: 16,
+                  fontWeight: pw.FontWeight.bold,
+                  color: _borderColor,
+                ),
+              ),
+              if (estimateTitle.trim().isNotEmpty) ...[
+                pw.SizedBox(height: 3),
+                pw.Text(
+                  estimateTitle.trim(),
+                  style: const pw.TextStyle(
+                    fontSize: 10,
+                    color: PdfColors.grey700,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 
-    return pw.Column(
-      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-      children: [
-        pw.Container(
-          padding: const pw.EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: pw.BoxDecoration(
-            border: pw.Border.all(color: _borderColor, width: 1.2),
-            borderRadius: pw.BorderRadius.circular(8),
-            color: const PdfColor.fromInt(0xFFF0F5F3),
-          ),
-          child: pw.Row(
+  static pw.Widget _buildBrandBudgetTable({
+    required List<({String label, double total})> rows,
+    required double totalAreaSqFt,
+  }) {
+    return pw.Container(
+      decoration: pw.BoxDecoration(
+        border: pw.Border.all(color: _borderColor, width: 1),
+        borderRadius: pw.BorderRadius.circular(_cornerRadius),
+      ),
+      child: pw.Table(
+        border: pw.TableBorder.all(color: PdfColors.grey300, width: 0.5),
+        columnWidths: {
+          0: const pw.FlexColumnWidth(2.3),
+          1: const pw.FlexColumnWidth(1.5),
+          2: const pw.FlexColumnWidth(2.4),
+        },
+        children: [
+          pw.TableRow(
+            decoration: const pw.BoxDecoration(
+              color: PdfColor.fromInt(0xFFEAF4EF),
+            ),
             children: [
-              pw.Expanded(
-                child: pw.Column(
-                  crossAxisAlignment: pw.CrossAxisAlignment.start,
-                  children: [
-                    pw.Text(
-                      fieldLabel,
-                      style: pw.TextStyle(
-                        fontSize: 10,
-                        color: PdfColors.grey700,
-                      ),
-                    ),
-                    pw.SizedBox(height: 2),
-                    pw.Text(
-                      selectionLabel,
-                      style: pw.TextStyle(
-                        fontSize: 12,
-                        fontWeight: pw.FontWeight.bold,
-                      ),
-                    ),
-                  ],
+              _budgetTableCell('Brand / Origin', bold: true),
+              _budgetTableCell('Total Area', bold: true),
+              _budgetTableCell('Amount After Discount', bold: true),
+            ],
+          ),
+          for (var i = 0; i < rows.length; i++)
+            pw.TableRow(
+              decoration: pw.BoxDecoration(
+                color: i.isEven
+                    ? PdfColors.white
+                    : const PdfColor.fromInt(0xFFF7FAF8),
+              ),
+              children: [
+                _budgetTableCell(rows[i].label),
+                _budgetTableCell('${totalAreaSqFt.toStringAsFixed(2)} sq ft'),
+                _budgetTableCell(_formatPkr(rows[i].total), bold: true),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+
+  static pw.Widget _budgetTableCell(String text, {bool bold = false}) {
+    return pw.Padding(
+      padding: const pw.EdgeInsets.symmetric(horizontal: 7, vertical: 7),
+      child: pw.Text(
+        text,
+        style: pw.TextStyle(
+          fontSize: 9,
+          fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal,
+        ),
+      ),
+    );
+  }
+
+  static pw.Widget _buildBudgetRangeCard({
+    required double? minimumBudgetPkr,
+    required double? maximumBudgetPkr,
+  }) {
+    return pw.Container(
+      padding: const pw.EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: pw.BoxDecoration(
+        color: _borderColor,
+        borderRadius: pw.BorderRadius.circular(8),
+      ),
+      child: pw.Row(
+        children: [
+          pw.Expanded(
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text(
+                  'BUDGET RANGE',
+                  style: const pw.TextStyle(
+                    fontSize: 8,
+                    color: PdfColor.fromInt(0xFFD6E4DC),
+                  ),
+                ),
+                pw.SizedBox(height: 4),
+                pw.Text(
+                  '${_formatPkr(minimumBudgetPkr)} - ${_formatPkr(maximumBudgetPkr)}',
+                  style: pw.TextStyle(
+                    fontSize: 16,
+                    fontWeight: pw.FontWeight.bold,
+                    color: PdfColors.white,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.end,
+            children: [
+              pw.Text(
+                'MIN',
+                style: const pw.TextStyle(
+                  fontSize: 7,
+                  color: PdfColor.fromInt(0xFFD6E4DC),
+                ),
+              ),
+              pw.Text(
+                _formatPkr(minimumBudgetPkr),
+                style: pw.TextStyle(
+                  fontSize: 10,
+                  fontWeight: pw.FontWeight.bold,
+                  color: PdfColors.white,
+                ),
+              ),
+              pw.SizedBox(height: 4),
+              pw.Text(
+                'MAX',
+                style: const pw.TextStyle(
+                  fontSize: 7,
+                  color: PdfColor.fromInt(0xFFD6E4DC),
+                ),
+              ),
+              pw.Text(
+                _formatPkr(maximumBudgetPkr),
+                style: pw.TextStyle(
+                  fontSize: 10,
+                  fontWeight: pw.FontWeight.bold,
+                  color: PdfColors.white,
                 ),
               ),
             ],
           ),
-        ),
-        pw.SizedBox(height: 12),
-        pw.Container(
-          decoration: pw.BoxDecoration(
-            border: pw.Border.all(color: _borderColor, width: 1.2),
-          ),
-          child: pw.Table(
-            border: pw.TableBorder.all(color: PdfColors.grey300, width: 0.6),
-            columnWidths: {
-              0: const pw.FlexColumnWidth(2.4),
-              1: const pw.FlexColumnWidth(1.6),
-              2: const pw.FlexColumnWidth(2),
-            },
-            children: [
-              pw.TableRow(
-                decoration: const pw.BoxDecoration(color: PdfColors.grey200),
-                children: [
-                  _tableCell('Window', bold: true),
-                  _tableCell('Dimensions', bold: true),
-                  _tableCell('Estimated Amount', bold: true),
-                ],
-              ),
-              for (final line in windowLines)
-                pw.TableRow(
-                  children: [
-                    _tableCell(line.title),
-                    _tableCell(line.dimensions),
-                    _tableCell(_formatPkr(line.amountPkr)),
-                  ],
-                ),
-              pw.TableRow(
-                decoration: const pw.BoxDecoration(color: PdfColors.grey100),
-                children: [
-                  _tableCell('Total', bold: true),
-                  _tableCell(''),
-                  _tableCell(_formatPkr(projectTotalPkr), bold: true),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -1368,19 +1466,6 @@ final class HomeOwnerEstimatePdfBuilder {
             style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold),
           ),
         ],
-      ),
-    );
-  }
-
-  static pw.Widget _tableCell(String text, {bool bold = false}) {
-    return pw.Padding(
-      padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-      child: pw.Text(
-        text,
-        style: pw.TextStyle(
-          fontSize: 9,
-          fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal,
-        ),
       ),
     );
   }
@@ -1873,16 +1958,4 @@ final class HomeOwnerEstimatePdfBuilder {
       return null;
     }
   }
-}
-
-final class _WindowEstimateLine {
-  const _WindowEstimateLine({
-    required this.title,
-    required this.dimensions,
-    required this.amountPkr,
-  });
-
-  final String title;
-  final String dimensions;
-  final double? amountPkr;
 }

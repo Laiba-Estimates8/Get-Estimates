@@ -5765,6 +5765,7 @@ function _defaultMaterialPricingPayload() {
     baseInstallationFeePkr: 0,
     hardwarePkrSqft: 80,
     labourPkrSqft: 80,
+    aluminumFrameDiscountPercent: 0,
     lines: [
       { id: "windows.upvc.single", label: "Windows · UPVC · Single glazing (legacy fallback)", pricePerSqft: 2800 },
       { id: "windows.upvc.double", label: "Windows · UPVC · Double glazing (legacy fallback)", pricePerSqft: 3200 },
