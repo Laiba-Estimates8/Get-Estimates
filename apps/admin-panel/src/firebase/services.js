@@ -5767,14 +5767,14 @@ function _defaultMaterialPricingPayload() {
     labourPkrSqft: 80,
     aluminumFrameDiscountPercent: 0,
     aluminumBrandDiscounts: {
-      chawla: 0,
-      prime: 0,
-      pak_alco: 0,
-      alcon: 0,
-      metallife: 0,
-      metallex: 0,
-      premium: 0,
-      pak_altech: 0,
+      chawla: 3,
+      prime: 5,
+      pak_alco: 7,
+      alcon: 8,
+      metallife: 10,
+      metallex: 12,
+      premium: 15,
+      pak_altech: 6,
     },
     lines: [
       { id: "windows.upvc.single", label: "Windows · UPVC · Single glazing (legacy fallback)", pricePerSqft: 2800 },
@@ -5816,11 +5816,16 @@ export async function getMaterialPricing() {
   const isEmptyList = (v) => Array.isArray(v) && v.length === 0;
   const pickMap = (key) => (migrated[key] == null || isEmptyObj(migrated[key]) ? defaults[key] : migrated[key]);
   const pickList = (key) => (migrated[key] == null || isEmptyList(migrated[key]) ? defaults[key] : migrated[key]);
-  const legacyDiscount = Number(migrated.aluminumFrameDiscountPercent ?? defaults.aluminumFrameDiscountPercent) || 0;
   const savedBrandDiscounts = migrated.aluminumBrandDiscounts;
-  const aluminumBrandDiscounts = savedBrandDiscounts && typeof savedBrandDiscounts === "object" && !Array.isArray(savedBrandDiscounts) && Object.keys(savedBrandDiscounts).length
-    ? savedBrandDiscounts
-    : Object.fromEntries(Object.keys(defaults.aluminumBrandDiscounts).map((key) => [key, legacyDiscount]));
+  const mergedBrandDiscounts = savedBrandDiscounts && typeof savedBrandDiscounts === "object" && !Array.isArray(savedBrandDiscounts) && Object.keys(savedBrandDiscounts).length
+    ? { ...defaults.aluminumBrandDiscounts, ...savedBrandDiscounts }
+    : defaults.aluminumBrandDiscounts;
+  const distinctBrandDiscounts = new Set(
+    Object.keys(defaults.aluminumBrandDiscounts).map((key) => Number(mergedBrandDiscounts[key]) || 0),
+  );
+  const aluminumBrandDiscounts = distinctBrandDiscounts.size > 1
+    ? mergedBrandDiscounts
+    : defaults.aluminumBrandDiscounts;
 
   // Merge with defaults, but protect against empty maps wiping defaults.
   return {
