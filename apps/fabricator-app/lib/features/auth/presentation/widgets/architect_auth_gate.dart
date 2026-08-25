@@ -32,11 +32,6 @@ class _ArchitectAuthGateState extends State<ArchitectAuthGate> {
 
   @override
   Widget build(BuildContext context) {
-    if (LocalStorageService.instance.selectedAuthRole != 'architect' &&
-        !widget.allowRoleUpgrade) {
-      _redirectToRoleSelection();
-      return const Scaffold(body: SizedBox.expand());
-    }
     return StreamBuilder<User?>(
       stream: FirebaseAuth.instance.authStateChanges(),
       builder: (context, snapshot) {
@@ -46,14 +41,18 @@ class _ArchitectAuthGateState extends State<ArchitectAuthGate> {
           );
         }
         if (snapshot.data == null) {
-          return Scaffold(
-            body: Center(
-              child: FilledButton(
-                onPressed: () => context.goNamed(AppRouter.loginSignupOne),
-                child: const Text('Log in to continue'),
+          if (LocalStorageService.instance.selectedAuthRole == 'architect') {
+            return Scaffold(
+              body: Center(
+                child: FilledButton(
+                  onPressed: () => context.goNamed(AppRouter.loginSignupOne),
+                  child: const Text('Log in to continue'),
+                ),
               ),
-            ),
-          );
+            );
+          }
+          _redirectToRoleSelection();
+          return const Scaffold(body: SizedBox.expand());
         }
         return FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
           future: FirebaseFirestore.instance

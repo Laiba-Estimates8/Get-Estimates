@@ -1,11 +1,15 @@
 import 'dart:math' as math;
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/architect_workspace/data/architect_workspace_store.dart';
+import 'package:app/features/inspiration_gallery/presentation/cubit/inspiration_gallery_cubit.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
+import 'package:app/shared/widgets/firestore_image.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 const _dashboardPrimary = Color(0xFF4F9672);
 const _dashboardPrimaryDark = Color(0xFF3F7F62);
@@ -22,6 +26,8 @@ class ArchitectDashboardScreen extends StatefulWidget {
     this.onOpenProjects,
     this.onOpenProfile,
     this.onOpenServices,
+    this.onOpenInspiration,
+    this.onOpenMessages,
   });
 
   final VoidCallback? onMenuTap;
@@ -29,6 +35,8 @@ class ArchitectDashboardScreen extends StatefulWidget {
   final VoidCallback? onOpenProjects;
   final VoidCallback? onOpenProfile;
   final VoidCallback? onOpenServices;
+  final VoidCallback? onOpenInspiration;
+  final VoidCallback? onOpenMessages;
 
   @override
   State<ArchitectDashboardScreen> createState() =>
@@ -57,161 +65,86 @@ class _ArchitectDashboardScreenState extends State<ArchitectDashboardScreen> {
         backgroundColor: AppColors.pageBackgroundAlt(context),
         statusBarForegroundColor: Colors.white,
         builder: (context, data) {
-          final horizontalPadding = data.sx(32).clamp(20.0, 32.0);
-          final navInset = data.fabricatorNavOverlayHeight(context) + 18;
+          final isTablet = data.width >= 700;
+          final horizontalPadding = isTablet
+              ? (data.width * 0.06).clamp(24.0, 64.0).toDouble()
+              : data.sx(32).clamp(20.0, 32.0).toDouble();
+          final carouselHorizontalPadding = isTablet
+              ? (data.width * 0.05).clamp(20.0, 56.0).toDouble()
+              : data.sx(24).clamp(16.0, 24.0).toDouble();
+          final expandedHeight = data.sy(286).clamp(252.0, 298.0);
+          final collapsedHeight = data.sy(148).clamp(128.0, 168.0);
+          final trayRadius = data.sr(28).clamp(24.0, 34.0);
+          final bottomInset = data.fabricatorNavOverlayHeight(context) +
+              data.sy(12);
           return CustomScrollView(
             physics: const ClampingScrollPhysics(),
             slivers: [
-              SliverAppBar(
-                // pinned: true,
-                // automaticallyImplyLeading: false,
-                // leading: const SizedBox.shrink(),
-                elevation: 0,
-                backgroundColor: const Color(0xFF163D31),
-                expandedHeight: data.sy(286).clamp(252.0, 298.0),
-                collapsedHeight: data.sy(148).clamp(128.0, 168.0),
-                flexibleSpace: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final collapsed =
-                        constraints.maxHeight < data.sy(205).clamp(184, 220);
-                    return Stack(
-                      fit: StackFit.expand,
+              SliverPersistentHeader(
+                pinned: true,
+                delegate: _ArchitectDashboardHeaderDelegate(
+                  maxHeight: expandedHeight,
+                  minHeight: collapsedHeight,
+                  radius: trayRadius,
+                  data: data,
+                  profileName: _store.profileName,
+                  profilePhotoUrl: _store.profilePhotoUrl,
+                  onOpenProfile: widget.onOpenProfile ?? () {},
+                   onOpenDesigns: widget.onOpenDesigns ?? () {},
+                   onNotifications: () => _showNotifications(context),
+                   onMessages: widget.onOpenMessages ?? () {},
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: Transform.translate(
+                  offset: Offset(0, -(data.sy(1) + data.sy(22))),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceFor(context),
+                      borderRadius: BorderRadius.vertical(
+                        bottom: Radius.circular(trayRadius),
+                      ),
+                    ),
+                    padding: EdgeInsets.fromLTRB(
+                      data.sx(10).clamp(8.0, 14.0),
+                      data.sy(46).clamp(42.0, 52.0),
+                      data.sx(10).clamp(8.0, 14.0),
+                      0,
+                    ),
+                    child: Column(
                       children: [
-                        Image.asset(
-                          'assets/images/architect_dashboard_banner.png',
-                          fit: BoxFit.cover,
-                        ),
-                        const DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [Color(0x70000000), Color(0x12000000)],
-                            ),
+                        SizedBox(
+                          height: data.sy(96).clamp(90.0, 104.0),
+                          child: _ArchitectFabricatorQuickActions(
+                            data: data,
+                            onDesigns: widget.onOpenDesigns ?? () {},
+                            onInspiration: widget.onOpenInspiration ?? () {},
+                            onServices: widget.onOpenServices ?? () {},
                           ),
                         ),
-                        SafeArea(
-                          bottom: false,
-                          child: Padding(
-                            padding: EdgeInsets.fromLTRB(
-                              data.sx(20),
-                              8,
-                              data.sx(14),
-                              28,
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    _ArchitectHeroAvatar(
-                                      name: _store.profileName,
-                                      imageUrl: _store.profilePhotoUrl,
-                                      onTap: widget.onOpenProfile ?? () {},
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: _ArchitectHeroSearch(
-                                        onSubmitted:
-                                            widget.onOpenDesigns ?? () {},
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    _ArchitectHeroIcon(
-                                      icon: Icons.notifications_none_rounded,
-                                      onTap: () => _showNotifications(context),
-                                    ),
-                                  ],
-                                ),
-                                // const Spacer(),
-                                const SizedBox(height: 40),
-                                Text(
-                                  'Welcome back, architect',
-                                  style: TextStyle(
-                                    color: Colors.white.withValues(alpha: .92),
-                                    fontSize: data.sp(14).clamp(12, 16),
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                const SizedBox(height: 25),
-                                _ArchitectHeroTypoSequence(
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: data.sp(22).clamp(18, 24),
-                                    height: 1.08,
-                                    fontWeight: FontWeight.w800,
-                                    shadows: const [
-                                      Shadow(
-                                        color: Color(0x40000000),
-                                        blurRadius: 10,
-                                        offset: Offset(0, 4),
-                                      ),
-                                    ],
-                                  ),
-                                  animateActive: !collapsed,
-                                ),
-                              ],
-                            ),
+                        SizedBox(height: data.sy(22)),
+                        Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: carouselHorizontalPadding,
                           ),
-                        ),
-                        Positioned(
-                          left: 0,
-                          right: 0,
-                          bottom: -1,
-                          height: 30,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: AppColors.surfaceFor(context),
-                              borderRadius: const BorderRadius.vertical(
-                                top: Radius.circular(28),
-                              ),
-                            ),
+                          child: _ArchitectInspirationCarousel(
+                            onOpen: widget.onOpenInspiration ?? () {},
                           ),
                         ),
                       ],
-                    );
-                  },
-                ),
-              ),
-              SliverToBoxAdapter(
-                child: Container(
-                  color: AppColors.surfaceFor(context),
-                  padding: EdgeInsets.fromLTRB(10, 18, 10, 22),
-                  child: _ArchitectFabricatorQuickActions(
-                    data: data,
-                    onDesigns: widget.onOpenDesigns ?? () {},
-                    onServices: widget.onOpenServices ?? () {},
+                    ),
                   ),
                 ),
               ),
               SliverToBoxAdapter(
-                child: Container(
-                  color: AppColors.surfaceFor(context),
+                child: Padding(
                   padding: EdgeInsets.fromLTRB(
                     horizontalPadding,
-                    0,
+                    14,
                     horizontalPadding,
-                    24,
+                    0,
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _RecentProjectsCarousel(projects: _store.projects),
-                      const SizedBox(height: 12),
-                      FilledButton.icon(
-                        onPressed: widget.onOpenProjects ?? () {},
-                        icon: const Icon(Icons.photo_library_outlined),
-                        label: const Text('Project Gallery'),
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size.fromHeight(42),
-                          backgroundColor: AppColors.primaryGrStart,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                  child: _RecentProjectsCarousel(projects: _store.projects),
                 ),
               ),
               SliverPadding(
@@ -219,7 +152,7 @@ class _ArchitectDashboardScreenState extends State<ArchitectDashboardScreen> {
                   horizontalPadding,
                   14,
                   horizontalPadding,
-                  navInset,
+                  bottomInset,
                 ),
                 sliver: SliverToBoxAdapter(
                   child: Column(
@@ -320,6 +253,7 @@ class _ArchitectDashboardScreenState extends State<ArchitectDashboardScreen> {
                 onDesigns: widget.onOpenDesigns ?? () {},
                 onProjects: widget.onOpenProjects ?? () {},
                 onProfile: widget.onOpenProfile ?? () {},
+                onInspiration: widget.onOpenInspiration ?? () {},
               ),
               const SizedBox(height: 22),
               _Header(
@@ -663,6 +597,235 @@ class _ArchitectDashboardScreenState extends State<ArchitectDashboardScreen> {
   );
 }
 
+class _ArchitectDashboardHeaderDelegate extends SliverPersistentHeaderDelegate {
+  _ArchitectDashboardHeaderDelegate({
+    required this.maxHeight,
+    required this.minHeight,
+    required this.radius,
+    required this.data,
+    required this.profileName,
+    required this.profilePhotoUrl,
+    required this.onOpenProfile,
+    required this.onOpenDesigns,
+    required this.onNotifications,
+    required this.onMessages,
+  });
+
+  final double maxHeight;
+  final double minHeight;
+  final double radius;
+  final ResponsivePageData data;
+  final String profileName;
+  final String profilePhotoUrl;
+  final VoidCallback onOpenProfile;
+  final VoidCallback onOpenDesigns;
+  final VoidCallback onNotifications;
+  final VoidCallback onMessages;
+
+  @override
+  double get maxExtent => maxHeight;
+
+  @override
+  double get minExtent => minHeight;
+
+  @override
+  bool shouldRebuild(covariant _ArchitectDashboardHeaderDelegate oldDelegate) =>
+      maxHeight != oldDelegate.maxHeight ||
+      minHeight != oldDelegate.minHeight ||
+      radius != oldDelegate.radius ||
+      data.width != oldDelegate.data.width ||
+      data.height != oldDelegate.data.height ||
+      profileName != oldDelegate.profileName ||
+      profilePhotoUrl != oldDelegate.profilePhotoUrl;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    final collapsed = maxHeight - shrinkOffset < 220;
+    return RepaintBoundary(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Image.asset(
+            'assets/images/architect_dashboard_banner.png',
+            fit: BoxFit.cover,
+          ),
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0x70000000), Color(0x12000000)],
+              ),
+            ),
+          ),
+          SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(data.sx(21), 8, data.sx(12), 28),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      _ArchitectHeroAvatar(
+                        name: profileName,
+                        imageUrl: profilePhotoUrl,
+                        onTap: onOpenProfile,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _ArchitectHeroSearch(
+                          onSubmitted: onOpenDesigns,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                       _ArchitectHeroIcon(
+                         icon: Icons.chat_bubble_outline_rounded,
+                         onTap: onMessages,
+                       ),
+                       const SizedBox(width: 8),
+                       _ArchitectHeroIcon(
+                         icon: Icons.notifications_none_rounded,
+                         onTap: onNotifications,
+                       ),
+                    ],
+                  ),
+                  if (!collapsed) ...[
+                    const SizedBox(height: 40),
+                    Text(
+                      'Welcome back, architect',
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: .92),
+                        fontSize: data.sp(14).clamp(12, 16),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 25),
+                    _ArchitectHeroTypoSequence(
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: data.sp(22).clamp(18, 24),
+                        height: 1.08,
+                        fontWeight: FontWeight.w800,
+                        shadows: const [
+                          Shadow(
+                            color: Color(0x40000000),
+                            blurRadius: 10,
+                            offset: Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      animateActive: true,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          _ArchitectHeaderArrowLayer(
+            radius: radius,
+            shrinkOffset: shrinkOffset,
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: -1,
+            height: radius + 6,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: AppColors.surfaceFor(context),
+                borderRadius: BorderRadius.vertical(
+                  top: Radius.circular(radius),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ArchitectHeaderArrowLayer extends StatelessWidget {
+  const _ArchitectHeaderArrowLayer({
+    required this.radius,
+    required this.shrinkOffset,
+  });
+
+  final double radius;
+  final double shrinkOffset;
+
+  @override
+  Widget build(BuildContext context) {
+    final alpha = (1.0 - (shrinkOffset / 30)).clamp(0.0, 1.0);
+    if (alpha <= 0) return const SizedBox.shrink();
+    return Positioned(
+      bottom: radius + 4,
+      left: 0,
+      right: 0,
+      child: Center(
+        child: _ArchitectAnimatedUpArrow(
+          color: Colors.white.withValues(alpha: alpha),
+        ),
+      ),
+    );
+  }
+}
+
+class _ArchitectAnimatedUpArrow extends StatefulWidget {
+  const _ArchitectAnimatedUpArrow({required this.color});
+
+  final Color color;
+
+  @override
+  State<_ArchitectAnimatedUpArrow> createState() =>
+      _ArchitectAnimatedUpArrowState();
+}
+
+class _ArchitectAnimatedUpArrowState extends State<_ArchitectAnimatedUpArrow>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _animation;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1000),
+    )..repeat(reverse: true);
+    _animation = Tween<double>(begin: 0, end: -8).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _animation,
+      builder: (context, child) => Transform.translate(
+        offset: Offset(0, _animation.value),
+        child: child,
+      ),
+      child: Icon(
+        Icons.keyboard_arrow_up_rounded,
+        color: widget.color,
+        size: 28,
+      ),
+    );
+  }
+}
+
 class _ArchitectHeroAvatar extends StatelessWidget {
   const _ArchitectHeroAvatar({
     required this.name,
@@ -682,28 +845,34 @@ class _ArchitectHeroAvatar extends StatelessWidget {
         .take(2)
         .map((part) => part[0].toUpperCase())
         .join();
-    return Material(
-      color: AppColors.primaryGrStart,
-      shape: const CircleBorder(),
-      elevation: 3,
-      child: InkWell(
-        onTap: onTap,
-        customBorder: const CircleBorder(),
-        child: CircleAvatar(
-          radius: 20,
-          backgroundColor: AppColors.primaryGrStart,
-          backgroundImage: imageUrl.trim().isEmpty
-              ? null
-              : NetworkImage(imageUrl),
-          child: imageUrl.trim().isEmpty
-              ? Text(
-                  initials.isEmpty ? 'A' : initials,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                  ),
-                )
-              : null,
+    return RepaintBoundary(
+      child: Semantics(
+        button: true,
+        label: 'Open architect profile',
+        child: Material(
+          color: AppColors.primaryGrStart,
+          shape: const CircleBorder(),
+          elevation: 3,
+          child: InkWell(
+            onTap: onTap,
+            customBorder: const CircleBorder(),
+            child: CircleAvatar(
+              radius: 20,
+              backgroundColor: AppColors.primaryGrStart,
+              backgroundImage: imageUrl.trim().isEmpty
+                  ? null
+                  : NetworkImage(imageUrl),
+              child: imageUrl.trim().isEmpty
+                  ? Text(
+                      initials.isEmpty ? 'A' : initials,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    )
+                  : null,
+            ),
+          ),
         ),
       ),
     );
@@ -938,11 +1107,13 @@ class _ArchitectFabricatorQuickActions extends StatelessWidget {
   const _ArchitectFabricatorQuickActions({
     required this.data,
     required this.onDesigns,
+    required this.onInspiration,
     required this.onServices,
   });
 
   final ResponsivePageData data;
   final VoidCallback onDesigns;
+  final VoidCallback onInspiration;
   final VoidCallback onServices;
 
   @override
@@ -971,8 +1142,8 @@ class _ArchitectFabricatorQuickActions extends StatelessWidget {
         Expanded(
           child: _ArchitectTexturedAction(
             data: data,
-            title: 'Services & Rates',
-            subtitle: 'Set transparent sq. ft. pricing',
+            title: "Let's Calculate",
+            subtitle: 'Estimate tools coming soon',
             imageAsset: 'assets/images/fabricator_calculate_action_icon.png',
             imageSize: 116,
             imageLeftOffset: -12,
@@ -1284,43 +1455,48 @@ class _ArchitectQuickActions extends StatelessWidget {
     required this.onDesigns,
     required this.onProjects,
     required this.onProfile,
+    required this.onInspiration,
   });
 
   final VoidCallback onDesigns;
   final VoidCallback onProjects;
   final VoidCallback onProfile;
+  final VoidCallback onInspiration;
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 94,
-      child: Row(
+      height: 196,
+      child: GridView.count(
+        crossAxisCount: 2,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 12,
+        childAspectRatio: 1.72,
+        physics: const NeverScrollableScrollPhysics(),
         children: [
-          Expanded(
-            child: _QuickAction(
-              icon: Icons.design_services_rounded,
-              title: 'Design library',
-              detail: 'Review submissions',
-              onTap: onDesigns,
-            ),
+          _QuickAction(
+            icon: Icons.design_services_rounded,
+            title: 'Design library',
+            detail: 'Review submissions',
+            onTap: onDesigns,
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: _QuickAction(
-              icon: Icons.folder_copy_outlined,
-              title: 'Projects',
-              detail: 'Manage visual work',
-              onTap: onProjects,
-            ),
+          _QuickAction(
+            icon: Icons.auto_awesome_mosaic_rounded,
+            title: 'Inspiration gallery',
+            detail: 'Explore design ideas',
+            onTap: onInspiration,
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: _QuickAction(
-              icon: Icons.person_outline_rounded,
-              title: 'Profile',
-              detail: 'Update your practice',
-              onTap: onProfile,
-            ),
+          _QuickAction(
+            icon: Icons.folder_copy_outlined,
+            title: 'Projects',
+            detail: 'Manage visual work',
+            onTap: onProjects,
+          ),
+          _QuickAction(
+            icon: Icons.person_outline_rounded,
+            title: 'Profile',
+            detail: 'Update your practice',
+            onTap: onProfile,
           ),
         ],
       ),
@@ -1470,6 +1646,164 @@ class _InquiryPreview extends StatelessWidget {
   }
 }
 
+class _ArchitectInspirationCarousel extends StatefulWidget {
+  const _ArchitectInspirationCarousel({required this.onOpen});
+
+  final VoidCallback onOpen;
+
+  @override
+  State<_ArchitectInspirationCarousel> createState() =>
+      _ArchitectInspirationCarouselState();
+}
+
+class _ArchitectInspirationCarouselState
+    extends State<_ArchitectInspirationCarousel> {
+  static const _virtualItemCount = 1000000;
+  final _controller = PageController(viewportFraction: 1.0);
+  Timer? _autoSlideTimer;
+  int _currentIndex = 0;
+  bool _hasPositionedController = false;
+
+  void _startAutoSlide(int itemCount) {
+    if (_autoSlideTimer != null) return;
+    _autoSlideTimer?.cancel();
+    if (itemCount < 2) return;
+    _autoSlideTimer = Timer.periodic(const Duration(seconds: 8), (_) {
+      if (!mounted || !_controller.hasClients) return;
+      final next = _currentIndex + 1;
+      _controller.animateToPage(
+        next,
+        duration: const Duration(milliseconds: 1200),
+        curve: Curves.easeInOutQuart,
+      );
+    });
+  }
+
+  @override
+  void dispose() {
+    _autoSlideTimer?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<InspirationGalleryCubit>().state;
+    final items = state.items
+        .where((item) => item.imageUrl.isNotEmpty)
+        .take(6)
+        .toList();
+    if (state.loading && items.isEmpty) {
+      return const SizedBox(
+        height: 286,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: Color(0xFFF2F4F3),
+            borderRadius: BorderRadius.all(Radius.circular(20)),
+          ),
+          child: Center(child: CircularProgressIndicator()),
+        ),
+      );
+    }
+    if (items.isEmpty) return const SizedBox.shrink();
+    _startAutoSlide(items.length);
+    final width = MediaQuery.sizeOf(context).width;
+    final carouselHeight = (width * .62).clamp(232.0, 300.0);
+    if (!_hasPositionedController) {
+      _hasPositionedController = true;
+      final midpoint = _virtualItemCount ~/ 2;
+      final initialPage = midpoint - (midpoint % items.length);
+      _currentIndex = initialPage;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _controller.hasClients) {
+          _controller.jumpToPage(initialPage);
+        }
+      });
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          height: carouselHeight,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: PageView.builder(
+              controller: _controller,
+              physics: const ClampingScrollPhysics(),
+              itemCount: _virtualItemCount,
+              onPageChanged: (index) {
+                _currentIndex = index;
+                _startAutoSlide(items.length);
+              },
+              itemBuilder: (context, index) {
+                final item = items[index % items.length];
+                return Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: const Color(0x1A0F172A)),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x12000000),
+                        blurRadius: 5,
+                        offset: Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  clipBehavior: Clip.hardEdge,
+                  child: FirestoreImage(
+                    uri: item.imageUrl,
+                    fit: BoxFit.cover,
+                    fadeInDuration: Duration.zero,
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 42,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: AppColors.primaryGrGradient,
+              borderRadius: BorderRadius.circular(10),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x304F9672),
+                  blurRadius: 6,
+                  offset: Offset(0, 3),
+                ),
+              ],
+            ),
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: widget.onOpen,
+                borderRadius: BorderRadius.circular(10),
+                child: const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.photo_library_outlined, color: Colors.white),
+                    SizedBox(width: 10),
+                    Text(
+                      'Inspiration Gallery',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+      ],
+    );
+  }
+}
+
 class _RecentProjectsCarousel extends StatefulWidget {
   const _RecentProjectsCarousel({required this.projects});
 
@@ -1482,7 +1816,6 @@ class _RecentProjectsCarousel extends StatefulWidget {
 
 class _RecentProjectsCarouselState extends State<_RecentProjectsCarousel> {
   final _controller = PageController(viewportFraction: .88);
-  int _page = 0;
 
   @override
   void dispose() {
@@ -1504,7 +1837,6 @@ class _RecentProjectsCarouselState extends State<_RecentProjectsCarousel> {
           child: PageView.builder(
             controller: _controller,
             itemCount: projects.length,
-            onPageChanged: (page) => setState(() => _page = page),
             itemBuilder: (context, index) {
               final project = projects[index];
               final image = project.assetUrls.first;
@@ -1571,23 +1903,6 @@ class _RecentProjectsCarouselState extends State<_RecentProjectsCarousel> {
               );
             },
           ),
-        ),
-        const SizedBox(height: 9),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            for (var index = 0; index < projects.length; index++)
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                margin: const EdgeInsets.symmetric(horizontal: 3),
-                width: _page == index ? 18 : 7,
-                height: 7,
-                decoration: BoxDecoration(
-                  color: _page == index ? _dashboardPrimary : _dashboardBorder,
-                  borderRadius: BorderRadius.circular(99),
-                ),
-              ),
-          ],
         ),
       ],
     );

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/architect_workspace/data/architect_workspace_store.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_motion.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_action_sheets.dart';
@@ -30,7 +31,7 @@ class _ArchitectProjectsPageState extends State<ArchitectProjectsPage> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
             children: [
-              const _ProjectsHeader(),
+              _ProjectsHeader(onAdd: _addProject),
               const SizedBox(height: 18),
               const ArchitectWorkspaceSearch(hint: 'Search projects...'),
               const SizedBox(height: 18),
@@ -75,6 +76,83 @@ class _ArchitectProjectsPageState extends State<ArchitectProjectsPage> {
               : !closed.contains(project.status.toLowerCase()),
         )
         .toList(growable: false);
+  }
+
+  Future<void> _addProject() async {
+    final title = TextEditingController();
+    final client = TextEditingController();
+    final description = TextEditingController();
+    final result = await showModalBottomSheet<ArchitectProjectItem>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          12,
+          20,
+          MediaQuery.viewInsetsOf(sheetContext).bottom + 24,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Add project',
+              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900),
+            ),
+            const SizedBox(height: 18),
+            TextField(
+              controller: title,
+              decoration: const InputDecoration(
+                labelText: 'Project title',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: client,
+              decoration: const InputDecoration(
+                labelText: 'Client, area, or location',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: description,
+              maxLines: 4,
+              decoration: const InputDecoration(
+                labelText: 'Project description',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: () => Navigator.pop(
+                  sheetContext,
+                  ArchitectProjectItem(
+                    title: title.text.trim(),
+                    client: client.text.trim(),
+                    description: description.text.trim(),
+                    status: 'Planning',
+                  ),
+                ),
+                icon: const Icon(Icons.add_rounded),
+                label: const Text('Add project'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    title.dispose();
+    client.dispose();
+    description.dispose();
+    if (result == null || result.title.isEmpty || result.description.isEmpty) {
+      return;
+    }
+    await _store.saveProject(result);
   }
 
   Future<void> _editProject(int index) async {
@@ -167,18 +245,34 @@ class _ArchitectProjectsPageState extends State<ArchitectProjectsPage> {
 }
 
 class _ProjectsHeader extends StatelessWidget {
-  const _ProjectsHeader();
+  const _ProjectsHeader({required this.onAdd});
+
+  final VoidCallback onAdd;
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      'My Projects',
-      textAlign: TextAlign.center,
-      style: TextStyle(
-        color: Theme.of(context).colorScheme.onSurface,
-        fontSize: 28,
-        fontWeight: FontWeight.w900,
-      ),
+    return Row(
+      children: [
+        const Expanded(
+          child: Text(
+            'My Projects',
+            style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900),
+          ),
+        ),
+        IconButton.filled(
+          tooltip: 'Add project',
+          onPressed: onAdd,
+          icon: const Icon(Icons.add_rounded),
+          style: IconButton.styleFrom(
+            backgroundColor: AppColors.primaryGrStart,
+            foregroundColor: Colors.white,
+            fixedSize: const Size(48, 48),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(15),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

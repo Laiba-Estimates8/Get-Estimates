@@ -6,6 +6,7 @@ import 'package:app/features/auth/data/support/synthetic_auth_email.dart';
 import 'package:app/core/images/firestore_data_uri_bytes_cache.dart';
 import 'package:app/core/images/firestore_image_uri_resolver.dart';
 import 'package:app/features/estimates/shared/data/services/material_pricing_service.dart';
+import 'package:app/features/estimates/shared/data/services/ollama_window_geometry_service.dart';
 import 'package:app/features/estimates/shared/data/services/window_estimate_material_pricing.dart';
 import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -42,7 +43,7 @@ final class HomeOwnerEstimatePdfBuilder {
   static const _pageMargin = 36.0;
   static const _imageRowGap = 8.0;
   static const _cornerRadius = 8.0;
-  static final _pkrFormat = NumberFormat('#,##0.00', 'en_PK');
+  static final _pkrFormat = NumberFormat('#,##0', 'en_PK');
 
   static Future<Uint8List> build({
     required String estimateTitle,
@@ -127,18 +128,22 @@ final class HomeOwnerEstimatePdfBuilder {
                   estimateTitle: estimateTitle,
                 ),
                 pw.SizedBox(height: 10),
-                _buildPricingBox(
-                  selectionFieldLabel:
-                      materialType.trim().toLowerCase() == 'upvc'
-                      ? 'Material Origin'
-                      : 'Selected Company',
-                  selectionLabel: selectionLabel,
-                  amountPkr: projectTotalPkr,
-                  amountCaption: 'Selected Estimate Amount',
-                ),
-                pw.SizedBox(height: 12),
+                if (selectionLabel.trim().isNotEmpty &&
+                    selectionLabel.trim() != '—' &&
+                    projectTotalPkr != null) ...[
+                  _buildPricingBox(
+                    selectionFieldLabel:
+                        materialType.trim().toLowerCase() == 'upvc'
+                        ? 'Material Origin'
+                        : 'Selected Company',
+                    selectionLabel: selectionLabel,
+                    amountPkr: projectTotalPkr,
+                    amountCaption: 'Selected Estimate Amount',
+                  ),
+                  pw.SizedBox(height: 12),
+                ],
                 pw.Text(
-                  'Brand Budget Comparison',
+                  'Total Estimations As Per Area',
                   style: pw.TextStyle(
                     fontSize: 17,
                     fontWeight: pw.FontWeight.bold,
@@ -146,7 +151,7 @@ final class HomeOwnerEstimatePdfBuilder {
                 ),
                 pw.SizedBox(height: 4),
                 pw.Text(
-                  'All brands are priced for the combined window area after the configured aluminium frame discount.',
+                  'All brands are priced for the combined window area.',
                   style: const pw.TextStyle(
                     fontSize: 10,
                     color: PdfColors.grey700,
@@ -196,6 +201,10 @@ final class HomeOwnerEstimatePdfBuilder {
             : <String>[product.workingDrawingUri],
         maxCount: 1,
       );
+      final ollamaGeometry =
+          workingDrawingBytes.isNotEmpty || imageBytes.isEmpty
+          ? null
+          : await OllamaWindowGeometryService.analyze(imageBytes.first);
       final firstPageImageBytes = imageBytes.take(_maxGridImages).toList();
       final specRows = _specRowsForWindow(est: est, materialType: materialType);
       doc.addPage(
@@ -274,6 +283,7 @@ final class HomeOwnerEstimatePdfBuilder {
                     imageBytes: firstPageImageBytes,
                     workingDrawingBytes: workingDrawingBytes,
                     selectedDesignTitle: product.title,
+                    ollamaGeometry: ollamaGeometry,
                   ),
                   pw.Spacer(),
                   _buildFooter(),
@@ -606,6 +616,7 @@ final class HomeOwnerEstimatePdfBuilder {
     required List<Uint8List> imageBytes,
     required List<Uint8List> workingDrawingBytes,
     required String selectedDesignTitle,
+    Map<String, dynamic>? ollamaGeometry,
   }) {
     final widthLabel = _feetLabel(dimensions['width']);
     final heightLabel = _feetLabel(dimensions['height']);
@@ -650,6 +661,7 @@ final class HomeOwnerEstimatePdfBuilder {
                 dimensions: dimensions,
                 workingDrawingBytes: workingDrawingBytes,
                 selectedDesignTitle: selectedDesignTitle,
+                ollamaGeometry: ollamaGeometry,
               ),
             ),
             pw.SizedBox(width: 10),
@@ -684,6 +696,7 @@ final class HomeOwnerEstimatePdfBuilder {
     required Map<String, dynamic> dimensions,
     required List<Uint8List> workingDrawingBytes,
     required String selectedDesignTitle,
+    Map<String, dynamic>? ollamaGeometry,
   }) {
     const frameColor = PdfColor.fromInt(0xFF334E45);
     final exactDrawingBytes = workingDrawingBytes.isEmpty
@@ -750,6 +763,7 @@ final class HomeOwnerEstimatePdfBuilder {
                               svg: _automaticWindowElevationSvg(
                                 dimensions: dimensions,
                                 selectedDesignTitle: selectedDesignTitle,
+                                ollamaGeometry: ollamaGeometry,
                               ),
                               fit: pw.BoxFit.fill,
                             ),
@@ -798,6 +812,7 @@ final class HomeOwnerEstimatePdfBuilder {
   static String _automaticWindowElevationSvg({
     required Map<String, dynamic> dimensions,
     required String selectedDesignTitle,
+    Map<String, dynamic>? ollamaGeometry,
   }) {
     final type = (dimensions['window_type_id'] ?? '')
         .toString()
@@ -807,6 +822,19 @@ final class HomeOwnerEstimatePdfBuilder {
     final panelCount = WindowEstimateMaterialPricing.panelCount(
       dimensions,
     ).clamp(1, 8);
+    final aiShape = (ollamaGeometry?['shape'] ?? '').toString().toLowerCase();
+    final aiOpening = (ollamaGeometry?['openingType'] ?? '')
+        .toString()
+        .toLowerCase();
+    final aiPanels = _intValue(ollamaGeometry?['panels']).clamp(1, 8);
+    final aiVerticalDivisions = _intValue(
+      ollamaGeometry?['verticalDivisions'],
+    ).clamp(0, 6);
+    final aiHorizontalDivisions = _intValue(
+      ollamaGeometry?['horizontalDivisions'],
+    ).clamp(0, 6);
+    final aiSidelights = ollamaGeometry?['hasSidelights'] == true;
+    final aiGeorgian = ollamaGeometry?['hasGeorgianGrid'] == true;
     final georgianEnabled = _truthy(
       dimensions['is_georgian_bar_enabled'] ??
           dimensions['georgian_bar_enabled'],
@@ -815,26 +843,39 @@ final class HomeOwnerEstimatePdfBuilder {
       dimensions['georgian_bar_design_index'],
     ).clamp(0, 3);
     final isRound =
+        aiShape == 'round' ||
         title.contains('round window') ||
         title.contains('circular') ||
         title.contains('porthole');
     final isArched =
         !isRound &&
-        (title.contains('arch') ||
+        (aiShape == 'arched' ||
+            title.contains('arch') ||
             title.contains('round top') ||
             title.contains('gothic') ||
             title.contains('heritage'));
+    final isDoubleHung =
+        aiOpening == 'double_hung' ||
+        title.contains('double-hung') ||
+        title.contains('double hung') ||
+        title.contains('sash');
     final hasSidelights =
+        aiSidelights ||
         title.contains('sidelight') ||
         title.contains('side light') ||
         title.contains('triple picture');
-    final effectivePanels = hasSidelights ? 3 : panelCount;
-    final isSliding = type.contains('sliding') || title.contains('sliding');
+    final effectivePanels = hasSidelights
+        ? 3
+        : (aiPanels > 0 ? aiPanels : (isDoubleHung ? 1 : panelCount));
+    final isSliding =
+        !isDoubleHung &&
+        (type.contains('sliding') || title.contains('sliding'));
     final isHinged =
-        type.contains('hinged') ||
-        type.contains('casement') ||
-        title.contains('hinged') ||
-        title.contains('casement');
+        !isDoubleHung &&
+        (type.contains('hinged') ||
+            type.contains('casement') ||
+            title.contains('hinged') ||
+            title.contains('casement'));
 
     const stroke = '#334E45';
     const lightStroke = '#7AA58F';
@@ -897,7 +938,20 @@ final class HomeOwnerEstimatePdfBuilder {
       x = panelRight;
     }
 
-    if (georgianEnabled) {
+    if (isDoubleHung) {
+      final meetingRail = top + ((bottom - top) / 2);
+      out.write(
+        '<line x1="$left" y1="${meetingRail.toStringAsFixed(2)}" x2="$right" y2="${meetingRail.toStringAsFixed(2)}" stroke="$stroke" stroke-width="1.6"/>',
+      );
+      if (title.contains('colonial') || title.contains('grid')) {
+        final center = left + ((right - left) / 2);
+        out.write(
+          '<line x1="${center.toStringAsFixed(2)}" y1="$top" x2="${center.toStringAsFixed(2)}" y2="$bottom" stroke="$stroke" stroke-width="1.2"/>',
+        );
+      }
+    }
+
+    if (georgianEnabled || aiGeorgian) {
       const columnsByIndex = <int>[2, 3, 2, 3];
       const rowsByIndex = <int>[2, 3, 3, 2];
       final columns = columnsByIndex[georgianIndex];
@@ -912,6 +966,22 @@ final class HomeOwnerEstimatePdfBuilder {
         final gy = top + ((bottom - top) * row / rows);
         out.write(
           '<line x1="$left" y1="${gy.toStringAsFixed(2)}" x2="$right" y2="${gy.toStringAsFixed(2)}" stroke="$stroke" stroke-width="0.75"/>',
+        );
+      }
+    }
+    if (ollamaGeometry != null && !isDoubleHung && !isSliding && !isHinged) {
+      final vertical = aiVerticalDivisions;
+      final horizontal = aiHorizontalDivisions;
+      for (var column = 1; column <= vertical; column++) {
+        final gx = left + ((right - left) * column / (vertical + 1));
+        out.write(
+          '<line x1="${gx.toStringAsFixed(2)}" y1="$top" x2="${gx.toStringAsFixed(2)}" y2="$bottom" stroke="$lightStroke" stroke-width="0.8"/>',
+        );
+      }
+      for (var row = 1; row <= horizontal; row++) {
+        final gy = top + ((bottom - top) * row / (horizontal + 1));
+        out.write(
+          '<line x1="$left" y1="${gy.toStringAsFixed(2)}" x2="$right" y2="${gy.toStringAsFixed(2)}" stroke="$lightStroke" stroke-width="0.8"/>',
         );
       }
     }
@@ -1412,7 +1482,7 @@ final class HomeOwnerEstimatePdfBuilder {
 
   static pw.Widget _buildFooter() {
     return pw.Padding(
-      padding: const pw.EdgeInsets.only(top: 12),
+      padding: const pw.EdgeInsets.only(top: 12, bottom: 14),
       child: pw.Text(
         _footerAddress,
         textAlign: pw.TextAlign.center,

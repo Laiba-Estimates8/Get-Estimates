@@ -249,7 +249,7 @@ class _DetailsBodyState extends State<_DetailsBody> {
                     width: double.infinity,
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF4C8F70),
+                        backgroundColor: AppColors.primaryGrStart,
                         foregroundColor: Colors.white,
                         padding: EdgeInsets.symmetric(
                           vertical: widget.data.sy(14),

@@ -2,8 +2,10 @@ import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/architect_workspace/data/architect_inquiry.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_dashboard_page.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_profile_page.dart';
+import 'package:app/features/architect_workspace/presentation/pages/architect_dashboard_profile_page.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_projects_page.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_design_library_page.dart';
+import 'package:app/features/architect_workspace/presentation/pages/architect_inspiration_gallery_page.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_portfolio_studio_page.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_services_rates_page.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_settings_page.dart';
@@ -16,7 +18,12 @@ import 'package:app/core/router/route_names.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:app/core/di/injector.dart';
+import 'package:app/core/router/route_payloads.dart';
+import 'package:app/features/inspiration_gallery/presentation/cubit/inspiration_gallery_cubit.dart';
 import 'package:go_router/go_router.dart';
+import 'package:app/shared/widgets/app_coming_soon_sheet.dart';
 
 class ArchitectWorkspaceShellPage extends StatefulWidget {
   const ArchitectWorkspaceShellPage({super.key});
@@ -35,12 +42,23 @@ class _ArchitectWorkspaceShellPageState
   Widget build(BuildContext context) {
     final navData = _navData(context);
     final pages = <Widget>[
-      ArchitectDashboardScreen(
-        onMenuTap: () => _scaffoldKey.currentState?.openDrawer(),
-        onOpenDesigns: () => setState(() => _selectedIndex = 5),
-        onOpenProjects: () => setState(() => _selectedIndex = 2),
-        onOpenProfile: () => setState(() => _selectedIndex = 3),
-        onOpenServices: () => setState(() => _selectedIndex = 6),
+      BlocProvider<InspirationGalleryCubit>(
+        create: (_) =>
+            getIt<InspirationGalleryCubit>()
+              ..initialize(const InspirationGalleryRoutePayload()),
+        child: ArchitectDashboardScreen(
+          onMenuTap: () => _scaffoldKey.currentState?.openDrawer(),
+          onOpenDesigns: () => setState(() => _selectedIndex = 5),
+          onOpenInspiration: () => setState(() => _selectedIndex = 9),
+          onOpenProjects: () => setState(() => _selectedIndex = 2),
+          onOpenProfile: () => setState(() => _selectedIndex = 10),
+          onOpenMessages: () => setState(() => _selectedIndex = 1),
+          onOpenServices: () => showComingSoonSheet(
+            context,
+            title: 'Coming soon',
+            message: "Let's Calculate will be available soon.",
+          ),
+        ),
       ),
       _ArchitectLeadsPage(
         onBack: () => setState(() => _selectedIndex = 0),
@@ -82,6 +100,14 @@ class _ArchitectWorkspaceShellPageState
         onBack: () => setState(() => _selectedIndex = 5),
         onUploaded: () => setState(() => _selectedIndex = 5),
       ),
+      ArchitectInspirationGalleryPage(
+        onBack: () => setState(() => _selectedIndex = 0),
+      ),
+      ArchitectDashboardProfilePage(
+        onBack: () => setState(() => _selectedIndex = 0),
+        onOpenPortfolio: () => setState(() => _selectedIndex = 4),
+        onOpenServices: () => setState(() => _selectedIndex = 6),
+      ),
     ];
 
     return Scaffold(
@@ -121,7 +147,10 @@ class _ArchitectWorkspaceShellPageState
               ),
             ),
           ),
-          if (_selectedIndex < 4 || _selectedIndex == 5 || _selectedIndex == 7)
+          if (_selectedIndex < 4 ||
+              _selectedIndex == 5 ||
+              _selectedIndex == 7 ||
+              _selectedIndex == 9)
             Positioned(
               left: 0,
               right: 0,
@@ -131,7 +160,7 @@ class _ArchitectWorkspaceShellPageState
                 activeTab: _activeNavTab,
                 onTabSelected: _onNavSelected,
                 tabLabels: const {
-                  FabricatorNavTab.estimates: 'Design library',
+                  FabricatorNavTab.estimates: 'Catalogue',
                   FabricatorNavTab.bids: 'Leads',
                 },
                 hiddenTabs: const {FabricatorNavTab.bids},
@@ -289,9 +318,15 @@ class _ArchitectDrawer extends StatelessWidget {
             ),
             _DrawerItem(
               icon: Icons.design_services_outlined,
-              label: 'Design library',
+               label: 'Catalogue',
               selected: selectedIndex == 5,
               onTap: () => onSelected(5),
+            ),
+            _DrawerItem(
+              icon: Icons.auto_awesome_mosaic_outlined,
+              label: 'Inspiration gallery',
+              selected: selectedIndex == 9,
+              onTap: () => onSelected(9),
             ),
             _DrawerItem(
               icon: Icons.add_photo_alternate_outlined,
@@ -301,9 +336,13 @@ class _ArchitectDrawer extends StatelessWidget {
             ),
             _DrawerItem(
               icon: Icons.auto_awesome_outlined,
-              label: 'Services & rates',
-              selected: selectedIndex == 6,
-              onTap: () => onSelected(6),
+              label: "Let's calculate",
+              selected: false,
+              onTap: () => showComingSoonSheet(
+                context,
+                title: 'Coming soon',
+                message: "Let's Calculate will be available soon.",
+              ),
             ),
             _DrawerItem(
               icon: Icons.settings_outlined,
@@ -412,10 +451,11 @@ class _ArchitectLeadsPage extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
               children: [
                 ArchitectWorkspaceChrome(
-                  title: 'My Leads',
-                  selected: 'My Leads',
+                  title: 'Messages',
+                  selected: '',
                   onBack: onBack,
                   onSectionSelected: onSectionSelected,
+                  sectionLabels: const [],
                 ),
                 const SizedBox(height: 18),
                 const ArchitectWorkspaceSearch(hint: 'Search leads...'),

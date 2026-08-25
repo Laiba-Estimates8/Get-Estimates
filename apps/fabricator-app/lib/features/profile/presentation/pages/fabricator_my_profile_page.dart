@@ -28,7 +28,18 @@ import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
 
 class FabricatorMyProfilePage extends StatelessWidget {
-  const FabricatorMyProfilePage({super.key});
+  const FabricatorMyProfilePage({
+    super.key,
+    this.profileOverride,
+    this.onBack,
+    this.showBack = true,
+    this.additionalContent,
+  });
+
+  final FabricatorProfile? profileOverride;
+  final VoidCallback? onBack;
+  final bool showBack;
+  final Widget? additionalContent;
 
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
@@ -42,16 +53,33 @@ class FabricatorMyProfilePage extends StatelessWidget {
       backgroundColor: AppColors.pageBackground(context),
       statusBarForegroundColor: isDark ? Colors.white : Colors.black,
       builder: (context, data) {
-        return ProfilePage(data: data);
+        return ProfilePage(
+          data: data,
+          profileOverride: profileOverride,
+          onBack: onBack,
+          showBack: showBack,
+          additionalContent: additionalContent,
+        );
       },
     );
   }
 }
 
 class ProfilePage extends StatefulWidget {
-  const ProfilePage({required this.data, super.key});
+  const ProfilePage({
+    required this.data,
+    this.profileOverride,
+    this.onBack,
+    this.showBack = true,
+    this.additionalContent,
+    super.key,
+  });
 
   final ResponsivePageData data;
+  final FabricatorProfile? profileOverride;
+  final VoidCallback? onBack;
+  final bool showBack;
+  final Widget? additionalContent;
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
@@ -238,7 +266,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 .state
                 .activeGroup;
             final profile = _profileDataFromRemote(
-              state.profile,
+              widget.profileOverride ?? state.profile,
               pastProjectsCount: projectsState.loading
                   ? null
                   : projectsState.projects.length,
@@ -278,19 +306,33 @@ class _ProfilePageState extends State<ProfilePage> {
                                       widget.data.sx(16),
                                       widget.data.sy(20),
                                     ),
-                                    child: FabricatorBackTitleHeaderRow(
-                                      data: widget.data,
-                                      title: 'My Profile',
-                                      onBack: () {
-                                        if (context.canPop()) {
-                                          context.pop();
-                                          return;
-                                        }
-                                        context.goNamed(
-                                          AppRouter.fabricatorInterface,
-                                        );
-                                      },
-                                    ),
+                                    child: widget.showBack
+                                        ? FabricatorBackTitleHeaderRow(
+                                            data: widget.data,
+                                            title: 'My Profile',
+                                            onBack: () {
+                                              if (widget.onBack != null) {
+                                                widget.onBack!();
+                                                return;
+                                              }
+                                              if (context.canPop()) {
+                                                context.pop();
+                                                return;
+                                              }
+                                              context.goNamed(
+                                                AppRouter.fabricatorInterface,
+                                              );
+                                            },
+                                          )
+                                        : Center(
+                                            child: Text(
+                                              'My Profile',
+                                              style:
+                                                  FabricatorBackTitleHeaderRow.titleStyle(
+                                                    widget.data,
+                                                  ),
+                                            ),
+                                          ),
                                   ),
                                   ProfileHeader(
                                     profile: profile,
@@ -361,6 +403,8 @@ class _ProfilePageState extends State<ProfilePage> {
                                       profile.email,
                                     ),
                                   ),
+                                  if (widget.additionalContent != null)
+                                    widget.additionalContent!,
                                   if (state.profile != null)
                                     ProfileReviewPanels(
                                       profile: state.profile!,

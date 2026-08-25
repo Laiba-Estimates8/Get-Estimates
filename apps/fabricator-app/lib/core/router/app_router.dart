@@ -83,11 +83,11 @@ class AppRouter {
     return switch (destination) {
       StartupDestination.onboarding => onboardingTwo,
       StartupDestination.homePreview =>
-          isArchitect ? architectWorkspace : fabricatorInterface,
+        isArchitect ? architectWorkspace : fabricatorInterface,
       StartupDestination.phoneEntry =>
-          isArchitect ? loginSignupFourPhoneNumber : fabricatorInterface,
+        isArchitect ? loginSignupFourPhoneNumber : fabricatorInterface,
       StartupDestination.otpVerification =>
-          isArchitect ? loginSignupFiveOtpVerification : fabricatorInterface,
+        isArchitect ? loginSignupFiveOtpVerification : fabricatorInterface,
     };
   }
 
@@ -513,6 +513,7 @@ class AppRouter {
           allowVerificationRequired: true,
           allowApprovalPending: true,
           allowApprovalRejected: true,
+          allowArchitect: true,
           child: const FabricatorEditProfilePage(),
         ),
       ),
