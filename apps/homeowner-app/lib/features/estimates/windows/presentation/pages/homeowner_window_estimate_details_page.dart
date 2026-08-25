@@ -438,12 +438,6 @@ class _HomeOwnerWindowEstimateDetailsPageState
         d.company = resolved;
       }
     }
-    if (_selectedMaterial == 'Aluminum') {
-      final fallback = kAluminumCompanyOptions.first;
-      for (final d in _windowDrafts) {
-        if (d.company.trim().isEmpty) d.company = fallback;
-      }
-    }
     _selectedWindowIndex = selectedIndex
         .clamp(0, _windowDrafts.length - 1)
         .toInt();

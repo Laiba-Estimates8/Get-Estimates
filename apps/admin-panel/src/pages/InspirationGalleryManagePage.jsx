@@ -18,6 +18,7 @@ import {
   reorderProductGalleryImages,
   syncProductArchitectureGalleryMetadata,
   syncProductsToGallery,
+  uploadInspirationWorkingDrawing,
   updateInspirationGalleryItem,
 } from "../firebase/services";
 import { formatDate, toFriendlyError } from "../utils/format";
@@ -881,6 +882,7 @@ function InspirationGalleryManagePage() {
   const [saving, setSaving] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [replacePreviewUrl, setReplacePreviewUrl] = useState("");
+  const [workingDrawingPreviewUrl, setWorkingDrawingPreviewUrl] = useState("");
   const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE_GALLERY_ITEMS);
   const [editForm, setEditForm] = useState({
     title: "",
@@ -894,6 +896,8 @@ function InspirationGalleryManagePage() {
     targetHomeowner: true,
     targetFabricator: false,
     replaceFile: null,
+    workingDrawingFile: null,
+    workingDrawingUrl: "",
     materialPricePerSqft: "",
     materialPricesByPillar: emptyMainGateMaterialPillarInputs(),
     windowPanelCount: null,
@@ -1001,6 +1005,14 @@ function InspirationGalleryManagePage() {
       }
     };
   }, [replacePreviewUrl]);
+
+  useEffect(() => {
+    return () => {
+      if (workingDrawingPreviewUrl.startsWith("blob:")) {
+        URL.revokeObjectURL(workingDrawingPreviewUrl);
+      }
+    };
+  }, [workingDrawingPreviewUrl]);
 
   useEffect(() => {
     if (!lightbox) return undefined;
@@ -1350,6 +1362,8 @@ function InspirationGalleryManagePage() {
       targetHomeowner: row.targetApps.length === 0 || row.targetApps.includes("homeowner"),
       targetFabricator: row.targetApps.includes("fabricator"),
       replaceFile: null,
+      workingDrawingFile: null,
+      workingDrawingUrl: String(row.workingDrawingUrl ?? "").trim(),
       materialPricePerSqft: (() => {
         const n = normalizeMaterialPricePerSqft(row.materialPricePerSqft);
         return n != null ? String(n) : "";
@@ -1385,6 +1399,7 @@ function InspirationGalleryManagePage() {
     setEditGalleryImageOrder(initialOrder);
     editGalleryOrderBaselineRef.current = [...initialOrder];
     setReplacePreviewUrl("");
+    setWorkingDrawingPreviewUrl(String(row.workingDrawingUrl ?? "").trim());
     setMessage("");
     setError("");
 
@@ -1415,6 +1430,7 @@ function InspirationGalleryManagePage() {
       URL.revokeObjectURL(replacePreviewUrl);
     }
     setReplacePreviewUrl("");
+    setWorkingDrawingPreviewUrl("");
     setEditItem(null);
     setEditGalleryImageOrder([]);
     editGalleryOrderBaselineRef.current = [];
@@ -1432,6 +1448,8 @@ function InspirationGalleryManagePage() {
       targetHomeowner: true,
       targetFabricator: false,
       replaceFile: null,
+      workingDrawingFile: null,
+      workingDrawingUrl: "",
       materialPricePerSqft: "",
       materialPricesByPillar: emptyMainGateMaterialPillarInputs(),
       windowPanelCount: null,
@@ -1610,6 +1628,15 @@ function InspirationGalleryManagePage() {
         status: editForm.status,
         targetApps,
       };
+
+      if (editForm.mainCategoryId === "windows" && editForm.workingDrawingFile) {
+        const drawing = await uploadInspirationWorkingDrawing({
+          itemId: editItem.sourceDocId || editItem.id,
+          file: editForm.workingDrawingFile,
+        });
+        patch.workingDrawingUrl = drawing.workingDrawingUrl;
+        patch.workingDrawingStoragePath = drawing.workingDrawingStoragePath;
+      }
 
       if (isMagScopedRole(userProfile?.role) && !galleryRowHasExplicitOwner(editItem)) {
         patch.createdBy = userProfile?.uid || userProfile?.email || "";
@@ -2661,6 +2688,47 @@ function InspirationGalleryManagePage() {
                     {editForm.productPrice.trim() ? "Charged at checkout" : "Free"}
                   </p>
                 </div>
+              ) : null}
+              {editForm.mainCategoryId === "windows" ? (
+                <section className="rounded-xl border border-[var(--admin-border)] bg-[var(--admin-bg-deep)]/60 p-4">
+                  <p className={`${igEditLabelClass} mb-1`}>Working drawing override (optional)</p>
+                  <p className="m-0 mb-3 text-xs leading-relaxed text-[var(--admin-text-muted)]">
+                    The app automatically builds the dimensioned elevation from the selected window configuration. Upload a technical elevation only when this design needs a custom outline.
+                  </p>
+                  {workingDrawingPreviewUrl ? (
+                    <div className="mb-3 overflow-hidden rounded-xl border border-[var(--admin-border)] bg-white p-2">
+                      <img
+                        src={workingDrawingPreviewUrl}
+                        alt="Exact working drawing preview"
+                        className="h-44 w-full object-contain"
+                      />
+                    </div>
+                  ) : (
+                    <p className="m-0 mb-3 rounded-lg border border-dashed border-[var(--admin-border)] bg-white px-3 py-4 text-center text-xs text-[var(--admin-text-muted)]">
+                      Automatic vector drawing will be used for this design.
+                    </p>
+                  )}
+                  <label className="btn btn-outline inline-flex cursor-pointer items-center gap-2 px-4 py-2 text-sm">
+                    Choose drawing
+                    <input
+                      className="sr-only"
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      onClick={(e) => { e.currentTarget.value = ""; }}
+                      onChange={(e) => {
+                        const file = e.target.files?.[0] ?? null;
+                        setEditForm((form) => ({ ...form, workingDrawingFile: file }));
+                        if (file) {
+                          const nextUrl = URL.createObjectURL(file);
+                          setWorkingDrawingPreviewUrl(nextUrl);
+                        }
+                      }}
+                    />
+                  </label>
+                  <span className="ml-3 text-xs text-[var(--admin-text-muted)]">
+                    {editForm.workingDrawingFile?.name || "PNG preferred"}
+                  </span>
+                </section>
               ) : null}
               <label className="grid w-full gap-1.5">
                 <span className={igEditLabelClass}>Status</span>

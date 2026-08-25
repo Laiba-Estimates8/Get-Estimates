@@ -73,6 +73,8 @@ Map<String, dynamic> seedNewWindowRowForSameDesign(
     'window_type_id',
     'window_panel_count',
     'preview_image_url',
+    'working_drawing_url',
+    'inspiration_design_title',
     'inspiration_design_id',
     'inspiration_product_id',
   ];
