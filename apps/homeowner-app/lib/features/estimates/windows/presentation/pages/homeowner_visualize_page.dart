@@ -1,5 +1,4 @@
 import 'package:app/app/router/app_router.dart';
-import 'package:app/features/estimates/shared/domain/support/aluminum_company_options.dart';
 import 'package:app/features/estimates/shared/presentation/support/estimate_draft_support.dart';
 import 'package:app/shared/widgets/estimate_folder_icons.dart';
 import 'package:app/core/theme/app_colors.dart';
@@ -32,7 +31,6 @@ class _HomeOwnerWindowEstimatePageState
 
   static const _selectedMaterial = 'Aluminum';
   int _windowCount = 1;
-  final String _selectedCompany = kAluminumCompanyOptions.first;
   String _selectedFolderIconId = EstimateFolderIcons.defaultId;
   final GlobalKey _folderIconButtonKey = GlobalKey();
   final TextEditingController _estimateNameController = TextEditingController();
@@ -186,7 +184,7 @@ class _HomeOwnerWindowEstimatePageState
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Choose Aluminum Company',
+            'Aluminum Windows',
             style: TextStyle(
               color: isDark ? AppColors.darkText : const Color(0xFF4A5565),
               fontSize: data.sp(16).clamp(14.0, 16.0),
@@ -408,7 +406,6 @@ class _HomeOwnerWindowEstimatePageState
                   'materialType': _selectedMaterial,
                   if (_restoredWindowEstimates.isNotEmpty)
                     'windowEstimates': _restoredWindowEstimates,
-                  'company': _selectedCompany,
                   'estimateName': _estimateNameController.text.trim(),
                   'folderIconId': _selectedFolderIconId,
                 },

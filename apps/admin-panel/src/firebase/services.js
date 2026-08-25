@@ -2834,6 +2834,8 @@ export async function listInspirationGalleryItems(maxItems = 500, options = {}) 
       thumbnailUrl: String(data.thumbnailUrl ?? primaryImg ?? "").trim(),
       galleryImageUrls,
       storagePath: data.storagePath ?? "",
+      workingDrawingUrl: String(data.workingDrawingUrl ?? data.working_drawing_url ?? "").trim(),
+      workingDrawingStoragePath: String(data.workingDrawingStoragePath ?? "").trim(),
       status: data.status ?? "active",
       source: data.source ?? "",
       productId: data.productId ?? "",
@@ -2906,6 +2908,8 @@ export async function listInspirationGalleryItems(maxItems = 500, options = {}) 
         thumbnailUrl: String(data.thumbnailUrl ?? firstImage ?? "").trim(),
         galleryImageUrls,
         storagePath: firstStoragePath ?? "",
+        workingDrawingUrl: String(data.workingDrawingUrl ?? data.working_drawing_url ?? "").trim(),
+        workingDrawingStoragePath: String(data.workingDrawingStoragePath ?? "").trim(),
         status: data.status ?? "active",
         source: data.source ?? "",
         productId: d.id,
@@ -2957,6 +2961,8 @@ export async function listInspirationGalleryItems(maxItems = 500, options = {}) 
     let createdByEmail = String(row.createdByEmail ?? "").trim().toLowerCase();
     let createdByName = String(row.createdByName ?? "").trim();
     let sku = String(row.sku ?? "").trim();
+    let workingDrawingUrl = String(row.workingDrawingUrl ?? "").trim();
+    let workingDrawingStoragePath = String(row.workingDrawingStoragePath ?? "").trim();
 
     if (row.sourceCollection === "inspiration_gallery") {
       const pid = String(row.productId ?? "").trim();
@@ -2991,6 +2997,14 @@ export async function listInspirationGalleryItems(maxItems = 500, options = {}) 
         if (!sku) {
           sku = String(productData.sku ?? "").trim();
         }
+        if (!workingDrawingUrl) {
+          workingDrawingUrl = String(
+            productData.workingDrawingUrl ?? productData.working_drawing_url ?? "",
+          ).trim();
+        }
+        if (!workingDrawingStoragePath) {
+          workingDrawingStoragePath = String(productData.workingDrawingStoragePath ?? "").trim();
+        }
       }
     }
 
@@ -3012,6 +3026,8 @@ export async function listInspirationGalleryItems(maxItems = 500, options = {}) 
       createdByEmail,
       createdByName,
       sku,
+      workingDrawingUrl,
+      workingDrawingStoragePath,
     };
   });
 }
@@ -3239,6 +3255,23 @@ export async function uploadProductDraftImage({ draftId, file }) {
   return { imageUrl: url, storagePath };
 }
 
+/** Uploads the exact technical drawing used by dimensioned Windows estimate PDFs. */
+export async function uploadInspirationWorkingDrawing({ itemId, file }) {
+  const id = String(itemId ?? "").trim().replace(/[^a-zA-Z0-9._-]/g, "_");
+  if (!id) throw new Error("Missing gallery item id.");
+  if (!(file instanceof File)) throw new Error("Please choose a working drawing image.");
+  const imageFile = prepareProductImageFileForUpload(file);
+  const ext = storageExtensionForImage(file, imageFile);
+  const path = `inspiration_gallery/${id}/working-drawing/${Date.now()}${ext}`;
+  const { url, storagePath } = await uploadFileToStorage({
+    file: imageFile,
+    path,
+    timeoutMs: 120000,
+    contentType: imageFile.type || file.type || "image/png",
+  });
+  return { workingDrawingUrl: url, workingDrawingStoragePath: storagePath };
+}
+
 export async function deleteProductDraft(itemId, storagePath, options = {}) {
   const sourceDocId = options.sourceDocId || itemId;
   const sourceCollection = options.sourceCollection === "drafts" ? "drafts" : PRODUCT_DRAFTS_COLLECTION;
@@ -3408,6 +3441,12 @@ export async function updateInspirationGalleryItem(itemId, fields, options = {})
     if (Object.prototype.hasOwnProperty.call(fields, "displayTags")) patch.displayTags = fields.displayTags;
     if (Object.prototype.hasOwnProperty.call(fields, "categoryTags")) patch.categoryTags = fields.categoryTags;
     if (Object.prototype.hasOwnProperty.call(fields, "searchKeywords")) patch.searchKeywords = fields.searchKeywords;
+    if (Object.prototype.hasOwnProperty.call(fields, "workingDrawingUrl")) {
+      patch.workingDrawingUrl = fields.workingDrawingUrl;
+    }
+    if (Object.prototype.hasOwnProperty.call(fields, "workingDrawingStoragePath")) {
+      patch.workingDrawingStoragePath = fields.workingDrawingStoragePath;
+    }
     if (
       !Object.prototype.hasOwnProperty.call(fields, "tags") &&
       Object.prototype.hasOwnProperty.call(fields, "tag")
@@ -3453,6 +3492,8 @@ export async function updateInspirationGalleryItem(itemId, fields, options = {})
     "storagePath",
     "architectureImageKinds",
     "architectureLayoutLocked",
+    "workingDrawingUrl",
+    "workingDrawingStoragePath",
   ];
   for (const key of pick) {
     if (Object.prototype.hasOwnProperty.call(fields, key)) {
@@ -5767,14 +5808,14 @@ function _defaultMaterialPricingPayload() {
     labourPkrSqft: 80,
     aluminumFrameDiscountPercent: 0,
     aluminumBrandDiscounts: {
-      chawla: 0,
-      prime: 0,
-      pak_alco: 0,
-      alcon: 0,
-      metallife: 0,
-      metallex: 0,
-      premium: 0,
-      pak_altech: 0,
+      chawla: 3,
+      prime: 5,
+      pak_alco: 7,
+      alcon: 8,
+      metallife: 10,
+      metallex: 12,
+      premium: 15,
+      pak_altech: 6,
     },
     lines: [
       { id: "windows.upvc.single", label: "Windows · UPVC · Single glazing (legacy fallback)", pricePerSqft: 2800 },
@@ -5816,11 +5857,16 @@ export async function getMaterialPricing() {
   const isEmptyList = (v) => Array.isArray(v) && v.length === 0;
   const pickMap = (key) => (migrated[key] == null || isEmptyObj(migrated[key]) ? defaults[key] : migrated[key]);
   const pickList = (key) => (migrated[key] == null || isEmptyList(migrated[key]) ? defaults[key] : migrated[key]);
-  const legacyDiscount = Number(migrated.aluminumFrameDiscountPercent ?? defaults.aluminumFrameDiscountPercent) || 0;
   const savedBrandDiscounts = migrated.aluminumBrandDiscounts;
-  const aluminumBrandDiscounts = savedBrandDiscounts && typeof savedBrandDiscounts === "object" && !Array.isArray(savedBrandDiscounts) && Object.keys(savedBrandDiscounts).length
-    ? savedBrandDiscounts
-    : Object.fromEntries(Object.keys(defaults.aluminumBrandDiscounts).map((key) => [key, legacyDiscount]));
+  const mergedBrandDiscounts = savedBrandDiscounts && typeof savedBrandDiscounts === "object" && !Array.isArray(savedBrandDiscounts) && Object.keys(savedBrandDiscounts).length
+    ? { ...defaults.aluminumBrandDiscounts, ...savedBrandDiscounts }
+    : defaults.aluminumBrandDiscounts;
+  const distinctBrandDiscounts = new Set(
+    Object.keys(defaults.aluminumBrandDiscounts).map((key) => Number(mergedBrandDiscounts[key]) || 0),
+  );
+  const aluminumBrandDiscounts = distinctBrandDiscounts.size > 1
+    ? mergedBrandDiscounts
+    : defaults.aluminumBrandDiscounts;
 
   // Merge with defaults, but protect against empty maps wiping defaults.
   return {

@@ -234,10 +234,7 @@ class _InspirationProductDetailsViewModel {
     final sourcePayload = args['sourcePayload'] is Map
         ? Map<String, dynamic>.from(args['sourcePayload'] as Map)
         : const <String, dynamic>{};
-    final architect = _architectAttributionFromMap({
-      ...sourcePayload,
-      ...args,
-    });
+    final architect = _architectAttributionFromMap({...sourcePayload, ...args});
     final description = RouteArgs.string(args, 'description') ?? '';
     final descriptionHtml = adaptiveInspirationDescriptionHtml(
       html: RouteArgs.string(args, 'descriptionHtml') ?? '',
@@ -314,16 +311,11 @@ class _ArchitectAttribution {
   final bool tagged;
 }
 
-_ArchitectAttribution _architectAttributionFromMap(
-  Map<String, dynamic> data,
-) {
+_ArchitectAttribution _architectAttributionFromMap(Map<String, dynamic> data) {
   final architectObject = data['architect'] is Map
       ? Map<String, dynamic>.from(data['architect'] as Map)
       : const <String, dynamic>{};
-  final normalizedData = <String, dynamic>{
-    ...architectObject,
-    ...data,
-  };
+  final normalizedData = <String, dynamic>{...architectObject, ...data};
   final tags = <String>[];
   for (final key in ['tags', 'allTags', 'displayTags', 'technicalTags']) {
     final raw = normalizedData[key];
@@ -337,19 +329,27 @@ _ArchitectAttribution _architectAttributionFromMap(
       .map((tag) => tag.trim().toLowerCase())
       .where((tag) => tag.isNotEmpty)
       .toSet();
-  final role = '${normalizedData['role'] ?? normalizedData['ownerRole'] ?? normalizedData['createdByRole'] ?? ''}'
+  final role =
+      '${normalizedData['role'] ?? normalizedData['ownerRole'] ?? normalizedData['createdByRole'] ?? ''}'
+          .trim()
+          .toLowerCase();
+  final architectTag = '${normalizedData['architectTag'] ?? ''}'
       .trim()
       .toLowerCase();
-  final architectTag = '${normalizedData['architectTag'] ?? ''}'.trim().toLowerCase();
-  final explicitTag = normalizedData['architectTag'] == true ||
+  final explicitTag =
+      normalizedData['architectTag'] == true ||
       architectTag == 'architect' ||
       normalizedData['isArchitectDesign'] == true ||
       normalizedTags.contains('architect') ||
       normalizedTags.contains('role:architect') ||
       normalizedTags.contains('architect:design') ||
       role == 'architect';
-  final uid = '${normalizedData['architectUid'] ?? normalizedData['architectId'] ?? ''}'.trim();
-  final name = '${normalizedData['architectName'] ?? normalizedData['designerName'] ?? ''}'.trim();
+  final uid =
+      '${normalizedData['architectUid'] ?? normalizedData['architectId'] ?? ''}'
+          .trim();
+  final name =
+      '${normalizedData['architectName'] ?? normalizedData['designerName'] ?? ''}'
+          .trim();
   return _ArchitectAttribution(
     uid: uid.isEmpty ? null : uid,
     name: name.isEmpty ? null : name,
@@ -1026,6 +1026,11 @@ class _HomeOwnerInspirationProductDetailsPageState
     if (url.isNotEmpty) {
       m['preview_image_url'] = url;
     }
+    final workingDrawingUrl = _workingDrawingUrlFromSourcePayload();
+    if (workingDrawingUrl.isNotEmpty) {
+      m['working_drawing_url'] = workingDrawingUrl;
+    }
+    m['inspiration_design_title'] = w.title;
     m['inspiration_design_id'] = w.designId;
     final pid = w.productId?.trim() ?? '';
     if (pid.isNotEmpty) {
@@ -1074,11 +1079,29 @@ class _HomeOwnerInspirationProductDetailsPageState
     row['window_name'] = 'Window 1';
     final url = (w.previewImageUrl ?? '').trim();
     if (url.isNotEmpty) row['preview_image_url'] = url;
+    final workingDrawingUrl = _workingDrawingUrlFromSourcePayload();
+    if (workingDrawingUrl.isNotEmpty) {
+      row['working_drawing_url'] = workingDrawingUrl;
+    }
+    row['inspiration_design_title'] = w.title;
     row['inspiration_design_id'] = w.designId;
     final pid = w.productId?.trim() ?? '';
     if (pid.isNotEmpty) row['inspiration_product_id'] = pid;
     normalizeWindowEstimateGeorgianFields(row);
     return [row];
+  }
+
+  String _workingDrawingUrlFromSourcePayload() {
+    for (final key in const <String>[
+      'workingDrawingUrl',
+      'working_drawing_url',
+      'technicalDrawingUrl',
+      'technical_drawing_url',
+    ]) {
+      final value = (w.sourcePayload[key] ?? '').toString().trim();
+      if (value.isNotEmpty) return value;
+    }
+    return '';
   }
 
   void _openFullScreenGallery() {
@@ -2579,10 +2602,7 @@ class _HomeOwnerInspirationProductDetailsPageState
     );
   }
 
-  Widget _buildCompactArPill(
-    BuildContext context,
-    ResponsivePageData data,
-  ) {
+  Widget _buildCompactArPill(BuildContext context, ResponsivePageData data) {
     final radius = data.sr(24);
     return Material(
       color: Colors.transparent,

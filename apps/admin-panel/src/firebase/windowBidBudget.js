@@ -431,10 +431,11 @@ function operationLabelFromEstimate(estimate) {
     const brandDiscountPercent = Number.isFinite(brandDiscountRaw)
       ? Math.min(100, Math.max(0, brandDiscountRaw))
       : aluminumFrameDiscountPercent;
-    const discountedFrame = materialType === "Aluminum"
-      ? frame * (1 - brandDiscountPercent / 100)
-      : frame;
-    return baseInstallationFeePkr + discountedFrame + clear + meshAdd + georgianAdd + hardwareAdd + labourAdd;
+    const completeSubtotal = frame + clear + meshAdd + georgianAdd + hardwareAdd + labourAdd;
+    const discountedSubtotal = materialType === "Aluminum"
+      ? completeSubtotal * (1 - brandDiscountPercent / 100)
+      : completeSubtotal;
+    return baseInstallationFeePkr + discountedSubtotal;
   }
 
   return { totalPkrForBrand };
