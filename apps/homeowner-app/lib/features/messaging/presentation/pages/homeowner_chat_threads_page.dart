@@ -1,5 +1,6 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/features/messaging/data/repositories/homeowner_messaging_center.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
 import 'package:app/features/shell/presentation/widgets/home_owner_bottom_nav.dart';
@@ -301,6 +302,50 @@ class _HomeOwnerChatThreadsPageState extends State<HomeOwnerChatThreadsPage> {
                 ),
               );
             }
+            children.add(
+              StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                stream: FirebaseFirestore.instance
+                    .collection('architect_inquiries')
+                    .where('homeownerUid', isEqualTo: uid)
+                    .snapshots(),
+                builder: (context, snapshot) {
+                  final inquiries = snapshot.data?.docs ?? const [];
+                  return Column(
+                    children: inquiries.map((doc) {
+                      final data = doc.data();
+                      final title = (data['projectTitle'] ?? 'Architecture consultation').toString();
+                      final brief = (data['homeownerMessage'] ??
+                              data['architectMessage'] ??
+                              data['description'] ??
+                              'Conversation with your architect')
+                          .toString();
+                      final name = (data['architectName'] ?? 'Architect').toString();
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: _threadTile(
+                          data: data,
+                          icon: Icons.architecture_rounded,
+                          title: name,
+                          preview: '$title · $brief',
+                          timeLabel: formatMessageThreadTime(_timestamp(data['lastMessageAt'] ?? data['updatedAt'] ?? data['createdAt'])),
+                          onTap: () => AppRouter.push(
+                            context,
+                            AppRouter.homeOwnerArchitectChat,
+                            arguments: {
+                              'inquiryId': doc.id,
+                              'homeownerName': name,
+                              'projectTitle': title,
+                              'brief': (data['description'] ?? '').toString(),
+                              'createdAt': _timestamp(data['createdAt'])?.toIso8601String(),
+                            },
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  );
+                },
+              ),
+            );
           }
 
           return Stack(
@@ -373,5 +418,11 @@ class _HomeOwnerChatThreadsPageState extends State<HomeOwnerChatThreadsPage> {
         },
       ),
     );
+  }
+
+  DateTime? _timestamp(Object? value) {
+    if (value is Timestamp) return value.toDate();
+    if (value is DateTime) return value;
+    return null;
   }
 }

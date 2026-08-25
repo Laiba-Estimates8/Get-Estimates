@@ -41,6 +41,7 @@ import 'package:app/features/help/presentation/pages/home_owner_help_page.dart';
 import 'package:app/features/ai_chat/presentation/pages/home_owner_ai_chat_page.dart';
 import 'package:app/features/messaging/presentation/pages/homeowner_live_chat_page.dart';
 import 'package:app/features/messaging/presentation/pages/homeowner_chat_threads_page.dart';
+import 'package:app/features/messaging/presentation/pages/homeowner_architect_chat_page.dart';
 import 'package:app/features/messaging/presentation/pages/homeowner_public_fabricator_chat_page.dart';
 import 'package:app/features/checkout/presentation/pages/homeowner_checkout_page.dart';
 import 'package:app/features/checkout/presentation/pages/homeowner_checkout_payment_proof_page.dart';
@@ -135,6 +136,7 @@ class AppRouter {
   static const homeOwnerAiChat = '/role/home-owner/help/ai-chat';
   static const homeOwnerLiveChat = '/role/home-owner/help/live-chat';
   static const homeOwnerChatThreads = '/role/home-owner/messages';
+  static const homeOwnerArchitectChat = '/role/home-owner/messages/architect';
   static const homeOwnerProjectBids = '/role/home-owner/projects/bids';
   static const homeOwnerBidVendorChat =
       '/role/home-owner/projects/bids/vendor-chat';
@@ -660,6 +662,13 @@ class AppRouter {
           message:
               'Enter your phone number to open your homeowner message threads.',
           child: const HomeOwnerChatThreadsPage(),
+        );
+      case homeOwnerArchitectChat:
+        return _protectedHomeownerRoute(
+          routeName: homeOwnerArchitectChat,
+          arguments: arguments,
+          message: 'Enter your phone number to open this architect conversation.',
+          child: const HomeownerArchitectChatPage(),
         );
       case homeOwnerProjectBids:
         return _protectedHomeownerRoute(

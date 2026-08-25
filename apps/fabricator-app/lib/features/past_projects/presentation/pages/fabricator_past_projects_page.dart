@@ -164,7 +164,7 @@ class FabricatorPastProjectsPage extends StatelessWidget {
               ),
             ),
             floatingActionButton: FloatingActionButton.extended(
-              backgroundColor: const Color(0xFF4C8F70),
+              backgroundColor: AppColors.primaryGrStart,
               onPressed: () {
                 context.pushNamed(AppRouter.fabricatorEditPastProject);
               },

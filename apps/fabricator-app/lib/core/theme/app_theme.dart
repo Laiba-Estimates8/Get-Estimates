@@ -9,7 +9,7 @@ class AppTheme {
         seedColor: AppColors.primary,
         brightness: Brightness.light,
       ),
-      fontFamily: 'Poppins',
+      fontFamily: 'AloeveraSans',
     );
 
     final appTextTheme = base.textTheme;
@@ -48,13 +48,20 @@ class AppTheme {
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           elevation: 0,
-          backgroundColor: AppColors.primary,
+          backgroundColor: AppColors.primaryGrStart,
           foregroundColor: Colors.white,
           minimumSize: const Size(double.infinity, 48),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
           textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: AppColors.primaryGrStart,
+          foregroundColor: Colors.white,
+          elevation: 0,
         ),
       ),
     );
@@ -76,7 +83,7 @@ class AppTheme {
     final base = ThemeData(
       useMaterial3: true,
       colorScheme: darkScheme,
-      fontFamily: 'Poppins',
+      fontFamily: 'AloeveraSans',
     );
 
     final appTextTheme = base.textTheme;
@@ -144,6 +151,13 @@ class AppTheme {
             borderRadius: BorderRadius.circular(12),
           ),
           textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: AppColors.primaryGrStart,
+          foregroundColor: Colors.white,
+          elevation: 0,
         ),
       ),
     );

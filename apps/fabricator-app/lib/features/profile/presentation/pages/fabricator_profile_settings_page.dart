@@ -4,6 +4,7 @@ import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/router/app_router.dart';
 import 'package:app/core/router/route_payloads.dart';
 import 'package:app/core/logging/fabricator_logger.dart';
+import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/theme/app_theme_controller.dart';
 import 'package:app/features/auth/domain/entities/fabricator_auth_access_state.dart';
@@ -24,7 +25,22 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 class FabricatorProfileSettingsPage extends StatefulWidget {
-  const FabricatorProfileSettingsPage({super.key});
+  const FabricatorProfileSettingsPage({
+    super.key,
+    this.profileOverride,
+    this.roleLabel = 'Fabricator',
+    this.onEditProfile,
+    this.onLogout,
+    this.forceAuthenticated = false,
+  });
+
+  /// Allows another provider workspace to use this exact profile surface while
+  /// supplying only its own profile data.
+  final FabricatorProfile? profileOverride;
+  final String roleLabel;
+  final VoidCallback? onEditProfile;
+  final Future<void> Function()? onLogout;
+  final bool forceAuthenticated;
 
   @override
   State<FabricatorProfileSettingsPage> createState() =>
@@ -68,12 +84,21 @@ class _FabricatorProfileSettingsPageState
     if (!confirmed || !context.mounted) {
       return;
     }
+    // Preserve the last authenticated role so the shared login screen can
+    // restore the same sign-in flow after logout.
+    await LocalStorageService.instance.setSelectedAuthRole(
+      widget.roleLabel.toLowerCase(),
+    );
     FabricatorLogger.uiAction('profile_logout_signout_start', <String, Object?>{
       'traceId': traceId,
       'feature': 'profile',
       'routeName': AppRouter.fabricatorProfile,
     });
-    await context.read<ProfileCubit>().signOut();
+    if (widget.onLogout != null) {
+      await widget.onLogout!();
+    } else {
+      await context.read<ProfileCubit>().signOut();
+    }
   }
 
   Future<void> _confirmDeleteAccount(BuildContext context) async {
@@ -121,9 +146,11 @@ class _FabricatorProfileSettingsPageState
       builder: (context, accessSnapshot) {
         final accessState = accessSnapshot.data;
         final isGuestProfile =
+            !widget.forceAuthenticated &&
             !isReadOnlyProfile &&
             accessState == FabricatorAuthAccessState.guest;
         final isLimitedUnverifiedProfile =
+            !widget.forceAuthenticated &&
             !isReadOnlyProfile &&
             (accessState == FabricatorAuthAccessState.verificationRequired ||
                 accessState == FabricatorAuthAccessState.approvalPending);
@@ -263,7 +290,7 @@ class _FabricatorProfileSettingsPageState
                                 hasPaidSubscription:
                                     FabricatorProfileCompletion.isPaidSubscription(
                                       subscriptionState.viewData?.subscription,
-                                    ),
+                                ),
                               ),
                               if (isLimitedUnverifiedProfile) ...[
                                 SizedBox(height: data.sy(24)),
@@ -351,7 +378,9 @@ class _FabricatorProfileSettingsPageState
   ) {
     return FabricatorBackTitleHeaderRow(
       data: data,
-      title: isReadOnlyProfile ? 'Fabricator Profile' : 'Profile Settings',
+      title: isReadOnlyProfile
+          ? '${widget.roleLabel} Profile'
+          : 'Profile Settings',
       foregroundColor: Colors.white,
       onBack: () => _onProfileBackPressed(context, payload),
     );
@@ -403,7 +432,8 @@ class _FabricatorProfileSettingsPageState
             workCategoryLabel: '',
             hasPasswordProvider: false,
           )
-        : state.profile ??
+        : widget.profileOverride ??
+              state.profile ??
               const FabricatorProfile(
                 userId: '',
                 fullName: 'User',
@@ -507,7 +537,7 @@ class _FabricatorProfileSettingsPageState
                         borderRadius: BorderRadius.circular(data.sr(8)),
                       ),
                       child: Text(
-                        isGuestProfile ? 'Guest' : 'Fabricator',
+                        isGuestProfile ? 'Guest' : widget.roleLabel,
                         style: TextStyle(
                           color: Colors.white,
                           fontSize: data.sp(12).clamp(10.0, 12.0),
@@ -522,8 +552,9 @@ class _FabricatorProfileSettingsPageState
                   !isReadOnlyProfile &&
                   !isLimitedUnverifiedProfile)
                 InkWell(
-                  onTap: () =>
-                      context.pushNamed(AppRouter.fabricatorEditProfile),
+                  onTap:
+                      widget.onEditProfile ??
+                      () => context.pushNamed(AppRouter.fabricatorEditProfile),
                   borderRadius: BorderRadius.circular(data.sr(8)),
                   child: Padding(
                     padding: EdgeInsets.all(data.sr(2)),

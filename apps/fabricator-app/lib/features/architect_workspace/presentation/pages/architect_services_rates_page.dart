@@ -334,7 +334,7 @@ class _ArchitectServicesRatesPageState
                               ),
                               style: FilledButton.styleFrom(
                                 minimumSize: const Size.fromHeight(57),
-                                backgroundColor: const Color(0xFF2E7C5D),
+                                 backgroundColor: AppColors.primaryGrStart,
                                 foregroundColor: Colors.white,
                                 elevation: 0,
                                 shape: RoundedRectangleBorder(

@@ -66,8 +66,7 @@ class _ArchitectInquiryChatSheetState
             .doc(widget.inquiry.id),
         {
           'status': 'responded',
-          'lastMessage': text,
-          'lastMessageSenderId': user.uid,
+          'architectMessage': text,
           'lastMessageAt': now,
           'updatedAt': now,
         },
@@ -97,19 +96,25 @@ class _ArchitectInquiryChatSheetState
     return FractionallySizedBox(
       heightFactor: .92,
       child: Container(
-        decoration: BoxDecoration(
-          color: AppColors.pageBackground(context),
+        decoration: const BoxDecoration(
+          color: Color(0xFFEFE7DE),
           borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
         ),
         child: Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
+            Container(
+              color: const Color(0xFF075E54),
+              padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
               child: Row(
                 children: [
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    color: Colors.white,
+                    icon: const Icon(Icons.arrow_back_rounded),
+                  ),
                   Container(
-                    width: 44,
-                    height: 44,
+                    width: 42,
+                    height: 42,
                     decoration: const BoxDecoration(
                       color: Color(0xFFEAF4EF),
                       shape: BoxShape.circle,
@@ -119,7 +124,7 @@ class _ArchitectInquiryChatSheetState
                       color: Color(0xFF3F8062),
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -127,26 +132,24 @@ class _ArchitectInquiryChatSheetState
                         Text(
                           inquiry.homeownerName,
                           style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w900,
+                            color: Colors.white,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
                         Text(
-                          inquiry.projectTitle,
+                          '${inquiry.projectTitle} · online conversation',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: AppColors.mutedFor(context),
-                            fontSize: 12,
+                          style: const TextStyle(
+                            color: Color(0xFFD2F1E7),
+                            fontSize: 11,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  IconButton(
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close_rounded),
-                  ),
+                  const Icon(Icons.more_vert_rounded, color: Colors.white),
                 ],
               ),
             ),
@@ -183,10 +186,12 @@ class _ArchitectInquiryChatSheetState
             ),
             const SizedBox(height: 8),
             Expanded(
-              child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                stream: _messages.orderBy('createdAt').snapshots(),
-                builder: (context, snapshot) {
-                  final docs = snapshot.data?.docs ?? const [];
+              child: Container(
+                color: const Color(0xFFEFE7DE),
+                child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                  stream: _messages.orderBy('createdAt').snapshots(),
+                  builder: (context, snapshot) {
+                    final docs = snapshot.data?.docs ?? const [];
                   if (snapshot.hasError) {
                     return Center(
                       child: Text(
@@ -195,21 +200,7 @@ class _ArchitectInquiryChatSheetState
                       ),
                     );
                   }
-                  if (docs.isEmpty) {
-                    return Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(28),
-                        child: Text(
-                          'The homeowner has shared a project brief. Send a warm first reply to begin the conversation.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: AppColors.mutedFor(context),
-                            height: 1.4,
-                          ),
-                        ),
-                      ),
-                    );
-                  }
+                    final hasBriefMessage = inquiry.description.trim().isNotEmpty;
                   WidgetsBinding.instance.addPostFrameCallback((_) {
                     if (_scrollController.hasClients) {
                       _scrollController.jumpTo(
@@ -217,51 +208,40 @@ class _ArchitectInquiryChatSheetState
                       );
                     }
                   });
-                  return ListView.builder(
-                    controller: _scrollController,
-                    padding: const EdgeInsets.fromLTRB(18, 12, 18, 16),
-                    itemCount: docs.length,
-                    itemBuilder: (context, index) {
-                      final data = docs[index].data();
-                      final mine =
-                          data['senderId'] ==
-                          FirebaseAuth.instance.currentUser?.uid;
-                      return Align(
-                        alignment: mine
-                            ? Alignment.centerRight
-                            : Alignment.centerLeft,
-                        child: Container(
-                          constraints: const BoxConstraints(maxWidth: 300),
-                          margin: const EdgeInsets.only(bottom: 10),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 11,
-                          ),
-                          decoration: BoxDecoration(
-                            color: mine
-                                ? const Color(0xFF3F8062)
-                                : AppColors.surfaceFor(context),
-                            borderRadius: BorderRadius.circular(17),
-                            border: mine
-                                ? null
-                                : Border.all(
-                                    color: AppColors.borderFor(context),
-                                  ),
-                          ),
-                          child: Text(
-                            '${data['text'] ?? ''}',
-                            style: TextStyle(
-                              color: mine
-                                  ? Colors.white
-                                  : AppColors.textFor(context),
-                              height: 1.35,
-                            ),
-                          ),
+                    if (docs.isEmpty && !hasBriefMessage) {
+                      return const Center(
+                        child: Text(
+                          'No messages yet. Send a reply to start the conversation.',
+                          style: TextStyle(color: Color(0xFF667A82)),
                         ),
                       );
-                    },
-                  );
-                },
+                    }
+                    return ListView.builder(
+                      controller: _scrollController,
+                      padding: const EdgeInsets.fromLTRB(14, 18, 14, 16),
+                      itemCount: docs.length + (hasBriefMessage ? 1 : 0),
+                      itemBuilder: (context, index) {
+                        final Map<String, dynamic> data = hasBriefMessage
+                            ? (index == 0
+                                  ? <String, dynamic>{
+                                      'senderId': inquiry.homeownerUid,
+                                      'senderRole': 'homeowner',
+                                      'text': inquiry.description,
+                                      'createdAt': inquiry.createdAt,
+                                    }
+                                  : docs[index - 1].data())
+                            : docs[index].data();
+                        final mine = data['senderId'] ==
+                            FirebaseAuth.instance.currentUser?.uid;
+                        return _WhatsAppMessageBubble(
+                          text: '${data['text'] ?? ''}',
+                          mine: mine,
+                          timestamp: _messageTime(context, data['createdAt']),
+                        );
+                      },
+                    );
+                  },
+                ),
               ),
             ),
             SafeArea(
@@ -280,18 +260,18 @@ class _ArchitectInquiryChatSheetState
                         decoration: InputDecoration(
                           hintText: 'Write to ${inquiry.homeownerName}',
                           filled: true,
-                          fillColor: AppColors.surfaceFor(context),
+                          fillColor: Colors.white,
+                          prefixIcon: const Icon(
+                            Icons.emoji_emotions_outlined,
+                            color: Color(0xFF667A82),
+                          ),
                           border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(18),
-                            borderSide: BorderSide(
-                              color: AppColors.borderFor(context),
-                            ),
+                            borderRadius: BorderRadius.circular(24),
+                            borderSide: BorderSide.none,
                           ),
                           enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(18),
-                            borderSide: BorderSide(
-                              color: AppColors.borderFor(context),
-                            ),
+                            borderRadius: BorderRadius.circular(24),
+                            borderSide: BorderSide.none,
                           ),
                         ),
                       ),
@@ -307,7 +287,7 @@ class _ArchitectInquiryChatSheetState
                             )
                           : const Icon(Icons.send_rounded),
                       style: IconButton.styleFrom(
-                        backgroundColor: const Color(0xFF3F8062),
+                        backgroundColor: AppColors.primaryGrStart,
                         foregroundColor: Colors.white,
                         fixedSize: const Size(52, 52),
                       ),
@@ -316,6 +296,83 @@ class _ArchitectInquiryChatSheetState
                 ),
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _messageTime(BuildContext context, Object? value) {
+    final date = value is Timestamp
+        ? value.toDate()
+        : value is DateTime
+        ? value
+        : null;
+    if (date == null) return 'now';
+    return MaterialLocalizations.of(context).formatTimeOfDay(
+      TimeOfDay.fromDateTime(date),
+    );
+  }
+}
+
+class _WhatsAppMessageBubble extends StatelessWidget {
+  const _WhatsAppMessageBubble({
+    required this.text,
+    required this.mine,
+    required this.timestamp,
+  });
+
+  final String text;
+  final bool mine;
+  final String timestamp;
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 320),
+        margin: const EdgeInsets.only(bottom: 7),
+        padding: const EdgeInsets.fromLTRB(12, 8, 8, 7),
+        decoration: BoxDecoration(
+          color: mine ? const Color(0xFFD9FDD3) : Colors.white,
+          borderRadius: BorderRadius.only(
+            topLeft: const Radius.circular(9),
+            topRight: const Radius.circular(9),
+            bottomLeft: Radius.circular(mine ? 9 : 2),
+            bottomRight: Radius.circular(mine ? 2 : 9),
+          ),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x14000000),
+              blurRadius: 2,
+              offset: Offset(0, 1),
+            ),
+          ],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Flexible(
+              child: Text(
+                text,
+                style: const TextStyle(
+                  color: Color(0xFF202C33),
+                  fontSize: 15,
+                  height: 1.28,
+                ),
+              ),
+            ),
+            const SizedBox(width: 7),
+            Text(
+              timestamp,
+              style: const TextStyle(color: Color(0xFF667781), fontSize: 10),
+            ),
+            if (mine) ...[
+              const SizedBox(width: 2),
+              const Icon(Icons.done_all_rounded, size: 15, color: Color(0xFF53BDEB)),
+            ],
           ],
         ),
       ),

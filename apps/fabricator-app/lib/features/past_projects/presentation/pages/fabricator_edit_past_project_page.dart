@@ -1,4 +1,5 @@
 import 'package:app/core/di/injector.dart';
+import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/router/route_payloads.dart';
 import 'package:app/features/past_projects/domain/entities/fabricator_past_project.dart';
 import 'package:app/features/past_projects/presentation/cubit/fabricator_past_projects_cubit.dart';
@@ -579,7 +580,7 @@ class _FabricatorEditPastProjectPageState
                                   width: double.infinity,
                                   child: ElevatedButton(
                                     style: ElevatedButton.styleFrom(
-                                      backgroundColor: const Color(0xFF4C8F70),
+                                    backgroundColor: AppColors.primaryGrStart,
                                       foregroundColor: Colors.white,
                                       padding: EdgeInsets.symmetric(
                                         vertical: data.sy(14),

@@ -20,6 +20,7 @@ class FabricatorProtectedRouteGate extends StatefulWidget {
     this.allowVerificationRequired = false,
     this.allowApprovalPending = false,
     this.allowApprovalRejected = false,
+    this.allowArchitect = false,
   });
 
   final Widget child;
@@ -31,6 +32,7 @@ class FabricatorProtectedRouteGate extends StatefulWidget {
   final bool allowVerificationRequired;
   final bool allowApprovalPending;
   final bool allowApprovalRejected;
+  final bool allowArchitect;
 
   @override
   State<FabricatorProtectedRouteGate> createState() =>
@@ -116,8 +118,12 @@ class _FabricatorProtectedRouteGateState
         isArchitect = await _isArchitectAccount();
       }
       if (!mounted) return;
-      if (isArchitect) {
+      if (isArchitect && !widget.allowArchitect) {
         context.goNamed(AppRouter.roleSelection);
+        return;
+      }
+      if (isArchitect && widget.allowArchitect) {
+        setState(() => _granted = true);
         return;
       }
       final result = await FabricatorAuthGate.requireAuth(

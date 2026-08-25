@@ -45,7 +45,10 @@ class FirestoreAuthRouteRepository implements AuthRouteRepository {
     // Role selection is the source of truth during the shared phone session.
     // The generic phone profile sync may still contain a legacy fabricator
     // role, so do not let it route an architect into the fabricator shell.
-    final selectedRole = switch (persistedRole ?? firebaseRole) {
+    // Firebase is authoritative once a user has authenticated. The local
+    // selection is only used before the account document exists (for example
+    // during the first signup screens).
+    final selectedRole = switch (firebaseRole ?? persistedRole) {
       'architect' => AuthUserRole.architect,
       'fabricator' => AuthUserRole.fabricator,
       _ => getIt<LoadAuthSignUpDraftUseCase>()().role,

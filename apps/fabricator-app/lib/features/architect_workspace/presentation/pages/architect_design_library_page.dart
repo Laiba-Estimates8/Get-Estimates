@@ -6,7 +6,9 @@ import 'package:app/features/architect_workspace/data/architect_workspace_store.
 import 'package:app/features/architect_workspace/presentation/pages/architect_action_sheets.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_motion.dart';
 
-class ArchitectDesignLibraryPage extends StatelessWidget {
+enum _DesignLibraryFilter { approved, pending }
+
+class ArchitectDesignLibraryPage extends StatefulWidget {
   const ArchitectDesignLibraryPage({
     super.key,
     required this.onBack,
@@ -17,6 +19,15 @@ class ArchitectDesignLibraryPage extends StatelessWidget {
   final VoidCallback onBack;
   final VoidCallback? onUpload;
   final ValueChanged<String>? onSectionSelected;
+
+  @override
+  State<ArchitectDesignLibraryPage> createState() =>
+      _ArchitectDesignLibraryPageState();
+}
+
+class _ArchitectDesignLibraryPageState
+    extends State<ArchitectDesignLibraryPage> {
+  _DesignLibraryFilter _filter = _DesignLibraryFilter.pending;
 
   @override
   Widget build(BuildContext context) {
@@ -36,142 +47,70 @@ class ArchitectDesignLibraryPage extends StatelessWidget {
               .where('type', isEqualTo: 'architect_design')
               .snapshots(),
           builder: (context, snapshot) {
-            if (snapshot.hasError) {
-              return ListView(
-                padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
-                children: [
-                  ArchitectWorkspaceChrome(
-                    title: 'My Designs',
-                    selected: 'My Designs',
-                    onBack: onBack,
-                    onSectionSelected: onSectionSelected ?? (_) {},
-                    showBack: false,
-                  ),
-                  const SizedBox(height: 18),
-                  const ArchitectWorkspaceSearch(hint: 'Search designs...'),
-                  const SizedBox(height: 24),
-                  ArchitectSurface(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      children: [
-                        // const Icon(
-                        //   Icons.cloud_off_rounded,
-                        //   color: AppColors.primaryGrEnd,
-                        //   size: 42,
-                        // ),
-                        const SizedBox(height: 12),
-                        const Text(
-                          'Your designs are temporarily unavailable',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        const SizedBox(height: 7),
-                        Text(
-                          'Please check your connection and try again. Your uploaded designs remain safe in Firebase.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: AppColors.mutedFor(context),
-                            height: 1.4,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              );
-            }
+            if (snapshot.hasError) return _buildError(context);
             final docs = snapshot.data?.docs ?? const [];
-            if (docs.isEmpty) {
-              return ListView(
-                padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
-                children: [
-                  ArchitectWorkspaceChrome(
-                    title: 'My Designs',
-                    selected: 'My Designs',
-                    onBack: onBack,
-                    onSectionSelected: onSectionSelected ?? (_) {},
-                  ),
-                  const SizedBox(height: 18),
-                  ArchitectWorkspaceSearch(hint: 'Search designs...'),
-                  const SizedBox(height: 22),
-                  if (onUpload != null)
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton.icon(
-                        onPressed: onUpload,
-                        style: TextButton.styleFrom(
-                          foregroundColor: AppColors.primaryGrEnd,
-                        ),
-                        icon: const Icon(Icons.add_rounded),
-                        label: const Text('Upload design'),
-                      ),
-                    ),
-                  const _EmptyLibrary(),
-                ],
-              );
-            }
             final sorted = [...docs]
               ..sort((a, b) => _time(b).compareTo(_time(a)));
+            final filtered = sorted.where(_matchesFilter).toList();
             return ListView(
               padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
               children: [
-                ArchitectWorkspaceChrome(
-                  title: 'My Designs',
-                  selected: 'My Designs',
-                  onBack: onBack,
-                  onSectionSelected: onSectionSelected ?? (_) {},
-                  showBack: false,
-                ),
+                _buildChrome(),
                 const SizedBox(height: 18),
-                ArchitectWorkspaceSearch(hint: 'Search designs...'),
-                if (onUpload != null)
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton.icon(
-                      onPressed: onUpload,
-                      style: TextButton.styleFrom(
-                        foregroundColor: AppColors.primaryGrEnd,
-                      ),
-                      icon: const Icon(Icons.add_rounded),
-                      label: const Text('Upload design'),
-                    ),
+                 Row(
+                   children: [
+                     const Expanded(
+                       child: ArchitectWorkspaceSearch(hint: 'Search designs...'),
+                     ),
+                     const SizedBox(width: 10),
+                     _buildUploadButton(),
+                   ],
+                 ),
+                const SizedBox(height: 18),
+                _buildFilterToggle(),
+                const SizedBox(height: 18),
+                if (filtered.isEmpty)
+                  _EmptyLibrary(
+                    title: _filter == _DesignLibraryFilter.approved
+                        ? 'No approved designs yet'
+                        : 'No pending designs yet',
+                    detail: _filter == _DesignLibraryFilter.approved
+                        ? 'Approved designs will appear here after Admin review.'
+                        : 'Upload a design to send it to the Admin approval queue.',
+                  )
+                else
+                  GridView.count(
+                    crossAxisCount: MediaQuery.sizeOf(context).width > 620
+                        ? 3
+                        : 2,
+                    crossAxisSpacing: 14,
+                    mainAxisSpacing: 14,
+                    childAspectRatio: .72,
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    children: filtered.asMap().entries.map((entry) {
+                      final index = entry.key;
+                      final data = entry.value.data();
+                      final status = _normalizedStatus(data['status']);
+                      final name = (data['fileName'] ?? 'Untitled design')
+                          .toString();
+                      final path = (data['assetPath'] ?? name).toString();
+                      final url = (data['assetUrl'] ?? '').toString();
+                      return _DesignCard(
+                        index: index,
+                        name: name,
+                        path: path,
+                        status: status,
+                        url: url,
+                        description:
+                            (data['description'] ??
+                                    data['descriptionText'] ??
+                                    '')
+                                .toString(),
+                        createdAt: _time(entry.value),
+                      );
+                    }).toList(),
                   ),
-                const SizedBox(height: 10),
-                GridView.count(
-                  crossAxisCount: MediaQuery.sizeOf(context).width > 620
-                      ? 3
-                      : 2,
-                  crossAxisSpacing: 14,
-                  mainAxisSpacing: 14,
-                  childAspectRatio: .72,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  children: sorted.asMap().entries.map((entry) {
-                    final index = entry.key;
-                    final data = entry.value.data();
-                    final status = (data['status'] ?? 'pending')
-                        .toString()
-                        .toLowerCase();
-                    final name = (data['fileName'] ?? 'Untitled design')
-                        .toString();
-                    final path = (data['assetPath'] ?? name).toString();
-                    final url = (data['assetUrl'] ?? '').toString();
-                    return _DesignCard(
-                      index: index,
-                      name: name,
-                      path: path,
-                      status: status == 'draft' ? 'pending' : status,
-                      url: url,
-                      description:
-                          (data['description'] ?? data['descriptionText'] ?? '')
-                              .toString(),
-                      createdAt: _time(entry.value),
-                    );
-                  }).toList(),
-                ),
               ],
             );
           },
@@ -185,6 +124,104 @@ class ArchitectDesignLibraryPage extends StatelessWidget {
     return value is Timestamp
         ? value.toDate()
         : DateTime.fromMillisecondsSinceEpoch(0);
+  }
+
+  Widget _buildChrome() => ArchitectWorkspaceChrome(
+    title: 'Design Library',
+    selected: '',
+    onBack: widget.onBack,
+    onSectionSelected: widget.onSectionSelected ?? (_) {},
+    showBack: false,
+    sectionLabels: const [],
+  );
+
+  Widget _buildUploadButton() => SizedBox(
+    width: 52,
+    height: 52,
+    child: IconButton.filled(
+      tooltip: 'Upload design',
+      onPressed: widget.onUpload,
+      icon: const Icon(Icons.add_rounded),
+      style: IconButton.styleFrom(
+        backgroundColor: AppColors.primaryGrStart,
+        foregroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      ),
+    ),
+  );
+
+  Widget _buildFilterToggle() => LayoutBuilder(
+    builder: (context, constraints) => Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceFor(context).withValues(alpha: .72),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        children: [
+          _filterButton('Approved', _DesignLibraryFilter.approved),
+          _filterButton('Pending', _DesignLibraryFilter.pending),
+        ],
+      ),
+    ),
+  );
+
+  Widget _filterButton(String label, _DesignLibraryFilter value) {
+    final selected = _filter == value;
+    return Expanded(
+      child: GestureDetector(
+        onTap: () => setState(() => _filter = value),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          padding: const EdgeInsets.symmetric(vertical: 13),
+          decoration: BoxDecoration(
+            color: selected ? AppColors.primaryGrStart : Colors.transparent,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: selected ? Colors.white : AppColors.textFor(context),
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildError(BuildContext context) => ListView(
+    padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
+    children: [
+      _buildChrome(),
+      const SizedBox(height: 18),
+      _buildUploadButton(),
+      const SizedBox(height: 24),
+      ArchitectSurface(
+        padding: const EdgeInsets.all(24),
+        child: Text(
+          'Your designs are temporarily unavailable. Please check your connection and try again.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: AppColors.mutedFor(context), height: 1.4),
+        ),
+      ),
+    ],
+  );
+
+  bool _matchesFilter(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
+    final status = _normalizedStatus(doc.data()['status']);
+    return _filter == _DesignLibraryFilter.approved
+        ? status == 'approved'
+        : status != 'approved' && status != 'rejected';
+  }
+
+  static String _normalizedStatus(Object? raw) {
+    final status = (raw ?? 'pending').toString().trim().toLowerCase();
+    if (status == 'draft' || status == 'submitted' || status == 'review') {
+      return 'pending';
+    }
+    return status.isEmpty ? 'pending' : status;
   }
 }
 
@@ -545,7 +582,14 @@ class _DesignCard extends StatelessWidget {
 }
 
 class _EmptyLibrary extends StatelessWidget {
-  const _EmptyLibrary();
+  const _EmptyLibrary({
+    this.title = 'Your design library is ready',
+    this.detail =
+        'Upload original designs from your profile. Their approval status will appear here automatically.',
+  });
+
+  final String title;
+  final String detail;
 
   @override
   Widget build(BuildContext context) {
@@ -563,13 +607,13 @@ class _EmptyLibrary extends StatelessWidget {
               filterQuality: FilterQuality.high,
             ),
             const SizedBox(height: 16),
-            const Text(
-              'Your design library is ready',
+            Text(
+              title,
               style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 8),
             Text(
-              'Upload original designs from your profile. Their approval status will appear here automatically.',
+              detail,
               textAlign: TextAlign.center,
               style: TextStyle(color: Colors.grey.shade600, height: 1.4),
             ),

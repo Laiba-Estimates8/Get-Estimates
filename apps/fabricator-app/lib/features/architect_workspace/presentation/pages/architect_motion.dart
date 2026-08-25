@@ -165,6 +165,7 @@ class ArchitectWorkspaceChrome extends StatelessWidget {
     required this.onBack,
     required this.onSectionSelected,
     this.showBack = true,
+    this.sectionLabels = const ['My Leads', 'My Designs', 'Portfolio'],
   });
 
   final String title;
@@ -172,11 +173,12 @@ class ArchitectWorkspaceChrome extends StatelessWidget {
   final VoidCallback onBack;
   final ValueChanged<String> onSectionSelected;
   final bool showBack;
+  final List<String> sectionLabels;
 
   @override
   Widget build(BuildContext context) {
     final data = _architectResponsiveData(context);
-    final labels = const ['My Leads', 'My Designs', 'Portfolio'];
+    final labels = sectionLabels;
     return Column(
       children: [
         SizedBox(
@@ -214,46 +216,48 @@ class ArchitectWorkspaceChrome extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 16),
-        Container(
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            color: AppColors.surfaceFor(context).withValues(alpha: .72),
-            borderRadius: BorderRadius.circular(24),
-          ),
-          child: Row(
-            children: [
-              for (final label in labels)
-                Expanded(
-                  child: GestureDetector(
-                    onTap: () => onSectionSelected(label),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 240),
-                      curve: Curves.easeOutCubic,
-                      padding: const EdgeInsets.symmetric(vertical: 15),
-                      decoration: BoxDecoration(
-                        color: selected == label
-                            ? AppColors.primaryGrStart
-                            : Colors.transparent,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        label,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
+        if (labels.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceFor(context).withValues(alpha: .72),
+              borderRadius: BorderRadius.circular(24),
+            ),
+            child: Row(
+              children: [
+                for (final label in labels)
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () => onSectionSelected(label),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 240),
+                        curve: Curves.easeOutCubic,
+                        padding: const EdgeInsets.symmetric(vertical: 15),
+                        decoration: BoxDecoration(
                           color: selected == label
-                              ? Colors.white
-                              : AppColors.textFor(context),
-                          fontWeight: FontWeight.w700,
-                          fontSize: 14,
+                              ? AppColors.primaryGrStart
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          label,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: selected == label
+                                ? Colors.white
+                                : AppColors.textFor(context),
+                            fontWeight: FontWeight.w700,
+                            fontSize: 14,
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
-        ),
+        ],
       ],
     );
   }

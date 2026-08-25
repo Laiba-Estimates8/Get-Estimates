@@ -16,7 +16,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 
 class FabricatorInspirationGalleryPage extends StatefulWidget {
-  const FabricatorInspirationGalleryPage({super.key});
+  const FabricatorInspirationGalleryPage({super.key, this.onBack});
+
+  final VoidCallback? onBack;
 
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
@@ -298,7 +300,7 @@ class _FabricatorInspirationGalleryPageState
                           sheetContext.pop();
                         },
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF4E8F70),
+                          backgroundColor: AppColors.primaryGrStart,
                           foregroundColor: Colors.white,
                           elevation: 0,
                           padding: EdgeInsets.symmetric(vertical: data.sy(14)),
@@ -643,6 +645,10 @@ class _FabricatorInspirationGalleryPageState
       title: 'Inspiration Gallery',
       foregroundColor: foreground,
       onBack: () {
+        if (widget.onBack != null) {
+          widget.onBack!();
+          return;
+        }
         if (context.canPop()) {
           context.pop();
           return;
