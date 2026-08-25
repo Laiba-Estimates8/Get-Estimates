@@ -400,17 +400,17 @@ class WindowEstimateMaterialPricing {
                     doc.windowGlassColorAddonPkrSqft(wGlass)) *
                 areaSqFt;
 
-      final completeAluminumSubtotal =
-          frameTotal +
+      final discountedFrameTotal =
+          frameTotal *
+              (1 - doc.aluminumDiscountPercentForBrand(brandKey) / 100);
+
+      return doc.baseInstallationFeePkr +
+          discountedFrameTotal +
           resolvedGlassTotal +
           georgianTotal +
           meshTotal +
           hardwareTotal +
           labourTotal;
-      final discountedAluminumSubtotal = completeAluminumSubtotal *
-          (1 - doc.aluminumDiscountPercentForBrand(brandKey) / 100);
-
-      return doc.baseInstallationFeePkr + discountedAluminumSubtotal;
     }
 
     double frame = doc.upvcWindowFramePkrSqft(brandKey, gi, frameW, opening);
