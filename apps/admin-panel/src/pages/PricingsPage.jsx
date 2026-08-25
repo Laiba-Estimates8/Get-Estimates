@@ -414,7 +414,7 @@ function PricingsPage() {
                     <div>
                       <div className="font-semibold text-[var(--admin-text)]">Aluminum brand discounts</div>
                       <div className="text-sm text-[var(--admin-text-muted)]">
-                        Set a separate discount for each aluminum brand. The percentage applies once to the complete aluminum subtotal after frame, glass, labour, hardware, mesh, and Georgian bar costs are calculated.
+                        Set a separate discount for each aluminum brand. The percentage applies to that brand&apos;s frame and frame-color add-on cost.
                       </div>
                     </div>
                     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

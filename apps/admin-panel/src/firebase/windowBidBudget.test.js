@@ -70,13 +70,13 @@ test("Windows aluminum section prices are applied per square foot", () => {
   );
 });
 
-test("Windows aluminum discount applies to the complete aluminum subtotal", () => {
+test("Windows aluminum frame discount applies only to the frame total", () => {
   assert.equal(
     computeWindowsBudgetPkrFromBidData(
       { ...pricingWithSftSection, aluminumFrameDiscountPercent: 10 },
       bidData("sliding_window"),
     ),
-    1504,
+    1600,
   );
 });
 
@@ -90,17 +90,7 @@ test("Windows aluminum brand discount overrides the legacy global discount", () 
       },
       bidData("sliding_window"),
     ),
-    1270,
-  );
-});
-
-test("Windows aluminum brand discount changes totals even without a matching frame row", () => {
-  assert.equal(
-    computeWindowsBudgetPkrFromBidData(
-      { ...pricing, aluminumBrandDiscounts: { chawla: 25 } },
-      bidData("sliding_window"),
-    ),
-    820,
+    1510,
   );
 });
 

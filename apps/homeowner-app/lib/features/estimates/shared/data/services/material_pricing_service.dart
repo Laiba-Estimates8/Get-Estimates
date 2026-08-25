@@ -52,12 +52,12 @@ class MaterialPricingDoc {
   final double hardwarePkrSqft;
   final double labourPkrSqft;
 
-  /// Legacy aluminium discount used only when a brand-specific value is absent.
+  /// Discount applied only to the aluminium frame component.
   ///
   /// It is read from `app_config/material_pricing` and intentionally defaults
   /// to zero when the pricing document does not define a percentage.
   final double aluminumFrameDiscountPercent;
-  /// Brand-specific discounts applied to the complete aluminium subtotal.
+  /// Brand-specific aluminium discounts. The legacy scalar above is the fallback.
   final Map<String, double> aluminumBrandDiscounts;
   final Map<String, MaterialPricingLine> linesById;
 
@@ -936,7 +936,8 @@ class MaterialPricingDoc {
         ? discountRaw.clamp(0, 100).toDouble()
         : def.aluminumFrameDiscountPercent;
     final aluminumBrandDiscounts = <String, double>{
-      ...def.aluminumBrandDiscounts,
+      for (final key in def.aluminumBrandDiscounts.keys)
+        key: aluminumFrameDiscountPercent,
     };
     final rawBrandDiscounts = data['aluminumBrandDiscounts'];
     if (rawBrandDiscounts is Map) {
@@ -947,11 +948,6 @@ class MaterialPricingDoc {
               value.clamp(0, 100).toDouble();
         }
       }
-    }
-    if (aluminumBrandDiscounts.values.toSet().length <= 1) {
-      aluminumBrandDiscounts
-        ..clear()
-        ..addAll(def.aluminumBrandDiscounts);
     }
 
     final map = Map<String, MaterialPricingLine>.from(def.linesById);
@@ -1101,14 +1097,14 @@ class MaterialPricingDoc {
   }
 
   static Map<String, double> _defaultAluminumBrandDiscounts() => {
-        'chawla': 3,
-        'prime': 5,
-        'pak_alco': 7,
-        'alcon': 8,
-        'metallife': 10,
-        'metallex': 12,
-        'premium': 15,
-        'pak_altech': 6,
+        'chawla': 0,
+        'prime': 0,
+        'pak_alco': 0,
+        'alcon': 0,
+        'metallife': 0,
+        'metallex': 0,
+        'premium': 0,
+        'pak_altech': 0,
       };
 
   double aluminumDiscountPercentForBrand(String brandId) =>

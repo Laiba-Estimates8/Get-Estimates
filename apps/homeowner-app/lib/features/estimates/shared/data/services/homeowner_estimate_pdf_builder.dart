@@ -267,6 +267,7 @@ final class HomeOwnerEstimatePdfBuilder {
                     specRows: specRows,
                     imageBytes: firstPageImageBytes,
                     selectedDesignTitle: product.title,
+                    selectedDesignDescription: product.description,
                   ),
                   pw.Spacer(),
                   _buildFooter(),
@@ -793,6 +794,7 @@ final class HomeOwnerEstimatePdfBuilder {
     required List<({String label, String value})> specRows,
     required List<Uint8List> imageBytes,
     required String selectedDesignTitle,
+    required String selectedDesignDescription,
   }) {
     final widthLabel = _feetLabel(dimensions['width']);
     final heightLabel = _feetLabel(dimensions['height']);
@@ -857,6 +859,18 @@ final class HomeOwnerEstimatePdfBuilder {
         ),
         pw.SizedBox(height: 6),
         _buildSpecsTable(specRows),
+        if (selectedDesignDescription.trim().isNotEmpty) ...[
+          pw.SizedBox(height: 8),
+          pw.Text(
+            selectedDesignDescription.trim(),
+            maxLines: 2,
+            style: const pw.TextStyle(
+              fontSize: 8.5,
+              color: PdfColors.grey700,
+              lineSpacing: 1.2,
+            ),
+          ),
+        ],
       ],
     );
   }
