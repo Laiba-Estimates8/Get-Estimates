@@ -10,6 +10,49 @@ import 'package:app/features/auth/domain/repositories/auth_route_repository.dart
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+String resolveArchitectVerificationStatus({
+  Map<String, dynamic>? verificationData,
+  Map<String, dynamic>? userData,
+}) {
+  String normalized(Object? value) =>
+      value
+          ?.toString()
+          .trim()
+          .toLowerCase()
+          .replaceAll('-', '_')
+          .replaceAll(' ', '_') ??
+      '';
+
+  String canonical(Object? value) {
+    return switch (normalized(value)) {
+      'approved' || 'active' || 'verified' => 'approved',
+      'pending' || 'verification_pending' || 'pending_approval' => 'pending',
+      'rejected' || 'verification_rejected' || 'declined' => 'rejected',
+      _ => '',
+    };
+  }
+
+  // The dedicated verification record is the approval authority. Fall back
+  // to the shared user status only for older records created before both
+  // documents were kept in sync by Office Suite.
+  for (final value in <Object?>[
+    verificationData?['status'],
+    verificationData?['verificationStatus'],
+    verificationData?['accountStatus'],
+  ]) {
+    final status = canonical(value);
+    if (status.isNotEmpty) return status;
+  }
+  for (final value in <Object?>[
+    userData?['verificationStatus'],
+    userData?['accountStatus'],
+  ]) {
+    final status = canonical(value);
+    if (status.isNotEmpty) return status;
+  }
+  return '';
+}
+
 class FirestoreAuthRouteRepository implements AuthRouteRepository {
   FirestoreAuthRouteRepository({
     FirebaseAuth? auth,
@@ -66,10 +109,13 @@ class FirestoreAuthRouteRepository implements AuthRouteRepository {
             .collection('architect_verification')
             .doc(resolvedUid)
             .get();
-        final verificationStatus =
-            (verificationDocument.data()?['status'] as String?)
-                ?.trim()
-                .toLowerCase();
+        final verificationStatus = resolveArchitectVerificationStatus(
+          verificationData: verificationDocument.data(),
+          userData: userDocument.data(),
+        );
+        if (verificationStatus == 'approved') {
+          return AppRouter.architectWorkspace;
+        }
         if (verificationStatus == 'pending') {
           return AppRouter.architectApprovalPending;
         }

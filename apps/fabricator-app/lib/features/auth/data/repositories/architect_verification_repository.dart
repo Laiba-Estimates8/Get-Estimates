@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cross_file/cross_file.dart';
+import 'package:app/features/auth/data/repositories/firestore_auth_route_repository.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_storage/firebase_storage.dart';
@@ -14,15 +15,18 @@ class ArchitectVerificationRepository {
   Future<String?> currentStatus() async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return null;
-    final snapshot = await FirebaseFirestore.instance
-        .collection('architect_verification')
-        .doc(user.uid)
-        .get();
-    final data = snapshot.data();
-    return (data?['status'] ?? data?['verificationStatus'])
-        ?.toString()
-        .trim()
-        .toLowerCase();
+    final snapshots = await Future.wait([
+      FirebaseFirestore.instance
+          .collection('architect_verification')
+          .doc(user.uid)
+          .get(),
+      FirebaseFirestore.instance.collection('users').doc(user.uid).get(),
+    ]);
+    final status = resolveArchitectVerificationStatus(
+      verificationData: snapshots[0].data(),
+      userData: snapshots[1].data(),
+    );
+    return status.isEmpty ? null : status;
   }
 
   Future<void> submit({
