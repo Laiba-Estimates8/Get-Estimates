@@ -6,6 +6,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('selected Architect dashboard role wins during post-OTP return', () {
+    expect(
+      resolveArchitectGateRole(
+        localRole: 'architect',
+        firebaseRole: 'fabricator',
+        allowGuest: true,
+      ),
+      'architect',
+    );
+  });
+
   test('role selection opens the matching guest dashboard', () {
     expect(
       landingRouteForSelectedRole(AuthUserRole.architect),

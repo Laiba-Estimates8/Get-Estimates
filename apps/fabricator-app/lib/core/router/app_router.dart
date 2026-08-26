@@ -261,8 +261,10 @@ class AppRouter {
       ),
       _route(
         path: architectApprovalPending,
-        builder: (_) =>
-            const ArchitectAuthGate(child: ArchitectApprovalPendingPage()),
+        builder: (_) => const ArchitectAuthGate(
+          allowRoleUpgrade: true,
+          child: ArchitectApprovalPendingPage(),
+        ),
       ),
       _route(
         path: fabricatorApprovalPending,

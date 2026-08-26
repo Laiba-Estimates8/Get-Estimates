@@ -10,6 +10,19 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:go_router/go_router.dart';
 
+String? resolveArchitectGateRole({
+  required String? localRole,
+  required String? firebaseRole,
+  required bool allowGuest,
+}) {
+  final normalizedLocal = localRole?.trim().toLowerCase();
+  final normalizedFirebase = firebaseRole?.trim().toLowerCase();
+  if (allowGuest && normalizedLocal == 'architect') return normalizedLocal;
+  return normalizedFirebase == null || normalizedFirebase.isEmpty
+      ? normalizedLocal
+      : normalizedFirebase;
+}
+
 class ArchitectAuthGate extends StatefulWidget {
   const ArchitectAuthGate({
     required this.child,
@@ -120,9 +133,11 @@ class _ArchitectAuthGateState extends State<ArchitectAuthGate> {
                 ?.toString()
                 .trim()
                 .toLowerCase();
-            final resolvedRole = role == null || role.isEmpty
-                ? localRole
-                : role;
+            final resolvedRole = resolveArchitectGateRole(
+              localRole: localRole,
+              firebaseRole: role,
+              allowGuest: widget.allowGuest,
+            );
             if (resolvedRole != 'architect' && !widget.allowRoleUpgrade) {
               _redirectToRoleSelection();
               return const Scaffold(body: SizedBox.expand());

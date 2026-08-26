@@ -33,12 +33,14 @@ class FabricatorMyProfilePage extends StatelessWidget {
     this.profileOverride,
     this.onBack,
     this.showBack = true,
+    this.showPastProjectsViewAll = true,
     this.additionalContent,
   });
 
   final FabricatorProfile? profileOverride;
   final VoidCallback? onBack;
   final bool showBack;
+  final bool showPastProjectsViewAll;
   final Widget? additionalContent;
 
   static const _designWidth = 375.0;
@@ -58,6 +60,7 @@ class FabricatorMyProfilePage extends StatelessWidget {
           profileOverride: profileOverride,
           onBack: onBack,
           showBack: showBack,
+          showPastProjectsViewAll: showPastProjectsViewAll,
           additionalContent: additionalContent,
         );
       },
@@ -71,6 +74,7 @@ class ProfilePage extends StatefulWidget {
     this.profileOverride,
     this.onBack,
     this.showBack = true,
+    this.showPastProjectsViewAll = true,
     this.additionalContent,
     super.key,
   });
@@ -79,6 +83,7 @@ class ProfilePage extends StatefulWidget {
   final FabricatorProfile? profileOverride;
   final VoidCallback? onBack;
   final bool showBack;
+  final bool showPastProjectsViewAll;
   final Widget? additionalContent;
 
   @override
@@ -421,11 +426,13 @@ class _ProfilePageState extends State<ProfilePage> {
                                   PastProjectsPanel(
                                     projects: projects,
                                     loading: projectsState.loading,
-                                    onViewAll: () {
-                                      context.pushNamed(
-                                        AppRouter.fabricatorPastProjects,
-                                      );
-                                    },
+                                    onViewAll: widget.showPastProjectsViewAll
+                                        ? () {
+                                            context.pushNamed(
+                                              AppRouter.fabricatorPastProjects,
+                                            );
+                                          }
+                                        : null,
                                     onViewProject: (project) {
                                       context.pushNamed(
                                         AppRouter.fabricatorPastProjectDetails,
@@ -1975,7 +1982,7 @@ class PastProjectsPanel extends StatelessWidget {
 
   final List<FabricatorPastProject> projects;
   final bool loading;
-  final VoidCallback onViewAll;
+  final VoidCallback? onViewAll;
   final ValueChanged<FabricatorPastProject> onViewProject;
 
   @override
@@ -2014,29 +2021,30 @@ class PastProjectsPanel extends StatelessWidget {
                   ),
                 ),
               ),
-              Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: onViewAll,
-                  borderRadius: BorderRadius.circular(8),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 1,
-                      vertical: 3,
-                    ),
-                    child: Text(
-                      'View All',
-                      style: GoogleFonts.poppins(
-                        color: AppColors.mutedFor(context),
-                        fontSize: 13.5,
-                        height: 1.3,
-                        letterSpacing: -0.2,
-                        fontWeight: FontWeight.w400,
+              if (onViewAll != null)
+                Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: onViewAll,
+                    borderRadius: BorderRadius.circular(8),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 1,
+                        vertical: 3,
+                      ),
+                      child: Text(
+                        'View All',
+                        style: GoogleFonts.poppins(
+                          color: AppColors.mutedFor(context),
+                          fontSize: 13.5,
+                          height: 1.3,
+                          letterSpacing: -0.2,
+                          fontWeight: FontWeight.w400,
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
             ],
           ),
           const SizedBox(height: 13),

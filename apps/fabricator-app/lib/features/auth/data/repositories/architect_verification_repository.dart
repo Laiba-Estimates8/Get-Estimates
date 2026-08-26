@@ -8,6 +8,20 @@ class ArchitectVerificationRepository {
 
   static final instance = ArchitectVerificationRepository._();
 
+  Future<String?> currentStatus() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return null;
+    final snapshot = await FirebaseFirestore.instance
+        .collection('architect_verification')
+        .doc(user.uid)
+        .get();
+    final data = snapshot.data();
+    return (data?['status'] ?? data?['verificationStatus'])
+        ?.toString()
+        .trim()
+        .toLowerCase();
+  }
+
   Future<void> submit({
     required String fullName,
     required String studioName,
@@ -50,26 +64,26 @@ class ArchitectVerificationRepository {
     }
     final now = FieldValue.serverTimestamp();
     final verificationPayload = <String, dynamic>{
-          'uid': uid,
-          'architectId': uid,
-          'role': 'architect',
-          'fullName': fullName.trim(),
-          'studioName': studioName.trim(),
-          'registrationNumber': registrationNumber.trim(),
-          'qualification': qualification.trim(),
-          'experience': experience.trim(),
-          'location': location.trim(),
-          'phone': phone.trim(),
-          'credentialFileName': fileName,
-          'credentialStoragePath': upload.ref.fullPath,
-          'status': 'pending',
-          'verificationStatus': 'pending',
-          'accountStatus': 'verification_pending',
-          'submittedAt': now,
-          'updatedAt': now,
-          'createdAt': now,
-          'source': 'fabricator_app_architect_kyc',
-        };
+      'uid': uid,
+      'architectId': uid,
+      'role': 'architect',
+      'fullName': fullName.trim(),
+      'studioName': studioName.trim(),
+      'registrationNumber': registrationNumber.trim(),
+      'qualification': qualification.trim(),
+      'experience': experience.trim(),
+      'location': location.trim(),
+      'phone': phone.trim(),
+      'credentialFileName': fileName,
+      'credentialStoragePath': upload.ref.fullPath,
+      'status': 'pending',
+      'verificationStatus': 'pending',
+      'accountStatus': 'verification_pending',
+      'submittedAt': now,
+      'updatedAt': now,
+      'createdAt': now,
+      'source': 'fabricator_app_architect_kyc',
+    };
     if (storageUrl != null) {
       verificationPayload['credentialUrl'] = storageUrl;
     }
@@ -77,13 +91,20 @@ class ArchitectVerificationRepository {
         .collection('architect_verification')
         .doc(uid)
         .set(verificationPayload, SetOptions(merge: true));
-    await FirebaseFirestore.instance.collection('users').doc(uid).set({
-      'role': 'architect',
-      'roles': FieldValue.arrayUnion(const ['architect']),
-      'accountStatus': 'verification_pending',
-      'verificationStatus': 'pending',
-      'updatedAt': now,
-    }, SetOptions(merge: true));
+    try {
+      await FirebaseFirestore.instance.collection('users').doc(uid).set({
+        'role': 'architect',
+        'roles': FieldValue.arrayUnion(const ['architect']),
+        'accountStatus': 'verification_pending',
+        'verificationStatus': 'pending',
+        'updatedAt': now,
+      }, SetOptions(merge: true));
+    } on FirebaseException catch (error) {
+      // Role and approval fields are server-authoritative in the shared user
+      // record. The owner KYC document remains the submission authority, so a
+      // protected identity-metadata write must not discard a valid upload.
+      if (error.code != 'permission-denied') rethrow;
+    }
     await FirebaseFirestore.instance
         .collection('architect_public_profiles')
         .doc(uid)
