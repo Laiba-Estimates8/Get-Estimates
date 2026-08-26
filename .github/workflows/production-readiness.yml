@@ -112,3 +112,7 @@ jobs:
       - name: Test
         working-directory: ${{ matrix.app }}
         run: flutter test
+      - name: Verify homeowner release-mode Android packaging
+        if: matrix.app == 'apps/homeowner-app'
+        working-directory: ${{ matrix.app }}
+        run: flutter build apk --release --split-per-abi

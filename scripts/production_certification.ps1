@@ -16,6 +16,28 @@ function Assert-FileContains([string]$Path, [string]$Pattern, [string]$Message) 
   }
 }
 
+function Assert-NoTrackedCredentialStores {
+  $tracked = & git -c safe.directory=C:/Users/laiba/OneDrive/Desktop/Get-Estimates `
+    -C $repo ls-files
+  if ($LASTEXITCODE -ne 0) {
+    throw "Unable to inspect tracked repository files."
+  }
+
+  $unsafe = @(
+    $tracked | Where-Object {
+      $_ -match '(^|/)\.gcloud(/|$)' -or
+      $_ -match '(^|/)(adc\.json|access_tokens\.db|credentials\.db)$' -or
+      $_ -match '(^|/)key\.properties$' -or
+      $_ -match '\.(jks|keystore|p8|p12)$'
+    }
+  )
+  if ($unsafe.Count -gt 0) {
+    throw "Tracked credential stores detected: $($unsafe -join ', ')"
+  }
+}
+
+Assert-NoTrackedCredentialStores
+
 Assert-FileContains "firestore.rules" "allow read, write: if false" "Firestore default deny rule is missing."
 Assert-FileContains "storage.rules" "allow read, write: if false" "Storage default deny rule is missing."
 Assert-FileContains "backend/firebase/functions/.env.example" "ENABLE_OTP_REVIEW_TEST_LOGIN=false" "OTP review login is not explicitly disabled by default."

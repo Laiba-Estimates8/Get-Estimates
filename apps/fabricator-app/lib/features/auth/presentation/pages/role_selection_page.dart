@@ -19,6 +19,12 @@ class RoleSelectionPage extends StatefulWidget {
   State<RoleSelectionPage> createState() => _RoleSelectionPageState();
 }
 
+String landingRouteForSelectedRole(AuthUserRole role) {
+  return role == AuthUserRole.architect
+      ? AppRouter.architectWorkspace
+      : AppRouter.fabricatorInterface;
+}
+
 class _RoleSelectionPageState extends State<RoleSelectionPage>
     with SingleTickerProviderStateMixin {
   AuthUserRole? _selectingRole;
@@ -45,9 +51,10 @@ class _RoleSelectionPageState extends State<RoleSelectionPage>
       context.go(route);
       return;
     }
-    // A device role is deliberately immutable after the first choice. The
-    // account flow can continue, but the role chooser cannot be reopened.
-    context.goNamed(AppRouter.architectSignIn);
+    final role = savedRole == 'architect'
+        ? AuthUserRole.architect
+        : AuthUserRole.fabricator;
+    context.goNamed(landingRouteForSelectedRole(role));
   }
 
   @override
@@ -64,13 +71,6 @@ class _RoleSelectionPageState extends State<RoleSelectionPage>
       final nextDraft = currentDraft.copyWith(role: role);
       await getIt<SaveAuthSignUpDraftUseCase>()(nextDraft);
       await LocalStorageService.instance.setSelectedAuthRole(role.name);
-      if (role == AuthUserRole.architect) {
-        if (!context.mounted) return;
-        // Match the fabricator flow: OTP creates the real Firebase Auth UID;
-        // the architect KYC form then writes against that same UID.
-        context.goNamed(AppRouter.loginSignupOne);
-        return;
-      }
       final currentUser = FirebaseAuth.instance.currentUser;
       if (currentUser != null) {
         await FirebaseFirestore.instance
@@ -83,7 +83,7 @@ class _RoleSelectionPageState extends State<RoleSelectionPage>
             }, SetOptions(merge: true));
       }
       if (!context.mounted) return;
-      context.goNamed(AppRouter.loginSignupOne);
+      context.goNamed(landingRouteForSelectedRole(role));
     } catch (error) {
       if (!context.mounted) return;
       setState(() => _selectingRole = null);

@@ -26,10 +26,11 @@ bool _isActiveForGallery(Map<String, dynamic> data) {
 }
 
 const Duration _galleryDocsCacheTtl = Duration(minutes: 10);
-const Duration _firestoreGalleryFetchTimeout = Duration(seconds: 1030);
-const int _fallbackBroadReadLimit = 240;
-const int _completeGalleryReadPageSize = 240;
-const int _initialGalleryReadLimit = 1048;
+const Duration _firestoreGalleryFetchTimeout = Duration(seconds: 15);
+const int _fallbackBroadReadLimit = 80;
+const int _completeGalleryReadPageSize = 80;
+const int _completeGalleryReadLimit = 480;
+const int _initialGalleryReadLimit = 80;
 
 List<QueryDocumentSnapshot<Map<String, dynamic>>>? _cachedGalleryDocs;
 DateTime? _cachedGalleryDocsAt;
@@ -93,8 +94,11 @@ _fetchActiveInspirationGalleryDocuments() async {
     final activeQuery = col.where('status', isEqualTo: 'active');
     var docs = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
     DocumentSnapshot<Map<String, dynamic>>? lastDocument;
-    while (true) {
-      var pageQuery = activeQuery.limit(_completeGalleryReadPageSize);
+    while (docs.length < _completeGalleryReadLimit) {
+      final remaining = _completeGalleryReadLimit - docs.length;
+      var pageQuery = activeQuery.limit(
+        min(_completeGalleryReadPageSize, remaining),
+      );
       if (lastDocument != null) {
         pageQuery = pageQuery.startAfterDocument(lastDocument);
       }
@@ -106,7 +110,9 @@ _fetchActiveInspirationGalleryDocuments() async {
       if (snapshot.docs.isEmpty) break;
       docs.addAll(snapshot.docs);
       lastDocument = snapshot.docs.last;
-      if (snapshot.docs.length < _completeGalleryReadPageSize) break;
+      if (snapshot.docs.length < min(_completeGalleryReadPageSize, remaining)) {
+        break;
+      }
     }
 
     if (docs.isEmpty) {
@@ -236,8 +242,11 @@ _fetchActiveInspirationProductDocuments() async {
     final activeQuery = col.where('status', isEqualTo: 'active');
     var docs = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
     DocumentSnapshot<Map<String, dynamic>>? lastDocument;
-    while (true) {
-      var pageQuery = activeQuery.limit(_completeGalleryReadPageSize);
+    while (docs.length < _completeGalleryReadLimit) {
+      final remaining = _completeGalleryReadLimit - docs.length;
+      var pageQuery = activeQuery.limit(
+        min(_completeGalleryReadPageSize, remaining),
+      );
       if (lastDocument != null) {
         pageQuery = pageQuery.startAfterDocument(lastDocument);
       }
@@ -249,7 +258,9 @@ _fetchActiveInspirationProductDocuments() async {
       if (snapshot.docs.isEmpty) break;
       docs.addAll(snapshot.docs);
       lastDocument = snapshot.docs.last;
-      if (snapshot.docs.length < _completeGalleryReadPageSize) break;
+      if (snapshot.docs.length < min(_completeGalleryReadPageSize, remaining)) {
+        break;
+      }
     }
 
     if (docs.isEmpty) {

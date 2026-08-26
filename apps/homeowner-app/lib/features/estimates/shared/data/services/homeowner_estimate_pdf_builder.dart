@@ -35,6 +35,8 @@ final class HomeOwnerEstimatePdfBuilder {
   // Four references keep the primary estimate page balanced; additional
   // gallery views continue on dedicated pages below it.
   static const _maxGridImages = 8;
+  static const _maxPdfImageDownloads = 24;
+  static const _pdfImageLoadBatchSize = 4;
   static const _pdfImageMaxSide = 520;
   static const _pdfResizeMinBytes = 96 * 1024;
   static const _gridColumns = 2;
@@ -192,7 +194,7 @@ final class HomeOwnerEstimatePdfBuilder {
       );
       final imageBytes = await _loadGridImageBytes(
         product.imageUris,
-        maxCount: product.imageUris.length,
+        maxCount: _maxPdfImageDownloads,
       );
       final workingDrawingBytes = await _loadGridImageBytes(
         product.workingDrawingUri.isEmpty
@@ -358,7 +360,7 @@ final class HomeOwnerEstimatePdfBuilder {
 
     final imageBytes = await _loadGridImageBytes(
       product.imageUris,
-      maxCount: product.imageUris.length,
+      maxCount: _maxPdfImageDownloads,
     );
 
     final productTitleForPricing = product.title.trim().isNotEmpty
@@ -1876,18 +1878,23 @@ final class HomeOwnerEstimatePdfBuilder {
     final slice = uris.take(maxCount).toList();
     if (slice.isEmpty) return const [];
 
-    final loaded = await Future.wait(slice.map(_loadImageBytes));
-    final resized = await Future.wait(
-      loaded.map((bytes) async {
-        if (bytes == null || bytes.isEmpty) return null;
-        return _resizeImageBytesForPdf(bytes);
-      }),
-    );
+    final resized = <Uint8List>[];
+    for (var start = 0; start < slice.length; start += _pdfImageLoadBatchSize) {
+      final end = (start + _pdfImageLoadBatchSize).clamp(0, slice.length);
+      final loaded = await Future.wait(
+        slice.sublist(start, end).map(_loadImageBytes),
+      );
+      for (final bytes in loaded) {
+        if (bytes == null || bytes.isEmpty) continue;
+        final sourceBytes = bytes;
+        final resizedBytes = await _resizeImageBytesForPdf(sourceBytes);
+        if (resizedBytes != null && resizedBytes.isNotEmpty) {
+          resized.add(resizedBytes);
+        }
+      }
+    }
 
-    return [
-      for (final b in resized)
-        if (b != null && b.isNotEmpty) b,
-    ];
+    return resized;
   }
 
   static Future<Uint8List?> _resizeImageBytesForPdf(Uint8List bytes) async {

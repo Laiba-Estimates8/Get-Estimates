@@ -4,6 +4,7 @@ This folder tracks day-wise changes for `apps/fabricator-app`.
 
 ## Latest Entries
 
+- [2026-08-26](./2026-08-26.md) - Routed Fabricator and Designer role choices directly to their guest dashboards while retaining action-gated login.
 - [2026-08-26](./2026-08-26.md) - Refreshed the Fabricator and Designer role chooser and removed the native Android file-selector crash from Architect visual and Fabricator registration-document uploads.
 - [2026-08-25](./2026-08-25.md) - Reused the Fabricator profile surface for Architect profiles with Architect-specific workspace data.
 - [2026-08-25](./2026-08-25.md) - Audited Fabricator and Architect dashboard similarity, navigation, data loading, and architecture boundaries.

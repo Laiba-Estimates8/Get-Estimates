@@ -490,7 +490,7 @@ class _HomeownerPublicFabricatorChatPageState
                   color: const Color(0xFFEAF4EF),
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: AppColors.primaryGrStart.withOpacity(.28),
+                    color: AppColors.primaryGrStart.withValues(alpha: .28),
                     width: 2,
                   ),
                 ),

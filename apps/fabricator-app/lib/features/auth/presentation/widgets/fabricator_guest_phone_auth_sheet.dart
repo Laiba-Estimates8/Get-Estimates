@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:app/core/di/injector.dart';
 import 'package:app/core/router/app_router.dart';
+import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/auth/application/usecases/complete_guest_fabricator_profile_usecase.dart';
 import 'package:app/features/auth/domain/entities/fabricator_auth_access_state.dart';
@@ -111,6 +112,9 @@ class _FabricatorGuestPhoneAuthSheetState
   bool _phoneFallbackUnlocked = false;
   String _profileError = '';
 
+  bool get _isArchitect =>
+      LocalStorageService.instance.selectedAuthRole == 'architect';
+
   static const List<String> _pakistanCities = [
     'Abbottabad',
     'Bahawalpur',
@@ -165,7 +169,7 @@ class _FabricatorGuestPhoneAuthSheetState
     }
     _verificationId = pending?.verificationId;
     _sessionId = pending?.sessionId;
-    _otpChannel = pending?.channel ?? 'whatsapp';
+    _otpChannel = pending?.channel ?? (_isArchitect ? 'phone' : 'whatsapp');
     _otpCooldownSeconds = pending?.cooldownSeconds ?? 60;
     _phoneFallbackUnlocked = pending?.phoneFallbackUnlocked ?? false;
     _step =
@@ -360,6 +364,10 @@ class _FabricatorGuestPhoneAuthSheetState
     if (navigation == null) {
       return;
     }
+    if (_isArchitect) {
+      await _completeArchitectAuthentication(navigation, successMessage);
+      return;
+    }
     if (navigation.requiresGuestProfileCompletion == true) {
       if (navigation.routeName == AppRouter.fabricatorVerification) {
         if (!mounted) return;
@@ -442,6 +450,33 @@ class _FabricatorGuestPhoneAuthSheetState
     }
 
     await FabricatorAuthGate.completeAuthAndResume(widget.hostContext);
+  }
+
+  Future<void> _completeArchitectAuthentication(
+    dynamic navigation,
+    String successMessage,
+  ) async {
+    if (!mounted) return;
+    await _verificationDialog.showSuccess(context, message: successMessage);
+    await Future<void>.delayed(_kSuccessDelay);
+    if (!mounted) return;
+    await _verificationDialog.dismiss();
+    if (!mounted) return;
+    context.pop(true);
+    if (!widget.hostContext.mounted) return;
+
+    final routeName = navigation.routeName?.toString() ?? '';
+    final requiresNextStep = navigation.requiresGuestProfileCompletion == true;
+    if (requiresNextStep && routeName.isNotEmpty) {
+      widget.hostContext.goNamed(routeName, extra: navigation.arguments);
+      return;
+    }
+    if (!widget.resumeInline) {
+      widget.hostContext.goNamed(
+        routeName.isEmpty ? AppRouter.architectWorkspace : routeName,
+        extra: navigation.arguments,
+      );
+    }
   }
 
   Future<void> _submitProfile() async {
@@ -931,7 +966,8 @@ class _FabricatorGuestPhoneAuthSheetState
                                       const SizedBox(height: 12),
                                       _buildTermsRow(compact: true),
                                       const SizedBox(height: 14),
-                                      if (OtpChannelEntryOptions
+                                      if (!_isArchitect &&
+                                          OtpChannelEntryOptions
                                               .showWhatsappButton &&
                                           OtpChannelEntryOptions
                                               .showPhoneButton)
@@ -988,8 +1024,9 @@ class _FabricatorGuestPhoneAuthSheetState
                                           ],
                                         )
                                       else ...[
-                                        if (OtpChannelEntryOptions
-                                            .showWhatsappButton)
+                                        if (!_isArchitect &&
+                                            OtpChannelEntryOptions
+                                                .showWhatsappButton)
                                           _buildPrimaryButton(
                                             label: 'Send OTP',
                                             enabled:
@@ -1012,14 +1049,18 @@ class _FabricatorGuestPhoneAuthSheetState
                                             },
                                             icon: _buildWhatsappIcon(),
                                           ),
-                                        if (OtpChannelEntryOptions
-                                            .showPhoneButton)
+                                        if (_isArchitect ||
+                                            OtpChannelEntryOptions
+                                                .showPhoneButton)
                                           _buildPrimaryButton(
-                                            label: 'Send Phone OTP',
+                                            label: _isArchitect
+                                                ? 'Send OTP'
+                                                : 'Send Phone OTP',
                                             enabled:
                                                 canSend &&
-                                                OtpChannelEntryOptions
-                                                    .enablePhoneOtp,
+                                                (_isArchitect ||
+                                                    OtpChannelEntryOptions
+                                                        .enablePhoneOtp),
                                             loading:
                                                 state.status ==
                                                     PhoneEntryStatus
