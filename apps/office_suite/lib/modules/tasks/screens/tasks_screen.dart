@@ -14,10 +14,16 @@ import 'package:office_suite/theme/breakpoints.dart';
 import 'package:office_suite/widgets/animated_card.dart';
 
 class TasksScreen extends StatefulWidget {
-  const TasksScreen({super.key, this.role, this.filterByAssigned = false});
+  const TasksScreen({
+    super.key,
+    this.role,
+    this.filterByAssigned = false,
+    this.fixedTypeFilter,
+  });
 
   final String? role;
   final bool filterByAssigned;
+  final String? fixedTypeFilter;
   static String? _queuedFseStatus;
   static String? _queuedManagerStatus;
 
@@ -160,6 +166,7 @@ class _TasksScreenState extends State<TasksScreen>
             entrance: _entranceController,
             ambient: _ambientController,
             isFse: _isFSE,
+            fixedTypeFilter: widget.fixedTypeFilter,
             canAssign: _canAssignTasks,
             onAssign: () => _openAssignSheet(context),
           ),
@@ -302,7 +309,7 @@ class _TasksScreenState extends State<TasksScreen>
                   stream: _service.getTasksStream(assignedTo: assignedTo),
                   statusFilter: tab.status,
                   typeFilter: _isFSE
-                      ? null
+                      ? widget.fixedTypeFilter
                       : (_typeFilter == 'All' ? null : _typeFilter),
                   search: _search,
                   selectedDate: _selectedDate,
@@ -387,6 +394,7 @@ class _TaskCommandHero extends StatelessWidget {
     required this.entrance,
     required this.ambient,
     required this.isFse,
+    this.fixedTypeFilter,
     required this.canAssign,
     required this.onAssign,
   });
@@ -394,6 +402,7 @@ class _TaskCommandHero extends StatelessWidget {
   final AnimationController entrance;
   final AnimationController ambient;
   final bool isFse;
+  final String? fixedTypeFilter;
   final bool canAssign;
   final VoidCallback onAssign;
 
@@ -471,12 +480,18 @@ class _TaskCommandHero extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            isFse ? 'My Task Workspace' : 'Task Command Center',
+                            fixedTypeFilter == TaskType.siteVisit
+                                ? 'Site Visit Workspace'
+                                : isFse
+                                ? 'My Task Workspace'
+                                : 'Task Command Center',
                             style: AppText.h1.copyWith(color: Colors.white),
                           ),
                           const SizedBox(height: 5),
                           Text(
-                            isFse
+                            fixedTypeFilter == TaskType.siteVisit
+                                ? 'Track today’s assigned site visits'
+                                : isFse
                                 ? 'Stay focused on today’s field assignments'
                                 : 'Plan, assign and track every field workflow',
                             style: AppText.bodySmall.copyWith(

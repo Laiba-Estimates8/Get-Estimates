@@ -38,6 +38,7 @@ const String routeArchitectSubscriptions = '/architect_subscriptions';
 const String routeOfficeTiming = '/office_timing';
 const String routePayslip = '/payslip';
 const String routeDailyTasks = '/daily_tasks';
+const String routeSiteVisits = '/site_visits';
 
 const Set<String> kApiConnectionsAllowedRoles = {
   'technologydevelopment',
@@ -166,6 +167,11 @@ List<ModuleNavItem> modulesForRole(String role) {
       route: routeReachHr,
     ),
     ModuleNavItem(label: 'My Tasks', icon: Icons.task_alt, route: routeTasks),
+    ModuleNavItem(
+      label: 'Site Visits',
+      icon: Icons.location_on_outlined,
+      route: routeSiteVisits,
+    ),
   ];
   const qcModules = [
     ModuleNavItem(

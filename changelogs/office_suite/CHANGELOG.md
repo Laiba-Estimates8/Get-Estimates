@@ -4,6 +4,8 @@ This folder tracks day-wise changes for `apps/office_suite`.
 
 ## Latest Entries
 
+- [2026-08-27](./2026-08-27.md) - Added a dedicated FSE Site Visits workspace for assigned site-visit tasks.
+
 - [2026-08-26](./2026-08-26.md) - Added Architect subscription visibility and lifecycle management for authorized operators.
 - [2026-08-18](./2026-08-18.md) - Cleaned the Office Suite authentication flow for the current Flutter analyzer.
 - [2026-08-05](./2026-08-05.md) - Added Finance Act 2026 monthly salaried income-tax slabs, formulas, and synchronized automatic payroll deductions.
