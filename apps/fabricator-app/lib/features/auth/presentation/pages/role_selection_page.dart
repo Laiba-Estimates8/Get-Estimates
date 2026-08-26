@@ -1,7 +1,6 @@
 import 'package:app/core/di/injector.dart';
 import 'package:app/core/router/app_router.dart';
 import 'package:app/core/storage/local_storage_service.dart';
-import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/auth/domain/entities/auth_sign_up_draft.dart';
 import 'package:app/features/auth/domain/usecases/load_auth_sign_up_draft_usecase.dart';
 import 'package:app/features/auth/domain/usecases/save_auth_sign_up_draft_usecase.dart';
@@ -101,182 +100,119 @@ class _RoleSelectionPageState extends State<RoleSelectionPage>
         statusBarColor: Colors.transparent,
         statusBarIconBrightness: Brightness.light,
         statusBarBrightness: Brightness.dark,
-        systemNavigationBarColor: Color(0xFFF4F7F5),
-        systemNavigationBarIconBrightness: Brightness.dark,
+        systemNavigationBarColor: Color(0xFF173F32),
+        systemNavigationBarIconBrightness: Brightness.light,
         systemNavigationBarDividerColor: Colors.transparent,
       ),
       child: ResponsivePage(
         designWidth: 375,
         designHeight: 812,
         statusBarForegroundColor: Colors.white,
-        decoration: const BoxDecoration(color: Color(0xFFF4F7F5)),
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF174C3C), Color(0xFF8FC79A), Color(0xFF163F32)],
+            stops: [0, 0.54, 1],
+          ),
+        ),
         builder: (context, data) => AnimatedBuilder(
           animation: _introController,
           builder: (context, _) => LayoutBuilder(
             builder: (context, constraints) {
-              final compact = constraints.maxHeight < 700;
-              final horizontal = constraints.maxWidth >= 600 ? 40.0 : 20.0;
-              return Stack(
-                children: [
-                  _RoleSelectionBackdrop(height: compact ? 260 : 300),
-                  SafeArea(
-                    child: SingleChildScrollView(
-                      padding: EdgeInsets.fromLTRB(
-                        horizontal,
-                        compact ? 18 : 26,
-                        horizontal,
-                        28,
-                      ),
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 520),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Opacity(
-                                opacity: _introOpacity(0.04, 0.24),
-                                child: const _BrandMark(),
+              final compact = constraints.maxHeight < 720;
+              final horizontal = constraints.maxWidth >= 600 ? 44.0 : 24.0;
+              final topGap = compact ? 150.0 : 228.0;
+              return SafeArea(
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.fromLTRB(horizontal, 0, horizontal, 28),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 500),
+                      child: Column(
+                        children: [
+                          SizedBox(height: topGap),
+                          Opacity(
+                            opacity: _introOpacity(0.08, 0.36),
+                            child: Transform.translate(
+                              offset: Offset(
+                                0,
+                                14 * (1 - _introProgress(0.08, 0.36)),
                               ),
-                              SizedBox(height: compact ? 28 : 42),
-                              Opacity(
-                                opacity: _introOpacity(0.12, 0.38),
-                                child: Transform.translate(
-                                  offset: Offset(
-                                    0,
-                                    14 * (1 - _introProgress(0.12, 0.38)),
-                                  ),
-                                  child: const Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        'Choose your\nworkspace',
-                                        style: TextStyle(
-                                          fontFamily: 'AloeveraSans',
-                                          color: Colors.white,
-                                          fontSize: 36,
-                                          height: 1.02,
-                                          fontWeight: FontWeight.w700,
-                                          letterSpacing: -1.1,
-                                        ),
-                                      ),
-                                      SizedBox(height: 12),
-                                      Text(
-                                        'We’ll tailor the tools and dashboard to your work.',
-                                        style: TextStyle(
-                                          color: Color(0xFFD9E8E0),
-                                          fontSize: 14,
-                                          height: 1.4,
-                                          fontWeight: FontWeight.w400,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              SizedBox(height: compact ? 30 : 38),
-                              Opacity(
-                                opacity: _introOpacity(0.34, 0.62),
-                                child: Transform.translate(
-                                  offset: Offset(
-                                    0,
-                                    22 * (1 - _introProgress(0.34, 0.62)),
-                                  ),
-                                  child: Container(
-                                    width: double.infinity,
-                                    padding: EdgeInsets.all(compact ? 16 : 18),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white,
-                                      borderRadius: BorderRadius.circular(28),
-                                      border: Border.all(
-                                        color: const Color(0xFFE4ECE8),
-                                      ),
-                                      boxShadow: const [
-                                        BoxShadow(
-                                          color: Color(0x1F183A2D),
-                                          blurRadius: 36,
-                                          offset: Offset(0, 16),
-                                        ),
-                                      ],
-                                    ),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        const Padding(
-                                          padding: EdgeInsets.fromLTRB(
-                                            4,
-                                            2,
-                                            4,
-                                            14,
-                                          ),
-                                          child: Text(
-                                            'How do you work?',
-                                            style: TextStyle(
-                                              color: Color(0xFF1B2B24),
-                                              fontSize: 16,
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                          ),
-                                        ),
-                                        _InteractiveRoleCard(
-                                          imageAsset:
-                                              'assets/images/role_fabricator_3d.png',
-                                          eyebrow: 'BUILD & INSTALL',
-                                          title: 'Fabricator',
-                                          description:
-                                              'Find projects, prepare estimates and manage fabrication work.',
-                                          isSelecting:
-                                              _selectingRole ==
-                                              AuthUserRole.fabricator,
-                                          onTap: () => _selectRole(
-                                            context,
-                                            AuthUserRole.fabricator,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 12),
-                                        _InteractiveRoleCard(
-                                          imageAsset:
-                                              'assets/images/role_architect_3d.png',
-                                          eyebrow: 'DESIGN & MANAGE',
-                                          title: 'Architect',
-                                          description:
-                                              'Publish designs, present your work and manage projects.',
-                                          isSelecting:
-                                              _selectingRole ==
-                                              AuthUserRole.architect,
-                                          onTap: () => _selectRole(
-                                            context,
-                                            AuthUserRole.architect,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 18),
-                              Opacity(
-                                opacity: _introOpacity(0.62, 0.9),
-                                child: const Center(
-                                  child: Text(
-                                    'Select the role that matches your professional work.',
+                              child: const Column(
+                                children: [
+                                  Text(
+                                    'Choose Your Role',
                                     textAlign: TextAlign.center,
                                     style: TextStyle(
-                                      color: Color(0xFF718078),
-                                      fontSize: 12,
-                                      height: 1.4,
+                                      fontFamily: 'AloeveraSans',
+                                      color: Colors.white,
+                                      fontSize: 25,
+                                      height: 1.1,
+                                      fontWeight: FontWeight.w700,
                                     ),
                                   ),
-                                ),
+                                  SizedBox(height: 14),
+                                  Text(
+                                    'Select what describes you best',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: Color(0xFFE6EFEA),
+                                      fontSize: 17,
+                                      height: 1.2,
+                                      fontWeight: FontWeight.w400,
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ],
+                            ),
                           ),
-                        ),
+                          SizedBox(height: compact ? 34 : 56),
+                          Opacity(
+                            opacity: _introOpacity(0.3, 0.66),
+                            child: Transform.translate(
+                              offset: Offset(
+                                0,
+                                18 * (1 - _introProgress(0.3, 0.66)),
+                              ),
+                              child: Column(
+                                children: [
+                                  _InteractiveRoleCard(
+                                    icon: Icons.engineering_outlined,
+                                    title: 'Fabricator',
+                                    description:
+                                        'I provide window installation services',
+                                    isSelecting:
+                                        _selectingRole ==
+                                        AuthUserRole.fabricator,
+                                    onTap: () => _selectRole(
+                                      context,
+                                      AuthUserRole.fabricator,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 16),
+                                  _InteractiveRoleCard(
+                                    icon: Icons.architecture_outlined,
+                                    title: 'Designer',
+                                    description:
+                                        'I design and manage construction projects',
+                                    isSelecting:
+                                        _selectingRole ==
+                                        AuthUserRole.architect,
+                                    onTap: () => _selectRole(
+                                      context,
+                                      AuthUserRole.architect,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                ],
+                ),
               );
             },
           ),
@@ -297,110 +233,16 @@ class _RoleSelectionPageState extends State<RoleSelectionPage>
       _introProgress(begin, end).clamp(0.0, 1.0);
 }
 
-class _RoleSelectionBackdrop extends StatelessWidget {
-  const _RoleSelectionBackdrop({required this.height});
-
-  final double height;
-
-  @override
-  Widget build(BuildContext context) {
-    return Align(
-      alignment: Alignment.topCenter,
-      child: Container(
-        width: double.infinity,
-        height: height,
-        clipBehavior: Clip.antiAlias,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF244F3E), Color(0xFF39785D)],
-          ),
-          borderRadius: BorderRadius.only(
-            bottomLeft: Radius.circular(42),
-            bottomRight: Radius.circular(42),
-          ),
-        ),
-        child: Stack(
-          children: [
-            Positioned(
-              right: -52,
-              top: -60,
-              child: Container(
-                width: 190,
-                height: 190,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: const Color(0x1FFFFFFF), width: 28),
-                ),
-              ),
-            ),
-            Positioned(
-              right: 54,
-              bottom: 32,
-              child: Transform.rotate(
-                angle: -0.3,
-                child: Container(
-                  width: 72,
-                  height: 72,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(22),
-                    color: const Color(0x0FFFFFFF),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _BrandMark extends StatelessWidget {
-  const _BrandMark();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
-      ),
-      child: const Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.architecture_rounded, color: Colors.white, size: 17),
-          SizedBox(width: 7),
-          Text(
-            'GET ESTIMATES',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1.1,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _InteractiveRoleCard extends StatefulWidget {
   const _InteractiveRoleCard({
-    required this.imageAsset,
-    required this.eyebrow,
+    required this.icon,
     required this.title,
     required this.description,
     required this.isSelecting,
     required this.onTap,
   });
 
-  final String imageAsset;
-  final String eyebrow;
+  final IconData icon;
   final String title;
   final String description;
   final bool isSelecting;
@@ -415,7 +257,7 @@ class _InteractiveRoleCardState extends State<_InteractiveRoleCard> {
 
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(20);
+    final radius = BorderRadius.circular(8);
     return AnimatedScale(
       scale: _pressed ? 0.985 : 1,
       duration: const Duration(milliseconds: 120),
@@ -432,43 +274,36 @@ class _InteractiveRoleCardState extends State<_InteractiveRoleCard> {
             duration: const Duration(milliseconds: 260),
             curve: Curves.easeOutCubic,
             width: double.infinity,
-            padding: const EdgeInsets.all(14),
+            constraints: const BoxConstraints(minHeight: 82),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
             decoration: BoxDecoration(
               color: widget.isSelecting
-                  ? const Color(0xFFEDF7F1)
-                  : const Color(0xFFF7F9F8),
+                  ? const Color(0xFFF0F7F3)
+                  : const Color(0xFFF9FAF9),
               borderRadius: radius,
               border: Border.all(
                 color: widget.isSelecting
-                    ? AppColors.primaryGrEnd
-                    : const Color(0xFFE3EAE6),
-                width: widget.isSelecting ? 1.4 : 1,
+                    ? const Color(0xFF3E8C6B)
+                    : const Color(0xFFE3E8E5),
+                width: widget.isSelecting ? 1.3 : 1,
               ),
-              boxShadow: widget.isSelecting
-                  ? const [
-                      BoxShadow(
-                        color: Color(0x243F7F62),
-                        blurRadius: 18,
-                        offset: Offset(0, 8),
-                      ),
-                    ]
-                  : null,
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x14122920),
+                  blurRadius: 12,
+                  offset: Offset(0, 5),
+                ),
+              ],
             ),
             child: Row(
               children: [
-                Container(
-                  width: 74,
-                  height: 88,
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [Color(0xFFE8F4ED), Color(0xFFD4E9DD)],
-                    ),
-                    borderRadius: BorderRadius.circular(16),
+                SizedBox(
+                  width: 42,
+                  child: Icon(
+                    widget.icon,
+                    size: 31,
+                    color: const Color(0xFF586276),
                   ),
-                  child: Image.asset(widget.imageAsset, fit: BoxFit.contain),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -477,62 +312,38 @@ class _InteractiveRoleCardState extends State<_InteractiveRoleCard> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(
-                        widget.eyebrow,
-                        style: const TextStyle(
-                          color: AppColors.primaryGrEnd,
-                          fontSize: 9,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 1,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
                         widget.title,
                         style: const TextStyle(
-                          color: Color(0xFF13231C),
-                          fontFamily: 'AloeveraSans',
-                          fontSize: 19,
+                          color: Color(0xFF111613),
+                          fontSize: 16,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 5),
                       Text(
                         widget.description,
                         style: const TextStyle(
-                          color: Color(0xFF68776F),
-                          fontSize: 11.5,
-                          height: 1.3,
+                          color: Color(0xFF737873),
+                          fontSize: 13,
+                          height: 1.25,
                         ),
-                        maxLines: 2,
+                        maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
-                AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 220),
-                  child: widget.isSelecting
-                      ? const SizedBox(
-                          key: ValueKey('loading'),
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.4,
-                            color: Color(0xFF3F8062),
-                          ),
-                        )
-                      : const SizedBox(
-                          key: ValueKey('arrow'),
-                          width: 30,
-                          height: 30,
-                          child: Icon(
-                            Icons.arrow_forward_ios_rounded,
-                            color: AppColors.primaryGrEnd,
-                            size: 16,
-                          ),
-                        ),
-                ),
+                if (widget.isSelecting) ...[
+                  const SizedBox(width: 10),
+                  const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.4,
+                      color: Color(0xFF3E8C6B),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
