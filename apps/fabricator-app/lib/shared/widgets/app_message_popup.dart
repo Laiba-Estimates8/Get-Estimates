@@ -12,6 +12,9 @@ abstract final class AppMessagePopup {
     String actionLabel = 'OK',
     bool isError = false,
   }) {
+    if (_isLoginRequiredMessage(message)) {
+      return Future<void>.value();
+    }
     return showDialog<void>(
       context: context,
       useRootNavigator: true,
@@ -76,14 +79,8 @@ class _MessagePopupDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textColor = _popupText(context);
-    final isLoginRequired = _isLoginRequiredMessage(message);
-    final displayMessage = isLoginRequired ? 'Login to continue' : message;
-    final statusIcon = isLoginRequired
-        ? Icons.login_rounded
-        : Icons.error_outline_rounded;
-    final statusIconColor = isLoginRequired
-        ? AppColors.primaryGrStart
-        : Colors.red.shade700;
+    const statusIcon = Icons.error_outline_rounded;
+    final statusIconColor = Colors.red.shade700;
     return Material(
       type: MaterialType.transparency,
       child: Stack(
@@ -129,7 +126,7 @@ class _MessagePopupDialog extends StatelessWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (isError || isLoginRequired) ...[
+                      if (isError) ...[
                         Icon(statusIcon, size: 40, color: statusIconColor),
                         const SizedBox(height: 12),
                       ],
@@ -152,7 +149,7 @@ class _MessagePopupDialog extends StatelessWidget {
                         ),
                         child: SingleChildScrollView(
                           child: Text(
-                            displayMessage,
+                            message,
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               color: textColor,
