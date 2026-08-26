@@ -32,6 +32,7 @@ class FabricatorProfileSettingsPage extends StatefulWidget {
     this.onEditProfile,
     this.onLogout,
     this.forceAuthenticated = false,
+    this.showBackButton = true,
   });
 
   /// Allows another provider workspace to use this exact profile surface while
@@ -41,6 +42,7 @@ class FabricatorProfileSettingsPage extends StatefulWidget {
   final VoidCallback? onEditProfile;
   final Future<void> Function()? onLogout;
   final bool forceAuthenticated;
+  final bool showBackButton;
 
   @override
   State<FabricatorProfileSettingsPage> createState() =>
@@ -377,11 +379,28 @@ class _FabricatorProfileSettingsPageState
     bool isReadOnlyProfile,
     ProfileRoutePayload payload,
   ) {
+    final title = isReadOnlyProfile
+        ? '${widget.roleLabel} Profile'
+        : 'Profile Settings';
+    if (!widget.showBackButton) {
+      return SizedBox(
+        height: data.sr(27).clamp(24.0, 27.0),
+        child: Center(
+          child: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: FabricatorBackTitleHeaderRow.titleStyle(
+              data,
+              color: Colors.white,
+            ),
+          ),
+        ),
+      );
+    }
     return FabricatorBackTitleHeaderRow(
       data: data,
-      title: isReadOnlyProfile
-          ? '${widget.roleLabel} Profile'
-          : 'Profile Settings',
+      title: title,
       foregroundColor: Colors.white,
       onBack: () => _onProfileBackPressed(context, payload),
     );

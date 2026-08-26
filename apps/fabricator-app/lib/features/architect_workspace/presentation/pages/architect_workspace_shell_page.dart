@@ -136,7 +136,6 @@ class _ArchitectWorkspaceShellPageState
       ),
       const ArchitectProjectsPage(),
       ArchitectProfilePage(
-        onBack: () => setState(() => _selectedIndex = 0),
         onUploadDesign: () => setState(() => _selectedIndex = 8),
         onSignOut: _signOut,
       ),
