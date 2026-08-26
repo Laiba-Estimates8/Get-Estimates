@@ -12,17 +12,11 @@ import 'package:go_router/go_router.dart';
 /// architect workspace only supplies provider-specific profile data, so both
 /// provider roles remain consistent without maintaining a second custom UI.
 class ArchitectProfilePage extends StatefulWidget {
-  const ArchitectProfilePage({
-    super.key,
-    this.onUploadDesign,
-    this.onBack,
-    this.onSignOut,
-  });
+  const ArchitectProfilePage({super.key, this.onUploadDesign, this.onSignOut});
 
   // Kept for shell compatibility. The shared profile surface owns its
   // standard actions and navigation.
   final VoidCallback? onUploadDesign;
-  final VoidCallback? onBack;
   final VoidCallback? onSignOut;
 
   @override
@@ -77,6 +71,7 @@ class _ArchitectProfilePageState extends State<ArchitectProfilePage> {
               ? null
               : () async => widget.onSignOut!(),
           forceAuthenticated: true,
+          showBackButton: false,
         );
       },
     );
