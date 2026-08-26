@@ -14,9 +14,11 @@ void main() {
       await tester.pumpWidget(const MaterialApp(home: RoleSelectionPage()));
       await tester.pumpAndSettle();
 
-      expect(find.text('Choose your\nworkspace'), findsOneWidget);
+      expect(find.text('Choose Your Role'), findsOneWidget);
+      expect(find.text('Select what describes you best'), findsOneWidget);
+      expect(find.text('Home Owner'), findsNothing);
       expect(find.text('Fabricator'), findsOneWidget);
-      expect(find.text('Architect'), findsOneWidget);
+      expect(find.text('Designer'), findsOneWidget);
       expect(find.byType(InkWell), findsNWidgets(2));
       expect(tester.takeException(), isNull);
     },
