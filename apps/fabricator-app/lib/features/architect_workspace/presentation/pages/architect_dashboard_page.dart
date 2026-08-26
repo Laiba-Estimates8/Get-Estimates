@@ -652,17 +652,35 @@ class _ArchitectDashboardHeaderDelegate extends SliverPersistentHeaderDelegate {
     return RepaintBoundary(
       child: Stack(
         fit: StackFit.expand,
+        clipBehavior: Clip.none,
         children: [
-          Image.asset(
-            'assets/images/architect_dashboard_banner.png',
-            fit: BoxFit.cover,
-          ),
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Color(0x70000000), Color(0x12000000)],
+          Positioned.fill(
+            child: ClipRect(
+              child: OverflowBox(
+                alignment: Alignment.topCenter,
+                maxHeight: maxHeight,
+                child: SizedBox(
+                  height: maxHeight,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Image.asset(
+                        'assets/images/architect_dashboard_banner.png',
+                        fit: BoxFit.cover,
+                        gaplessPlayback: true,
+                      ),
+                      const DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [Color(0x70000000), Color(0x12000000)],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
@@ -686,12 +704,14 @@ class _ArchitectDashboardHeaderDelegate extends SliverPersistentHeaderDelegate {
                       ),
                       const SizedBox(width: 8),
                       _ArchitectHeroIcon(
-                        icon: Icons.chat_bubble_outline_rounded,
+                        data: data,
+                        icon: Icons.chat_bubble_rounded,
                         onTap: onMessages,
                       ),
-                      const SizedBox(width: 8),
+                      SizedBox(width: data.sx(10)),
                       _ArchitectHeroIcon(
-                        icon: Icons.notifications_none_rounded,
+                        data: data,
+                        icon: Icons.notifications,
                         onTap: onNotifications,
                       ),
                     ],
@@ -919,23 +939,39 @@ class _ArchitectHeroSearch extends StatelessWidget {
 }
 
 class _ArchitectHeroIcon extends StatelessWidget {
-  const _ArchitectHeroIcon({required this.icon, required this.onTap});
+  const _ArchitectHeroIcon({
+    required this.data,
+    required this.icon,
+    required this.onTap,
+  });
 
+  final ResponsivePageData data;
   final IconData icon;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: Colors.white,
-    elevation: 4,
-    shape: const CircleBorder(),
-    child: InkWell(
-      onTap: onTap,
-      customBorder: const CircleBorder(),
-      child: SizedBox(
-        width: 38,
-        height: 38,
-        child: Icon(icon, color: const Color(0xFF2E2D2D), size: 20),
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(data.sr(24)),
+    child: Container(
+      padding: EdgeInsets.all(data.sr(6)),
+      decoration: BoxDecoration(
+        color: AppColors.isDark(context)
+            ? AppColors.darkSurfaceElevated
+            : Colors.white,
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: AppColors.isDark(context)
+              ? AppColors.darkBorder
+              : Colors.white.withValues(alpha: .7),
+        ),
+      ),
+      child: Icon(
+        icon,
+        color: AppColors.isDark(context)
+            ? AppColors.darkText
+            : const Color(0xFF2E2D2D),
+        size: data.sr(20).clamp(18.0, 22.0),
       ),
     ),
   );
