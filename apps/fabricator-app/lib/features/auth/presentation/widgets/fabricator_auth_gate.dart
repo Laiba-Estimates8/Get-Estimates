@@ -1,8 +1,11 @@
 import 'package:app/core/router/app_router.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/features/auth/application/usecases/fabricator_auth_session_usecase.dart';
+import 'package:app/features/auth/domain/entities/auth_sign_up_draft.dart';
 import 'package:app/features/auth/domain/entities/fabricator_auth_access_state.dart';
 import 'package:app/features/auth/domain/entities/fabricator_auth_intent.dart';
+import 'package:app/features/auth/domain/usecases/load_auth_sign_up_draft_usecase.dart';
+import 'package:app/features/auth/domain/usecases/save_auth_sign_up_draft_usecase.dart';
 import 'package:app/features/auth/presentation/widgets/fabricator_approval_pending_sheet.dart';
 import 'package:app/features/auth/presentation/widgets/fabricator_approval_rejected_sheet.dart';
 import 'package:app/features/auth/presentation/widgets/fabricator_guest_phone_auth_sheet.dart';
@@ -34,6 +37,7 @@ class FabricatorAuthGate {
     bool allowApprovalPending = false,
     bool allowApprovalRejected = false,
   }) async {
+    await _prepareFabricatorAuth();
     if (intent != null) {
       await LocalStorageService.instance.savePendingFabricatorAuthIntent(
         intent,
@@ -94,6 +98,16 @@ class FabricatorAuthGate {
     return resumeInline
         ? FabricatorAuthRequirementResult.granted
         : FabricatorAuthRequirementResult.launchedAuth;
+  }
+
+  static Future<void> _prepareFabricatorAuth() async {
+    await LocalStorageService.instance.setSelectedAuthRole('fabricator');
+    final loadDraft = getIt<LoadAuthSignUpDraftUseCase>();
+    final saveDraft = getIt<SaveAuthSignUpDraftUseCase>();
+    final draft = loadDraft();
+    if (draft.role != AuthUserRole.fabricator) {
+      await saveDraft(draft.copyWith(role: AuthUserRole.fabricator));
+    }
   }
 
   static Future<void> completeAuthAndResume(

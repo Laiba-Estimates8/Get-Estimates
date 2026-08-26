@@ -82,4 +82,16 @@ void main() {
       '[{"phoneDigits":"***4567","otp":"REDACTED_OTP","safe":"ok"}]',
     );
   });
+
+  test('converts exception and type metadata into JSON-safe strings', () {
+    final redacted = LogRedactor.redactMap(<String, Object?>{
+      'errorType': StateError('failed').runtimeType,
+      'error': StateError('failed'),
+      'nested': <Object?>[StateError('nested').runtimeType],
+    });
+
+    expect(redacted['errorType'], 'StateError');
+    expect(redacted['error'], contains('Bad state: failed'));
+    expect(redacted['nested'], <Object?>['StateError']);
+  });
 }

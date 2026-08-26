@@ -116,7 +116,7 @@ class LogRedactor {
                           MapEntry(mapKey.toString(), mapValue),
                     ),
                   )
-                : item,
+                : _jsonSafeValue(item),
           )
           .toList(growable: false);
     }
@@ -152,7 +152,18 @@ class LogRedactor {
         // Keep the original string when it is not valid JSON.
       }
     }
-    return value;
+    return _jsonSafeValue(value);
+  }
+
+  static Object? _jsonSafeValue(Object? value) {
+    if (value == null || value is String || value is num || value is bool) {
+      return value;
+    }
+    if (value is DateTime) return value.toUtc().toIso8601String();
+    if (value is Iterable) {
+      return value.map(_jsonSafeValue).toList(growable: false);
+    }
+    return value.toString();
   }
 
   static String redactToken(String value) {

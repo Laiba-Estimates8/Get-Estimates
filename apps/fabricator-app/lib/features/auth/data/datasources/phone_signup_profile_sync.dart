@@ -38,15 +38,15 @@ Future<void> mergeFabricatorUserDocAfterPhoneSignIn({
   final verificationDocument = selectedRole == 'architect'
       ? null
       : await FirebaseFirestore.instance
-          .collection('fabricators_verification')
-          .doc(user.uid)
-          .get();
+            .collection('fabricators_verification')
+            .doc(user.uid)
+            .get();
   final fabricatorDocument = selectedRole == 'architect'
       ? null
       : await FirebaseFirestore.instance
-          .collection('fabricators')
-          .doc(user.uid)
-          .get();
+            .collection('fabricators')
+            .doc(user.uid)
+            .get();
   FabricatorLogger.info(
     existing.exists ? 'firestore_query_success' : 'firestore_query_empty',
     {
@@ -103,13 +103,14 @@ Future<void> mergeFabricatorUserDocAfterPhoneSignIn({
     // role selection after OTP completion.
     payload['role'] = selectedRole;
     if (selectedRole == 'architect') {
-      final architectStatus = (verificationDocument?.data()?['status'] ??
-              verificationDocument?.data()?['verificationStatus'] ??
-              prev['verificationStatus'] ??
-              'not_submitted')
-          .toString()
-          .trim()
-          .toLowerCase();
+      final architectStatus =
+          (verificationDocument?.data()?['status'] ??
+                  verificationDocument?.data()?['verificationStatus'] ??
+                  prev['verificationStatus'] ??
+                  'not_submitted')
+              .toString()
+              .trim()
+              .toLowerCase();
       payload['accountStatus'] = architectStatus == 'approved'
           ? 'approved'
           : architectStatus == 'pending'
@@ -154,17 +155,59 @@ Future<void> mergeFabricatorUserDocAfterPhoneSignIn({
       'durationMs': writeStopwatch.elapsedMilliseconds,
       'traceId': traceId,
     });
-  } catch (error) {
-    FabricatorLogger.error('firestore_write_error', {
+  } on FirebaseException catch (error, stackTrace) {
+    FabricatorLogger.error(
+      'firestore_write_error',
+      {
+        'feature': 'auth',
+        'route': 'phone_sign_in',
+        'collection': 'users',
+        'documentPath': 'users/{uid}',
+        'uid': user.uid,
+        'durationMs': writeStopwatch.elapsedMilliseconds,
+        'traceId': traceId,
+      },
+      error: error,
+      stackTrace: stackTrace,
+    );
+    if (error.code != 'permission-denied') rethrow;
+
+    // Role and approval fields are server-authoritative. Older/deployed rules
+    // may reject the richer identity payload, so finish phone authentication
+    // with the owner-editable profile fields instead of failing a valid OTP.
+    final ownerProfilePayload = <String, dynamic>{
+      'phoneNumber': phoneNumber,
+      'phone': phoneNumber,
+      'updatedAt': FieldValue.serverTimestamp(),
+      if (name.isNotEmpty) 'fullName': name,
+      if (name.isNotEmpty) 'name': name,
+      if (city.isNotEmpty) 'city': city,
+    };
+    await ref.set(ownerProfilePayload, SetOptions(merge: true));
+    FabricatorLogger.warning('firestore_identity_metadata_deferred', {
       'feature': 'auth',
       'route': 'phone_sign_in',
       'collection': 'users',
       'documentPath': 'users/{uid}',
       'uid': user.uid,
-      'durationMs': writeStopwatch.elapsedMilliseconds,
       'traceId': traceId,
-      'errorType': error.runtimeType,
+      'reason': 'server_authoritative_role_fields',
     });
+  } catch (error, stackTrace) {
+    FabricatorLogger.error(
+      'firestore_write_error',
+      {
+        'feature': 'auth',
+        'route': 'phone_sign_in',
+        'collection': 'users',
+        'documentPath': 'users/{uid}',
+        'uid': user.uid,
+        'durationMs': writeStopwatch.elapsedMilliseconds,
+        'traceId': traceId,
+      },
+      error: error,
+      stackTrace: stackTrace,
+    );
     rethrow;
   }
 

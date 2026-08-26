@@ -74,7 +74,8 @@ class SubmitOtpVerificationUseCase {
                   ? null
                   : draft.city.trim(),
               signUpPassword: draft.password,
-              linkCurrentUser: draft.role == AuthUserRole.architect &&
+              linkCurrentUser:
+                  draft.role == AuthUserRole.architect &&
                   FirebaseAuth.instance.currentUser?.isAnonymous == true,
               fallbackToSignInIfCurrentUserMissing: true,
             );
@@ -105,14 +106,16 @@ class SubmitOtpVerificationUseCase {
       // generic text made Architect failures impossible to diagnose.
       final detail = error.toString().replaceFirst('Exception: ', '').trim();
       if (kDebugMode && detail.isNotEmpty) {
+        final roleLabel = draft.role == AuthUserRole.architect
+            ? 'Architect'
+            : 'Fabricator';
         return ResultFailure<AuthNavigationResult>(
-          AuthFailure('Architect verification failed: $detail'),
+          AuthFailure('$roleLabel verification failed: $detail'),
         );
       }
       return const ResultFailure<AuthNavigationResult>(
         AuthFailure(
-          'Your phone was verified, but your Architect profile could not be '
-          'saved. Please try again.',
+          'Your phone was verified, but your profile could not be saved. Please try again.',
         ),
       );
     }
@@ -157,9 +160,7 @@ class SubmitOtpVerificationUseCase {
           user: user,
           phoneNumber: phoneNumber,
           fullNameFromSignup: fullName.isEmpty ? null : fullName,
-          cityFromSignup: draft.city.trim().isEmpty
-              ? null
-              : draft.city.trim(),
+          cityFromSignup: draft.city.trim().isEmpty ? null : draft.city.trim(),
         );
       }
     }
