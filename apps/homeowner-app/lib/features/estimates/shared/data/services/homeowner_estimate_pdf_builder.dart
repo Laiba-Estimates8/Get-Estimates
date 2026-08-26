@@ -5,8 +5,8 @@ import 'dart:ui' as ui;
 import 'package:app/features/auth/data/support/synthetic_auth_email.dart';
 import 'package:app/core/images/firestore_data_uri_bytes_cache.dart';
 import 'package:app/core/images/firestore_image_uri_resolver.dart';
+import 'package:app/features/estimates/shared/data/services/design_working_drawing_service.dart';
 import 'package:app/features/estimates/shared/data/services/material_pricing_service.dart';
-import 'package:app/features/estimates/shared/data/services/ollama_window_geometry_service.dart';
 import 'package:app/features/estimates/shared/data/services/window_estimate_material_pricing.dart';
 import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -196,16 +196,34 @@ final class HomeOwnerEstimatePdfBuilder {
         product.imageUris,
         maxCount: _maxPdfImageDownloads,
       );
-      final workingDrawingBytes = await _loadGridImageBytes(
+      var workingDrawingBytes = await _loadGridImageBytes(
         product.workingDrawingUri.isEmpty
             ? const <String>[]
             : <String>[product.workingDrawingUri],
         maxCount: 1,
       );
-      final ollamaGeometry =
-          workingDrawingBytes.isNotEmpty || imageBytes.isEmpty
+      final finalGalleryImageBytes = await _loadGridImageBytes(
+        product.imageUris.isEmpty
+            ? const <String>[]
+            : <String>[product.imageUris.last],
+        maxCount: 1,
+      );
+      final generatedDrawing =
+          workingDrawingBytes.isNotEmpty ||
+              (finalGalleryImageBytes.isEmpty && imageBytes.isEmpty)
           ? null
-          : await OllamaWindowGeometryService.analyze(imageBytes.first);
+          : await DesignWorkingDrawingService.create(
+              // Gallery records keep the lifestyle preview first and the
+              // clean, white-background elevation/reference image last.
+              sourceBytes: finalGalleryImageBytes.isNotEmpty
+                  ? finalGalleryImageBytes.first
+                  : imageBytes.last,
+              category: flowTitle,
+              title: product.title,
+            );
+      if (workingDrawingBytes.isEmpty && generatedDrawing != null) {
+        workingDrawingBytes = <Uint8List>[generatedDrawing.drawingBytes];
+      }
       final firstPageImageBytes = imageBytes.take(_maxGridImages).toList();
       final specRows = _specRowsForWindow(est: est, materialType: materialType);
       doc.addPage(
@@ -237,7 +255,7 @@ final class HomeOwnerEstimatePdfBuilder {
                     imageBytes: firstPageImageBytes,
                     workingDrawingBytes: workingDrawingBytes,
                     selectedDesignTitle: product.title,
-                    ollamaGeometry: ollamaGeometry,
+                    ollamaGeometry: generatedDrawing?.analysis,
                   ),
                   pw.Spacer(),
                   _buildFooter(),
@@ -322,6 +340,8 @@ final class HomeOwnerEstimatePdfBuilder {
     String? previewImageUrl,
     String? fallbackPreviewAsset,
     List<String>? previewImageAssets,
+    String? drawingWidthText,
+    String? drawingHeightText,
   }) async {
     final dateLabel = DateFormat('dd MMM yyyy').format(DateTime.now());
 
@@ -362,6 +382,34 @@ final class HomeOwnerEstimatePdfBuilder {
       product.imageUris,
       maxCount: _maxPdfImageDownloads,
     );
+    var workingDrawingBytes = await _loadGridImageBytes(
+      product.workingDrawingUri.isEmpty
+          ? const <String>[]
+          : <String>[product.workingDrawingUri],
+      maxCount: 1,
+    );
+    final finalGalleryImageBytes = await _loadGridImageBytes(
+      product.imageUris.isEmpty
+          ? const <String>[]
+          : <String>[product.imageUris.last],
+      maxCount: 1,
+    );
+    final generatedDrawing =
+        workingDrawingBytes.isNotEmpty ||
+            (finalGalleryImageBytes.isEmpty && imageBytes.isEmpty)
+        ? null
+        : await DesignWorkingDrawingService.create(
+            // Use the final gallery image for linework. The first image stays
+            // as the customer-facing selected-design preview in the PDF.
+            sourceBytes: finalGalleryImageBytes.isNotEmpty
+                ? finalGalleryImageBytes.first
+                : imageBytes.last,
+            category: flowTitle,
+            title: product.title,
+          );
+    if (workingDrawingBytes.isEmpty && generatedDrawing != null) {
+      workingDrawingBytes = <Uint8List>[generatedDrawing.drawingBytes];
+    }
 
     final productTitleForPricing = product.title.trim().isNotEmpty
         ? product.title.trim()
@@ -424,51 +472,13 @@ final class HomeOwnerEstimatePdfBuilder {
                 ),
                 pw.SizedBox(height: 8),
                 if (imageBytes.isNotEmpty) ...[
-                  pw.Container(
-                    height: 190,
-                    padding: const pw.EdgeInsets.all(8),
-                    decoration: pw.BoxDecoration(
-                      color: PdfColors.white,
-                      border: pw.Border.all(
-                        color: const PdfColor.fromInt(0xFFD6E4DC),
-                      ),
-                      borderRadius: pw.BorderRadius.circular(_cornerRadius),
-                    ),
-                    child: pw.Column(
-                      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-                      children: [
-                        pw.Text(
-                          'SELECTED BY USER',
-                          style: pw.TextStyle(
-                            fontSize: 7.5,
-                            fontWeight: pw.FontWeight.bold,
-                            color: _borderColor,
-                          ),
-                        ),
-                        pw.SizedBox(height: 6),
-                        pw.Expanded(
-                          child: pw.ClipRRect(
-                            horizontalRadius: 6,
-                            verticalRadius: 6,
-                            child: pw.Image(
-                              pw.MemoryImage(imageBytes.first),
-                              fit: pw.BoxFit.contain,
-                            ),
-                          ),
-                        ),
-                        if (product.title.trim().isNotEmpty) ...[
-                          pw.SizedBox(height: 5),
-                          pw.Text(
-                            product.title.trim(),
-                            maxLines: 1,
-                            style: pw.TextStyle(
-                              fontSize: 8,
-                              fontWeight: pw.FontWeight.bold,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
+                  _buildDesignDerivedDrawingLayout(
+                    widthText: drawingWidthText ?? '',
+                    heightText: drawingHeightText ?? '',
+                    imageBytes: imageBytes,
+                    workingDrawingBytes: workingDrawingBytes,
+                    selectedDesignTitle: product.title,
+                    analysis: generatedDrawing?.analysis,
                   ),
                   pw.SizedBox(height: 10),
                 ],
@@ -742,6 +752,48 @@ final class HomeOwnerEstimatePdfBuilder {
     );
   }
 
+  static pw.Widget _buildDesignDerivedDrawingLayout({
+    required String widthText,
+    required String heightText,
+    required List<Uint8List> imageBytes,
+    required List<Uint8List> workingDrawingBytes,
+    required String selectedDesignTitle,
+    Map<String, dynamic>? analysis,
+  }) {
+    final widthFt = WindowEstimateMaterialPricing.parseFeet(widthText);
+    final heightFt = WindowEstimateMaterialPricing.parseFeet(heightText);
+    final area = widthFt > 0 && heightFt > 0 ? widthFt * heightFt : 0.0;
+    final dimensions = <String, dynamic>{
+      'width': widthText,
+      'height': heightText,
+    };
+    return pw.Row(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        pw.Expanded(
+          flex: 6,
+          child: _buildDimensionedWindow(
+            widthLabel: widthFt > 0 ? _feetLabel(widthText) : '—',
+            heightLabel: heightFt > 0 ? _feetLabel(heightText) : '—',
+            areaLabel: area > 0 ? '${area.toStringAsFixed(2)} sq ft' : '—',
+            dimensions: dimensions,
+            workingDrawingBytes: workingDrawingBytes,
+            selectedDesignTitle: selectedDesignTitle,
+            ollamaGeometry: analysis,
+          ),
+        ),
+        pw.SizedBox(width: 10),
+        pw.Expanded(
+          flex: 3,
+          child: _buildSelectedDesignPreview(
+            imageBytes: imageBytes,
+            title: selectedDesignTitle,
+          ),
+        ),
+      ],
+    );
+  }
+
   static pw.Widget _buildDimensionedWindow({
     required String widthLabel,
     required String heightLabel,
@@ -784,13 +836,26 @@ final class HomeOwnerEstimatePdfBuilder {
       child: pw.Column(
         crossAxisAlignment: pw.CrossAxisAlignment.stretch,
         children: [
-          pw.Text(
-            'DIMENSIONED WORKING DRAWING',
-            style: pw.TextStyle(
-              fontSize: 8,
-              fontWeight: pw.FontWeight.bold,
-              color: _borderColor,
-            ),
+          pw.Row(
+            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+            children: [
+              pw.Text(
+                'DESIGN-DERIVED WORKING DRAWING',
+                style: pw.TextStyle(
+                  fontSize: 8,
+                  fontWeight: pw.FontWeight.bold,
+                  color: _borderColor,
+                ),
+              ),
+              pw.Text(
+                'VERIFY ON SITE',
+                style: pw.TextStyle(
+                  fontSize: 6.5,
+                  fontWeight: pw.FontWeight.bold,
+                  color: PdfColors.grey700,
+                ),
+              ),
+            ],
           ),
           pw.SizedBox(height: 4),
           pw.Expanded(
@@ -810,7 +875,7 @@ final class HomeOwnerEstimatePdfBuilder {
                       child: exactDrawingBytes != null
                           ? pw.Image(
                               pw.MemoryImage(exactDrawingBytes),
-                              fit: pw.BoxFit.contain,
+                              fit: pw.BoxFit.fill,
                             )
                           : pw.SvgImage(
                               svg: _automaticWindowElevationSvg(

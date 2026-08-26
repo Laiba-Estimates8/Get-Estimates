@@ -1026,6 +1026,8 @@ class _HomeOwnerSafetyGrillsEstimatePageState
         inspirationDesignId: widget.inspirationDesignId,
         productDescription: widget.productDescription,
         productTitle: flowLabel,
+        drawingWidthText: widget.lengthText,
+        drawingHeightText: widget.heightText,
         previewImageAssets: imageUris,
         fallbackPreviewAsset:
             widget.previewImageAsset ?? _fallbackPreviewImageAsset,
