@@ -8,6 +8,7 @@ import 'package:office_suite/widgets/dashboard_scaffold.dart';
 import 'package:office_suite/constants/module_nav.dart';
 import 'package:office_suite/modules/leads/screens/leads_screen.dart';
 import 'package:office_suite/modules/tasks/screens/tasks_screen.dart';
+import 'package:office_suite/models/task_model.dart';
 import 'package:office_suite/modules/vendors/screens/vendors_screen.dart';
 import 'package:office_suite/modules/architects/screens/architects_screen.dart';
 import 'package:office_suite/modules/vetting_requests/screens/vetting_requests_screen.dart';
@@ -196,6 +197,12 @@ class _RoleDashboardWithModulesState extends State<RoleDashboardWithModules> {
       case routeTasks:
         final filterByAssigned = role.toLowerCase() == 'fse';
         return TasksScreen(role: role, filterByAssigned: filterByAssigned);
+      case routeSiteVisits:
+        return TasksScreen(
+          role: role,
+          filterByAssigned: true,
+          fixedTypeFilter: TaskType.siteVisit,
+        );
       case routeVendors:
         return const VendorsScreen();
       case routeArchitects:
