@@ -453,9 +453,10 @@ class _FabricatorGuestPhoneAuthSheetState
   }
 
   Future<void> _completeArchitectAuthentication(
-    dynamic navigation,
+    dynamic _,
     String successMessage,
   ) async {
+    await LocalStorageService.instance.setSelectedAuthRole('architect');
     if (!mounted) return;
     await _verificationDialog.showSuccess(context, message: successMessage);
     await Future<void>.delayed(_kSuccessDelay);
@@ -465,18 +466,7 @@ class _FabricatorGuestPhoneAuthSheetState
     context.pop(true);
     if (!widget.hostContext.mounted) return;
 
-    final routeName = navigation.routeName?.toString() ?? '';
-    final requiresNextStep = navigation.requiresGuestProfileCompletion == true;
-    if (requiresNextStep && routeName.isNotEmpty) {
-      widget.hostContext.goNamed(routeName, extra: navigation.arguments);
-      return;
-    }
-    if (!widget.resumeInline) {
-      widget.hostContext.goNamed(
-        routeName.isEmpty ? AppRouter.architectWorkspace : routeName,
-        extra: navigation.arguments,
-      );
-    }
+    widget.hostContext.goNamed(AppRouter.architectWorkspace);
   }
 
   Future<void> _submitProfile() async {

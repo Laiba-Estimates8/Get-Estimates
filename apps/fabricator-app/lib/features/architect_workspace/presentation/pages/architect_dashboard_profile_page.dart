@@ -13,12 +13,10 @@ class ArchitectDashboardProfilePage extends StatefulWidget {
   const ArchitectDashboardProfilePage({
     super.key,
     required this.onBack,
-    required this.onOpenPortfolio,
     required this.onOpenServices,
   });
 
   final VoidCallback onBack;
-  final VoidCallback onOpenPortfolio;
   final VoidCallback onOpenServices;
 
   @override
@@ -70,9 +68,8 @@ class _ArchitectDashboardProfilePageState
           profileOverride: _architectProfile(),
           onBack: widget.onBack,
           showBack: true,
+          showPastProjectsViewAll: false,
           additionalContent: _ArchitectProfileActions(
-            portfolioCount: _workspace.portfolio.length,
-            onOpenPortfolio: widget.onOpenPortfolio,
             onOpenServices: widget.onOpenServices,
           ),
         );
@@ -82,14 +79,8 @@ class _ArchitectDashboardProfilePageState
 }
 
 class _ArchitectProfileActions extends StatelessWidget {
-  const _ArchitectProfileActions({
-    required this.portfolioCount,
-    required this.onOpenPortfolio,
-    required this.onOpenServices,
-  });
+  const _ArchitectProfileActions({required this.onOpenServices});
 
-  final int portfolioCount;
-  final VoidCallback onOpenPortfolio;
   final VoidCallback onOpenServices;
 
   @override
@@ -98,19 +89,6 @@ class _ArchitectProfileActions extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Card(
-          child: ListTile(
-            leading: const CircleAvatar(child: Icon(Icons.folder_open_rounded)),
-            title: const Text(
-              'Portfolio',
-              style: TextStyle(fontWeight: FontWeight.w800),
-            ),
-            subtitle: Text('$portfolioCount portfolio item(s) saved.'),
-            trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: onOpenPortfolio,
-          ),
-        ),
-        const SizedBox(height: 12),
         Card(
           child: ListTile(
             leading: const CircleAvatar(

@@ -1,4 +1,5 @@
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/core/navigation/route_args.dart';
 import 'package:app/features/architect_workspace/data/architect_inquiry.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_dashboard_page.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_profile_page.dart';
@@ -13,6 +14,7 @@ import 'package:app/features/architect_workspace/presentation/pages/architect_in
 import 'package:app/features/architect_workspace/presentation/pages/architect_design_upload_page.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_motion.dart';
 import 'package:app/features/auth/presentation/widgets/architect_auth_gate.dart';
+import 'package:app/features/auth/data/repositories/architect_verification_repository.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:app/core/storage/local_storage_service.dart';
@@ -36,6 +38,55 @@ class _ArchitectWorkspaceShellPageState
     extends State<ArchitectWorkspaceShellPage> {
   int _selectedIndex = 0;
   final _scaffoldKey = GlobalKey<ScaffoldState>();
+  bool _routeArgsHandled = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_routeArgsHandled) return;
+    _routeArgsHandled = true;
+    final args = RouteArgs.fromContext(context);
+    if (RouteArgs.boolValue(args, 'showApprovalPendingDialog') == true) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _showApprovalPendingDialog();
+      });
+    }
+  }
+
+  Future<void> _showApprovalPendingDialog() {
+    return showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        icon: const CircleAvatar(
+          radius: 28,
+          backgroundColor: Color(0xFFEAF4EF),
+          child: Icon(
+            Icons.schedule_rounded,
+            color: Color(0xFF3F7F62),
+            size: 30,
+          ),
+        ),
+        title: const Text(
+          'Approval pending',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
+        content: const Text(
+          'Your Architect verification was submitted successfully. You can continue viewing the dashboard while our team reviews it. Once approved, your full profile will be available to homeowners.',
+          textAlign: TextAlign.center,
+          style: TextStyle(height: 1.45),
+        ),
+        actionsAlignment: MainAxisAlignment.center,
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Continue to dashboard'),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -121,7 +172,6 @@ class _ArchitectWorkspaceShellPageState
       ),
       ArchitectDashboardProfilePage(
         onBack: () => setState(() => _selectedIndex = 0),
-        onOpenPortfolio: () => setState(() => _selectedIndex = 4),
         onOpenServices: () => setState(() => _selectedIndex = 6),
       ),
     ];
@@ -242,6 +292,15 @@ class _ArchitectWorkspaceShellPageState
       message: message,
     );
     if (!mounted || !granted) return;
+    if (index == 3 || index == 10) {
+      final status = await ArchitectVerificationRepository.instance
+          .currentStatus();
+      if (!mounted) return;
+      if (status == 'pending') {
+        await _showApprovalPendingDialog();
+        return;
+      }
+    }
     setState(() => _selectedIndex = index);
   }
 

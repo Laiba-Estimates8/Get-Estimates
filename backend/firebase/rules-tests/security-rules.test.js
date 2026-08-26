@@ -493,6 +493,24 @@ async function main() {
       {contentType: "application/pdf"},
     ));
 
+    const architectCredentialPath =
+      `architects/credentials/${OTHER}/registration.jpg`;
+    await assertSucceeds(uploadBytes(
+      ref(otherStorage, architectCredentialPath),
+      validBytes,
+      {contentType: "image/jpeg"},
+    ));
+    await assertFails(uploadBytes(
+      ref(ownerStorage, architectCredentialPath),
+      validBytes,
+      {contentType: "image/jpeg"},
+    ));
+    await assertFails(uploadBytes(
+      ref(otherStorage, `architects/credentials/${OTHER}/script.exe`),
+      validBytes,
+      {contentType: "application/octet-stream"},
+    ));
+
     const homeownerStorage = testEnv.authenticatedContext(HOMEOWNER).storage();
     const homeownerPhoto = `homeowners/profile_photos/${HOMEOWNER}/profile.jpg`;
     await assertSucceeds(uploadBytes(

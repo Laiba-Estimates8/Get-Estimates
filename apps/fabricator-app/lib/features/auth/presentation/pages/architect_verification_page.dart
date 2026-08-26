@@ -83,7 +83,10 @@ class _ArchitectVerificationPageState extends State<ArchitectVerificationPage> {
       await workspace.setProfileComplete(true);
       await Future<void>.delayed(const Duration(milliseconds: 350));
       if (!mounted) return;
-      context.goNamed(AppRouter.architectApprovalPending);
+      context.goNamed(
+        AppRouter.architectWorkspace,
+        extra: const <String, dynamic>{'showApprovalPendingDialog': true},
+      );
     } catch (error, stackTrace) {
       debugPrint('Architect KYC submission failed: $error');
       debugPrintStack(stackTrace: stackTrace);

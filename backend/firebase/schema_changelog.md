@@ -12,6 +12,23 @@ Record a new entry whenever one or more of these change:
 - Storage policy
 - hosting-backed backend contract that changes app/backend behavior
 
+## 2026-08-26 - Architect Verification Credential Owner Upload
+
+- `schema_version`: `2026.08.26.2`
+- `storage_rules_version`: `2026.08.26.1`
+- Firestore rules and indexes unchanged
+
+What changed:
+
+- allowed authenticated users to upload and replace verification credentials only under their own `architects/credentials/{uid}/...` folder
+- retained the 10 MB limit and PDF/image content-type restriction
+- kept credential reads and deletes limited to the owner or authorized review staff
+
+Why:
+
+- newly authenticated Architects do not yet have a server-issued Architect role when they submit their first verification document
+- requiring that role before accepting the owner-scoped credential created a circular authorization failure
+
 ## 2026-08-26 - Architect Subscription Authority
 
 - `schema_version`: `2026.08.26.1`

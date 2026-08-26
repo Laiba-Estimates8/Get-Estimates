@@ -521,7 +521,6 @@ service firebase.storage {
       );
       allow create, update: if isSignedIn() &&
         request.auth.uid == uid &&
-        hasRole('architect') &&
         request.resource != null &&
         request.resource.size <= 10 * 1024 * 1024 &&
         (
