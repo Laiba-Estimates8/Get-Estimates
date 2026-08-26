@@ -1251,7 +1251,9 @@ service cloud.firestore {
           request.resource.data.architectUid == resource.data.architectUid &&
           request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'status', 'updatedAt', 'homeownerMessage', 'architectMessage',
-            'scheduledAt', 'lastMessageAt'
+            'scheduledAt', 'lastMessageAt', 'lastMessageSenderId',
+            'lastMessageSenderRole', 'homeownerUnread', 'architectUnread',
+            'homeownerLastReadAt'
           ])
         ) ||
         (
@@ -1260,7 +1262,8 @@ service cloud.firestore {
           request.resource.data.architectUid == resource.data.architectUid &&
           request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'status', 'updatedAt', 'architectMessage', 'scheduledAt',
-            'lastMessageAt'
+            'lastMessageAt', 'lastMessageSenderId', 'lastMessageSenderRole',
+            'homeownerUnread', 'architectUnread', 'architectLastReadAt'
           ])
         )
       );
@@ -1856,6 +1859,43 @@ service cloud.firestore {
         isAdminOrSupport() ||
         hasAnyRole(['superadmin', 'cto'])
       );
+    }
+
+    match /architect_subscriptions/{architectId} {
+      function hasValidArchitectSubscriptionIdentity() {
+        return request.resource.data.architectId == architectId &&
+          request.resource.data.ownerUid == architectId &&
+          request.resource.data.accountRole == 'architect' &&
+          request.resource.data.providerRole == 'architect';
+      }
+
+      function hasValidArchitectSubscriptionStatus() {
+        return request.resource.data.status in [
+          'trialing',
+          'active',
+          'grace_period',
+          'revoked'
+        ];
+      }
+
+      function canManageArchitectSubscriptions() {
+        return isSignedIn() && hasAnyRole(['superadmin', 'cto']);
+      }
+
+      allow get: if isSignedIn() && (
+        request.auth.uid == architectId ||
+        canManageArchitectSubscriptions()
+      );
+      allow list: if canManageArchitectSubscriptions();
+      allow create: if canManageArchitectSubscriptions() &&
+        hasValidArchitectSubscriptionIdentity() &&
+        hasValidArchitectSubscriptionStatus();
+      allow update: if canManageArchitectSubscriptions() &&
+        hasValidArchitectSubscriptionIdentity() &&
+        hasValidArchitectSubscriptionStatus() &&
+        request.resource.data.architectId == resource.data.architectId &&
+        request.resource.data.ownerUid == resource.data.ownerUid;
+      allow delete: if canManageArchitectSubscriptions();
     }
 
     match /fabricator_public_threads/{threadId} {

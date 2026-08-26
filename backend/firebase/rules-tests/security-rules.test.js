@@ -8,6 +8,7 @@ const {
   assertSucceeds,
 } = require("@firebase/rules-unit-testing");
 const {
+  collection,
   collectionGroup,
   doc,
   getDocs,
@@ -30,6 +31,9 @@ const HOMEOWNER = "homeowner-owner";
 const MAG = "mag-catalog-user";
 const ADMIN = "admin-user";
 const SOCIAL_REPORTER = "social-reporter-user";
+const ARCHITECT = "architect-owner";
+const CTO = "cto-user";
+const SUPERADMIN = "superadmin-user";
 
 async function main() {
   const testEnv = await initializeTestEnvironment({
@@ -72,6 +76,25 @@ async function main() {
       await setDoc(doc(db, "users", SOCIAL_REPORTER), {
         role: "social_reporter",
         roles: ["social_reporter"],
+      });
+      await setDoc(doc(db, "users", ARCHITECT), {
+        role: "architect",
+        roles: ["architect"],
+      });
+      await setDoc(doc(db, "users", CTO), {
+        role: "cto",
+        roles: ["cto"],
+      });
+      await setDoc(doc(db, "users", SUPERADMIN), {
+        role: "superadmin",
+        roles: ["superadmin"],
+      });
+      await setDoc(doc(db, "architect_subscriptions", ARCHITECT), {
+        architectId: ARCHITECT,
+        ownerUid: ARCHITECT,
+        accountRole: "architect",
+        providerRole: "architect",
+        status: "trialing",
       });
       await setDoc(doc(db, "fabricators", OWNER), {
         uid: OWNER,
@@ -126,6 +149,9 @@ async function main() {
     const magDb = testEnv.authenticatedContext(MAG).firestore();
     const adminDb = testEnv.authenticatedContext(ADMIN).firestore();
     const reporterDb = testEnv.authenticatedContext(SOCIAL_REPORTER).firestore();
+    const architectDb = testEnv.authenticatedContext(ARCHITECT).firestore();
+    const ctoDb = testEnv.authenticatedContext(CTO).firestore();
+    const superadminDb = testEnv.authenticatedContext(SUPERADMIN).firestore();
 
     // Anonymous clients may browse public catalog content but cannot touch
     // private identity or estimate data.
@@ -365,6 +391,38 @@ async function main() {
     }));
     await assertFails(updateDoc(doc(officeDb, "fabricator_subscription_payment_requests", "request-1"), {
       status: "approved",
+    }));
+
+    await assertSucceeds(getDoc(doc(architectDb, "architect_subscriptions", ARCHITECT)));
+    await assertFails(getDoc(doc(otherDb, "architect_subscriptions", ARCHITECT)));
+    await assertFails(getDocs(collection(architectDb, "architect_subscriptions")));
+    await assertSucceeds(getDocs(collection(ctoDb, "architect_subscriptions")));
+    await assertFails(setDoc(doc(architectDb, "architect_subscriptions", ARCHITECT), {
+      architectId: ARCHITECT,
+      ownerUid: ARCHITECT,
+      accountRole: "architect",
+      providerRole: "architect",
+      status: "active",
+    }, {merge: true}));
+    await assertFails(setDoc(doc(officeDb, "architect_subscriptions", "office-created"), {
+      architectId: "office-created",
+      ownerUid: "office-created",
+      accountRole: "architect",
+      providerRole: "architect",
+      status: "active",
+    }));
+    await assertSucceeds(setDoc(doc(ctoDb, "architect_subscriptions", "cto-created"), {
+      architectId: "cto-created",
+      ownerUid: "cto-created",
+      accountRole: "architect",
+      providerRole: "architect",
+      status: "active",
+    }));
+    await assertSucceeds(updateDoc(doc(superadminDb, "architect_subscriptions", ARCHITECT), {
+      status: "grace_period",
+    }));
+    await assertFails(updateDoc(doc(ctoDb, "architect_subscriptions", ARCHITECT), {
+      ownerUid: OTHER,
     }));
 
     const ownerStorage = testEnv.authenticatedContext(OWNER).storage();

@@ -1,8 +1,11 @@
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/theme/app_colors.dart';
+import 'package:app/features/architects/data/architect_inquiry_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:app/shared/widgets/firestore_image.dart';
 
 const _architectGreen = Color(0xFF4F9672);
 const _architectInk = Color(0xFF17252B);
@@ -22,15 +25,24 @@ class HomeownerArchitectProfilePage extends StatelessWidget {
                 '')
             .trim();
     final fallbackName = RouteArgs.string(args, 'architectName') ?? 'Architect';
+    final fallbackAvatarUrl = RouteArgs.string(args, 'avatarUrl') ?? '';
     return Scaffold(
-      backgroundColor: const Color(0xFFF7FAF8),
+      backgroundColor: const Color(0xFFF4F7FB),
       appBar: AppBar(
         title: const Text(
-          'Architect profile',
-          style: TextStyle(fontWeight: FontWeight.w800),
+          'Architect Profile',
+          style: TextStyle(fontWeight: FontWeight.w700),
         ),
-        centerTitle: true,
-        backgroundColor: const Color(0xFFF7FAF8),
+        centerTitle: false,
+        leading: IconButton(
+          tooltip: 'Back',
+          onPressed: () => _handleBack(context),
+          icon: const Icon(Icons.arrow_back_rounded),
+          color: AppColors.primaryGrStart,
+        ),
+        backgroundColor: const Color(0xFFF4F7FB),
+        foregroundColor: const Color(0xFF101828),
+        elevation: 0,
         actions: [
           IconButton(
             tooltip: 'Share architect profile',
@@ -81,7 +93,10 @@ class HomeownerArchitectProfilePage extends StatelessWidget {
               '${data['profileSpecialties'] ?? workspace['profileSpecialties'] ?? ''}'
                   .trim();
           final photoUrl =
-              (data['profilePhotoUrl'] ?? workspace['profilePhotoUrl'] ?? '')
+              (data['profilePhotoUrl'] ??
+                      data['avatarUrl'] ??
+                      workspace['profilePhotoUrl'] ??
+                      fallbackAvatarUrl)
                   .toString()
                   .trim();
           final portfolio = _stringMapList(
@@ -94,22 +109,18 @@ class HomeownerArchitectProfilePage extends StatelessWidget {
               ? (data['designs'] ?? workspace['designs']) as List
               : const [];
           return ListView(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
             children: [
               Container(
                 padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [_architectGreen, Color(0xFF2F7058)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
+                  color: const Color(0xFFEAF3F9),
                   borderRadius: BorderRadius.circular(28),
                   boxShadow: const [
                     BoxShadow(
-                      color: Color(0x254F9672),
-                      blurRadius: 22,
-                      offset: Offset(0, 12),
+                      color: Color(0x120F3D2B),
+                      blurRadius: 12,
+                      offset: Offset(0, 5),
                     ),
                   ],
                 ),
@@ -127,14 +138,14 @@ class HomeownerArchitectProfilePage extends StatelessWidget {
                           onPressed: architectUid.isEmpty
                               ? null
                               : () => _shareProfile(context, architectUid),
-                          color: Colors.white,
+                          color: _architectGreen,
                           icon: const Icon(Icons.ios_share_rounded),
                         ),
                       ),
                     ),
                     CircleAvatar(
                       radius: 48,
-                      backgroundColor: Colors.white,
+                      backgroundColor: const Color(0xFFDDEDE5),
                       backgroundImage: photoUrl.isEmpty
                           ? null
                           : NetworkImage(photoUrl),
@@ -147,31 +158,60 @@ class HomeownerArchitectProfilePage extends StatelessWidget {
                           : null,
                     ),
                     const SizedBox(height: 14),
-                    Text(
-                      name,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 11,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
                         color: Colors.white,
-                        fontSize: 26,
-                        fontWeight: FontWeight.w900,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        role,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: _architectMuted,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      role,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: .86),
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            name,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: _architectInk,
+                              fontSize: 25,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Message architect',
+                          onPressed: architectUid.isEmpty
+                              ? null
+                              : () => _openInquiry(
+                                  context,
+                                  architectUid,
+                                  name,
+                                  photoUrl,
+                                ),
+                          color: _architectGreen,
+                          icon: const Icon(Icons.chat_bubble_outline_rounded),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 8),
                     Text(
                       bio,
                       textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: .86),
+                      style: const TextStyle(
+                        color: _architectMuted,
                         height: 1.4,
                       ),
                     ),
@@ -249,23 +289,17 @@ class HomeownerArchitectProfilePage extends StatelessWidget {
                     ),
                   ),
               ],
-              const SizedBox(height: 28),
-              FilledButton.icon(
-                onPressed: architectUid.isEmpty
-                    ? null
-                    : () => _openInquiry(context, architectUid, name),
-                icon: const Icon(Icons.chat_bubble_outline),
-                style: FilledButton.styleFrom(
-                  backgroundColor: _architectGreen,
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size.fromHeight(56),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(18),
+              if (projects.isNotEmpty) ...[
+                const SizedBox(height: 24),
+                _sectionHeading('Projects', Icons.home_work_outlined),
+                const SizedBox(height: 10),
+                for (final project in projects.take(6))
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: _projectCard(project),
                   ),
-                  textStyle: const TextStyle(fontWeight: FontWeight.w800),
-                ),
-                label: const Text('Send inquiry'),
-              ),
+              ],
+              const SizedBox(height: 28),
             ],
           );
         },
@@ -316,9 +350,128 @@ class HomeownerArchitectProfilePage extends StatelessWidget {
                 '${map['detail'] ?? map['description'] ?? map['summary'] ?? ''}',
             'documentUrl': '${map['documentUrl'] ?? ''}',
             'fileName': '${map['fileName'] ?? ''}',
+            'imageUrl':
+                '${map['imageUrl'] ?? map['coverImageUrl'] ?? map['image'] ?? ''}',
+            'location': '${map['location'] ?? map['locationLabel'] ?? ''}',
+            'date': '${map['completedOn'] ?? map['date'] ?? ''}',
+            'price': '${map['priceLabel'] ?? map['budget'] ?? ''}',
           };
         })
         .toList(growable: false);
+  }
+
+  static Widget _projectCard(Map<String, String> project) {
+    final imageUrl = project['imageUrl']?.trim() ?? '';
+    final title = project['title']?.trim().isNotEmpty == true
+        ? project['title']!.trim()
+        : 'Architecture project';
+    final description = project['description']?.trim() ?? '';
+    final location = project['location']?.trim() ?? '';
+    final date = project['date']?.trim() ?? '';
+    final price = project['price']?.trim() ?? '';
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFDCE9E2)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0D173B2A),
+            blurRadius: 10,
+            offset: Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: SizedBox(
+              width: 92,
+              height: 88,
+              child: imageUrl.isNotEmpty
+                  ? FirestoreImage(uri: imageUrl, fit: BoxFit.cover)
+                  : const ColoredBox(
+                      color: _architectMist,
+                      child: Icon(
+                        Icons.architecture_rounded,
+                        color: _architectGreen,
+                        size: 34,
+                      ),
+                    ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: _architectInk,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    height: 1.25,
+                  ),
+                ),
+                if (description.isNotEmpty) ...[
+                  const SizedBox(height: 5),
+                  Text(
+                    description,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: _architectMuted,
+                      fontSize: 12,
+                      height: 1.3,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 7),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 4,
+                  children: [
+                    if (location.isNotEmpty)
+                      _projectMeta(Icons.location_on_outlined, location),
+                    if (date.isNotEmpty)
+                      _projectMeta(Icons.event_available_outlined, date),
+                    if (price.isNotEmpty)
+                      _projectMeta(Icons.payments_outlined, price),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const Icon(Icons.chevron_right_rounded, color: _architectGreen),
+        ],
+      ),
+    );
+  }
+
+  static Widget _projectMeta(IconData icon, String value) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 14, color: _architectGreen),
+        const SizedBox(width: 4),
+        Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            color: _architectMuted,
+            fontSize: 10.5,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    );
   }
 
   static Future<void> _openDocument(BuildContext context, String url) async {
@@ -364,22 +517,44 @@ class HomeownerArchitectProfilePage extends StatelessWidget {
     );
   }
 
+  void _handleBack(BuildContext context) {
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+      return;
+    }
+    AppRouter.go(context, AppRouter.homeOwnerInterface);
+  }
+
   Future<void> _openInquiry(
     BuildContext context,
     String architectUid,
     String architectName,
+    String architectAvatarUrl,
   ) async {
-    final result = await AppRouter.push<bool>(
-      context,
-      AppRouter.homeOwnerArchitectInquiry,
-      arguments: <String, String>{
-        'architectUid': architectUid,
-        'architectName': architectName,
-      },
-    );
-    if (result == true && context.mounted) {
+    try {
+      final inquiryId = await ArchitectInquiryService.instance
+          .ensureDirectConversation(
+            architectUid: architectUid,
+            architectName: architectName,
+            architectAvatarUrl: architectAvatarUrl,
+          );
+      if (!context.mounted) return;
+      await AppRouter.push<void>(
+        context,
+        AppRouter.homeOwnerArchitectChat,
+        arguments: <String, String>{
+          'inquiryId': inquiryId,
+          'architectUid': architectUid,
+          'architectName': architectName,
+          'architectAvatarUrl': architectAvatarUrl,
+          'homeownerName': architectName,
+          'projectTitle': 'Architecture consultation',
+        },
+      );
+    } catch (error) {
+      if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Inquiry sent to the architect.')),
+        SnackBar(content: Text('Conversation could not be opened: $error')),
       );
     }
   }

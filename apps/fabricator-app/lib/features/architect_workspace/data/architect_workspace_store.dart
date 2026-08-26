@@ -5,7 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:file_selector/file_selector.dart';
+import 'package:cross_file/cross_file.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ArchitectPortfolioItem {
@@ -239,8 +239,9 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
   String _portfolioContentType(String name) {
     final lower = name.toLowerCase();
     if (lower.endsWith('.doc')) return 'application/msword';
-    if (lower.endsWith('.docx'))
+    if (lower.endsWith('.docx')) {
       return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    }
     return 'application/pdf';
   }
 
@@ -267,6 +268,41 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
     required String description,
     required List<XFile> assets,
   }) async {
+    final assetUrls = await uploadProjectAssets(assets);
+    await saveProject(
+      ArchitectProjectItem(
+        title: title.trim(),
+        client: client.trim(),
+        description: description.trim(),
+        assetUrls: assetUrls,
+        status: 'Planning',
+      ),
+    );
+  }
+
+  Future<void> updateProjectWithAssets({
+    required int index,
+    required String title,
+    required String client,
+    required String description,
+    required List<XFile> newAssets,
+  }) async {
+    if (index < 0 || index >= projects.length) return;
+    final current = projects[index];
+    final uploadedUrls = await uploadProjectAssets(newAssets);
+    await updateProject(
+      index,
+      ArchitectProjectItem(
+        title: title.trim(),
+        client: client.trim(),
+        description: description.trim(),
+        assetUrls: [...current.assetUrls, ...uploadedUrls],
+        status: current.status,
+      ),
+    );
+  }
+
+  Future<List<String>> uploadProjectAssets(List<XFile> assets) async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
       throw StateError('Please sign in before saving project assets.');
@@ -277,33 +313,27 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
           ? 'project-asset.jpg'
           : asset.name.trim();
       final ref = FirebaseStorage.instance.ref(
-        'architect_projects/' +
-            user.uid +
-            '/' +
-            DateTime.now().microsecondsSinceEpoch.toString() +
-            '_' +
-            fileName,
+        'architect_projects/${user.uid}/${DateTime.now().microsecondsSinceEpoch}_$fileName',
       );
       final bytes = await asset.readAsBytes();
       if (bytes.isEmpty) continue;
       final upload = await ref.putData(
         bytes,
         SettableMetadata(
-          contentType: 'image/jpeg',
+          contentType: _imageContentType(fileName),
           customMetadata: {'ownerUid': user.uid, 'role': 'architect'},
         ),
       );
       assetUrls.add(await upload.ref.getDownloadURL());
     }
-    await saveProject(
-      ArchitectProjectItem(
-        title: title.trim(),
-        client: client.trim(),
-        description: description.trim(),
-        assetUrls: assetUrls,
-        status: 'Planning',
-      ),
-    );
+    return assetUrls;
+  }
+
+  String _imageContentType(String fileName) {
+    final lower = fileName.toLowerCase();
+    if (lower.endsWith('.png')) return 'image/png';
+    if (lower.endsWith('.webp')) return 'image/webp';
+    return 'image/jpeg';
   }
 
   Future<void> saveDesign(XFile file, {required String description}) async {
@@ -435,8 +465,9 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
         .get();
     for (final doc in matches.docs) {
       if (doc.data()['role'] != 'architect' ||
-          doc.data()['assetPath'] != pathOrName)
+          doc.data()['assetPath'] != pathOrName) {
         continue;
+      }
       await doc.reference.update({
         'description': description.trim(),
         'descriptionText': description.trim(),
@@ -454,8 +485,9 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
           .get();
       for (final doc in matches.docs) {
         if (doc.data()['role'] != 'architect' ||
-            doc.data()['assetPath'] != pathOrName)
+            doc.data()['assetPath'] != pathOrName) {
           continue;
+        }
         final assetUrl = doc.data()['assetUrl'];
         if (assetUrl is String && assetUrl.isNotEmpty) {
           try {
@@ -723,7 +755,9 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
     if (user == null || pathOrName.trim().isEmpty) return;
 
     try {
-      final draft = FirebaseFirestore.instance.collection('product_drafts').doc();
+      final draft = FirebaseFirestore.instance
+          .collection('product_drafts')
+          .doc();
       final fileName = pathOrName.split(RegExp(r'[\\/]')).last;
       final data = <String, Object?>{
         'type': 'architect_design',

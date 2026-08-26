@@ -18,6 +18,10 @@ const _dashboardText = Color(0xFF16222A);
 const _dashboardMuted = Color(0xFF5F7380);
 const _dashboardBorder = Color(0xFFDCE7EE);
 
+List<ArchitectProjectItem> latestArchitectDashboardProjects(
+  Iterable<ArchitectProjectItem> projects,
+) => projects.toList(growable: false).reversed.take(2).toList(growable: false);
+
 class ArchitectDashboardScreen extends StatefulWidget {
   const ArchitectDashboardScreen({
     super.key,
@@ -75,8 +79,8 @@ class _ArchitectDashboardScreenState extends State<ArchitectDashboardScreen> {
           final expandedHeight = data.sy(286).clamp(252.0, 298.0);
           final collapsedHeight = data.sy(148).clamp(128.0, 168.0);
           final trayRadius = data.sr(28).clamp(24.0, 34.0);
-          final bottomInset = data.fabricatorNavOverlayHeight(context) +
-              data.sy(12);
+          final bottomInset =
+              data.fabricatorNavOverlayHeight(context) + data.sy(12);
           return CustomScrollView(
             physics: const ClampingScrollPhysics(),
             slivers: [
@@ -90,9 +94,9 @@ class _ArchitectDashboardScreenState extends State<ArchitectDashboardScreen> {
                   profileName: _store.profileName,
                   profilePhotoUrl: _store.profilePhotoUrl,
                   onOpenProfile: widget.onOpenProfile ?? () {},
-                   onOpenDesigns: widget.onOpenDesigns ?? () {},
-                   onNotifications: () => _showNotifications(context),
-                   onMessages: widget.onOpenMessages ?? () {},
+                  onOpenDesigns: widget.onOpenDesigns ?? () {},
+                  onNotifications: () => _showNotifications(context),
+                  onMessages: widget.onOpenMessages ?? () {},
                 ),
               ),
               SliverToBoxAdapter(
@@ -161,7 +165,7 @@ class _ArchitectDashboardScreenState extends State<ArchitectDashboardScreen> {
                       Row(
                         children: [
                           Text(
-                            'My Inquiries',
+                            'Projects',
                             style: TextStyle(
                               color: AppColors.textFor(context),
                               fontSize: data.sp(18).clamp(14, 18),
@@ -170,7 +174,7 @@ class _ArchitectDashboardScreenState extends State<ArchitectDashboardScreen> {
                           ),
                           const Spacer(),
                           Text(
-                            'Active',
+                            'Latest 2',
                             style: TextStyle(
                               color: AppColors.mutedFor(context),
                               fontSize: data.sp(11).clamp(9, 11),
@@ -179,9 +183,9 @@ class _ArchitectDashboardScreenState extends State<ArchitectDashboardScreen> {
                         ],
                       ),
                       const SizedBox(height: 10),
-                      _ArchitectRecentInquiries(
-                        stream: _inquiriesStream(),
-                        onOpen: (doc) => _inquiryLead(doc).onTap(),
+                      _DashboardProjectList(
+                        projects: _store.projects,
+                        onOpen: widget.onOpenProjects ?? () {},
                       ),
                     ],
                   ),
@@ -678,20 +682,18 @@ class _ArchitectDashboardHeaderDelegate extends SliverPersistentHeaderDelegate {
                       ),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: _ArchitectHeroSearch(
-                          onSubmitted: onOpenDesigns,
-                        ),
+                        child: _ArchitectHeroSearch(onSubmitted: onOpenDesigns),
                       ),
                       const SizedBox(width: 8),
-                       _ArchitectHeroIcon(
-                         icon: Icons.chat_bubble_outline_rounded,
-                         onTap: onMessages,
-                       ),
-                       const SizedBox(width: 8),
-                       _ArchitectHeroIcon(
-                         icon: Icons.notifications_none_rounded,
-                         onTap: onNotifications,
-                       ),
+                      _ArchitectHeroIcon(
+                        icon: Icons.chat_bubble_outline_rounded,
+                        onTap: onMessages,
+                      ),
+                      const SizedBox(width: 8),
+                      _ArchitectHeroIcon(
+                        icon: Icons.notifications_none_rounded,
+                        onTap: onNotifications,
+                      ),
                     ],
                   ),
                   if (!collapsed) ...[
@@ -798,9 +800,10 @@ class _ArchitectAnimatedUpArrowState extends State<_ArchitectAnimatedUpArrow>
       vsync: this,
       duration: const Duration(milliseconds: 1000),
     )..repeat(reverse: true);
-    _animation = Tween<double>(begin: 0, end: -8).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
-    );
+    _animation = Tween<double>(
+      begin: 0,
+      end: -8,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
   }
 
   @override
@@ -1593,6 +1596,152 @@ class _ArchitectRecentInquiries extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+class _DashboardProjectList extends StatelessWidget {
+  const _DashboardProjectList({required this.projects, required this.onOpen});
+
+  final List<ArchitectProjectItem> projects;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final recent = latestArchitectDashboardProjects(projects);
+    if (recent.isEmpty) {
+      return Card(
+        margin: EdgeInsets.zero,
+        child: InkWell(
+          onTap: onOpen,
+          borderRadius: BorderRadius.circular(18),
+          child: const Padding(
+            padding: EdgeInsets.all(18),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.add_circle_outline_rounded,
+                  color: _dashboardPrimary,
+                ),
+                SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'No projects yet. Add your first project.',
+                    style: TextStyle(color: _dashboardMuted),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      children: [
+        for (var index = 0; index < recent.length; index++) ...[
+          _DashboardProjectCard(project: recent[index], onTap: onOpen),
+          if (index < recent.length - 1) const SizedBox(height: 10),
+        ],
+      ],
+    );
+  }
+}
+
+class _DashboardProjectCard extends StatelessWidget {
+  const _DashboardProjectCard({required this.project, required this.onTap});
+
+  final ArchitectProjectItem project;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasVisual = project.assetUrls.isNotEmpty;
+    return Card(
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(13),
+                child: SizedBox(
+                  width: 58,
+                  height: 58,
+                  child: hasVisual
+                      ? Image.network(
+                          project.assetUrls.first,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => const _ProjectFallback(),
+                        )
+                      : const _ProjectFallback(),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      project.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: _dashboardText,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      project.client.trim().isEmpty
+                          ? '${project.assetUrls.length} visual assets'
+                          : project.client,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: _dashboardMuted,
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEAF4EF),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Text(
+                  project.status,
+                  style: const TextStyle(
+                    color: _dashboardPrimaryDark,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ProjectFallback extends StatelessWidget {
+  const _ProjectFallback();
+
+  @override
+  Widget build(BuildContext context) {
+    return const ColoredBox(
+      color: Color(0xFFEAF4EF),
+      child: Icon(Icons.architecture_rounded, color: _dashboardPrimary),
     );
   }
 }

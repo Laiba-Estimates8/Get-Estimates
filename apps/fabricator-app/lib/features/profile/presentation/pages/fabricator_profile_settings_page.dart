@@ -89,6 +89,7 @@ class _FabricatorProfileSettingsPageState
     await LocalStorageService.instance.setSelectedAuthRole(
       widget.roleLabel.toLowerCase(),
     );
+    if (!context.mounted) return;
     FabricatorLogger.uiAction('profile_logout_signout_start', <String, Object?>{
       'traceId': traceId,
       'feature': 'profile',
@@ -290,7 +291,7 @@ class _FabricatorProfileSettingsPageState
                                 hasPaidSubscription:
                                     FabricatorProfileCompletion.isPaidSubscription(
                                       subscriptionState.viewData?.subscription,
-                                ),
+                                    ),
                               ),
                               if (isLimitedUnverifiedProfile) ...[
                                 SizedBox(height: data.sy(24)),

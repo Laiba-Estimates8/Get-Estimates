@@ -45,12 +45,14 @@ class ArchitectPageHeader extends StatelessWidget {
     this.subtitle,
     this.onBack,
     this.action,
+    this.centerTitle = false,
   });
 
   final String title;
   final String? subtitle;
   final VoidCallback? onBack;
   final Widget? action;
+  final bool centerTitle;
 
   @override
   Widget build(BuildContext context) {
@@ -60,35 +62,65 @@ class ArchitectPageHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Expanded(
-              child: onBack == null
-                  ? Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: FabricatorBackTitleHeaderRow.titleStyle(
-                        data,
-                        color: text,
-                      ),
-                    )
-                  : FabricatorBackTitleHeaderRow(
-                      data: data,
-                      title: title,
-                      onBack: onBack!,
-                      titleAlign: FabricatorBackTitleAlign.start,
-                      foregroundColor: text,
+        if (centerTitle && onBack != null)
+          SizedBox(
+            height: 48,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: _ArchitectBackButton(onTap: onBack!),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 58),
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: FabricatorBackTitleHeaderRow.titleStyle(
+                      data,
+                      color: text,
                     ),
+                  ),
+                ),
+                if (action != null)
+                  Align(alignment: Alignment.centerRight, child: action!),
+              ],
             ),
-            if (action != null) ...[const SizedBox(width: 12), action!],
-          ],
-        ),
+          )
+        else
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: onBack == null
+                    ? Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: FabricatorBackTitleHeaderRow.titleStyle(
+                          data,
+                          color: text,
+                        ),
+                      )
+                    : FabricatorBackTitleHeaderRow(
+                        data: data,
+                        title: title,
+                        onBack: onBack!,
+                        titleAlign: FabricatorBackTitleAlign.start,
+                        foregroundColor: text,
+                      ),
+              ),
+              if (action != null) ...[const SizedBox(width: 12), action!],
+            ],
+          ),
         if (subtitle != null && subtitle!.trim().isNotEmpty) ...[
           const SizedBox(height: 5),
           Text(
             subtitle!,
+            textAlign: centerTitle ? TextAlign.center : TextAlign.start,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(color: muted, fontSize: 13, height: 1.25),

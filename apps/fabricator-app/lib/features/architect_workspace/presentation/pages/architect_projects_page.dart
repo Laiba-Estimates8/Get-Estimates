@@ -4,6 +4,8 @@ import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/architect_workspace/data/architect_workspace_store.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_motion.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_action_sheets.dart';
+import 'package:app/features/architect_workspace/presentation/widgets/architect_form_widgets.dart';
+import 'package:image_picker/image_picker.dart';
 
 class ArchitectProjectsPage extends StatefulWidget {
   const ArchitectProjectsPage({super.key});
@@ -79,158 +81,59 @@ class _ArchitectProjectsPageState extends State<ArchitectProjectsPage> {
   }
 
   Future<void> _addProject() async {
-    final title = TextEditingController();
-    final client = TextEditingController();
-    final description = TextEditingController();
-    final result = await showModalBottomSheet<ArchitectProjectItem>(
+    final result = await showModalBottomSheet<_ProjectEditorResult>(
       context: context,
       isScrollControlled: true,
-      showDragHandle: true,
-      builder: (sheetContext) => Padding(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          12,
-          20,
-          MediaQuery.viewInsetsOf(sheetContext).bottom + 24,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'Add project',
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900),
-            ),
-            const SizedBox(height: 18),
-            TextField(
-              controller: title,
-              decoration: const InputDecoration(
-                labelText: 'Project title',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: client,
-              decoration: const InputDecoration(
-                labelText: 'Client, area, or location',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: description,
-              maxLines: 4,
-              decoration: const InputDecoration(
-                labelText: 'Project description',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: () => Navigator.pop(
-                  sheetContext,
-                  ArchitectProjectItem(
-                    title: title.text.trim(),
-                    client: client.text.trim(),
-                    description: description.text.trim(),
-                    status: 'Planning',
-                  ),
-                ),
-                icon: const Icon(Icons.add_rounded),
-                label: const Text('Add project'),
-              ),
-            ),
-          ],
-        ),
-      ),
+      backgroundColor: Colors.transparent,
+      builder: (_) => const _ProjectEditorSheet(),
     );
-    title.dispose();
-    client.dispose();
-    description.dispose();
-    if (result == null || result.title.isEmpty || result.description.isEmpty) {
-      return;
+    if (result == null) return;
+    _message('Uploading project visuals…');
+    try {
+      await _store.saveProjectWithAssets(
+        title: result.title,
+        client: result.client,
+        description: result.description,
+        assets: result.assets,
+      );
+      if (mounted) _message('Project added.');
+    } catch (error) {
+      if (mounted) _message('Project could not be added: $error');
     }
-    await _store.saveProject(result);
   }
 
   Future<void> _editProject(int index) async {
-    final project = _store.projects[index];
-    final title = TextEditingController(text: project.title);
-    final client = TextEditingController(text: project.client);
-    final description = TextEditingController(text: project.description);
-    final result = await showModalBottomSheet<ArchitectProjectItem>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (sheetContext) => Padding(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          12,
-          20,
-          MediaQuery.viewInsetsOf(sheetContext).bottom + 24,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'Edit project',
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900),
-            ),
-            const SizedBox(height: 18),
-            TextField(
-              controller: title,
-              decoration: const InputDecoration(
-                labelText: 'Project title',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: client,
-              decoration: const InputDecoration(
-                labelText: 'Client, area, or location',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: description,
-              maxLines: 4,
-              decoration: const InputDecoration(
-                labelText: 'Project description',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: () => Navigator.pop(
-                  sheetContext,
-                  ArchitectProjectItem(
-                    title: title.text.trim(),
-                    client: client.text.trim(),
-                    description: description.text.trim(),
-                    status: project.status,
-                    assetUrls: project.assetUrls,
-                  ),
-                ),
-                child: const Text('Save project changes'),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-    title.dispose();
-    client.dispose();
-    description.dispose();
-    if (result == null || result.title.isEmpty || result.description.isEmpty) {
+    if (index < 0 || index >= _store.projects.length) {
+      _message('This project is no longer available.');
       return;
     }
-    await _store.updateProject(index, result);
+    final project = _store.projects[index];
+    final result = await showModalBottomSheet<_ProjectEditorResult>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _ProjectEditorSheet(project: project),
+    );
+    if (result == null) return;
+    _message('Saving project…');
+    try {
+      await _store.updateProjectWithAssets(
+        index: index,
+        title: result.title,
+        client: result.client,
+        description: result.description,
+        newAssets: result.assets,
+      );
+      if (mounted) _message('Project updated.');
+    } catch (error) {
+      if (mounted) _message('Project could not be updated: $error');
+    }
+  }
+
+  void _message(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _deleteProject(int index) async {
@@ -244,6 +147,229 @@ class _ArchitectProjectsPageState extends State<ArchitectProjectsPage> {
   }
 }
 
+class _ProjectEditorResult {
+  const _ProjectEditorResult({
+    required this.title,
+    required this.client,
+    required this.description,
+    required this.assets,
+  });
+
+  final String title;
+  final String client;
+  final String description;
+  final List<XFile> assets;
+}
+
+class _ProjectEditorSheet extends StatefulWidget {
+  const _ProjectEditorSheet({this.project});
+
+  final ArchitectProjectItem? project;
+
+  @override
+  State<_ProjectEditorSheet> createState() => _ProjectEditorSheetState();
+}
+
+class _ProjectEditorSheetState extends State<_ProjectEditorSheet> {
+  final _picker = ImagePicker();
+  late final TextEditingController _title;
+  late final TextEditingController _client;
+  late final TextEditingController _description;
+  List<XFile> _assets = const [];
+  String? _error;
+
+  bool get _editing => widget.project != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _title = TextEditingController(text: widget.project?.title ?? '');
+    _client = TextEditingController(text: widget.project?.client ?? '');
+    _description = TextEditingController(
+      text: widget.project?.description ?? '',
+    );
+  }
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _client.dispose();
+    _description.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickAssets() async {
+    try {
+      final selected = await _picker.pickMultiImage(
+        maxWidth: 1920,
+        maxHeight: 1920,
+        imageQuality: 82,
+      );
+      if (!mounted || selected.isEmpty) return;
+      final existingCount = widget.project?.assetUrls.length ?? 0;
+      final remaining = (8 - existingCount).clamp(0, 8).toInt();
+      setState(() {
+        _assets = selected.take(remaining).toList(growable: false);
+        _error = null;
+      });
+    } catch (error) {
+      if (mounted) setState(() => _error = 'Could not select visuals: $error');
+    }
+  }
+
+  void _submit() {
+    final title = _title.text.trim();
+    final description = _description.text.trim();
+    final existingCount = widget.project?.assetUrls.length ?? 0;
+    if (title.isEmpty || description.isEmpty) {
+      setState(() => _error = 'Add a project title and description.');
+      return;
+    }
+    if (existingCount == 0 && _assets.isEmpty) {
+      setState(() => _error = 'Add at least one project visual.');
+      return;
+    }
+    Navigator.pop(
+      context,
+      _ProjectEditorResult(
+        title: title,
+        client: _client.text.trim(),
+        description: description,
+        assets: _assets,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final savedVisualCount = widget.project?.assetUrls.length ?? 0;
+    final remainingVisualCount = (8 - savedVisualCount).clamp(0, 8).toInt();
+    return Container(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * .9,
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.pageBackground(context),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: EdgeInsets.fromLTRB(
+            20,
+            12,
+            20,
+            MediaQuery.viewInsetsOf(context).bottom + 24,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 42,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AppColors.borderFor(context),
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 18),
+              Text(
+                _editing ? 'Edit project' : 'Add project',
+                style: TextStyle(
+                  color: AppColors.textFor(context),
+                  fontSize: 22,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Add project details and visuals for your profile.',
+                style: TextStyle(color: AppColors.mutedFor(context)),
+              ),
+              const SizedBox(height: 18),
+              ArchitectFormSection(
+                title: 'Project visuals',
+                subtitle: savedVisualCount > 0
+                    ? '$savedVisualCount saved · add up to $remainingVisualCount more'
+                    : 'Add up to 8 images. The first image is the cover.',
+                child: Column(
+                  children: [
+                    ArchitectMediaPicker(
+                      count: _assets.length,
+                      onTap: _pickAssets,
+                      enabled: remainingVisualCount > 0,
+                      title: _assets.isEmpty
+                          ? 'Choose images'
+                          : 'Change images',
+                    ),
+                    if (_assets.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      ArchitectSelectedAssets(
+                        files: _assets,
+                        onRemove: (index) => setState(() {
+                          final next = [..._assets]..removeAt(index);
+                          _assets = next;
+                        }),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              ArchitectFormSection(
+                title: 'Project details',
+                child: Column(
+                  children: [
+                    ArchitectFormField(
+                      controller: _title,
+                      label: 'Project title',
+                      hint: 'Modern family residence',
+                      textInputAction: TextInputAction.next,
+                    ),
+                    const SizedBox(height: 12),
+                    ArchitectFormField(
+                      controller: _client,
+                      label: 'Client or location',
+                      hint: 'DHA Lahore',
+                      textInputAction: TextInputAction.next,
+                    ),
+                    const SizedBox(height: 12),
+                    ArchitectFormField(
+                      controller: _description,
+                      label: 'Description',
+                      hint: 'Briefly explain the project scope and outcome.',
+                      maxLines: 4,
+                    ),
+                  ],
+                ),
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  _error!,
+                  style: const TextStyle(
+                    color: Color(0xFFB5473C),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 18),
+              ArchitectPrimaryButton(
+                label: _editing ? 'Save project' : 'Add project',
+                icon: _editing ? Icons.check_rounded : Icons.add_rounded,
+                onPressed: _submit,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _ProjectsHeader extends StatelessWidget {
   const _ProjectsHeader({required this.onAdd});
 
@@ -251,28 +377,43 @@ class _ProjectsHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        const Expanded(
-          child: Text(
-            'My Projects',
-            style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900),
-          ),
-        ),
-        IconButton.filled(
-          tooltip: 'Add project',
-          onPressed: onAdd,
-          icon: const Icon(Icons.add_rounded),
-          style: IconButton.styleFrom(
-            backgroundColor: AppColors.primaryGrStart,
-            foregroundColor: Colors.white,
-            fixedSize: const Size(48, 48),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(15),
+    return SizedBox(
+      height: 48,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 58),
+            child: Text(
+              'My Projects',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Colors.black,
+                fontSize: 26,
+                fontWeight: FontWeight.w900,
+              ),
             ),
           ),
-        ),
-      ],
+          Align(
+            alignment: Alignment.centerRight,
+            child: IconButton.filled(
+              tooltip: 'Add project',
+              onPressed: onAdd,
+              icon: const Icon(Icons.add_rounded),
+              style: IconButton.styleFrom(
+                backgroundColor: AppColors.primaryGrStart,
+                foregroundColor: Colors.white,
+                fixedSize: const Size(48, 48),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(36),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

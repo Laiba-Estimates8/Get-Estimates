@@ -34,6 +34,7 @@ const String routeBidEye = '/bid_eye';
 const String routeApiConnections = '/api_connections';
 const String routeProjects = '/projects';
 const String routeFabricatorSubscriptions = '/fabricator_subscriptions';
+const String routeArchitectSubscriptions = '/architect_subscriptions';
 const String routeOfficeTiming = '/office_timing';
 const String routePayslip = '/payslip';
 const String routeDailyTasks = '/daily_tasks';
@@ -98,7 +99,11 @@ List<ModuleNavItem> modulesForRole(String role) {
       icon: Icons.precision_manufacturing_outlined,
       route: routeVendors,
     ),
-    ModuleNavItem(label: 'Architects', icon: Icons.architecture, route: routeArchitects),
+    ModuleNavItem(
+      label: 'Architects',
+      icon: Icons.architecture,
+      route: routeArchitects,
+    ),
     ModuleNavItem(
       label: 'Vetting Requests',
       icon: Icons.fact_check,
@@ -178,7 +183,11 @@ List<ModuleNavItem> modulesForRole(String role) {
       icon: Icons.precision_manufacturing_outlined,
       route: routeVendors,
     ),
-    ModuleNavItem(label: 'Architects', icon: Icons.architecture, route: routeArchitects),
+    ModuleNavItem(
+      label: 'Architects',
+      icon: Icons.architecture,
+      route: routeArchitects,
+    ),
     ModuleNavItem(
       label: 'Vetting Submissions',
       icon: Icons.checklist,
@@ -293,7 +302,11 @@ List<ModuleNavItem> modulesForRole(String role) {
       icon: Icons.precision_manufacturing_outlined,
       route: routeVendors,
     ),
-    ModuleNavItem(label: 'Architects', icon: Icons.architecture, route: routeArchitects),
+    ModuleNavItem(
+      label: 'Architects',
+      icon: Icons.architecture,
+      route: routeArchitects,
+    ),
     ModuleNavItem(
       label: 'Reports',
       icon: Icons.description,
@@ -341,6 +354,11 @@ List<ModuleNavItem> modulesForRole(String role) {
           route: routeFabricatorSubscriptions,
         ),
         ModuleNavItem(
+          label: 'Architect Subscriptions',
+          icon: Icons.architecture_outlined,
+          route: routeArchitectSubscriptions,
+        ),
+        ModuleNavItem(
           label: 'Projects',
           icon: Icons.apartment_outlined,
           route: routeProjects,
@@ -368,6 +386,11 @@ List<ModuleNavItem> modulesForRole(String role) {
           label: 'Fabricator Subscriptions',
           icon: Icons.workspace_premium_outlined,
           route: routeFabricatorSubscriptions,
+        ),
+        ModuleNavItem(
+          label: 'Architect Subscriptions',
+          icon: Icons.architecture_outlined,
+          route: routeArchitectSubscriptions,
         ),
         ModuleNavItem(
           label: 'Projects',

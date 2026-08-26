@@ -3,7 +3,7 @@ import path from "node:path";
 import { INDEXABLE_PAGE_SEO, SEO_SITE } from "../src/data/seoMetadata.js";
 
 const PUBLIC_DIR = path.resolve("public");
-const LAST_UPDATED = "2026-07-29";
+const LAST_UPDATED = "2026-08-26";
 
 function escapeXml(value) {
   return String(value)

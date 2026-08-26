@@ -104,7 +104,7 @@ class _SplashPageState extends State<SplashPage>
     if (LocalStorageService.instance.selectedAuthRole == 'architect') {
       if (FirebaseAuth.instance.currentUser == null) {
         if (!mounted) return;
-        context.goNamed(AppRouter.loginSignupOne);
+        context.goNamed(AppRouter.architectSignIn);
         return;
       }
       final architectRoute = await getIt<AuthRouteRepository>()

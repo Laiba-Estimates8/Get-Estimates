@@ -7,8 +7,70 @@ class ArchitectInquiryService {
 
   static final instance = ArchitectInquiryService._();
 
-  Future<void> createInquiry({
+  static String directInquiryId({
+    required String homeownerUid,
     required String architectUid,
+  }) => 'architect_contact_${homeownerUid}_$architectUid';
+
+  Future<String> ensureDirectConversation({
+    required String architectUid,
+    required String architectName,
+    String architectAvatarUrl = '',
+  }) async {
+    final user =
+        HomeownerAuthSessionUseCase.instance.authenticatedUser ??
+        FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      throw StateError('Homeowner authentication is required.');
+    }
+    final normalizedArchitectUid = architectUid.trim();
+    if (normalizedArchitectUid.isEmpty) {
+      throw ArgumentError('Architect profile is missing.');
+    }
+    final inquiryId = directInquiryId(
+      homeownerUid: user.uid,
+      architectUid: normalizedArchitectUid,
+    );
+    final ref = FirebaseFirestore.instance
+        .collection('architect_inquiries')
+        .doc(inquiryId);
+    var exists = false;
+    try {
+      exists = (await ref.get()).exists;
+    } on FirebaseException catch (error) {
+      // A missing deterministic document may be unreadable under participant-
+      // based rules until it is created. Creation below is still authorized.
+      if (error.code != 'permission-denied') rethrow;
+    }
+    if (!exists) {
+      await ref.set(<String, Object?>{
+        'architectUid': normalizedArchitectUid,
+        'architectName': architectName.trim().isEmpty
+            ? 'Architect'
+            : architectName.trim(),
+        'architectAvatarUrl': architectAvatarUrl.trim(),
+        'homeownerUid': user.uid,
+        'homeownerName': user.displayName?.trim().isNotEmpty == true
+            ? user.displayName!.trim()
+            : 'Homeowner',
+        'projectTitle': 'Architecture consultation',
+        'projectType': 'Architecture consultation',
+        'location': '',
+        'description': '',
+        'status': 'new',
+        'homeownerUnread': false,
+        'architectUnread': false,
+        'createdAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    }
+    return inquiryId;
+  }
+
+  Future<String> createInquiry({
+    required String architectUid,
+    String architectName = 'Architect',
+    String architectAvatarUrl = '',
     required String homeownerName,
     required String projectTitle,
     required String projectType,
@@ -27,6 +89,10 @@ class ArchitectInquiryService {
     }
     final data = <String, Object?>{
       'architectUid': architectUid,
+      'architectName': architectName.trim().isEmpty
+          ? 'Architect'
+          : architectName.trim(),
+      'architectAvatarUrl': architectAvatarUrl.trim(),
       'homeownerUid': user.uid,
       'homeownerName': homeownerName.trim(),
       'projectTitle': projectTitle.trim(),
@@ -34,6 +100,8 @@ class ArchitectInquiryService {
       'location': location.trim(),
       'description': description.trim(),
       'status': 'new',
+      'homeownerUnread': false,
+      'architectUnread': true,
       'createdAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
     };
@@ -42,8 +110,9 @@ class ArchitectInquiryService {
     // open the inquiry and start the conversation from the architect app;
     // creating a nested message here can fail when the deployed rules are
     // older than the optional conversation subcollection rules.
-    await FirebaseFirestore.instance
+    final ref = await FirebaseFirestore.instance
         .collection('architect_inquiries')
         .add(data);
+    return ref.id;
   }
 }
