@@ -309,36 +309,95 @@ class _HomeOwnerChatThreadsPageState extends State<HomeOwnerChatThreadsPage> {
                     .where('homeownerUid', isEqualTo: uid)
                     .snapshots(),
                 builder: (context, snapshot) {
-                  final inquiries = snapshot.data?.docs ?? const [];
+                  final inquiries =
+                      snapshot.data?.docs.toList() ??
+                      <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+                  inquiries.sort((a, b) {
+                    final aTime = _timestamp(
+                      a.data()['lastMessageAt'] ??
+                          a.data()['updatedAt'] ??
+                          a.data()['createdAt'],
+                    );
+                    final bTime = _timestamp(
+                      b.data()['lastMessageAt'] ??
+                          b.data()['updatedAt'] ??
+                          b.data()['createdAt'],
+                    );
+                    return (bTime ?? DateTime.fromMillisecondsSinceEpoch(0))
+                        .compareTo(
+                          aTime ?? DateTime.fromMillisecondsSinceEpoch(0),
+                        );
+                  });
                   return Column(
                     children: inquiries.map((doc) {
-                      final data = doc.data();
-                      final title = (data['projectTitle'] ?? 'Architecture consultation').toString();
-                      final brief = (data['homeownerMessage'] ??
-                              data['architectMessage'] ??
-                              data['description'] ??
-                              'Conversation with your architect')
+                      final inquiryData = doc.data();
+                      final title =
+                          (inquiryData['projectTitle'] ??
+                                  'Architecture consultation')
+                              .toString();
+                      final brief =
+                          (inquiryData['homeownerMessage'] ??
+                                  inquiryData['architectMessage'] ??
+                                  inquiryData['description'] ??
+                                  'Conversation with your architect')
+                              .toString();
+                      final name = (inquiryData['architectName'] ?? 'Architect')
                           .toString();
-                      final name = (data['architectName'] ?? 'Architect').toString();
+                      final avatarUrl =
+                          (inquiryData['architectAvatarUrl'] ?? '').toString();
+                      final unread = inquiryData['homeownerUnread'] == true;
+                      void openArchitectProfile() {
+                        AppRouter.push(
+                          context,
+                          AppRouter.homeOwnerArchitectProfile,
+                          arguments: {
+                            'architectUid': inquiryData['architectUid'],
+                            'architectName': name,
+                            'avatarUrl': avatarUrl,
+                          },
+                        );
+                      }
+
+                      void openArchitectChat() {
+                        AppRouter.push(
+                          context,
+                          AppRouter.homeOwnerArchitectChat,
+                          arguments: {
+                            'inquiryId': doc.id,
+                            'architectUid': inquiryData['architectUid'],
+                            'architectName': name,
+                            'architectAvatarUrl': avatarUrl,
+                            'homeownerName': name,
+                            'projectTitle': title,
+                            'brief': (inquiryData['description'] ?? '')
+                                .toString(),
+                            'createdAt': _timestamp(
+                              inquiryData['createdAt'],
+                            )?.toIso8601String(),
+                          },
+                        );
+                      }
+
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 10),
                         child: _threadTile(
                           data: data,
                           icon: Icons.architecture_rounded,
+                          avatarUrl: avatarUrl,
                           title: name,
                           preview: '$title · $brief',
-                          timeLabel: formatMessageThreadTime(_timestamp(data['lastMessageAt'] ?? data['updatedAt'] ?? data['createdAt'])),
-                          onTap: () => AppRouter.push(
-                            context,
-                            AppRouter.homeOwnerArchitectChat,
-                            arguments: {
-                              'inquiryId': doc.id,
-                              'homeownerName': name,
-                              'projectTitle': title,
-                              'brief': (data['description'] ?? '').toString(),
-                              'createdAt': _timestamp(data['createdAt'])?.toIso8601String(),
-                            },
+                          timeLabel: formatMessageThreadTime(
+                            _timestamp(
+                              inquiryData['lastMessageAt'] ??
+                                  inquiryData['updatedAt'] ??
+                                  inquiryData['createdAt'],
+                            ),
                           ),
+                          titleBold: unread,
+                          showUnreadDot: unread,
+                          onAvatarTap: openArchitectProfile,
+                          onTitleTap: openArchitectChat,
+                          onTap: openArchitectChat,
                         ),
                       );
                     }).toList(),

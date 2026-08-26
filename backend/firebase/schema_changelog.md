@@ -12,6 +12,23 @@ Record a new entry whenever one or more of these change:
 - Storage policy
 - hosting-backed backend contract that changes app/backend behavior
 
+## 2026-08-26 - Architect Subscription Authority
+
+- `schema_version`: `2026.08.26.1`
+- `firestore_rules_version`: `2026.08.26.1`
+- Firestore indexes and Storage policy unchanged
+
+What changed:
+
+- added `architect_subscriptions/{architectId}` as the dedicated Architect subscription authority
+- allowed Architect owners to read only their own subscription status
+- restricted Architect subscription creation, lifecycle updates, and deletion to CTO and Super Admin roles
+
+Why:
+
+- Office Suite needs to enroll Architect accounts without reusing Fabricator subscription records
+- Architect subscription identity and status fields now have explicit rule validation
+
 ## 2026-08-03 - Salary Payment Settlement Authority
 
 - `schema_version`: `2026.08.03.1`

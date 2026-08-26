@@ -8,29 +8,51 @@ Future<void> showArchitectInquiryChat(
   BuildContext context,
   ArchitectInquiry inquiry,
 ) async {
-  await showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    builder: (_) => _ArchitectInquiryChatSheet(inquiry: inquiry),
+  await Navigator.of(context).push<void>(
+    MaterialPageRoute<void>(
+      builder: (_) => ArchitectInquiryChatPage(inquiry: inquiry),
+      settings: const RouteSettings(name: 'architect-inquiry-chat'),
+    ),
   );
 }
 
-class _ArchitectInquiryChatSheet extends StatefulWidget {
-  const _ArchitectInquiryChatSheet({required this.inquiry});
+class ArchitectInquiryChatPage extends StatefulWidget {
+  const ArchitectInquiryChatPage({
+    required this.inquiry,
+    this.messageSnapshots,
+    super.key,
+  });
 
   final ArchitectInquiry inquiry;
+  final Stream<QuerySnapshot<Map<String, dynamic>>>? messageSnapshots;
 
   @override
-  State<_ArchitectInquiryChatSheet> createState() =>
-      _ArchitectInquiryChatSheetState();
+  State<ArchitectInquiryChatPage> createState() =>
+      _ArchitectInquiryChatPageState();
 }
 
-class _ArchitectInquiryChatSheetState
-    extends State<_ArchitectInquiryChatSheet> {
+class _ArchitectInquiryChatPageState extends State<ArchitectInquiryChatPage> {
   final _controller = TextEditingController();
   final _scrollController = ScrollController();
   bool _sending = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _markRead());
+  }
+
+  Future<void> _markRead() async {
+    try {
+      await FirebaseFirestore.instance
+          .collection('architect_inquiries')
+          .doc(widget.inquiry.id)
+          .update({
+            'architectUnread': false,
+            'architectLastReadAt': FieldValue.serverTimestamp(),
+          });
+    } catch (_) {}
+  }
 
   CollectionReference<Map<String, dynamic>> get _messages => FirebaseFirestore
       .instance
@@ -67,6 +89,10 @@ class _ArchitectInquiryChatSheetState
         {
           'status': 'responded',
           'architectMessage': text,
+          'lastMessageSenderId': user.uid,
+          'lastMessageSenderRole': 'architect',
+          'homeownerUnread': true,
+          'architectUnread': false,
           'lastMessageAt': now,
           'updatedAt': now,
         },
@@ -93,13 +119,10 @@ class _ArchitectInquiryChatSheetState
   @override
   Widget build(BuildContext context) {
     final inquiry = widget.inquiry;
-    return FractionallySizedBox(
-      heightFactor: .92,
-      child: Container(
-        decoration: const BoxDecoration(
-          color: Color(0xFFEFE7DE),
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
-        ),
+    return Scaffold(
+      backgroundColor: const Color(0xFFEFE7DE),
+      resizeToAvoidBottomInset: true,
+      body: SafeArea(
         child: Column(
           children: [
             Container(
@@ -189,25 +212,29 @@ class _ArchitectInquiryChatSheetState
               child: Container(
                 color: const Color(0xFFEFE7DE),
                 child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                  stream: _messages.orderBy('createdAt').snapshots(),
+                  stream:
+                      widget.messageSnapshots ??
+                      _messages.orderBy('createdAt').snapshots(),
                   builder: (context, snapshot) {
                     final docs = snapshot.data?.docs ?? const [];
-                  if (snapshot.hasError) {
-                    return Center(
-                      child: Text(
-                        'Conversation could not be loaded.',
-                        style: TextStyle(color: AppColors.mutedFor(context)),
-                      ),
-                    );
-                  }
-                    final hasBriefMessage = inquiry.description.trim().isNotEmpty;
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (_scrollController.hasClients) {
-                      _scrollController.jumpTo(
-                        _scrollController.position.maxScrollExtent,
+                    if (snapshot.hasError) {
+                      return Center(
+                        child: Text(
+                          'Conversation could not be loaded.',
+                          style: TextStyle(color: AppColors.mutedFor(context)),
+                        ),
                       );
                     }
-                  });
+                    final hasBriefMessage = inquiry.description
+                        .trim()
+                        .isNotEmpty;
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (_scrollController.hasClients) {
+                        _scrollController.jumpTo(
+                          _scrollController.position.maxScrollExtent,
+                        );
+                      }
+                    });
                     if (docs.isEmpty && !hasBriefMessage) {
                       return const Center(
                         child: Text(
@@ -231,7 +258,8 @@ class _ArchitectInquiryChatSheetState
                                     }
                                   : docs[index - 1].data())
                             : docs[index].data();
-                        final mine = data['senderId'] ==
+                        final mine =
+                            data['senderId'] ==
                             FirebaseAuth.instance.currentUser?.uid;
                         return _WhatsAppMessageBubble(
                           text: '${data['text'] ?? ''}',
@@ -309,9 +337,9 @@ class _ArchitectInquiryChatSheetState
         ? value
         : null;
     if (date == null) return 'now';
-    return MaterialLocalizations.of(context).formatTimeOfDay(
-      TimeOfDay.fromDateTime(date),
-    );
+    return MaterialLocalizations.of(
+      context,
+    ).formatTimeOfDay(TimeOfDay.fromDateTime(date));
   }
 }
 
@@ -371,7 +399,11 @@ class _WhatsAppMessageBubble extends StatelessWidget {
             ),
             if (mine) ...[
               const SizedBox(width: 2),
-              const Icon(Icons.done_all_rounded, size: 15, color: Color(0xFF53BDEB)),
+              const Icon(
+                Icons.done_all_rounded,
+                size: 15,
+                color: Color(0xFF53BDEB),
+              ),
             ],
           ],
         ),

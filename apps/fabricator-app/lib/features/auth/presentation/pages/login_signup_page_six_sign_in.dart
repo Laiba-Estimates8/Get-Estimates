@@ -1,5 +1,6 @@
 import 'package:app/core/di/injector.dart';
 import 'package:app/core/router/app_router.dart';
+import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/auth/domain/entities/auth_sign_up_draft.dart';
 import 'package:app/features/auth/domain/usecases/load_auth_sign_up_draft_usecase.dart';
@@ -56,7 +57,10 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
           }
         },
         builder: (context, state) {
-          final selectedRole = _loadDraft().role;
+          final selectedRole =
+              LocalStorageService.instance.selectedAuthRole == 'architect'
+              ? AuthUserRole.architect
+              : _loadDraft().role;
           final roleLabel = selectedRole == AuthUserRole.architect
               ? 'architect'
               : 'fabricator';

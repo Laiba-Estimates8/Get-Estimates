@@ -1,4 +1,6 @@
 import 'package:app/core/navigation/route_args.dart';
+import 'package:app/core/theme/app_colors.dart';
+import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -16,6 +18,7 @@ class _HomeownerArchitectChatPageState
   final _controller = TextEditingController();
   final _scrollController = ScrollController();
   bool _sending = false;
+  bool _readMarked = false;
 
   @override
   void dispose() {
@@ -51,6 +54,10 @@ class _HomeownerArchitectChatPageState
       batch.update(inquiry, {
         'status': 'awaiting_response',
         'homeownerMessage': text,
+        'lastMessageSenderId': user.uid,
+        'lastMessageSenderRole': 'homeowner',
+        'homeownerUnread': false,
+        'architectUnread': true,
         'lastMessageAt': now,
         'updatedAt': now,
       });
@@ -65,6 +72,22 @@ class _HomeownerArchitectChatPageState
       }
     } finally {
       if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<void> _markRead(String inquiryId) async {
+    if (_readMarked || inquiryId.isEmpty) return;
+    _readMarked = true;
+    try {
+      await FirebaseFirestore.instance
+          .collection('architect_inquiries')
+          .doc(inquiryId)
+          .update({
+            'homeownerUnread': false,
+            'homeownerLastReadAt': FieldValue.serverTimestamp(),
+          });
+    } catch (_) {
+      _readMarked = false;
     }
   }
 
@@ -94,19 +117,44 @@ class _HomeownerArchitectChatPageState
         : 'Architecture consultation';
     final brief = RouteArgs.string(args, 'brief') ?? '';
     final createdAt = RouteArgs.string(args, 'createdAt');
+    final architectAvatarUrl =
+        RouteArgs.string(args, 'architectAvatarUrl') ?? '';
+    if (!_readMarked && inquiryId.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _markRead(inquiryId);
+      });
+    }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFEFE7DE),
+      backgroundColor: const Color(0xFFF0F5F3),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF075E54),
-        foregroundColor: Colors.white,
+        backgroundColor: Colors.white,
+        foregroundColor: const Color(0xFF25352E),
+        elevation: 2,
+        shadowColor: const Color(0x1F000000),
         titleSpacing: 0,
         title: Row(
           children: [
-            const CircleAvatar(
+            CircleAvatar(
               radius: 19,
-              backgroundColor: Color(0xFFEAF4EF),
-              child: Icon(Icons.architecture_rounded, color: Color(0xFF3F8062)),
+              backgroundColor: const Color(0xFFEAF4EF),
+              child: ClipOval(
+                child: architectAvatarUrl.trim().isNotEmpty
+                    ? FirestoreImage(
+                        uri: architectAvatarUrl,
+                        width: 38,
+                        height: 38,
+                        fit: BoxFit.cover,
+                        placeholder: const Icon(
+                          Icons.architecture_rounded,
+                          color: Color(0xFF3F8062),
+                        ),
+                      )
+                    : const Icon(
+                        Icons.architecture_rounded,
+                        color: Color(0xFF3F8062),
+                      ),
+              ),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -126,14 +174,22 @@ class _HomeownerArchitectChatPageState
                     '$projectTitle · online conversation',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 11, color: Color(0xFFD2F1E7)),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: Color(0xFF7A8982),
+                    ),
                   ),
                 ],
               ),
             ),
           ],
         ),
-        actions: const [Icon(Icons.more_vert_rounded)],
+        actions: const [
+          Padding(
+            padding: EdgeInsets.only(right: 14),
+            child: Icon(Icons.info_outline_rounded, color: Color(0xFF718079)),
+          ),
+        ],
       ),
       body: Column(
         children: [
@@ -141,7 +197,9 @@ class _HomeownerArchitectChatPageState
             child: inquiryId.isEmpty
                 ? const Center(child: Text('This conversation is unavailable.'))
                 : StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                    stream: _messages(inquiryId).orderBy('createdAt').snapshots(),
+                    stream: _messages(
+                      inquiryId,
+                    ).orderBy('createdAt').snapshots(),
                     builder: (context, snapshot) {
                       final docs = snapshot.data?.docs ?? const [];
                       final showBrief = brief.trim().isNotEmpty;
@@ -152,7 +210,9 @@ class _HomeownerArchitectChatPageState
                       }
                       if (docs.isEmpty && !showBrief) {
                         return const Center(
-                          child: Text('Send a message to start the conversation.'),
+                          child: Text(
+                            'Send a message to start the conversation.',
+                          ),
                         );
                       }
                       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -170,13 +230,17 @@ class _HomeownerArchitectChatPageState
                           final data = showBrief
                               ? (index == 0
                                     ? <String, dynamic>{
-                                        'senderId': FirebaseAuth.instance.currentUser?.uid,
+                                        'senderId': FirebaseAuth
+                                            .instance
+                                            .currentUser
+                                            ?.uid,
                                         'text': brief,
                                         'createdAt': createdAt,
                                       }
                                     : docs[index - 1].data())
                               : docs[index].data();
-                          final mine = data['senderId'] ==
+                          final mine =
+                              data['senderId'] ==
                               FirebaseAuth.instance.currentUser?.uid;
                           return _WhatsAppBubble(
                             text: '${data['text'] ?? ''}',
@@ -222,7 +286,7 @@ class _HomeownerArchitectChatPageState
                         ? null
                         : () => _send(inquiryId),
                     style: IconButton.styleFrom(
-                      backgroundColor: const Color(0xFF128C7E),
+                      backgroundColor: AppColors.primaryGrStart,
                       foregroundColor: Colors.white,
                       fixedSize: const Size(52, 52),
                     ),
@@ -252,14 +316,18 @@ class _HomeownerArchitectChatPageState
     if (value is DateTime) date = value;
     if (date == null && value is String) date = DateTime.tryParse(value);
     if (date == null) return 'now';
-    return MaterialLocalizations.of(context).formatTimeOfDay(
-      TimeOfDay.fromDateTime(date),
-    );
+    return MaterialLocalizations.of(
+      context,
+    ).formatTimeOfDay(TimeOfDay.fromDateTime(date));
   }
 }
 
 class _WhatsAppBubble extends StatelessWidget {
-  const _WhatsAppBubble({required this.text, required this.mine, required this.time});
+  const _WhatsAppBubble({
+    required this.text,
+    required this.mine,
+    required this.time,
+  });
 
   final String text;
   final bool mine;
@@ -267,41 +335,56 @@ class _WhatsAppBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Align(
-        alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-        child: Container(
-          constraints: const BoxConstraints(maxWidth: 320),
-          margin: const EdgeInsets.only(bottom: 7),
-          padding: const EdgeInsets.fromLTRB(12, 8, 8, 7),
-          decoration: BoxDecoration(
-            color: mine ? const Color(0xFFD9FDD3) : Colors.white,
-            borderRadius: BorderRadius.only(
-              topLeft: const Radius.circular(9),
-              topRight: const Radius.circular(9),
-              bottomLeft: Radius.circular(mine ? 9 : 2),
-              bottomRight: Radius.circular(mine ? 2 : 9),
-            ),
-            boxShadow: const [
-              BoxShadow(color: Color(0x14000000), blurRadius: 2, offset: Offset(0, 1)),
-            ],
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Flexible(
-                child: Text(
-                  text,
-                  style: const TextStyle(color: Color(0xFF202C33), fontSize: 15, height: 1.28),
-                ),
-              ),
-              const SizedBox(width: 7),
-              Text(time, style: const TextStyle(color: Color(0xFF667781), fontSize: 10)),
-              if (mine) ...[
-                const SizedBox(width: 2),
-                const Icon(Icons.done_all_rounded, size: 15, color: Color(0xFF53BDEB)),
-              ],
-            ],
-          ),
+    alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+    child: Container(
+      constraints: const BoxConstraints(maxWidth: 320),
+      margin: const EdgeInsets.only(bottom: 7),
+      padding: const EdgeInsets.fromLTRB(12, 8, 8, 7),
+      decoration: BoxDecoration(
+        color: mine ? const Color(0xFFD9FDD3) : Colors.white,
+        borderRadius: BorderRadius.only(
+          topLeft: const Radius.circular(9),
+          topRight: const Radius.circular(9),
+          bottomLeft: Radius.circular(mine ? 9 : 2),
+          bottomRight: Radius.circular(mine ? 2 : 9),
         ),
-      );
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x14000000),
+            blurRadius: 2,
+            offset: Offset(0, 1),
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Flexible(
+            child: Text(
+              text,
+              style: const TextStyle(
+                color: Color(0xFF202C33),
+                fontSize: 15,
+                height: 1.28,
+              ),
+            ),
+          ),
+          const SizedBox(width: 7),
+          Text(
+            time,
+            style: const TextStyle(color: Color(0xFF667781), fontSize: 10),
+          ),
+          if (mine) ...[
+            const SizedBox(width: 2),
+            const Icon(
+              Icons.done_all_rounded,
+              size: 15,
+              color: Color(0xFF53BDEB),
+            ),
+          ],
+        ],
+      ),
+    ),
+  );
 }

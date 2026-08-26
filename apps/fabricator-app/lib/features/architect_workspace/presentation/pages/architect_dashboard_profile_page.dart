@@ -1,4 +1,3 @@
-import 'package:file_selector/file_selector.dart';
 import 'package:app/features/architect_workspace/data/architect_workspace_store.dart';
 import 'package:app/features/profile/domain/entities/fabricator_profile.dart';
 import 'package:app/features/profile/presentation/pages/fabricator_my_profile_page.dart';
@@ -31,7 +30,6 @@ class _ArchitectDashboardProfilePageState
     extends State<ArchitectDashboardProfilePage> {
   final _workspace = ArchitectWorkspaceStore.instance;
   late Future<void> _loadFuture;
-  bool _importing = false;
 
   @override
   void initState() {
@@ -58,41 +56,6 @@ class _ArchitectDashboardProfilePageState
     );
   }
 
-  Future<void> _importPortfolio() async {
-    if (_importing) return;
-    setState(() => _importing = true);
-    try {
-      final file = await openFile(
-        acceptedTypeGroups: [
-          const XTypeGroup(
-            label: 'Portfolio documents',
-            extensions: ['pdf', 'doc', 'docx'],
-          ),
-        ],
-      );
-      if (file == null) return;
-      await _workspace.savePortfolioDocument(
-        file: file,
-        title: file.name,
-        detail: 'Architect portfolio document',
-      );
-      if (mounted) {
-        setState(() {});
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Portfolio imported successfully.')),
-        );
-      }
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not import portfolio: $error')),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _importing = false);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<void>(
@@ -109,8 +72,6 @@ class _ArchitectDashboardProfilePageState
           showBack: true,
           additionalContent: _ArchitectProfileActions(
             portfolioCount: _workspace.portfolio.length,
-            importing: _importing,
-            onImportPortfolio: _importPortfolio,
             onOpenPortfolio: widget.onOpenPortfolio,
             onOpenServices: widget.onOpenServices,
           ),
@@ -123,15 +84,11 @@ class _ArchitectDashboardProfilePageState
 class _ArchitectProfileActions extends StatelessWidget {
   const _ArchitectProfileActions({
     required this.portfolioCount,
-    required this.importing,
-    required this.onImportPortfolio,
     required this.onOpenPortfolio,
     required this.onOpenServices,
   });
 
   final int portfolioCount;
-  final bool importing;
-  final VoidCallback onImportPortfolio;
   final VoidCallback onOpenPortfolio;
   final VoidCallback onOpenServices;
 
@@ -142,37 +99,15 @@ class _ArchitectProfileActions extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Portfolio',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 6),
-                Text('$portfolioCount portfolio document(s) saved.'),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: FilledButton.icon(
-                        onPressed: importing ? null : onImportPortfolio,
-                        icon: const Icon(Icons.upload_file_rounded),
-                        label: Text(importing ? 'Importing…' : 'Import portfolio'),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    IconButton(
-                      tooltip: 'Open portfolio studio',
-                      onPressed: onOpenPortfolio,
-                      icon: const Icon(Icons.folder_open_rounded),
-                    ),
-                  ],
-                ),
-              ],
+          child: ListTile(
+            leading: const CircleAvatar(child: Icon(Icons.folder_open_rounded)),
+            title: const Text(
+              'Portfolio',
+              style: TextStyle(fontWeight: FontWeight.w800),
             ),
+            subtitle: Text('$portfolioCount portfolio item(s) saved.'),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: onOpenPortfolio,
           ),
         ),
         const SizedBox(height: 12),
@@ -182,12 +117,10 @@ class _ArchitectProfileActions extends StatelessWidget {
               child: Icon(Icons.design_services_rounded),
             ),
             title: const Text(
-              'Services & rates',
+              'My Services',
               style: TextStyle(fontWeight: FontWeight.w800),
             ),
-            subtitle: const Text(
-              'Manage packages, drawings, and service rates',
-            ),
+            subtitle: const Text('Manage your services and starting rates'),
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: onOpenServices,
           ),

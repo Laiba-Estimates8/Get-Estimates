@@ -9,11 +9,39 @@ class ArchitectAuthGate extends StatefulWidget {
   const ArchitectAuthGate({
     required this.child,
     this.allowRoleUpgrade = false,
+    this.allowGuest = false,
+    this.fallbackRouteName = AppRouter.architectWorkspace,
     super.key,
   });
 
   final Widget child;
   final bool allowRoleUpgrade;
+  final bool allowGuest;
+  final String fallbackRouteName;
+
+  /// Returning Architect users must enter the existing-account sign-in flow.
+  /// The role chooser's welcome page is reserved for first-time onboarding.
+  static const signInRouteName = AppRouter.architectSignIn;
+
+  static Future<bool> requireAuth(
+    BuildContext context, {
+    String title = 'Log in to continue',
+    String message =
+        'Enter your phone number to continue with your Architect account.',
+  }) async {
+    if (FirebaseAuth.instance.currentUser != null) return true;
+    if (!context.mounted) return false;
+
+    final shouldLogin = await _showArchitectLoginSheet(
+      context,
+      title: title,
+      message: message,
+    );
+    if (!context.mounted || shouldLogin != true) return false;
+    await LocalStorageService.instance.setSelectedAuthRole('architect');
+    if (context.mounted) context.goNamed(signInRouteName);
+    return false;
+  }
 
   @override
   State<ArchitectAuthGate> createState() => _ArchitectAuthGateState();
@@ -21,6 +49,7 @@ class ArchitectAuthGate extends StatefulWidget {
 
 class _ArchitectAuthGateState extends State<ArchitectAuthGate> {
   bool _redirectScheduled = false;
+  bool _loginPromptScheduled = false;
 
   void _redirectToRoleSelection() {
     if (_redirectScheduled) return;
@@ -41,15 +70,15 @@ class _ArchitectAuthGateState extends State<ArchitectAuthGate> {
           );
         }
         if (snapshot.data == null) {
-          if (LocalStorageService.instance.selectedAuthRole == 'architect') {
-            return Scaffold(
-              body: Center(
-                child: FilledButton(
-                  onPressed: () => context.goNamed(AppRouter.loginSignupOne),
-                  child: const Text('Log in to continue'),
-                ),
-              ),
-            );
+          final selectedRole = LocalStorageService.instance.selectedAuthRole
+              ?.trim()
+              .toLowerCase();
+          if (selectedRole == 'architect' && widget.allowGuest) {
+            return widget.child;
+          }
+          if (selectedRole == 'architect') {
+            _showLoginPrompt();
+            return const Scaffold(body: SizedBox.expand());
           }
           _redirectToRoleSelection();
           return const Scaffold(body: SizedBox.expand());
@@ -65,11 +94,18 @@ class _ArchitectAuthGateState extends State<ArchitectAuthGate> {
                 body: Center(child: CircularProgressIndicator()),
               );
             }
-            final role = userSnapshot.data?.data()?['role']?.toString().trim();
-            if (role != null &&
-                role.isNotEmpty &&
-                role != 'architect' &&
-                !widget.allowRoleUpgrade) {
+            final localRole = LocalStorageService.instance.selectedAuthRole
+                ?.trim()
+                .toLowerCase();
+            final role = userSnapshot.data
+                ?.data()?['role']
+                ?.toString()
+                .trim()
+                .toLowerCase();
+            final resolvedRole = role == null || role.isEmpty
+                ? localRole
+                : role;
+            if (resolvedRole != 'architect' && !widget.allowRoleUpgrade) {
               _redirectToRoleSelection();
               return const Scaffold(body: SizedBox.expand());
             }
@@ -79,4 +115,77 @@ class _ArchitectAuthGateState extends State<ArchitectAuthGate> {
       },
     );
   }
+
+  void _showLoginPrompt() {
+    if (_loginPromptScheduled) return;
+    _loginPromptScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      final shouldLogin = await _showArchitectLoginSheet(
+        context,
+        title: 'Log in to continue',
+        message: 'Sign in to open your Architect workspace and profile.',
+      );
+      if (!mounted) return;
+      if (shouldLogin != true) {
+        context.goNamed(widget.fallbackRouteName);
+        return;
+      }
+      await LocalStorageService.instance.setSelectedAuthRole('architect');
+      if (mounted) context.goNamed(ArchitectAuthGate.signInRouteName);
+    });
+  }
+}
+
+Future<bool?> _showArchitectLoginSheet(
+  BuildContext context, {
+  required String title,
+  required String message,
+}) {
+  return showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (sheetContext) => Container(
+      padding: const EdgeInsets.fromLTRB(24, 14, 24, 28),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 42,
+                height: 4,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFDCE7EE),
+                  borderRadius: BorderRadius.all(Radius.circular(99)),
+                ),
+              ),
+            ),
+            const SizedBox(height: 22),
+            Text(
+              title,
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              message,
+              style: const TextStyle(color: Color(0xFF5F7380), height: 1.35),
+            ),
+            const SizedBox(height: 20),
+            FilledButton(
+              onPressed: () => Navigator.of(sheetContext).pop(true),
+              child: const Text('Log in'),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }

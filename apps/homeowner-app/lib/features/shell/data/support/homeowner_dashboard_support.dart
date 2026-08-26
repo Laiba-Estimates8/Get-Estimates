@@ -54,12 +54,14 @@ class HomeownerVerifiedArchitectRecord {
     required this.name,
     required this.role,
     required this.bio,
+    required this.avatarUrl,
   });
 
   final String architectUid;
   final String name;
   final String role;
   final String bio;
+  final String avatarUrl;
 }
 
 class HomeownerDashboardSupport {
@@ -267,6 +269,12 @@ class HomeownerDashboardSupport {
       bio: _firstNonEmpty([
         map['profileBio'],
       ], fallback: 'Design thoughtful spaces for your next project.'),
+      avatarUrl: _firstNonEmpty([
+        map['avatarUrl'],
+        map['photoUrl'],
+        map['profileImageUrl'],
+        map['photoURL'],
+      ]),
     );
   }
 

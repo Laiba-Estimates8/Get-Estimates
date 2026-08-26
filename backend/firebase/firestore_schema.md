@@ -358,6 +358,7 @@ deduction fields without payment-settlement authority.
 | `fabricator_subscriptions/{fabricatorId}` | Fabricator subscription authority | fabricator, office_suite | stable | direct | no | Fabricator uid |
 | `fabricator_subscriptions/{fabricatorId}/events/{eventId}` | Subscription audit trail | office_suite, fabricator | stable | nested | no | Fabricator-scoped event id |
 | `fabricator_subscription_payment_requests/{requestId}` | Manual payment proof queue | fabricator, office_suite | stable | direct | no | Deterministic request id |
+| `architect_subscriptions/{architectId}` | Architect subscription authority | fabricator, office_suite | stable | direct | no | Architect uid |
 | `fabricator_public_threads/{threadId}` | Homeowner to fabricator public lead chat root | homeowner, fabricator | stable | direct | no | Deterministic homeowner-fabricator thread id |
 | `fabricator_public_threads/{threadId}/messages/{messageId}` | Public lead chat messages | homeowner, fabricator | stable | nested | no | Thread-scoped message id |
 | `app_config/subscription_catalog` | Shared subscription plans, yearly discounts, and feature metadata | fabricator, homeowner, office_suite | stable | direct | no | Singleton config doc |
@@ -366,6 +367,7 @@ deduction fields without payment-settlement authority.
 Contract notes:
 
 - `fabricator_subscriptions/{fabricatorId}` is the private authority for trial, paid period, grace, cancellation, and revocation state
+- `architect_subscriptions/{architectId}` is the private authority for Architect trial, active period, grace, and revocation state; Architect owners may read their own record while CTO and Super Admin manage lifecycle changes
 - `app_config/subscription_catalog` now supports both monthly and yearly Fabricator plans, with Office Suite-managed yearly discount percentages and derived yearly pricing
 - mirrored public-safe entitlement fields are projected into `fabricators/{uid}` and summarized into `users/{uid}` by shared backend functions
 - homeowners do not read raw private subscription records directly

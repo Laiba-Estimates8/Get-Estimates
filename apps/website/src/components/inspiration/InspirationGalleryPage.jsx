@@ -420,7 +420,6 @@ export function InspirationGalleryPage() {
 
     if (nextUrl !== currentUrl) {
       window.history.replaceState(window.history.state, "", nextUrl);
-      setLocationSignature(nextUrl);
       window.dispatchEvent(new CustomEvent(GALLERY_SEARCH_EVENT));
     }
   }, [filterCategoryId, filterSubCategoryId, searchQuery]);
@@ -541,7 +540,10 @@ export function InspirationGalleryPage() {
   }, [masonryColumnCount, visibleItems]);
 
   useEffect(() => {
-    setVisibleCount(INITIAL_RENDER_COUNT);
+    const animationFrame = window.requestAnimationFrame(() => {
+      setVisibleCount(INITIAL_RENDER_COUNT);
+    });
+    return () => window.cancelAnimationFrame(animationFrame);
   }, [activeFilter, filterCategoryId, filterSelectedTags, filterSubCategoryId, searchQuery]);
 
   useEffect(() => {
@@ -564,16 +566,17 @@ export function InspirationGalleryPage() {
   const selectedCategoryLabel = CATEGORY_OPTIONS.find((option) => option.id === filterCategoryId)?.label ?? "";
   const selectedSubCategoryLabel = (CATEGORY_SUBCATEGORY_OPTIONS[filterCategoryId] ?? [])
     .find((option) => option.id === filterSubCategoryId)?.label ?? "";
-  const galleryHeading = selectedSubCategoryLabel
+  const gallerySeo = getGalleryRouteSeo(filterCategoryId, filterSubCategoryId);
+  const galleryHeading = gallerySeo.heading ?? (selectedSubCategoryLabel
     ? `${selectedSubCategoryLabel} Designs & Project Estimates`
     : selectedCategoryLabel
       ? `${selectedCategoryLabel} Designs & Project Estimates`
-      : "Home Design Inspiration & Project Estimates";
-  const galleryIntroText = selectedSubCategoryLabel
+      : "Home Design Inspiration & Project Estimates");
+  const galleryIntroText = gallerySeo.intro ?? (selectedSubCategoryLabel
     ? `Browse ${selectedSubCategoryLabel.toLowerCase()} ideas, compare real project looks, and open designs for estimate-ready details.`
     : selectedCategoryLabel
       ? `Browse ${selectedCategoryLabel.toLowerCase()} ideas, compare styles, and open designs for estimate-ready details.`
-      : "Browse by room type, search ideas faster, and save the designs you want to revisit.";
+      : "Browse by room type, search ideas faster, and save the designs you want to revisit.");
   const syncDraftFiltersFromApplied = () => {
     setDraftCategoryId(filterCategoryId);
     setDraftSubCategoryId(filterSubCategoryId);
@@ -742,6 +745,31 @@ export function InspirationGalleryPage() {
               Back to home
             </a>
           </div>
+
+          {gallerySeo.estimateFactors?.length ? (
+            <section className="inspiration-page__estimate-guide" aria-labelledby="estimate-guide-title">
+              <div className="inspiration-page__estimate-guide-copy">
+                <p className="inspiration-page__estimate-guide-kicker">Estimate planning guide</p>
+                <h2 id="estimate-guide-title">{gallerySeo.guideTitle}</h2>
+                <p>
+                  Final prices depend on measurements, selected materials, site conditions and the
+                  fabricator&apos;s official quotation. Prepare these details before requesting an estimate:
+                </p>
+              </div>
+              <ul className="inspiration-page__estimate-factors">
+                {gallerySeo.estimateFactors.map((factor) => (
+                  <li key={factor}>{factor}</li>
+                ))}
+              </ul>
+              {gallerySeo.relatedLinks?.length ? (
+                <nav className="inspiration-page__estimate-links" aria-label="Related estimate categories">
+                  {gallerySeo.relatedLinks.map(([label, href]) => (
+                    <a key={href} href={href}>{label}</a>
+                  ))}
+                </nav>
+              ) : null}
+            </section>
+          ) : null}
 
           <div className="inspiration-page__search-wrap" ref={filterMenuRef}>
             <label className="inspiration-page__search" aria-label="Search designs">

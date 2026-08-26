@@ -11,8 +11,6 @@ class AppRouteGuards {
     RouteNames.roleSelection,
     RouteNames.architectWorkspace,
     RouteNames.architectDashboard,
-    RouteNames.architectProjects,
-    RouteNames.architectProfile,
     RouteNames.loginSignupOne,
     RouteNames.loginSignupSixSignIn,
     RouteNames.architectVerification,

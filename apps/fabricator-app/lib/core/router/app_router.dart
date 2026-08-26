@@ -22,7 +22,6 @@ import 'package:app/features/auth/presentation/pages/login_signup_page_six_sign_
 import 'package:app/features/auth/presentation/pages/reset_password_page.dart';
 import 'package:app/features/auth/presentation/pages/onboarding_page_two.dart';
 import 'package:app/features/auth/presentation/pages/role_selection_page.dart';
-import 'package:app/features/architect_workspace/presentation/pages/architect_dashboard_page.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_profile_page.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_projects_page.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_workspace_shell_page.dart';
@@ -106,6 +105,7 @@ class AppRouter {
   static const loginSignupFiveOtpVerification =
       RouteNames.loginSignupFiveOtpVerification;
   static const loginSignupSixSignIn = RouteNames.loginSignupSixSignIn;
+  static const architectSignIn = loginSignupSixSignIn;
   static const resetPassword = RouteNames.resetPassword;
   static const changePassword = RouteNames.changePassword;
   static const fabricatorVerification = RouteNames.fabricatorVerification;
@@ -207,13 +207,17 @@ class AppRouter {
       _route(path: roleSelection, builder: (_) => const RoleSelectionPage()),
       _route(
         path: architectWorkspace,
-        builder: (_) =>
-            const ArchitectAuthGate(child: ArchitectWorkspaceShellPage()),
+        builder: (_) => const ArchitectAuthGate(
+          allowGuest: true,
+          child: ArchitectWorkspaceShellPage(),
+        ),
       ),
       _route(
         path: architectDashboard,
-        builder: (_) =>
-            const ArchitectAuthGate(child: ArchitectDashboardScreen()),
+        builder: (_) => const ArchitectAuthGate(
+          allowGuest: true,
+          child: ArchitectWorkspaceShellPage(),
+        ),
       ),
       _route(
         path: architectProjects,

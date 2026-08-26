@@ -205,6 +205,170 @@ const availableSubcategoryImages = new Set([
   "safety-grills",
 ]);
 
+const ESTIMATE_ROUTE_CONTENT = {
+  "/inspiration-gallery/doors-gate/": {
+    title: "Gate & Door Prices in Pakistan | Cost Estimates",
+    description:
+      "Compare gate and door prices in Pakistan, including steel gates, wooden doors, installation, materials and measurements for clearer project estimates.",
+    heading: "Gate and door prices and cost estimates in Pakistan",
+    intro:
+      "Compare main gates, entrance doors and room doors, then prepare the dimensions, material, finish and installation details needed for a clearer project estimate.",
+    guideTitle: "What affects gate and door prices in Pakistan?",
+    estimateFactors: [
+      "Opening width, height, quantity and site measurements",
+      "Steel, iron, wood, fibre, glass and mixed-material construction",
+      "Sliding, swing, automatic, security and fire-rated requirements",
+      "Hardware, finish, fabrication, delivery and installation city",
+    ],
+    relatedLinks: [
+      ["Main gate price estimates", "/inspiration-gallery/doors-gate/main-gate/"],
+      ["Entrance door price estimates", "/inspiration-gallery/doors-gate/entrance-door/"],
+      ["Room door price estimates", "/inspiration-gallery/doors-gate/room-door/"],
+    ],
+  },
+  "/inspiration-gallery/doors-gate/main-gate/": {
+    title: "Main Gate Price in Pakistan & Cost Estimate | Get Estimates",
+    description:
+      "Explore steel, iron, sliding and automatic main gate prices in Pakistan. Compare designs and prepare size, finish and installation details for an estimate.",
+    heading: "Main gate prices and cost estimates in Pakistan",
+    intro:
+      "Explore steel, iron, sliding and automatic gate designs while preparing the opening size, finish, hardware and installation details needed for a practical quotation.",
+    guideTitle: "Main gate estimate checklist",
+    estimateFactors: [
+      "Gate width, height and single- or double-leaf configuration",
+      "Steel gauge, ironwork, sheet, wood finish or aluminium details",
+      "Manual, sliding or automatic opening system and motor",
+      "Paint, powder coating, transport, fabrication and installation",
+    ],
+    relatedLinks: [
+      ["Entrance door estimates", "/inspiration-gallery/doors-gate/entrance-door/"],
+      ["Railings and grills", "/inspiration-gallery/railings-and-grills/"],
+    ],
+  },
+  "/inspiration-gallery/doors-gate/entrance-door/": {
+    title: "Entrance Door Price in Pakistan & Estimates | Get Estimates",
+    description:
+      "Compare wooden, steel, fibre and glass entrance door prices in Pakistan. Review designs and prepare material, size, hardware and installation details.",
+    heading: "Entrance door prices and estimates in Pakistan",
+    intro:
+      "Compare wooden, steel, fibre and glass entrance doors, then record the opening size, frame, lock, finish and installation requirements for a clearer estimate.",
+    guideTitle: "Entrance door cost factors",
+    estimateFactors: [
+      "Door and frame dimensions, thickness and opening direction",
+      "Wood species, steel, fibre, glass and decorative panels",
+      "Lockset, handles, hinges, security and weather protection",
+      "Polish or paint finish, delivery and installation",
+    ],
+    relatedLinks: [
+      ["Main gate estimates", "/inspiration-gallery/doors-gate/main-gate/"],
+      ["Room door estimates", "/inspiration-gallery/doors-gate/room-door/"],
+    ],
+  },
+  "/inspiration-gallery/doors-gate/room-door/": {
+    title: "Room Door Price in Pakistan & Cost Estimate | Get Estimates",
+    description:
+      "Compare wooden, fibre, steel and sliding room door prices in Pakistan. Prepare quantity, size, frame, hardware, finish and installation details for an estimate.",
+    heading: "Room door prices and cost estimates in Pakistan",
+    intro:
+      "Explore room door designs and compare wooden, fibre, steel and sliding options before preparing quantity, measurements, frames, hardware and finish details.",
+    guideTitle: "Room door estimate checklist",
+    estimateFactors: [
+      "Number of doors plus leaf and frame dimensions",
+      "Solid wood, engineered wood, fibre, steel or glass construction",
+      "Frames, locks, handles, hinges and sliding hardware",
+      "Polish, paint, delivery, fitting and installation",
+    ],
+    relatedLinks: [
+      ["Entrance door estimates", "/inspiration-gallery/doors-gate/entrance-door/"],
+      ["Wardrobe estimates", "/inspiration-gallery/wardrobe-panels/"],
+    ],
+  },
+  "/inspiration-gallery/windows/": {
+    title: "UPVC & Aluminium Window Prices Pakistan | Get Estimates",
+    description:
+      "Compare UPVC, aluminium, glass and sliding window prices in Pakistan. Prepare dimensions, glass, hardware and installation details for a cost estimate.",
+    heading: "UPVC and aluminium window prices in Pakistan",
+    intro:
+      "Compare UPVC, aluminium, glass and sliding window options, then prepare opening dimensions, frame profile, glass, hardware and installation details for an estimate.",
+    guideTitle: "What affects window cost?",
+    estimateFactors: [
+      "Opening width, height, quantity and window configuration",
+      "UPVC or aluminium profile series, colour and reinforcement",
+      "Single, double, tempered, laminated or tinted glass",
+      "Mesh, locks, handles, delivery, removal and installation",
+    ],
+    relatedLinks: [
+      ["Safety grill estimates", "/inspiration-gallery/railings-and-grills/safety-grills/"],
+      ["Room design projects", "/inspiration-gallery/space-designer/"],
+    ],
+  },
+  "/inspiration-gallery/wardrobe-panels/": {
+    title: "Wardrobe Cost in Pakistan: Built-in & Sliding | Get Estimates",
+    description:
+      "Compare built-in, sliding and walk-in wardrobe costs in Pakistan. Prepare dimensions, board, finish, storage, hardware and installation details for a quotation.",
+    heading: "Built-in, sliding and walk-in wardrobe costs in Pakistan",
+    intro:
+      "Compare wardrobe and panel designs, then prepare wall dimensions, internal storage, board, finish, hardware and installation requirements for a clearer quotation.",
+    guideTitle: "Wardrobe estimate checklist",
+    estimateFactors: [
+      "Wall width, height, depth and number of wardrobe sections",
+      "MDF, particle board, plywood, laminate, acrylic or veneer finish",
+      "Sliding or hinged shutters, drawers, hanging and accessories",
+      "Hardware brand, lighting, delivery and installation",
+    ],
+    relatedLinks: [
+      ["Clothing wardrobe estimates", "/inspiration-gallery/wardrobe-panels/clothing-wardrobes/"],
+      ["Kitchen wardrobe ideas", "/inspiration-gallery/wardrobe-panels/kitchen-wardrobes/"],
+    ],
+  },
+  "/inspiration-gallery/ceilings/": {
+    title: "False Ceiling Cost per Sq Ft Pakistan | Get Estimates",
+    description:
+      "Compare false ceiling costs per square foot in Pakistan for gypsum, POP, wood and aluminium. Prepare area, design, lighting and installation details.",
+    heading: "False ceiling cost per square foot in Pakistan",
+    intro:
+      "Explore gypsum, POP, wooden and aluminium ceiling designs, then prepare room area, levels, lighting and finishing details for a practical cost estimate.",
+    guideTitle: "False ceiling cost factors",
+    estimateFactors: [
+      "Room length, width, ceiling height and total covered area",
+      "Gypsum, POP, wood, aluminium or mixed-material system",
+      "Single or multi-level design, curves, coves and cut-outs",
+      "Lighting, electrical work, paint, access and installation city",
+    ],
+    relatedLinks: [
+      ["Living room ceiling ideas", "/inspiration-gallery/ceilings/living-room/"],
+      ["Bedroom ceiling ideas", "/inspiration-gallery/ceilings/bedroom/"],
+    ],
+  },
+  "/inspiration-gallery/space-designer/": {
+    title: "Room Renovation Cost Estimate Pakistan | Get Estimates",
+    description:
+      "Plan bedroom, living room and interior renovation costs in Pakistan. Compare designs and prepare dimensions, finishes, furniture and installation details.",
+    heading: "Room renovation cost estimates in Pakistan",
+    intro:
+      "Plan living room, bedroom and interior projects by collecting room dimensions, design direction, finishes, furniture and installation requirements before requesting quotations.",
+    guideTitle: "Room renovation estimate checklist",
+    estimateFactors: [
+      "Room dimensions, existing condition and demolition requirements",
+      "Floor, wall, ceiling, lighting, joinery and furniture scope",
+      "Material grade, finish quality and custom fabrication",
+      "Labour, delivery, installation, city and project timeline",
+    ],
+    relatedLinks: [
+      ["Living room projects", "/inspiration-gallery/space-designer/living-room/"],
+      ["Bedroom projects", "/inspiration-gallery/space-designer/bedroom/"],
+      ["Ceiling estimates", "/inspiration-gallery/ceilings/"],
+    ],
+  },
+};
+
+function withEstimateRouteContent(entry) {
+  return {
+    ...entry,
+    ...(ESTIMATE_ROUTE_CONTENT[entry.path] ?? {}),
+  };
+}
+
 function galleryDescription(label) {
   return `Explore ${label.toLowerCase()} designs for Pakistani homes, compare styles and materials, and prepare project details for clearer estimates from local fabricators.`;
 }
@@ -250,7 +414,7 @@ export const GALLERY_ROUTE_SEO = galleryCategoryData.flatMap((category) => {
     priority: "0.7",
   }));
 
-  return [categoryEntry, ...subcategoryEntries];
+  return [categoryEntry, ...subcategoryEntries].map(withEstimateRouteContent);
 });
 
 export const INDEXABLE_PAGE_SEO = [

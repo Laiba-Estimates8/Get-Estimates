@@ -9,12 +9,12 @@ import 'package:app/features/architect_workspace/presentation/pages/architect_in
 import 'package:app/features/architect_workspace/presentation/pages/architect_portfolio_studio_page.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_services_rates_page.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_settings_page.dart';
-import 'package:app/features/architect_workspace/presentation/pages/architect_inquiry_chat_sheet.dart';
+import 'package:app/features/architect_workspace/presentation/pages/architect_inquiry_chat_page.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_design_upload_page.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_motion.dart';
+import 'package:app/features/auth/presentation/widgets/architect_auth_gate.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
-import 'package:app/core/router/route_names.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -22,7 +22,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:app/core/di/injector.dart';
 import 'package:app/core/router/route_payloads.dart';
 import 'package:app/features/inspiration_gallery/presentation/cubit/inspiration_gallery_cubit.dart';
-import 'package:go_router/go_router.dart';
 import 'package:app/shared/widgets/app_coming_soon_sheet.dart';
 
 class ArchitectWorkspaceShellPage extends StatefulWidget {
@@ -48,11 +47,28 @@ class _ArchitectWorkspaceShellPageState
               ..initialize(const InspirationGalleryRoutePayload()),
         child: ArchitectDashboardScreen(
           onMenuTap: () => _scaffoldKey.currentState?.openDrawer(),
-          onOpenDesigns: () => setState(() => _selectedIndex = 5),
+          onOpenDesigns: () => _openProtectedIndex(
+            5,
+            title: 'Log in to open catalogue',
+            message:
+                'Enter your phone number to manage approved and pending designs.',
+          ),
           onOpenInspiration: () => setState(() => _selectedIndex = 9),
-          onOpenProjects: () => setState(() => _selectedIndex = 2),
-          onOpenProfile: () => setState(() => _selectedIndex = 10),
-          onOpenMessages: () => setState(() => _selectedIndex = 1),
+          onOpenProjects: () => _openProtectedIndex(
+            2,
+            title: 'Log in to view projects',
+            message: 'Enter your phone number to open your Architect projects.',
+          ),
+          onOpenProfile: () => _openProtectedIndex(
+            10,
+            title: 'Log in to view profile',
+            message: 'Enter your phone number to open your Architect profile.',
+          ),
+          onOpenMessages: () => _openProtectedIndex(
+            1,
+            title: 'Log in to view messages',
+            message: 'Enter your phone number to open your homeowner messages.',
+          ),
           onOpenServices: () => showComingSoonSheet(
             context,
             title: 'Coming soon',
@@ -117,7 +133,7 @@ class _ArchitectWorkspaceShellPageState
         selectedIndex: _selectedIndex,
         onSelected: (index) {
           Navigator.of(context).pop();
-          setState(() => _selectedIndex = index);
+          _openIndex(index);
         },
       ),
       body: Stack(
@@ -196,22 +212,47 @@ class _ArchitectWorkspaceShellPageState
   }
 
   void _onNavSelected(FabricatorNavTab tab) {
-    setState(() {
-      _selectedIndex = switch (tab) {
-        FabricatorNavTab.home => 0,
-        FabricatorNavTab.estimates => 5,
-        FabricatorNavTab.bids => 1,
-        FabricatorNavTab.projects => 2,
-        FabricatorNavTab.profile => 3,
-      };
-    });
+    final index = switch (tab) {
+      FabricatorNavTab.home => 0,
+      FabricatorNavTab.estimates => 5,
+      FabricatorNavTab.bids => 1,
+      FabricatorNavTab.projects => 2,
+      FabricatorNavTab.profile => 3,
+    };
+    _openIndex(index);
+  }
+
+  void _openIndex(int index) {
+    if (index == 0 || index == 9) {
+      setState(() => _selectedIndex = index);
+      return;
+    }
+    _openProtectedIndex(index);
+  }
+
+  Future<void> _openProtectedIndex(
+    int index, {
+    String title = 'Log in to continue',
+    String message =
+        'Enter your phone number to continue with your Architect account.',
+  }) async {
+    final granted = await ArchitectAuthGate.requireAuth(
+      context,
+      title: title,
+      message: message,
+    );
+    if (!mounted || !granted) return;
+    setState(() => _selectedIndex = index);
   }
 
   Future<void> _signOut() async {
+    // Keep the shared phone/OTP flow on the Architect branch after logout,
+    // matching the role persistence used by the Fabricator profile flow.
+    await LocalStorageService.instance.setSelectedAuthRole('architect');
     await FirebaseAuth.instance.signOut();
     await LocalStorageService.instance.setIsLoggedIn(false);
     if (!mounted) return;
-    context.go(RouteNames.loginSignupOne);
+    setState(() => _selectedIndex = 0);
   }
 }
 
@@ -318,7 +359,7 @@ class _ArchitectDrawer extends StatelessWidget {
             ),
             _DrawerItem(
               icon: Icons.design_services_outlined,
-               label: 'Catalogue',
+              label: 'Catalogue',
               selected: selectedIndex == 5,
               onTap: () => onSelected(5),
             ),
@@ -498,17 +539,38 @@ class _ArchitectLeadsPage extends StatelessWidget {
                           color: Color(0xFF4F9672),
                         ),
                       ),
-                      title: Text(lead.homeownerName),
+                      title: Text(
+                        lead.homeownerName,
+                        style: TextStyle(
+                          fontWeight: lead.architectUnread
+                              ? FontWeight.w800
+                              : FontWeight.w600,
+                        ),
+                      ),
                       subtitle: Text(
                         '${lead.projectTitle} · ${lead.location.isEmpty ? 'Location not provided' : lead.location}',
                       ),
-                      trailing: Text(
-                        lead.status,
-                        style: const TextStyle(
-                          color: Color(0xFF4F9672),
-                          fontWeight: FontWeight.w700,
-                          fontSize: 12,
-                        ),
+                      trailing: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            lead.status,
+                            style: const TextStyle(
+                              color: Color(0xFF4F9672),
+                              fontWeight: FontWeight.w700,
+                              fontSize: 12,
+                            ),
+                          ),
+                          if (lead.architectUnread) ...[
+                            const SizedBox(height: 6),
+                            const Icon(
+                              Icons.circle,
+                              size: 9,
+                              color: Color(0xFF4F9672),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
                   ),

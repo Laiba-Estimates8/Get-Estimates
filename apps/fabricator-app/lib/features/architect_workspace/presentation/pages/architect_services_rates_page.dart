@@ -1,10 +1,11 @@
-import 'package:app/features/architect_workspace/data/architect_workspace_store.dart';
-import 'package:app/features/architect_workspace/presentation/pages/architect_motion.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/features/architect_workspace/data/architect_workspace_store.dart';
+import 'package:app/features/architect_workspace/presentation/pages/architect_action_sheets.dart';
+import 'package:app/features/architect_workspace/presentation/widgets/architect_form_widgets.dart';
 import 'package:flutter/material.dart';
 
 class ArchitectServicesRatesPage extends StatefulWidget {
-  const ArchitectServicesRatesPage({super.key, required this.onBack});
+  const ArchitectServicesRatesPage({required this.onBack, super.key});
 
   final VoidCallback onBack;
 
@@ -15,129 +16,126 @@ class ArchitectServicesRatesPage extends StatefulWidget {
 
 class _ArchitectServicesRatesPageState
     extends State<ArchitectServicesRatesPage> {
-  final store = ArchitectWorkspaceStore.instance;
-  late final TextEditingController packageController;
-  late final TextEditingController drawingsController;
+  final _store = ArchitectWorkspaceStore.instance;
 
   @override
   void initState() {
     super.initState();
-    packageController = TextEditingController(text: store.completePackageRate);
-    drawingsController = TextEditingController(text: store.drawingsRate);
-    store.addListener(_refresh);
+    _store.addListener(_refresh);
+    _load();
+  }
+
+  Future<void> _load() async {
+    await _store.load();
   }
 
   void _refresh() {
-    if (!mounted) return;
-    setState(() {});
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
-    store.removeListener(_refresh);
-    packageController.dispose();
-    drawingsController.dispose();
+    _store.removeListener(_refresh);
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.pageBackground(context),
-      body: SafeArea(
-        child: ArchitectReveal(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 32),
+  Future<void> _showServiceEditor({int? index}) async {
+    final existing = index == null ? null : _store.additionalServices[index];
+    final result = await showModalBottomSheet<ArchitectServiceItem>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _ServiceEditorSheet(service: existing),
+    );
+    if (result == null) return;
+    try {
+      if (index == null) {
+        await _store.addAdditionalService(result);
+      } else {
+        await _store.updateAdditionalService(index, result);
+      }
+      if (!mounted) return;
+      if (index == null) {
+        await _showServiceAddedPopup(result);
+      } else {
+        _message('Service updated.');
+      }
+    } catch (error) {
+      if (mounted) _message('Service could not be saved: $error');
+    }
+  }
+
+  Future<void> _showServiceAddedPopup(ArchitectServiceItem service) {
+    return showDialog<void>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.42),
+      builder: (dialogContext) => Dialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 28),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 26, 24, 22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  _BoardBackButton(onTap: widget.onBack),
-                  const Expanded(
-                    child: Text(
-                      'Services & rates',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: AppColors.text,
-                        fontSize: 25,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 52),
-                ],
+              Container(
+                width: 64,
+                height: 64,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFE8F5ED),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.check_rounded,
+                  color: AppColors.primaryGrEnd,
+                  size: 34,
+                ),
               ),
-              const SizedBox(height: 7),
+              const SizedBox(height: 18),
               Text(
-                'Set clear pricing homeowners can understand.',
+                'Service added',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.grey.shade600, height: 1.3),
-              ),
-              const SizedBox(height: 22),
-              _ServiceBoard(
-                customCount: store.additionalServices.length,
-                onAdd: _showAddService,
-              ),
-              const SizedBox(height: 26),
-              const Text(
-                'Your signature rates',
                 style: TextStyle(
-                  color: AppColors.text,
-                  fontSize: 21,
+                  color: AppColors.textFor(dialogContext),
+                  fontSize: 22,
                   fontWeight: FontWeight.w900,
                 ),
               ),
               const SizedBox(height: 7),
               Text(
-                'These two rates are shown to homeowners on your public architect profile.',
-                style: TextStyle(color: Colors.grey.shade600, height: 1.4),
+                service.name,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: AppColors.mutedFor(dialogContext),
+                  fontSize: 14,
+                  height: 1.35,
+                ),
               ),
               const SizedBox(height: 16),
-              _RateCard(
-                icon: Icons.architecture_rounded,
-                title: 'Complete architectural package',
-                description:
-                    'Concept, drawings, 3D views, and professional support.',
-                controller: packageController,
-              ),
-              const SizedBox(height: 14),
-              _RateCard(
-                icon: Icons.draw_rounded,
-                title: 'Architectural drawings',
-                description:
-                    'Plans, elevations, sections, and detailed documentation.',
-                controller: drawingsController,
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.pageBackground(dialogContext),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.borderFor(dialogContext)),
+                ),
+                child: Text(
+                  'Rs. ${service.rate} / sq. ft.',
+                  style: const TextStyle(
+                    color: AppColors.primaryGrEnd,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
               ),
               const SizedBox(height: 22),
-              FilledButton.icon(
-                onPressed: _save,
-                icon: const Icon(Icons.check_rounded),
-                label: const Text('Save rates'),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(54),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(17),
-                  ),
-                ),
+              ArchitectPrimaryButton(
+                label: 'Done',
+                icon: Icons.arrow_forward_rounded,
+                onPressed: () => Navigator.pop(dialogContext),
               ),
-              if (store.additionalServices.isNotEmpty) ...[
-                const SizedBox(height: 26),
-                const Text(
-                  'Additional services',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
-                ),
-                const SizedBox(height: 10),
-                for (
-                  var index = 0;
-                  index < store.additionalServices.length;
-                  index++
-                )
-                  _AdditionalServiceRow(
-                    service: store.additionalServices[index],
-                    onEdit: () => _showServiceEditor(index: index),
-                    onDelete: () => store.deleteAdditionalService(index),
-                  ),
-              ],
             ],
           ),
         ),
@@ -145,423 +143,323 @@ class _ArchitectServicesRatesPageState
     );
   }
 
-  Future<void> _save() async {
-    if (packageController.text.trim().isEmpty ||
-        drawingsController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Add both service rates before saving.')),
-      );
-      return;
-    }
-    await store.updateServiceRates(
-      completeRate: packageController.text,
-      drawingsRate: drawingsController.text,
+  Future<void> _deleteService(int index) async {
+    final service = _store.additionalServices[index];
+    final confirmed = await showArchitectDeleteSheet(
+      context,
+      title: 'Delete ${service.name}?',
+      message: 'This service and its rate will be removed from your profile.',
     );
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Services and rates updated everywhere.')),
-    );
+    if (!confirmed) return;
+    await _store.deleteAdditionalService(index);
   }
 
-  Future<void> _showAddService() => _showServiceEditor();
-
-  Future<void> _showServiceEditor({int? index}) async {
-    final existing = index == null ? null : store.additionalServices[index];
-    final name = TextEditingController(text: existing?.name ?? '');
-    final rate = TextEditingController(text: existing?.rate ?? '');
-    String? error;
-    final result = await showModalBottomSheet<ArchitectServiceItem>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (sheetContext) => Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
-        ),
-        child: StatefulBuilder(
-          builder: (context, setSheetState) {
-            return Container(
-              decoration: const BoxDecoration(
-                color: Color(0xFFF7FBF9),
-                borderRadius: BorderRadius.vertical(top: Radius.circular(34)),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.only(bottom: 24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.fromLTRB(24, 14, 24, 24),
-                      decoration: const BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [Color(0xFF1E5D48), Color(0xFF4F9A75)],
-                        ),
-                      ),
-                      child: Column(
-                        children: [
-                          Container(
-                            width: 42,
-                            height: 5,
-                            decoration: BoxDecoration(
-                              color: Colors.white54,
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                          ),
-                          const SizedBox(height: 20),
-                          Container(
-                            width: 58,
-                            height: 58,
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: .16),
-                              shape: BoxShape.circle,
-                              border: Border.all(color: Colors.white24),
-                            ),
-                            child: const Icon(
-                              Icons.auto_awesome_rounded,
-                              color: Colors.white,
-                              size: 28,
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-                          Text(
-                            index == null ? 'Add a service' : 'Edit service',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 25,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: -.4,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          const Text(
-                            'Create a clear price point homeowners can trust.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: Colors.white70,
-                              fontSize: 14,
-                              height: 1.35,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(22, 22, 22, 0),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'SERVICE DETAILS',
-                            style: TextStyle(
-                              color: Color(0xFF4F806B),
-                              fontSize: 11,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 1.3,
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          _LuxuryServiceField(
-                            controller: name,
-                            autofocus: true,
-                            label: 'Service name',
-                            hint: 'e.g. 3D interior visualization',
-                            icon: Icons.design_services_rounded,
-                            textInputAction: TextInputAction.next,
-                          ),
-                          const SizedBox(height: 13),
-                          _LuxuryServiceField(
-                            controller: rate,
-                            label: 'Rate per square foot',
-                            hint: 'Enter your starting rate',
-                            icon: Icons.payments_rounded,
-                            keyboardType: TextInputType.number,
-                            textInputAction: TextInputAction.done,
-                            prefix: 'Rs. ',
-                            suffix: '/ sq. ft.',
-                          ),
-                          if (error != null) ...[
-                            const SizedBox(height: 10),
-                            Row(
-                              children: [
-                                const Icon(
-                                  Icons.info_outline_rounded,
-                                  size: 16,
-                                  color: Color(0xFFB85D50),
-                                ),
-                                const SizedBox(width: 7),
-                                Text(
-                                  error!,
-                                  style: const TextStyle(
-                                    color: Color(0xFFB85D50),
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                          const SizedBox(height: 22),
-                          SizedBox(
-                            width: double.infinity,
-                            child: FilledButton.icon(
-                              onPressed: () {
-                                if (name.text.trim().isEmpty ||
-                                    rate.text.trim().isEmpty) {
-                                  setSheetState(
-                                    () => error =
-                                        'Add a service name and rate to continue.',
-                                  );
-                                  return;
-                                }
-                                Navigator.pop(
-                                  sheetContext,
-                                  ArchitectServiceItem(
-                                    name: name.text.trim(),
-                                    rate: rate.text.trim(),
-                                  ),
-                                );
-                              },
-                              icon: Icon(
-                                index == null
-                                    ? Icons.add_rounded
-                                    : Icons.check_rounded,
-                              ),
-                              label: Text(
-                                index == null ? 'Add service' : 'Save changes',
-                              ),
-                              style: FilledButton.styleFrom(
-                                minimumSize: const Size.fromHeight(57),
-                                 backgroundColor: AppColors.primaryGrStart,
-                                foregroundColor: Colors.white,
-                                elevation: 0,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(18),
-                                ),
-                                textStyle: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        ),
-      ),
-    );
-    name.dispose();
-    rate.dispose();
-    if (result == null) return;
-    if (index == null) {
-      await store.addAdditionalService(result);
-    } else {
-      await store.updateAdditionalService(index, result);
-    }
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('New service added and synced.')),
-    );
+  void _message(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
-}
-
-class _LuxuryServiceField extends StatelessWidget {
-  const _LuxuryServiceField({
-    required this.controller,
-    required this.label,
-    required this.hint,
-    required this.icon,
-    this.autofocus = false,
-    this.keyboardType,
-    this.textInputAction,
-    this.prefix,
-    this.suffix,
-  });
-
-  final TextEditingController controller;
-  final String label;
-  final String hint;
-  final IconData icon;
-  final bool autofocus;
-  final TextInputType? keyboardType;
-  final TextInputAction? textInputAction;
-  final String? prefix;
-  final String? suffix;
 
   @override
   Widget build(BuildContext context) {
-    return TextField(
-      controller: controller,
-      autofocus: autofocus,
-      keyboardType: keyboardType,
-      textInputAction: textInputAction,
-      style: const TextStyle(
-        color: Color(0xFF17232A),
-        fontSize: 16,
-        fontWeight: FontWeight.w700,
+    return ArchitectFormPage(
+      title: 'My Services',
+      subtitle: 'Show clients what you offer and what each service costs.',
+      onBack: widget.onBack,
+      centerTitle: true,
+      children: [
+        _ServicesOverview(
+          serviceCount: _store.additionalServices.length,
+          onAdd: () => _showServiceEditor(),
+        ),
+        const SizedBox(height: 14),
+        ArchitectFormSection(
+          title: 'Your service list',
+          subtitle: 'Add each professional service with its starting rate.',
+          child: Column(
+            children: [
+              if (_store.additionalServices.isEmpty)
+                _EmptyServices(onAdd: () => _showServiceEditor())
+              else ...[
+                for (
+                  var index = 0;
+                  index < _store.additionalServices.length;
+                  index++
+                ) ...[
+                  _ServiceRow(
+                    service: _store.additionalServices[index],
+                    onEdit: () => _showServiceEditor(index: index),
+                    onDelete: () => _deleteService(index),
+                  ),
+                  if (index < _store.additionalServices.length - 1)
+                    const SizedBox(height: 10),
+                ],
+                const SizedBox(height: 14),
+                FilledButton.icon(
+                  onPressed: () => _showServiceEditor(),
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('Add another service'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.primaryGrEnd,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size.fromHeight(50),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ServicesOverview extends StatelessWidget {
+  const _ServicesOverview({required this.serviceCount, required this.onAdd});
+
+  final int serviceCount;
+  final VoidCallback onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF285B47), Color(0xFF438565)],
+        ),
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x263F7F62),
+            blurRadius: 22,
+            offset: Offset(0, 10),
+          ),
+        ],
       ),
-      decoration: InputDecoration(
-        labelText: label,
-        hintText: hint,
-        prefixIcon: Icon(icon, color: const Color(0xFF3F8065), size: 21),
-        prefixText: prefix,
-        suffixText: suffix,
-        prefixStyle: const TextStyle(
-          color: Color(0xFF3F8065),
-          fontWeight: FontWeight.w800,
-        ),
-        suffixStyle: const TextStyle(
-          color: Color(0xFF71827C),
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
-        ),
-        filled: true,
-        fillColor: Colors.white,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 17,
-        ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(17),
-          borderSide: const BorderSide(color: Color(0xFFD7E8DE)),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(17),
-          borderSide: const BorderSide(color: Color(0xFFD7E8DE)),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(17),
-          borderSide: const BorderSide(color: Color(0xFF3F8065), width: 1.8),
-        ),
-        floatingLabelStyle: const TextStyle(
-          color: Color(0xFF3F8065),
-          fontWeight: FontWeight.w700,
+      child: Row(
+        children: [
+          Container(
+            width: 50,
+            height: 50,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(15),
+            ),
+            child: const Icon(
+              Icons.design_services_rounded,
+              color: Colors.white,
+              size: 27,
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '$serviceCount active services',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  'Keep your profile pricing up to date',
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.78),
+                    fontSize: 11.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          IconButton.filled(
+            tooltip: 'Add service',
+            onPressed: onAdd,
+            style: IconButton.styleFrom(
+              backgroundColor: Colors.white,
+              foregroundColor: AppColors.primaryGrEnd,
+            ),
+            icon: const Icon(Icons.add_rounded),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ServiceEditorSheet extends StatefulWidget {
+  const _ServiceEditorSheet({this.service});
+
+  final ArchitectServiceItem? service;
+
+  @override
+  State<_ServiceEditorSheet> createState() => _ServiceEditorSheetState();
+}
+
+class _ServiceEditorSheetState extends State<_ServiceEditorSheet> {
+  late final TextEditingController _name;
+  late final TextEditingController _rate;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _name = TextEditingController(text: widget.service?.name ?? '');
+    _rate = TextEditingController(text: widget.service?.rate ?? '');
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _rate.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final name = _name.text.trim();
+    final rate = _rate.text.trim();
+    if (name.isEmpty || !_isValidRate(rate)) {
+      setState(() => _error = 'Add a service name and a valid rate.');
+      return;
+    }
+    Navigator.pop(context, ArchitectServiceItem(name: name, rate: rate));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final editing = widget.service != null;
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.pageBackground(context),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            12,
+            20,
+            MediaQuery.viewInsetsOf(context).bottom + 24,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 42,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AppColors.borderFor(context),
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 18),
+              Text(
+                editing ? 'Edit service' : 'Add a service',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: AppColors.textFor(context),
+                  fontSize: 22,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: 18),
+              ArchitectFormField(
+                controller: _name,
+                label: 'Service name',
+                hint: '3D interior visualization',
+                textInputAction: TextInputAction.next,
+              ),
+              const SizedBox(height: 12),
+              ArchitectFormField(
+                controller: _rate,
+                label: 'Rate',
+                hint: 'Starting rate',
+                keyboardType: TextInputType.number,
+                prefixText: 'Rs. ',
+                suffixText: '/ sq. ft.',
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  _error!,
+                  style: const TextStyle(
+                    color: Color(0xFFB5473C),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 18),
+              ArchitectPrimaryButton(
+                label: editing ? 'Save service' : 'Add service',
+                icon: editing ? Icons.check_rounded : Icons.add_rounded,
+                onPressed: _submit,
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _BoardBackButton extends StatelessWidget {
-  const _BoardBackButton({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Material(
-    color: const Color(0xFF3F8062),
-    elevation: 3,
-    shadowColor: const Color(0x330F5138),
-    shape: const CircleBorder(),
-    child: InkWell(
-      customBorder: const CircleBorder(),
-      onTap: onTap,
-      child: const SizedBox(
-        width: 52,
-        height: 52,
-        child: Icon(
-          Icons.arrow_back_ios_new_rounded,
-          size: 19,
-          color: Colors.white,
-        ),
-      ),
-    ),
-  );
+bool _isValidRate(String value) {
+  final parsed = double.tryParse(value.replaceAll(',', '').trim());
+  return parsed != null && parsed > 0;
 }
 
-class _ServiceBoard extends StatelessWidget {
-  const _ServiceBoard({required this.customCount, required this.onAdd});
+class _EmptyServices extends StatelessWidget {
+  const _EmptyServices({required this.onAdd});
 
-  final int customCount;
   final VoidCallback onAdd;
 
   @override
-  Widget build(BuildContext context) => Container(
-    height: 390,
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(34),
-      boxShadow: const [
-        BoxShadow(
-          color: Color(0x0D14352A),
-          blurRadius: 22,
-          offset: Offset(0, 10),
-        ),
-      ],
-    ),
-    child: Column(
-      mainAxisAlignment: MainAxisAlignment.center,
+  Widget build(BuildContext context) {
+    return Column(
       children: [
-        GestureDetector(
-          onTap: onAdd,
-          child: Container(
-            width: 128,
-            height: 128,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFF66B88E), Color(0xFF3F8A68)],
-              ),
-              border: Border.all(color: const Color(0xFFBDE2CD), width: 2),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x443F8A68),
-                  blurRadius: 24,
-                  offset: Offset(0, 12),
-                ),
-                BoxShadow(
-                  color: Color(0x55306D52),
-                  blurRadius: 0,
-                  offset: Offset(0, 7),
-                ),
-              ],
-            ),
-            child: const Icon(Icons.add_rounded, size: 64, color: Colors.white),
-          ),
+        Icon(
+          Icons.design_services_outlined,
+          size: 38,
+          color: AppColors.primaryGrStart,
         ),
-        const SizedBox(height: 34),
+        const SizedBox(height: 8),
         Text(
-          customCount == 0
-              ? 'Create your first service'
-              : 'Add another service',
-          style: const TextStyle(
-            color: Color(0xFF17232A),
-            fontSize: 22,
-            fontWeight: FontWeight.w900,
+          'No additional services',
+          style: TextStyle(
+            color: AppColors.textFor(context),
+            fontWeight: FontWeight.w700,
           ),
         ),
-        const SizedBox(height: 10),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 34),
-          child: Text(
-            customCount == 0
-                ? 'Set a clear rate for every specialist service you offer homeowners.'
-                : '$customCount custom service${customCount == 1 ? '' : 's'} already added to your studio.',
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: Color(0xFF697B84),
-              fontSize: 15,
-              height: 1.45,
-            ),
-          ),
+        const SizedBox(height: 4),
+        Text(
+          'Add only the services you offer separately.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: AppColors.mutedFor(context), fontSize: 12),
+        ),
+        const SizedBox(height: 14),
+        OutlinedButton.icon(
+          onPressed: onAdd,
+          icon: const Icon(Icons.add_rounded),
+          label: const Text('Create your first service'),
         ),
       ],
-    ),
-  );
+    );
+  }
 }
 
-class _AdditionalServiceRow extends StatelessWidget {
-  const _AdditionalServiceRow({
+class _ServiceRow extends StatelessWidget {
+  const _ServiceRow({
     required this.service,
     required this.onEdit,
     required this.onDelete,
@@ -572,186 +470,64 @@ class _AdditionalServiceRow extends StatelessWidget {
   final VoidCallback onDelete;
 
   @override
-  Widget build(BuildContext context) => Card(
-    elevation: 0,
-    margin: const EdgeInsets.only(bottom: 10),
-    child: ListTile(
-      leading: const CircleAvatar(
-        backgroundColor: Color(0xFFEAF4EF),
-        child: Icon(Icons.add_business_rounded, color: Color(0xFF3F7F62)),
-      ),
-      title: Text(
-        service.name,
-        style: const TextStyle(fontWeight: FontWeight.w800),
-      ),
-      subtitle: Text('Rs. ${service.rate} / sq. ft.'),
-      trailing: PopupMenuButton<String>(
-        onSelected: (value) => value == 'edit' ? onEdit() : onDelete(),
-        itemBuilder: (context) => const [
-          PopupMenuItem(value: 'edit', child: Text('Edit service')),
-          PopupMenuItem(value: 'delete', child: Text('Delete service')),
-        ],
-      ),
-    ),
-  );
-}
-
-class _RateCard extends StatelessWidget {
-  const _RateCard({
-    required this.icon,
-    required this.title,
-    required this.description,
-    required this.controller,
-  });
-
-  final IconData icon;
-  final String title;
-  final String description;
-  final TextEditingController controller;
-
-  @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: const Color(0xFFDCEBE2)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x101F5B43),
-            blurRadius: 18,
-            offset: Offset(0, 8),
-          ),
-        ],
+        color: AppColors.pageBackground(context),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.borderFor(context)),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 58,
-                height: 58,
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [Color(0xFFEAF7F0), Color(0xFFD4EBDD)],
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: const Color(0xFFE8F5ED),
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: const Icon(
+              Icons.architecture_rounded,
+              color: AppColors.primaryGrEnd,
+              size: 21,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  service.name,
+                  style: TextStyle(
+                    color: AppColors.textFor(context),
+                    fontWeight: FontWeight.w700,
                   ),
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: const Color(0xFFC2DFCE)),
                 ),
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Icon(icon, color: const Color(0xFF3F7F62), size: 29),
-                    const Positioned(
-                      right: 7,
-                      top: 7,
-                      child: Icon(
-                        Icons.auto_awesome_rounded,
-                        color: Color(0xFF66A984),
-                        size: 12,
-                      ),
-                    ),
-                  ],
+                const SizedBox(height: 3),
+                Text(
+                  'Rs. ${service.rate} / sq. ft.',
+                  style: const TextStyle(
+                    color: AppColors.primaryGrEnd,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEAF7F0),
-                        borderRadius: BorderRadius.circular(30),
-                      ),
-                      child: const Text(
-                        'FEATURED SERVICE',
-                        style: TextStyle(
-                          color: Color(0xFF3F7F62),
-                          fontSize: 9,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: .8,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        color: Color(0xFF17232A),
-                        fontSize: 17,
-                        fontWeight: FontWeight.w900,
-                        height: 1.12,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Text(
-            description,
-            style: const TextStyle(
-              color: Color(0xFF65777F),
-              fontSize: 13,
-              height: 1.45,
+              ],
             ),
           ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: controller,
-            keyboardType: TextInputType.number,
-            style: const TextStyle(
-              color: Color(0xFF17232A),
-              fontSize: 19,
-              fontWeight: FontWeight.w800,
-            ),
-            decoration: InputDecoration(
-              labelText: 'Your rate per sq. ft.',
-              labelStyle: const TextStyle(
-                color: Color(0xFF6B7D83),
-                fontSize: 12,
-              ),
-              prefixText: 'Rs. ',
-              prefixStyle: const TextStyle(
-                color: Color(0xFF3F7F62),
-                fontSize: 19,
-                fontWeight: FontWeight.w900,
-              ),
-              suffixText: '/ sq. ft.',
-              suffixStyle: const TextStyle(
-                color: Color(0xFF6B7D83),
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-              ),
-              filled: true,
-              fillColor: const Color(0xFFF6FAF8),
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 15,
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: const BorderSide(color: Color(0xFFDCEBE2)),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: const BorderSide(
-                  color: Color(0xFF4F9672),
-                  width: 1.8,
-                ),
-              ),
-            ),
+          IconButton(
+            tooltip: 'Edit service',
+            onPressed: onEdit,
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.edit_outlined, size: 20),
+          ),
+          IconButton(
+            tooltip: 'Delete service',
+            onPressed: onDelete,
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.delete_outline_rounded, size: 20),
           ),
         ],
       ),

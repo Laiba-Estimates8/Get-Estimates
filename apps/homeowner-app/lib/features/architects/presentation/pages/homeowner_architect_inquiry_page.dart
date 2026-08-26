@@ -122,7 +122,9 @@ class _HomeownerArchitectInquiryPageState
                   style: FilledButton.styleFrom(
                     backgroundColor: _inquiryGreen,
                     foregroundColor: Colors.white,
-                    disabledBackgroundColor: _inquiryGreen.withOpacity(.45),
+                    disabledBackgroundColor: _inquiryGreen.withValues(
+                      alpha: .45,
+                    ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(17),
                     ),
@@ -159,7 +161,7 @@ class _HomeownerArchitectInquiryPageState
         borderRadius: BorderRadius.circular(26),
         boxShadow: [
           BoxShadow(
-            color: _inquiryGreen.withOpacity(.22),
+            color: _inquiryGreen.withValues(alpha: .22),
             blurRadius: 22,
             offset: const Offset(0, 10),
           ),
@@ -171,7 +173,7 @@ class _HomeownerArchitectInquiryPageState
             width: 58,
             height: 58,
             decoration: BoxDecoration(
-              color: Colors.white.withOpacity(.16),
+              color: Colors.white.withValues(alpha: .16),
               borderRadius: BorderRadius.circular(18),
             ),
             child: const Icon(
@@ -332,8 +334,9 @@ class _HomeownerArchitectInquiryPageState
           return 'Please sign in before sending an inquiry.';
       }
     }
-    if (error is StateError)
-      return error.message ?? 'Please sign in and retry.';
+    if (error is StateError) {
+      return error.message.toString();
+    }
     return 'We couldn’t send your inquiry. Please try again.';
   }
 }

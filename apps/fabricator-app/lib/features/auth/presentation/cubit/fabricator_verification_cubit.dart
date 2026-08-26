@@ -5,7 +5,8 @@ import 'package:app/features/auth/application/usecases/validate_verification_lic
 import 'package:app/features/auth/domain/entities/fabricator_verification_submission.dart';
 import 'package:app/features/auth/domain/usecases/clear_fabricator_verification_draft_usecase.dart';
 import 'package:app/features/auth/domain/usecases/submit_fabricator_verification_usecase.dart';
-import 'package:file_selector/file_selector.dart';
+import 'package:cross_file/cross_file.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -214,12 +215,14 @@ class FabricatorVerificationCubit extends Cubit<FabricatorVerificationState> {
     return '${documents.length} files selected';
   }
 
-  static Future<List<XFile>> _pickRegistrationDocuments() {
-    const allowedDocuments = XTypeGroup(
-      label: 'Registration documents',
-      extensions: <String>['pdf', 'jpg', 'jpeg', 'png'],
-      mimeTypes: <String>['application/pdf', 'image/jpeg', 'image/png'],
+  static Future<List<XFile>> _pickRegistrationDocuments() async {
+    final files = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const <String>['pdf', 'jpg', 'jpeg', 'png'],
     );
-    return openFiles(acceptedTypeGroups: const <XTypeGroup>[allowedDocuments]);
+    return files
+        .where((file) => file.path?.trim().isNotEmpty == true)
+        .map((file) => XFile(file.path!, name: file.name))
+        .toList(growable: false);
   }
 }

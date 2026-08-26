@@ -11,8 +11,10 @@ class ArchitectInquiry {
     required this.description,
     required this.homeownerUid,
     required this.architectUid,
+    this.architectUnread = false,
     this.areaSqFt,
     this.createdAt,
+    this.lastMessageAt,
   });
 
   final String id;
@@ -24,14 +26,17 @@ class ArchitectInquiry {
   final String description;
   final String homeownerUid;
   final String architectUid;
+  final bool architectUnread;
   final int? areaSqFt;
   final DateTime? createdAt;
+  final DateTime? lastMessageAt;
 
   factory ArchitectInquiry.fromSnapshot(
     DocumentSnapshot<Map<String, dynamic>> snapshot,
   ) {
     final data = snapshot.data() ?? const <String, dynamic>{};
     final timestamp = data['createdAt'];
+    final lastMessageTimestamp = data['lastMessageAt'];
     return ArchitectInquiry(
       id: snapshot.id,
       homeownerName:
@@ -47,8 +52,12 @@ class ArchitectInquiry {
       description: data['description'] as String? ?? '',
       homeownerUid: data['homeownerUid'] as String? ?? '',
       architectUid: data['architectUid'] as String? ?? '',
+      architectUnread: data['architectUnread'] == true,
       areaSqFt: (data['areaSqFt'] as num?)?.toInt(),
       createdAt: timestamp is Timestamp ? timestamp.toDate() : null,
+      lastMessageAt: lastMessageTimestamp is Timestamp
+          ? lastMessageTimestamp.toDate()
+          : null,
     );
   }
 }
@@ -69,8 +78,14 @@ class ArchitectInquiryRepository {
               .map(ArchitectInquiry.fromSnapshot)
               .toList();
           inquiries.sort((a, b) {
-            final left = a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-            final right = b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+            final left =
+                a.lastMessageAt ??
+                a.createdAt ??
+                DateTime.fromMillisecondsSinceEpoch(0);
+            final right =
+                b.lastMessageAt ??
+                b.createdAt ??
+                DateTime.fromMillisecondsSinceEpoch(0);
             return right.compareTo(left);
           });
           return inquiries;
