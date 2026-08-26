@@ -9,7 +9,7 @@ const db = admin.firestore();
 const auth = admin.auth();
 
 type OtpAuthFlow = "signup" | "signin";
-type PublicRequestedRole = "homeOwner" | "fabricator";
+type PublicRequestedRole = "homeOwner" | "fabricator" | "architect";
 type VerifiedPhoneSessionSource = "phone" | "whatsapp_otp";
 type AppCheckStatus = "present" | "missing_or_invalid";
 
@@ -76,6 +76,7 @@ interface UpsertCanonicalUserDocResult {
 
 const HOMEOWNER_ROLE = "homeOwner";
 const FABRICATOR_ROLE = "fabricator";
+const ARCHITECT_ROLE = "architect";
 
 export function normalizePhoneE164(raw: string): string | null {
   const digits = raw.replace(/\D/g, "");
@@ -152,9 +153,10 @@ function normalizeRoleKey(raw: string): string {
 }
 
 function normalizeRequestedRole(raw: unknown): PublicRequestedRole {
-  return normalizeRoleKey(trimOrEmpty(raw)) === "fabricator"
-    ? FABRICATOR_ROLE
-    : HOMEOWNER_ROLE;
+  const role = normalizeRoleKey(trimOrEmpty(raw));
+  if (role === "fabricator") return FABRICATOR_ROLE;
+  if (role === "architect" || role === "designer") return ARCHITECT_ROLE;
+  return HOMEOWNER_ROLE;
 }
 
 function normalizeFlow(raw: unknown): OtpAuthFlow {
@@ -165,7 +167,9 @@ function normalizeFlow(raw: unknown): OtpAuthFlow {
 }
 
 function canonicalRequestedRoleValue(role: PublicRequestedRole): string {
-  return role === FABRICATOR_ROLE ? FABRICATOR_ROLE : HOMEOWNER_ROLE;
+  if (role === FABRICATOR_ROLE) return FABRICATOR_ROLE;
+  if (role === ARCHITECT_ROLE) return ARCHITECT_ROLE;
+  return HOMEOWNER_ROLE;
 }
 
 function isApprovedFabricatorUser(data: Record<string, unknown>): boolean {
@@ -212,6 +216,10 @@ function mergeStoredRoles(
       }
       if (normalized === "fabricator") {
         merged.push(FABRICATOR_ROLE);
+        return;
+      }
+      if (normalized === "architect" || normalized === "designer") {
+        merged.push(ARCHITECT_ROLE);
         return;
       }
     }
@@ -605,9 +613,10 @@ function ensureAuthenticatedPhoneCaller(
   return { uid: tempUid, phoneE164, source: "phone" };
 }
 
-async function resolveFabricatorOtpAuth(params: {
+async function resolveProviderOtpAuth(params: {
   callerUid: string;
   phoneE164: string;
+  requestedRole: typeof FABRICATOR_ROLE | typeof ARCHITECT_ROLE;
   indexSnap: FirebaseFirestore.DocumentSnapshot<FirebaseFirestore.DocumentData>;
   indexData: PhoneIndexRecord;
   targetUid: string;
@@ -629,14 +638,16 @@ async function resolveFabricatorOtpAuth(params: {
     const upsertResult = await upsertCanonicalUserDoc({
       uid: params.callerUid,
       phoneE164: params.phoneE164,
-      requestedRole: FABRICATOR_ROLE,
+      requestedRole: params.requestedRole,
       draft: params.profileDraft,
       preserveExisting: true,
     });
-    await ensureFabricatorRoleDocs({
-      uid: params.callerUid,
-      phoneE164: params.phoneE164,
-    });
+    if (params.requestedRole === FABRICATOR_ROLE) {
+      await ensureFabricatorRoleDocs({
+        uid: params.callerUid,
+        phoneE164: params.phoneE164,
+      });
+    }
     const userRecord = await ensureAuthPhoneNumber(
       params.callerUid,
       params.phoneE164,
@@ -658,7 +669,7 @@ async function resolveFabricatorOtpAuth(params: {
     tempUid: params.callerUid,
     phoneE164: params.phoneE164,
     indexData: params.indexData,
-    requestedRole: FABRICATOR_ROLE,
+    requestedRole: params.requestedRole,
     draft: params.profileDraft,
   });
 }
@@ -710,11 +721,15 @@ export async function resolveVerifiedOtpAuth(
     return result;
   };
 
-  if (params.requestedRole === FABRICATOR_ROLE) {
+  if (
+    params.requestedRole === FABRICATOR_ROLE ||
+    params.requestedRole === ARCHITECT_ROLE
+  ) {
     return logResolution(
-      await resolveFabricatorOtpAuth({
+      await resolveProviderOtpAuth({
         callerUid: params.callerUid,
         phoneE164: params.phoneE164,
+        requestedRole: params.requestedRole,
         indexSnap: {
           exists: accountLookup.status !== "missing",
         } as FirebaseFirestore.DocumentSnapshot<FirebaseFirestore.DocumentData>,

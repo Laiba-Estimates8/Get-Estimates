@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:app/core/config/data/datasources/fabricator_category_remote_data_source.dart';
 import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/firebase_options.dart';
+import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
@@ -70,6 +71,18 @@ class FirebaseAppBootstrap {
           options: DefaultFirebaseOptions.currentPlatform,
         );
 
+        await FirebaseAppCheck.instance.activate(
+          providerAndroid: kDebugMode
+              ? const AndroidDebugProvider()
+              : const AndroidPlayIntegrityProvider(),
+          providerApple: kDebugMode
+              ? const AppleDebugProvider()
+              : const AppleAppAttestWithDeviceCheckFallbackProvider(),
+        );
+        if (kDebugMode) {
+          unawaited(_warmUpAppCheckDebugToken());
+        }
+
         if (!kDebugMode) {
           FlutterError.onError =
               FirebaseCrashlytics.instance.recordFlutterFatalError;
@@ -127,5 +140,18 @@ class FirebaseAppBootstrap {
     _firebaseReadyCompleter = Completer<void>();
     _status = FirebaseBootstrapStatus.notStarted;
     await initialize();
+  }
+
+  static Future<void> _warmUpAppCheckDebugToken() async {
+    try {
+      await FirebaseAppCheck.instance.getToken(true);
+      appDebugLog('[FirebaseAppBootstrap] Firebase App Check token is ready.');
+    } catch (_) {
+      // The native debug provider prints its one-time token. Register that
+      // token in Firebase Console before testing protected callable functions.
+      appDebugLog(
+        '[FirebaseAppBootstrap] Firebase App Check debug token needs registration.',
+      );
+    }
   }
 }
