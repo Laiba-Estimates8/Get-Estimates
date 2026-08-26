@@ -165,6 +165,34 @@ class AppRouter {
   static const fabricatorSafetyGrills = '/role/fabricator/safety-grills';
   static const fabricatorWardrobePanels = '/role/fabricator/wardrobe-panels';
 
+  static const Set<String> _estimateRoutesRequiringAuthentication = {
+    homeOwnerLetsCalculate,
+    homeOwnerLetsCalculateDoorsGate,
+    homeOwnerWardrobePanels,
+    homeOwnerAluminumPanels,
+    homeOwnerAluminumPanelsDetails,
+    homeOwnerAluminumPanelsDesign,
+    homeOwnerAluminumPanelsSummary,
+    homeOwnerExteriorPlotSizes,
+    homeOwnerCeilings,
+    homeOwnerCeilingsDimensions,
+    homeOwnerSafetyGrills,
+    homeOwnerSafetyGrillsDimensions,
+    homeOwnerSafetyGrillsEstimate,
+    homeOwnerMainGateEstimate,
+    homeOwnerCeilingsEstimate,
+    homeOwnerWindowEstimate,
+    homeOwnerWindowEstimateDetails,
+    homeOwnerWindowEstimateType,
+    homeOwnerWindowEstimateSummary,
+    homeOwnerEstimatePreview,
+  };
+
+  /// Inspiration browsing remains public, but every calculator, dimensions,
+  /// configuration, summary, preview, and direct estimate deep link is gated.
+  static bool requiresAuthenticationForEstimateRoute(String routeName) =>
+      _estimateRoutesRequiringAuthentication.contains(routeName);
+
   /// No transition: next route is shown on the first frame (instant).
   static const _transitionDuration = Duration.zero;
   static final HomeownerRouteLoggingCoordinator _routeLogging =
@@ -250,6 +278,17 @@ class AppRouter {
     final routeName = _legacyRouteNameFromUri(state.uri);
     final routeArguments = _routeArgumentsWithTraceId(state.extra);
     final settings = RouteSettings(name: routeName, arguments: routeArguments);
+    final routeChild = _buildRouteChild(routeName, routeArguments);
+    final accessControlledChild =
+        requiresAuthenticationForEstimateRoute(routeName)
+        ? _protectedHomeownerRoute(
+            routeName: routeName,
+            arguments: routeArguments,
+            message:
+                'Log in to create, calculate, or open a homeowner estimate.',
+            child: routeChild,
+          )
+        : routeChild;
     final logState = _routeLogging.startRoute(
       settings,
       explicitPath: routeName,
@@ -264,7 +303,7 @@ class AppRouter {
       child: wrapHomeownerLoggedChild(
         coordinator: _routeLogging,
         logState: logState,
-        child: _buildRouteChild(routeName, routeArguments),
+        child: accessControlledChild,
       ),
       transitionsBuilder: (context, animation, secondaryAnimation, child) =>
           child,
@@ -667,7 +706,8 @@ class AppRouter {
         return _protectedHomeownerRoute(
           routeName: homeOwnerArchitectChat,
           arguments: arguments,
-          message: 'Enter your phone number to open this architect conversation.',
+          message:
+              'Enter your phone number to open this architect conversation.',
           child: const HomeownerArchitectChatPage(),
         );
       case homeOwnerProjectBids:

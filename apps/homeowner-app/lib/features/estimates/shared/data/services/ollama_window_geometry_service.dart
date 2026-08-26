@@ -3,9 +3,8 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
-/// Uses a local Ollama vision model to identify the construction geometry of a
-/// selected inspiration image. The PDF renderer consumes this structured data
-/// and draws the elevation itself, so the AI cannot stretch or invent a sketch.
+/// Optional local vision fallback for locating and classifying a selected
+/// inspiration design before the deterministic source-image trace is created.
 final class OllamaWindowGeometryService {
   OllamaWindowGeometryService._();
 
@@ -15,11 +14,15 @@ final class OllamaWindowGeometryService {
   );
   static const _endpoint = String.fromEnvironment(
     'OLLAMA_URL',
-    defaultValue: 'http://127.0.0.1:11434',
+    defaultValue: '',
   );
 
-  static Future<Map<String, dynamic>?> analyze(Uint8List imageBytes) async {
-    if (imageBytes.isEmpty) return null;
+  static Future<Map<String, dynamic>?> analyze(
+    Uint8List imageBytes, {
+    String category = '',
+    String title = '',
+  }) async {
+    if (imageBytes.isEmpty || _endpoint.trim().isEmpty) return null;
     try {
       final response = await http
           .post(
@@ -31,7 +34,9 @@ final class OllamaWindowGeometryService {
               'format': 'json',
               'images': [base64Encode(imageBytes)],
               'prompt':
-                  '''Analyze this window or door product image for a technical front elevation.
+                  '''Analyze the selected architectural or interior product for a technical front elevation.
+Category: ${category.trim().isEmpty ? 'unknown' : category.trim()}
+Title: ${title.trim().isEmpty ? 'unknown' : title.trim()}
 Return JSON only with these fields:
 shape: one of rectangle, arched, round
 openingType: one of fixed, sliding, double_hung, casement, awning, unknown
@@ -40,14 +45,15 @@ verticalDivisions: integer 0 through 6
 horizontalDivisions: integer 0 through 6
 hasSidelights: boolean
 hasGeorgianGrid: boolean
+productBounds: object with left, top, right, bottom as numbers from 0 to 1 around only the selected product
 confidence: number from 0 to 1
 notes: short description
-Count visible structural panels, rails, mullions, and grid bars. Do not infer dimensions from pixels.''',
+Locate the complete selected product and count only visible structural panels, rails, mullions, and grid bars. Exclude walls, plants, furniture, sky, and floor. Do not infer physical dimensions from pixels.''',
             }),
           )
           // Keep PDF generation responsive when the phone is not connected to
           // the developer machine or Ollama is still starting.
-          .timeout(const Duration(seconds: 10));
+          .timeout(const Duration(seconds: 18));
       if (response.statusCode < 200 || response.statusCode >= 300) return null;
       final envelope = jsonDecode(response.body);
       final raw = envelope is Map ? envelope['response'] : null;
@@ -73,6 +79,7 @@ Count visible structural panels, rails, mullions, and grid bars. Do not infer di
       result['hasSidelights'] = result['hasSidelights'] == true;
       result['hasGeorgianGrid'] = result['hasGeorgianGrid'] == true;
       result['confidence'] = confidence;
+      result['analysisSource'] = 'ollama';
       return result;
     } catch (_) {
       // Ollama is an optional local enhancement. Metadata drawing remains the
