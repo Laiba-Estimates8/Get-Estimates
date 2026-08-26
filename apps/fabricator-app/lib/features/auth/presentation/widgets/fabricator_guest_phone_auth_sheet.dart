@@ -169,7 +169,7 @@ class _FabricatorGuestPhoneAuthSheetState
     }
     _verificationId = pending?.verificationId;
     _sessionId = pending?.sessionId;
-    _otpChannel = pending?.channel ?? (_isArchitect ? 'phone' : 'whatsapp');
+    _otpChannel = pending?.channel ?? 'whatsapp';
     _otpCooldownSeconds = pending?.cooldownSeconds ?? 60;
     _phoneFallbackUnlocked = pending?.phoneFallbackUnlocked ?? false;
     _step =
@@ -966,8 +966,7 @@ class _FabricatorGuestPhoneAuthSheetState
                                       const SizedBox(height: 12),
                                       _buildTermsRow(compact: true),
                                       const SizedBox(height: 14),
-                                      if (!_isArchitect &&
-                                          OtpChannelEntryOptions
+                                      if (OtpChannelEntryOptions
                                               .showWhatsappButton &&
                                           OtpChannelEntryOptions
                                               .showPhoneButton)
@@ -1024,9 +1023,8 @@ class _FabricatorGuestPhoneAuthSheetState
                                           ],
                                         )
                                       else ...[
-                                        if (!_isArchitect &&
-                                            OtpChannelEntryOptions
-                                                .showWhatsappButton)
+                                        if (OtpChannelEntryOptions
+                                            .showWhatsappButton)
                                           _buildPrimaryButton(
                                             label: 'Send OTP',
                                             enabled:
@@ -1049,18 +1047,14 @@ class _FabricatorGuestPhoneAuthSheetState
                                             },
                                             icon: _buildWhatsappIcon(),
                                           ),
-                                        if (_isArchitect ||
-                                            OtpChannelEntryOptions
-                                                .showPhoneButton)
+                                        if (OtpChannelEntryOptions
+                                            .showPhoneButton)
                                           _buildPrimaryButton(
-                                            label: _isArchitect
-                                                ? 'Send OTP'
-                                                : 'Send Phone OTP',
+                                            label: 'Send Phone OTP',
                                             enabled:
                                                 canSend &&
-                                                (_isArchitect ||
-                                                    OtpChannelEntryOptions
-                                                        .enablePhoneOtp),
+                                                OtpChannelEntryOptions
+                                                    .enablePhoneOtp,
                                             loading:
                                                 state.status ==
                                                     PhoneEntryStatus
