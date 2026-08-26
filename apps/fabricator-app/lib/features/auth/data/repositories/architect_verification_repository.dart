@@ -1,6 +1,9 @@
+import 'dart:typed_data';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cross_file/cross_file.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 
 class ArchitectVerificationRepository {
@@ -32,21 +35,41 @@ class ArchitectVerificationRepository {
     required String phone,
     required XFile credentialDocument,
   }) async {
-    final user = FirebaseAuth.instance.currentUser;
+    final auth = FirebaseAuth.instance;
+    final user = auth.currentUser;
     if (user == null) throw StateError('Sign in again to continue.');
-    final uid = user.uid;
-    final fileName = credentialDocument.name.trim().isEmpty
-        ? 'architect-credential'
+    await user.reload();
+    final activeUser = auth.currentUser;
+    if (activeUser == null || activeUser.uid != user.uid) {
+      throw StateError('Your session changed. Sign in again to continue.');
+    }
+    await activeUser.getIdToken();
+
+    final uid = activeUser.uid;
+    final originalName = credentialDocument.name.trim().isEmpty
+        ? 'architect-credential.jpg'
         : credentialDocument.name.trim();
-    final storageRef = FirebaseStorage.instance.ref(
-      'architects/credentials/$uid/$fileName',
+    final safeName = originalName.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+    final fileName = '${DateTime.now().millisecondsSinceEpoch}-$safeName';
+    final bytes = await credentialDocument.readAsBytes();
+    if (bytes.isEmpty) {
+      throw StateError('The selected verification document is empty.');
+    }
+    if (bytes.length > 10 * 1024 * 1024) {
+      throw StateError('The verification document must be 10 MB or smaller.');
+    }
+    final storage = _configuredStorage();
+    final storagePath = 'architects/credentials/$uid/$fileName';
+    final metadata = SettableMetadata(
+      contentType: _contentType(originalName),
+      customMetadata: {'ownerUid': uid, 'role': 'architect'},
     );
-    final upload = await storageRef.putData(
-      await credentialDocument.readAsBytes(),
-      SettableMetadata(
-        contentType: _contentType(fileName),
-        customMetadata: {'ownerUid': uid, 'role': 'architect'},
-      ),
+    final upload = await _uploadCredential(
+      user: activeUser,
+      storage: storage,
+      storagePath: storagePath,
+      bytes: bytes,
+      metadata: metadata,
     );
     // The upload is the authoritative operation. A download URL is a
     // convenience for clients, but some Storage deployments deny the
@@ -125,5 +148,39 @@ class ArchitectVerificationRepository {
     if (lower.endsWith('.pdf')) return 'application/pdf';
     if (lower.endsWith('.png')) return 'image/png';
     return 'image/jpeg';
+  }
+
+  FirebaseStorage _configuredStorage() {
+    final configuredBucket = Firebase.app().options.storageBucket?.trim();
+    if (configuredBucket == null || configuredBucket.isEmpty) {
+      return FirebaseStorage.instance;
+    }
+    final bucket = configuredBucket.startsWith('gs://')
+        ? configuredBucket
+        : 'gs://$configuredBucket';
+    return FirebaseStorage.instanceFor(bucket: bucket);
+  }
+
+  Future<TaskSnapshot> _uploadCredential({
+    required User user,
+    required FirebaseStorage storage,
+    required String storagePath,
+    required Uint8List bytes,
+    required SettableMetadata metadata,
+  }) async {
+    Future<TaskSnapshot> upload() =>
+        storage.ref().child(storagePath).putData(bytes, metadata);
+
+    try {
+      return await upload();
+    } on FirebaseException catch (error) {
+      if (error.code != 'unauthorized') rethrow;
+
+      // A phone/custom-token sign-in can finish immediately before Storage
+      // observes the new Firebase Auth token. Force one fresh token and retry
+      // the same owner-scoped upload once.
+      await user.getIdToken(true);
+      return upload();
+    }
   }
 }
