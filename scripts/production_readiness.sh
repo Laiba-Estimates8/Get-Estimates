@@ -28,7 +28,7 @@ check_no_tracked_secrets() {
   local matches
   matches="$(git ls-files | while IFS= read -r path; do
     [[ -e "$path" ]] || continue
-    if [[ "$path" =~ (^|/)(\.env($|\.)|key\.properties$|.*\.(jks|keystore|p8|p12)$|service[-_]?account.*\.json$) ]] &&
+    if [[ "$path" =~ (^|/)(\.gcloud(/|$)|\.env($|\.)|key\.properties$|.*\.(jks|keystore|p8|p12)$|service[-_]?account.*\.json$|adc\.json$|access_tokens\.db$|credentials\.db$) ]] &&
        [[ ! "$path" =~ (^|/)\.env\.example$ ]] &&
        [[ ! "$path" =~ serviceAccount\.example\.json$ ]]; then
       echo "$path"

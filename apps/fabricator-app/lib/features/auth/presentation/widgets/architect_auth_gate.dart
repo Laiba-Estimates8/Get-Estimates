@@ -1,5 +1,10 @@
 import 'package:app/core/router/app_router.dart';
+import 'package:app/core/di/injector.dart';
 import 'package:app/core/storage/local_storage_service.dart';
+import 'package:app/features/auth/domain/entities/auth_sign_up_draft.dart';
+import 'package:app/features/auth/domain/usecases/load_auth_sign_up_draft_usecase.dart';
+import 'package:app/features/auth/domain/usecases/save_auth_sign_up_draft_usecase.dart';
+import 'package:app/features/auth/presentation/widgets/fabricator_guest_phone_auth_sheet.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -32,15 +37,28 @@ class ArchitectAuthGate extends StatefulWidget {
     if (FirebaseAuth.instance.currentUser != null) return true;
     if (!context.mounted) return false;
 
-    final shouldLogin = await _showArchitectLoginSheet(
+    await _prepareArchitectAuth();
+    if (!context.mounted) return false;
+    final loggedIn = await FabricatorGuestPhoneAuthSheet.show(
       context,
+      hostContext: context,
       title: title,
       message: message,
+      resumeInline: true,
     );
-    if (!context.mounted || shouldLogin != true) return false;
+    return context.mounted &&
+        loggedIn == true &&
+        FirebaseAuth.instance.currentUser != null;
+  }
+
+  static Future<void> _prepareArchitectAuth() async {
     await LocalStorageService.instance.setSelectedAuthRole('architect');
-    if (context.mounted) context.goNamed(signInRouteName);
-    return false;
+    final loadDraft = getIt<LoadAuthSignUpDraftUseCase>();
+    final saveDraft = getIt<SaveAuthSignUpDraftUseCase>();
+    final draft = loadDraft();
+    if (draft.role != AuthUserRole.architect) {
+      await saveDraft(draft.copyWith(role: AuthUserRole.architect));
+    }
   }
 
   @override
@@ -121,71 +139,19 @@ class _ArchitectAuthGateState extends State<ArchitectAuthGate> {
     _loginPromptScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      final shouldLogin = await _showArchitectLoginSheet(
+      await ArchitectAuthGate._prepareArchitectAuth();
+      if (!mounted) return;
+      final loggedIn = await FabricatorGuestPhoneAuthSheet.show(
         context,
+        hostContext: context,
         title: 'Log in to continue',
         message: 'Sign in to open your Architect workspace and profile.',
+        resumeInline: true,
       );
       if (!mounted) return;
-      if (shouldLogin != true) {
+      if (loggedIn != true) {
         context.goNamed(widget.fallbackRouteName);
-        return;
       }
-      await LocalStorageService.instance.setSelectedAuthRole('architect');
-      if (mounted) context.goNamed(ArchitectAuthGate.signInRouteName);
     });
   }
-}
-
-Future<bool?> _showArchitectLoginSheet(
-  BuildContext context, {
-  required String title,
-  required String message,
-}) {
-  return showModalBottomSheet<bool>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    builder: (sheetContext) => Container(
-      padding: const EdgeInsets.fromLTRB(24, 14, 24, 28),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 42,
-                height: 4,
-                decoration: const BoxDecoration(
-                  color: Color(0xFFDCE7EE),
-                  borderRadius: BorderRadius.all(Radius.circular(99)),
-                ),
-              ),
-            ),
-            const SizedBox(height: 22),
-            Text(
-              title,
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              message,
-              style: const TextStyle(color: Color(0xFF5F7380), height: 1.35),
-            ),
-            const SizedBox(height: 20),
-            FilledButton(
-              onPressed: () => Navigator.of(sheetContext).pop(true),
-              child: const Text('Log in'),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
 }

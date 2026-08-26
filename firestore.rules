@@ -1235,7 +1235,11 @@ service cloud.firestore {
       allow create: if isSignedIn() &&
         request.resource.data.homeownerUid == request.auth.uid &&
         request.resource.data.architectUid is string &&
-        request.resource.data.status == 'new';
+        request.resource.data.status == 'new' &&
+        !request.resource.data.keys().hasAny([
+          'architectMessage', 'lastMessageAt', 'lastMessageSenderId',
+          'lastMessageSenderRole', 'architectLastReadAt'
+        ]);
       allow read: if isSignedIn() && (
         resource.data.homeownerUid == request.auth.uid ||
         resource.data.architectUid == request.auth.uid ||
@@ -1249,22 +1253,55 @@ service cloud.firestore {
           resource.data.homeownerUid == request.auth.uid &&
           request.resource.data.homeownerUid == resource.data.homeownerUid &&
           request.resource.data.architectUid == resource.data.architectUid &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'status', 'updatedAt', 'homeownerMessage', 'architectMessage',
-            'scheduledAt', 'lastMessageAt', 'lastMessageSenderId',
-            'lastMessageSenderRole', 'homeownerUnread', 'architectUnread',
-            'homeownerLastReadAt'
-          ])
+          (
+            (
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                'status', 'updatedAt', 'homeownerMessage', 'lastMessageAt',
+                'lastMessageSenderId', 'lastMessageSenderRole',
+                'homeownerUnread', 'architectUnread'
+              ]) &&
+              request.resource.data.status == 'awaiting_response' &&
+              request.resource.data.homeownerMessage is string &&
+              request.resource.data.homeownerMessage.size() > 0 &&
+              request.resource.data.lastMessageSenderId == request.auth.uid &&
+              request.resource.data.lastMessageSenderRole == 'homeowner' &&
+              request.resource.data.homeownerUnread == false &&
+              request.resource.data.architectUnread == true
+            ) ||
+            (
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                'homeownerUnread', 'homeownerLastReadAt'
+              ]) &&
+              request.resource.data.homeownerUnread == false
+            )
+          )
         ) ||
         (
           resource.data.architectUid == request.auth.uid &&
           request.resource.data.homeownerUid == resource.data.homeownerUid &&
           request.resource.data.architectUid == resource.data.architectUid &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'status', 'updatedAt', 'architectMessage', 'scheduledAt',
-            'lastMessageAt', 'lastMessageSenderId', 'lastMessageSenderRole',
-            'homeownerUnread', 'architectUnread', 'architectLastReadAt'
-          ])
+          (
+            (
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                'status', 'updatedAt', 'architectMessage', 'lastMessageAt',
+                'lastMessageSenderId', 'lastMessageSenderRole',
+                'homeownerUnread', 'architectUnread'
+              ]) &&
+              request.resource.data.status == 'responded' &&
+              request.resource.data.architectMessage is string &&
+              request.resource.data.architectMessage.size() > 0 &&
+              request.resource.data.lastMessageSenderId == request.auth.uid &&
+              request.resource.data.lastMessageSenderRole == 'architect' &&
+              request.resource.data.homeownerUnread == true &&
+              request.resource.data.architectUnread == false
+            ) ||
+            (
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                'architectUnread', 'architectLastReadAt'
+              ]) &&
+              request.resource.data.architectUnread == false
+            )
+          )
         )
       );
       allow delete: if isSignedIn() && (
@@ -1293,7 +1330,20 @@ service cloud.firestore {
       allow read: if inquiryParticipant() || isAdminOrSupport() || isEmailSuperAdmin();
       allow create: if inquiryParticipant() &&
         request.resource.data.senderId == request.auth.uid &&
-        request.resource.data.senderRole in ['homeowner', 'architect'] &&
+        (
+          (
+            get(
+              /databases/$(database)/documents/architect_inquiries/$(inquiryId)
+            ).data.homeownerUid == request.auth.uid &&
+            request.resource.data.senderRole == 'homeowner'
+          ) ||
+          (
+            get(
+              /databases/$(database)/documents/architect_inquiries/$(inquiryId)
+            ).data.architectUid == request.auth.uid &&
+            request.resource.data.senderRole == 'architect'
+          )
+        ) &&
         request.resource.data.text is string &&
         request.resource.data.text.size() > 0;
       allow update, delete: if false;

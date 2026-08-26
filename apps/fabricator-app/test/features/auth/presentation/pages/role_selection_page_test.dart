@@ -1,8 +1,23 @@
+import 'package:app/core/router/app_router.dart';
+import 'package:app/features/auth/domain/entities/auth_sign_up_draft.dart';
 import 'package:app/features/auth/presentation/pages/role_selection_page.dart';
+import 'package:app/features/auth/presentation/widgets/architect_auth_gate.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('role selection opens the matching guest dashboard', () {
+    expect(
+      landingRouteForSelectedRole(AuthUserRole.architect),
+      AppRouter.architectWorkspace,
+    );
+    expect(
+      landingRouteForSelectedRole(AuthUserRole.fabricator),
+      AppRouter.fabricatorInterface,
+    );
+    expect(ArchitectAuthGate.signInRouteName, AppRouter.loginSignupSixSignIn);
+  });
+
   testWidgets(
     'role choices remain visible without overflow on a small screen',
     (tester) async {

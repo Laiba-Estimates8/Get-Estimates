@@ -265,15 +265,58 @@ async function main() {
     }));
     await assertSucceeds(setDoc(doc(homeownerDb, "architect_inquiries", "homeowner-inquiry"), {
       homeownerUid: HOMEOWNER,
-      architectUid: "architect-user",
+      architectUid: ARCHITECT,
       status: "new",
     }));
     await assertFails(updateDoc(doc(homeownerDb, "architect_inquiries", "homeowner-inquiry"), {
       architectUid: OTHER,
     }));
+    await assertFails(updateDoc(doc(homeownerDb, "architect_inquiries", "homeowner-inquiry"), {
+      architectMessage: "Spoofed architect response",
+    }));
+    await assertFails(setDoc(doc(
+      homeownerDb,
+      "architect_inquiries",
+      "homeowner-inquiry",
+      "messages",
+      "spoofed-role",
+    ), {
+      senderId: HOMEOWNER,
+      senderRole: "architect",
+      text: "Spoofed architect message",
+      createdAt: new Date(),
+    }));
+    await assertSucceeds(setDoc(doc(
+      homeownerDb,
+      "architect_inquiries",
+      "homeowner-inquiry",
+      "messages",
+      "homeowner-message",
+    ), {
+      senderId: HOMEOWNER,
+      senderRole: "homeowner",
+      text: "Hello architect",
+      createdAt: new Date(),
+    }));
     await assertSucceeds(updateDoc(doc(homeownerDb, "architect_inquiries", "homeowner-inquiry"), {
-      status: "contacted",
+      status: "awaiting_response",
       updatedAt: new Date(),
+      homeownerMessage: "Hello architect",
+      lastMessageAt: new Date(),
+      lastMessageSenderId: HOMEOWNER,
+      lastMessageSenderRole: "homeowner",
+      homeownerUnread: false,
+      architectUnread: true,
+    }));
+    await assertSucceeds(updateDoc(doc(architectDb, "architect_inquiries", "homeowner-inquiry"), {
+      status: "responded",
+      updatedAt: new Date(),
+      architectMessage: "Hello homeowner",
+      lastMessageAt: new Date(),
+      lastMessageSenderId: ARCHITECT,
+      lastMessageSenderRole: "architect",
+      homeownerUnread: true,
+      architectUnread: false,
     }));
     await assertFails(setDoc(doc(homeownerDb, "inspiration_gallery", "homeowner-curation"), {
       title: "Not allowed",
