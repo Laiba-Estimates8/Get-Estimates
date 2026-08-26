@@ -81,6 +81,7 @@ dependencies:
   logger: ^2.7.0
   google_fonts: ^8.1.0
   syncfusion_flutter_pdfviewer: ^34.2.4
+  firebase_app_check: ^0.4.5
 
 dev_dependencies:
   bloc_test: ^10.0.0

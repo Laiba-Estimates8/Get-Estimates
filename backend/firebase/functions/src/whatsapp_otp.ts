@@ -35,6 +35,7 @@ const DEFAULT_REVIEW_TEST_OTP = "123456";
 
 type HybridOtpChannel = "whatsapp" | "phone";
 type WhatsappConfigSource = "env" | "secrets" | "mixed";
+type PublicRequestedRole = "homeOwner" | "fabricator" | "architect";
 
 interface DeliveryStateRecord {
   whatsappAttempts?: number;
@@ -214,11 +215,13 @@ function resolveOtpVerificationConfig(): {
   };
 }
 
-function normalizeRequestedRole(raw: unknown): "homeOwner" | "fabricator" {
+function normalizeRequestedRole(raw: unknown): PublicRequestedRole {
   const value = trimOrEmpty(raw)
     .toLowerCase()
     .replace(/[_\-\s]+/g, "");
-  return value === "fabricator" ? "fabricator" : "homeOwner";
+  if (value === "fabricator") return "fabricator";
+  if (value === "architect" || value === "designer") return "architect";
+  return "homeOwner";
 }
 
 function normalizeFlow(raw: unknown): "signup" | "signin" {
@@ -249,12 +252,12 @@ function resolveReviewTestOtp(): string {
 }
 
 function resolveReviewTestPhoneNumbers(
-  requestedRole: "homeOwner" | "fabricator",
+  requestedRole: PublicRequestedRole,
 ): Set<string> {
   const configured =
-    requestedRole === "fabricator"
-      ? trimOrEmpty(process.env.OTP_REVIEW_TEST_FABRICATOR_NUMBERS)
-      : trimOrEmpty(process.env.OTP_REVIEW_TEST_NUMBERS);
+    requestedRole === "homeOwner"
+      ? trimOrEmpty(process.env.OTP_REVIEW_TEST_NUMBERS)
+      : trimOrEmpty(process.env.OTP_REVIEW_TEST_FABRICATOR_NUMBERS);
   const numbers = configured
     .split(",")
     .map((value) => value.trim())
@@ -262,9 +265,9 @@ function resolveReviewTestPhoneNumbers(
     .map((value) => normalizeGenericPhoneE164(value));
   if (!numbers.length) {
     numbers.push(
-      requestedRole === "fabricator"
-        ? DEFAULT_FABRICATOR_REVIEW_TEST_PHONE_E164
-        : DEFAULT_HOMEOWNER_REVIEW_TEST_PHONE_E164,
+      requestedRole === "homeOwner"
+        ? DEFAULT_HOMEOWNER_REVIEW_TEST_PHONE_E164
+        : DEFAULT_FABRICATOR_REVIEW_TEST_PHONE_E164,
     );
   }
   return new Set(numbers);
@@ -272,7 +275,7 @@ function resolveReviewTestPhoneNumbers(
 
 function isReviewTestLogin(params: {
   phoneE164: string;
-  requestedRole: "homeOwner" | "fabricator";
+  requestedRole: PublicRequestedRole;
 }): boolean {
   return (
     isReviewTestLoginEnabled() &&
@@ -308,7 +311,7 @@ function resolveCallableAppCheckStatus(request: {
 
 function buildOtpLogContext(params: {
   functionName: "requestHybridOtp" | "verifyHybridOtp";
-  requestedRole?: "homeOwner" | "fabricator";
+  requestedRole?: PublicRequestedRole;
   flow?: "signup" | "signin";
   channel?: HybridOtpChannel;
   phoneE164?: string;
@@ -336,12 +339,14 @@ function buildOtpLogContext(params: {
   };
 }
 
-function roleLabelFor(requestedRole: "homeOwner" | "fabricator"): string {
-  return requestedRole === "fabricator" ? "Fabricator" : "Homeowner";
+function roleLabelFor(requestedRole: PublicRequestedRole): string {
+  if (requestedRole === "fabricator") return "Fabricator";
+  if (requestedRole === "architect") return "Architect";
+  return "Homeowner";
 }
 
 function buildWhatsappRecipientLabel(params: {
-  requestedRole: "homeOwner" | "fabricator";
+  requestedRole: PublicRequestedRole;
   providedName: unknown;
   phoneE164: string;
 }): string {
@@ -359,7 +364,7 @@ function buildWhatsappRecipientLabel(params: {
 
 function buildOtpDeliveredMessage(params: {
   channel: HybridOtpChannel;
-  requestedRole: "homeOwner" | "fabricator";
+  requestedRole: PublicRequestedRole;
 }): string {
   const roleLabel = roleLabelFor(params.requestedRole).toLowerCase();
   if (params.channel === "phone") {
@@ -369,14 +374,14 @@ function buildOtpDeliveredMessage(params: {
 }
 
 function buildOtpVerifiedMessage(
-  requestedRole: "homeOwner" | "fabricator",
+  requestedRole: PublicRequestedRole,
 ): string {
   return `WhatsApp OTP verified for your ${roleLabelFor(requestedRole).toLowerCase()} account.`;
 }
 
 function buildStateKey(params: {
   phoneE164: string;
-  requestedRole: "homeOwner" | "fabricator";
+  requestedRole: PublicRequestedRole;
   flow: "signup" | "signin";
 }): string {
   return [
@@ -399,7 +404,7 @@ function buildOtpHash(params: {
 
 function generateOtp(params?: {
   phoneE164: string;
-  requestedRole: "homeOwner" | "fabricator";
+  requestedRole: PublicRequestedRole;
   flow: "signup" | "signin";
   windowStartedAtMs: number;
   secret: string;
