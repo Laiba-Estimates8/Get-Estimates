@@ -4,7 +4,6 @@ import 'package:app/core/config/data/datasources/fabricator_category_remote_data
 import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/firebase_options.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
@@ -26,14 +25,6 @@ class FirebaseBootstrapException implements Exception {
 class FirebaseAppBootstrap {
   FirebaseAppBootstrap._();
 
-  static const bool _kPhoneAuthDebugBypass = bool.fromEnvironment(
-    'PHONE_AUTH_DEBUG_BYPASS',
-    defaultValue: false,
-  );
-  static const bool _kPhoneAuthForceRecaptcha = bool.fromEnvironment(
-    'PHONE_AUTH_FORCE_RECAPTCHA',
-    defaultValue: false,
-  );
   static const String _kAppCheckDebugToken = String.fromEnvironment(
     'FIREBASE_APP_CHECK_DEBUG_TOKEN',
   );
@@ -41,6 +32,7 @@ class FirebaseAppBootstrap {
   static Completer<void> _firebaseReadyCompleter = Completer<void>();
   static FirebaseBootstrapStatus _status = FirebaseBootstrapStatus.notStarted;
   static String? _failureCode;
+  static bool _appCheckActivated = false;
 
   static bool get isSupportedPlatform =>
       defaultTargetPlatform == TargetPlatform.android ||
@@ -73,7 +65,9 @@ class FirebaseAppBootstrap {
         await Firebase.initializeApp(
           options: DefaultFirebaseOptions.currentPlatform,
         );
+      }
 
+      if (!_appCheckActivated) {
         await FirebaseAppCheck.instance.activate(
           providerAndroid: kDebugMode
               ? AndroidDebugProvider(
@@ -86,15 +80,18 @@ class FirebaseAppBootstrap {
               ? const AppleDebugProvider()
               : const AppleAppAttestWithDeviceCheckFallbackProvider(),
         );
+        _appCheckActivated = true;
         if (kDebugMode) {
           unawaited(_warmUpAppCheckDebugToken());
         }
+      }
 
-        if (!kDebugMode) {
-          FlutterError.onError =
-              FirebaseCrashlytics.instance.recordFlutterFatalError;
-        }
+      if (!kDebugMode) {
+        FlutterError.onError =
+            FirebaseCrashlytics.instance.recordFlutterFatalError;
+      }
 
+      if (Firebase.apps.length == 1) {
         unawaited(
           FabricatorCategoryRemoteDataSource()
               .ensureSeeded()
@@ -103,30 +100,6 @@ class FirebaseAppBootstrap {
                 // Category seeding is optional and must not block startup.
               }),
         );
-      }
-
-      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-        final usePhoneAuthDebugBypass = kDebugMode && _kPhoneAuthDebugBypass;
-        try {
-          await FirebaseAuth.instance.setSettings(
-            appVerificationDisabledForTesting: usePhoneAuthDebugBypass,
-            // Let Android use Play Integrity/SafetyNet normally. Forcing the
-            // reCAPTCHA fallback on every debug build can produce a missing
-            // reCAPTCHA token even when the Firebase SHA fingerprints match.
-            forceRecaptchaFlow:
-                kDebugMode &&
-                !usePhoneAuthDebugBypass &&
-                _kPhoneAuthForceRecaptcha,
-          );
-          appDebugLog(
-            '[FirebaseAppBootstrap] FirebaseAuth settings applied: '
-            'appVerificationDisabledForTesting=$usePhoneAuthDebugBypass '
-            'forceRecaptchaFlow=${kDebugMode && !usePhoneAuthDebugBypass && _kPhoneAuthForceRecaptcha} '
-            'platform=${defaultTargetPlatform.name}',
-          );
-        } catch (_) {
-          appDebugLog('[FirebaseAppBootstrap] FirebaseAuth settings failed.');
-        }
       }
 
       _status = FirebaseBootstrapStatus.ready;
@@ -150,6 +123,14 @@ class FirebaseAppBootstrap {
   }
 
   static Future<void> _warmUpAppCheckDebugToken() async {
+    final app = Firebase.apps.isNotEmpty ? Firebase.app() : null;
+    appDebugLog(
+      '[FirebaseAppBootstrap] App Check preflight: '
+      'platform=${defaultTargetPlatform.name} '
+      'projectId=${app?.options.projectId ?? '[unknown]'} '
+      'appId=${app?.options.appId ?? '[unknown]'} '
+      'debugTokenConfigured=${_kAppCheckDebugToken.isNotEmpty}',
+    );
     try {
       await FirebaseAppCheck.instance.getToken(true);
       appDebugLog('[FirebaseAppBootstrap] Firebase App Check token is ready.');

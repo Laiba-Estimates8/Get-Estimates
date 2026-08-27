@@ -146,6 +146,10 @@ void main() {
           draft: any(named: 'draft'),
           fullNameOverride: any(named: 'fullNameOverride'),
           flow: any(named: 'flow'),
+          channel: any(named: 'channel'),
+          sessionId: any(named: 'sessionId'),
+          allowGuestProfileCompletion:
+              any(named: 'allowGuestProfileCompletion'),
         ),
       ).thenAnswer(
         (_) async => const ResultFailure<AuthNavigationResult>(
@@ -157,6 +161,8 @@ void main() {
       cubit
         ..initialize(
           verificationId: 'verification-id',
+          sessionId: 'session-id',
+          channel: 'whatsapp',
           phoneNumber: '+923001112233',
         )
         ..updateOtpCode('123456');

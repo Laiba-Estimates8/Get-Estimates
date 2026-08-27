@@ -60,7 +60,7 @@ void main() {
       expect(context.phoneNumber, isEmpty);
       expect(context.flow, 'phone-signup');
       expect(context.fullName, isEmpty);
-      expect(context.channel, 'phone');
+      expect(context.channel, 'whatsapp');
       expect(context.cooldownSeconds, 60);
       expect(context.phoneFallbackUnlocked, isFalse);
     });
