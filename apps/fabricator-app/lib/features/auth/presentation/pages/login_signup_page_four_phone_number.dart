@@ -198,7 +198,7 @@ class _LoginSignupPageFourPhoneNumberState
               : (draft.fullName.trim().isNotEmpty
                     ? draft.fullName.trim()
                     : draft.role == AuthUserRole.architect
-                    ? 'Architect'
+                    ? 'Designer'
                     : 'Fabricator');
           final isWhatsappLoading =
               state.status == PhoneEntryStatus.requestingOtp &&

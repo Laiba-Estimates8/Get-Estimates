@@ -1091,6 +1091,26 @@ service cloud.firestore {
         ) ||
         (
           request.auth.uid == uid &&
+          hasRole('architect') &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'architectWorkspace', 'updatedAt'
+          ]) &&
+          request.resource.data.architectWorkspace is map &&
+          (
+            !('architectWorkspace' in resource.data)
+              ? request.resource.data.architectWorkspace.keys().hasOnly([
+                  'profileName', 'profileLocation', 'profileRole', 'updatedAt'
+                ])
+              : request.resource.data.architectWorkspace
+                  .diff(resource.data.architectWorkspace)
+                  .affectedKeys()
+                  .hasOnly([
+                    'profileName', 'profileLocation', 'profileRole', 'updatedAt'
+                  ])
+          )
+        ) ||
+        (
+          request.auth.uid == uid &&
           request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'accountDeletionRequestedAt', 'accountDeletionScheduledFor',
             'accountStatus', 'updatedAt'

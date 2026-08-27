@@ -1,6 +1,7 @@
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/features/architect_workspace/data/architect_inquiry.dart';
+import 'package:app/features/architect_workspace/data/architect_workspace_store.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_dashboard_page.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_profile_page.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_dashboard_profile_page.dart';
@@ -9,13 +10,11 @@ import 'package:app/features/architect_workspace/presentation/pages/architect_de
 import 'package:app/features/architect_workspace/presentation/pages/architect_inspiration_gallery_page.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_portfolio_studio_page.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_services_rates_page.dart';
-import 'package:app/features/architect_workspace/presentation/pages/architect_settings_page.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_inquiry_chat_page.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_design_upload_page.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_motion.dart';
 import 'package:app/features/auth/presentation/widgets/architect_auth_gate.dart';
-import 'package:app/features/auth/presentation/widgets/fabricator_verification_required_sheet.dart';
-import 'package:app/features/auth/data/repositories/architect_verification_repository.dart';
+import 'package:app/features/auth/domain/entities/professional_access.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:app/core/storage/local_storage_service.dart';
@@ -24,7 +23,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:app/core/di/injector.dart';
 import 'package:app/core/router/route_payloads.dart';
-import 'package:app/core/router/app_router.dart';
 import 'package:app/features/inspiration_gallery/presentation/cubit/inspiration_gallery_cubit.dart';
 import 'package:app/shared/widgets/app_coming_soon_sheet.dart';
 
@@ -75,7 +73,7 @@ class _ArchitectWorkspaceShellPageState
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
         content: const Text(
-          'Your Architect verification was submitted successfully. You can continue viewing the dashboard while our team reviews it. Once approved, your full profile will be available to homeowners.',
+          'Your Designer verification was submitted successfully. You can continue viewing the dashboard while our team reviews it. Once approved, your full profile will be available to homeowners.',
           textAlign: TextAlign.center,
           style: TextStyle(height: 1.45),
         ),
@@ -110,12 +108,12 @@ class _ArchitectWorkspaceShellPageState
           onOpenProjects: () => _openProtectedIndex(
             2,
             title: 'Log in to view projects',
-            message: 'Enter your phone number to open your Architect projects.',
+            message: 'Enter your phone number to open your Designer projects.',
           ),
           onOpenProfile: () => _openProtectedIndex(
             10,
             title: 'Log in to view profile',
-            message: 'Enter your phone number to open your Architect profile.',
+            message: 'Enter your phone number to open your Designer profile.',
           ),
           onOpenMessages: () => _openProtectedIndex(
             1,
@@ -159,11 +157,7 @@ class _ArchitectWorkspaceShellPageState
       ArchitectServicesRatesPage(
         onBack: () => setState(() => _selectedIndex = 0),
       ),
-      ArchitectSettingsPage(
-        onBack: () => setState(() => _selectedIndex = 0),
-        onOpenProfile: () => setState(() => _selectedIndex = 3),
-        onSignOut: _signOut,
-      ),
+      ArchitectProfilePage(onSignOut: _signOut),
       ArchitectDesignUploadPage(
         onBack: () => setState(() => _selectedIndex = 5),
         onUploaded: () => setState(() => _selectedIndex = 5),
@@ -285,55 +279,21 @@ class _ArchitectWorkspaceShellPageState
     int index, {
     String title = 'Log in to continue',
     String message =
-        'Enter your phone number to continue with your Architect account.',
+        'Enter your phone number to continue with your Designer account.',
   }) async {
-    final granted = await ArchitectAuthGate.requireAuth(
+    final viewOnlyDestination = isArchitectViewOnlyDestination(index);
+    final granted = await DesignerAccessCoordinator.require(
       context,
+      policy: viewOnlyDestination
+          ? ProfessionalAccessPolicy.profileView
+          : ProfessionalAccessPolicy.verifiedOnly,
       title: title,
-      message: message,
+      message: message.replaceAll('Architect', 'Designer'),
     );
     if (!mounted || !granted) return;
-    String? status;
-    try {
-      status = await ArchitectVerificationRepository.instance.currentStatus();
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Could not check your verification status. Please try again.',
-          ),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-      return;
-    }
+    await ArchitectWorkspaceStore.instance.load();
     if (!mounted) return;
-    final viewOnlyDestination = isArchitectViewOnlyDestination(index);
-    switch (resolveArchitectProtectedAccess(status)) {
-      case ArchitectProtectedAccess.approved:
-        setState(() => _selectedIndex = index);
-        return;
-      case ArchitectProtectedAccess.pending:
-        if (viewOnlyDestination) {
-          setState(() => _selectedIndex = index);
-          return;
-        }
-        await _showApprovalPendingDialog();
-        return;
-      case ArchitectProtectedAccess.rejected:
-      case ArchitectProtectedAccess.verificationRequired:
-        if (viewOnlyDestination) {
-          setState(() => _selectedIndex = index);
-          return;
-        }
-        await FabricatorVerificationRequiredSheet.show(
-          context,
-          roleLabel: 'Architect',
-          verificationRouteName: AppRouter.architectVerification,
-        );
-        return;
-    }
+    setState(() => _selectedIndex = index);
   }
 
   Future<void> _signOut() async {
@@ -396,7 +356,7 @@ class _ArchitectDrawer extends StatelessWidget {
                     ),
                     SizedBox(height: 16),
                     Text(
-                      'Architect workspace',
+                      'Designer workspace',
                       style: TextStyle(
                         color: Colors.white,
                         fontSize: 20,

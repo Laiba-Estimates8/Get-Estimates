@@ -12,18 +12,24 @@ import 'package:app/features/auth/application/usecases/complete_guest_fabricator
 import 'package:app/features/auth/data/datasources/auth_flow_local_datasource.dart';
 import 'package:app/features/auth/data/datasources/fabricator_guest_profile_remote_datasource.dart';
 import 'package:app/features/auth/data/datasources/fabricator_verification_draft_local_datasource.dart';
+import 'package:app/features/auth/data/datasources/designer_access_local_datasource.dart';
+import 'package:app/features/auth/data/datasources/designer_access_remote_datasource.dart';
 import 'package:app/features/auth/data/repositories/authentication_repository.dart';
 import 'package:app/features/auth/data/repositories/auth_flow_repository_impl.dart';
 import 'package:app/features/auth/data/repositories/fabricator_guest_profile_repository_impl.dart';
 import 'package:app/features/auth/data/repositories/fabricator_verification_draft_repository_impl.dart';
 import 'package:app/features/auth/data/repositories/fabricator_verification_repository_impl.dart';
 import 'package:app/features/auth/data/repositories/firestore_auth_route_repository.dart';
+import 'package:app/features/auth/data/repositories/designer_access_repository_impl.dart';
 import 'package:app/features/auth/domain/repositories/auth_route_repository.dart';
 import 'package:app/features/auth/domain/repositories/auth_session_repository.dart';
 import 'package:app/features/auth/domain/repositories/auth_flow_repository.dart';
 import 'package:app/features/auth/domain/repositories/fabricator_guest_profile_repository.dart';
 import 'package:app/features/auth/domain/repositories/fabricator_verification_draft_repository.dart';
 import 'package:app/features/auth/domain/repositories/fabricator_verification_repository.dart';
+import 'package:app/features/auth/domain/repositories/designer_access_repository.dart';
+import 'package:app/features/auth/domain/usecases/complete_designer_identity_usecase.dart';
+import 'package:app/features/auth/domain/usecases/resolve_designer_access_usecase.dart';
 import 'package:app/features/auth/domain/usecases/clear_fabricator_verification_draft_usecase.dart';
 import 'package:app/features/auth/domain/usecases/clear_pending_phone_verification_usecase.dart';
 import 'package:app/features/auth/domain/usecases/load_auth_sign_up_draft_usecase.dart';
@@ -48,9 +54,38 @@ import 'package:app/features/auth/presentation/cubit/fabricator_verification_cub
 import 'package:app/features/auth/presentation/cubit/otp_verification_cubit.dart';
 import 'package:app/features/auth/presentation/cubit/phone_entry_cubit.dart';
 import 'package:app/features/auth/presentation/cubit/splash_cubit.dart';
+import 'package:app/features/auth/presentation/cubit/designer_access_cubit.dart';
 import 'package:get_it/get_it.dart';
 
 void registerAuthDependencies(GetIt getIt) {
+  if (!getIt.isRegistered<DesignerAccessLocalDataSource>()) {
+    getIt.registerLazySingleton<DesignerAccessLocalDataSource>(
+      DesignerAccessLocalDataSource.new,
+    );
+  }
+  if (!getIt.isRegistered<DesignerAccessRemoteDataSource>()) {
+    getIt.registerLazySingleton<DesignerAccessRemoteDataSource>(
+      DesignerAccessRemoteDataSource.new,
+    );
+  }
+  if (!getIt.isRegistered<DesignerAccessRepository>()) {
+    getIt.registerLazySingleton<DesignerAccessRepository>(
+      () => DesignerAccessRepositoryImpl(
+        getIt<DesignerAccessRemoteDataSource>(),
+        getIt<DesignerAccessLocalDataSource>(),
+      ),
+    );
+  }
+  if (!getIt.isRegistered<ResolveDesignerAccessUseCase>()) {
+    getIt.registerLazySingleton<ResolveDesignerAccessUseCase>(
+      () => ResolveDesignerAccessUseCase(getIt<DesignerAccessRepository>()),
+    );
+  }
+  if (!getIt.isRegistered<CompleteDesignerIdentityUseCase>()) {
+    getIt.registerLazySingleton<CompleteDesignerIdentityUseCase>(
+      () => CompleteDesignerIdentityUseCase(getIt<DesignerAccessRepository>()),
+    );
+  }
   if (!getIt.isRegistered<AuthFlowLocalDataSource>()) {
     getIt.registerLazySingleton<AuthFlowLocalDataSource>(
       () => AuthFlowLocalDataSource(getIt<LocalStorageService>()),
@@ -326,6 +361,11 @@ void registerAuthDependencies(GetIt getIt) {
   if (!getIt.isRegistered<SplashCubit>()) {
     getIt.registerFactory<SplashCubit>(
       () => SplashCubit(getIt<ResolveStartupTargetUseCase>()),
+    );
+  }
+  if (!getIt.isRegistered<DesignerAccessCubit>()) {
+    getIt.registerFactory<DesignerAccessCubit>(
+      () => DesignerAccessCubit(getIt<ResolveDesignerAccessUseCase>()),
     );
   }
 }

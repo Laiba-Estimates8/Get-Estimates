@@ -6,21 +6,26 @@ class FabricatorApprovalPendingSheet extends StatelessWidget {
   const FabricatorApprovalPendingSheet({
     super.key,
     this.showReviewAction = false,
+    this.roleLabel = 'fabricator',
   });
 
   final bool showReviewAction;
+  final String roleLabel;
 
   static Future<void> show(
     BuildContext context, {
     bool showReviewAction = false,
+    String roleLabel = 'fabricator',
   }) {
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: Colors.transparent,
-      builder: (_) =>
-          FabricatorApprovalPendingSheet(showReviewAction: showReviewAction),
+      builder: (_) => FabricatorApprovalPendingSheet(
+        showReviewAction: showReviewAction,
+        roleLabel: roleLabel,
+      ),
     );
   }
 
@@ -85,7 +90,7 @@ class FabricatorApprovalPendingSheet extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                'Your fabricator account is signed in, but admin approval is still pending. You can browse the app, but protected actions will unlock after approval.',
+                'Your $roleLabel account is signed in, but admin approval is still pending. You can browse the app, but protected actions will unlock after approval.',
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   color: isDark
                       ? AppColors.darkMutedText

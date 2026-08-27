@@ -12,11 +12,12 @@ import 'package:app/features/auth/domain/usecases/load_auth_sign_up_draft_usecas
 import 'package:app/features/auth/domain/usecases/load_pending_phone_verification_usecase.dart';
 import 'package:app/features/auth/domain/usecases/reset_non_fabricator_auth_session_usecase.dart';
 import 'package:app/features/auth/domain/usecases/save_auth_sign_up_draft_usecase.dart';
+import 'package:app/features/auth/domain/entities/professional_access.dart';
+import 'package:app/features/auth/domain/usecases/complete_designer_identity_usecase.dart';
+import 'package:app/features/auth/domain/usecases/resolve_designer_access_usecase.dart';
 import 'package:app/features/auth/presentation/cubit/otp_verification_cubit.dart';
 import 'package:app/features/auth/presentation/cubit/phone_entry_cubit.dart';
 import 'package:app/features/auth/presentation/widgets/fabricator_auth_gate.dart';
-import 'package:app/features/auth/presentation/widgets/fabricator_verification_required_sheet.dart';
-import 'package:app/features/architect_workspace/data/architect_workspace_store.dart';
 import 'package:app/features/auth/presentation/widgets/pakistan_phone_formatter.dart';
 import 'package:app/shared/widgets/app_message_popup.dart';
 import 'package:app/shared/widgets/phone_verification_status_dialog.dart';
@@ -36,12 +37,18 @@ class FabricatorGuestPhoneAuthSheet extends StatefulWidget {
     required this.title,
     required this.message,
     this.resumeInline = false,
+    this.profileOnly = false,
+    this.initialFullName = '',
+    this.initialCity = '',
   });
 
   final BuildContext hostContext;
   final String title;
   final String message;
   final bool resumeInline;
+  final bool profileOnly;
+  final String initialFullName;
+  final String initialCity;
 
   static Future<bool?> show(
     BuildContext context, {
@@ -49,6 +56,9 @@ class FabricatorGuestPhoneAuthSheet extends StatefulWidget {
     required String title,
     required String message,
     bool resumeInline = false,
+    bool profileOnly = false,
+    String initialFullName = '',
+    String initialCity = '',
   }) {
     return showModalBottomSheet<bool>(
       context: context,
@@ -62,6 +72,9 @@ class FabricatorGuestPhoneAuthSheet extends StatefulWidget {
         title: title,
         message: message,
         resumeInline: resumeInline,
+        profileOnly: profileOnly,
+        initialFullName: initialFullName,
+        initialCity: initialCity,
       ),
     );
   }
@@ -92,6 +105,10 @@ class _FabricatorGuestPhoneAuthSheetState
       getIt<ResetNonFabricatorAuthSessionUseCase>();
   late final CompleteGuestFabricatorProfileUseCase _completeGuestProfile =
       getIt<CompleteGuestFabricatorProfileUseCase>();
+  late final ResolveDesignerAccessUseCase _resolveDesignerAccess =
+      getIt<ResolveDesignerAccessUseCase>();
+  late final CompleteDesignerIdentityUseCase _completeDesignerIdentity =
+      getIt<CompleteDesignerIdentityUseCase>();
 
   final TextEditingController _phoneController = TextEditingController();
   final TextEditingController _otpController = TextEditingController();
@@ -156,8 +173,13 @@ class _FabricatorGuestPhoneAuthSheetState
     WidgetsBinding.instance.addObserver(this);
     final pending = _loadPendingPhoneVerification();
     final draft = _loadDraft();
-    _fullNameController.text = draft.fullName;
-    _selectedCity = draft.city.trim().isEmpty ? null : draft.city.trim();
+    _fullNameController.text = widget.initialFullName.trim().isNotEmpty
+        ? widget.initialFullName.trim()
+        : draft.fullName;
+    final initialCity = widget.initialCity.trim().isNotEmpty
+        ? widget.initialCity.trim()
+        : draft.city.trim();
+    _selectedCity = initialCity.isEmpty ? null : initialCity;
     _phoneNumber = pending?.phoneNumber ?? draft.phoneNumber.trim();
     if (_phoneNumber.isNotEmpty) {
       _phoneController.text = _phoneNumber
@@ -174,9 +196,10 @@ class _FabricatorGuestPhoneAuthSheetState
     _otpChannel = pending?.channel ?? 'whatsapp';
     _otpCooldownSeconds = pending?.cooldownSeconds ?? 60;
     _phoneFallbackUnlocked = pending?.phoneFallbackUnlocked ?? false;
-    _step =
-        _verificationId != null && _verificationId!.isNotEmpty ||
-            (_sessionId != null && _sessionId!.isNotEmpty)
+    _step = widget.profileOnly
+        ? FabricatorGuestAuthSheetStep.profile
+        : _verificationId != null && _verificationId!.isNotEmpty ||
+              (_sessionId != null && _sessionId!.isNotEmpty)
         ? FabricatorGuestAuthSheetStep.otp
         : FabricatorGuestAuthSheetStep.phone;
     _phoneCubit.initialize(
@@ -452,11 +475,27 @@ class _FabricatorGuestPhoneAuthSheetState
     String successMessage,
   ) async {
     await LocalStorageService.instance.setSelectedAuthRole('architect');
-    await ArchitectWorkspaceStore.instance.load();
-    final hasIdentity =
-        ArchitectWorkspaceStore.instance.profileName.trim().isNotEmpty &&
-        ArchitectWorkspaceStore.instance.profileLocation.trim().isNotEmpty;
-    if (!hasIdentity) {
+    ProfessionalAccessResolution access;
+    try {
+      access = await _resolveDesignerAccess(
+        ProfessionalAccessPolicy.profileView,
+        forceRefresh: true,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      await _verificationDialog.showFailure(
+        context,
+        title: 'Account setup unavailable',
+        message:
+            'Your number was verified, but we could not load your Designer profile. Check your connection and try again.',
+      );
+      return;
+    }
+    _fullNameController.text = access.snapshot.fullName;
+    _selectedCity = access.snapshot.city.trim().isEmpty
+        ? null
+        : access.snapshot.city.trim();
+    if (!access.snapshot.hasCompleteIdentity) {
       if (!mounted) return;
       await _verificationDialog.dismiss();
       if (!mounted) return;
@@ -475,8 +514,9 @@ class _FabricatorGuestPhoneAuthSheetState
     if (!mounted) return;
     context.pop(true);
     if (!widget.hostContext.mounted) return;
-
-    widget.hostContext.goNamed(AppRouter.architectWorkspace);
+    if (!widget.resumeInline) {
+      widget.hostContext.goNamed(AppRouter.architectWorkspace);
+    }
   }
 
   Future<void> _submitProfile() async {
@@ -505,25 +545,28 @@ class _FabricatorGuestPhoneAuthSheetState
     );
     if (_isArchitect) {
       try {
-        await ArchitectWorkspaceStore.instance.updateIdentity(
-          name: _fullNameController.text,
-          location: _selectedCity!,
+        await _completeDesignerIdentity(
+          fullName: _fullNameController.text,
+          city: _selectedCity!,
         );
+        if (!mounted) return;
+        await _verificationDialog.showSuccess(
+          context,
+          message: 'Your Designer profile is ready.',
+        );
+        await Future<void>.delayed(_kSuccessDelay);
+        if (!mounted) return;
+        await _verificationDialog.dismiss();
         if (!mounted) return;
         setState(() => _submittingProfile = false);
         context.pop(true);
-        if (!widget.hostContext.mounted) return;
-        await FabricatorVerificationRequiredSheet.show(
-          widget.hostContext,
-          roleLabel: 'Architect',
-          verificationRouteName: AppRouter.architectVerification,
-        );
         return;
       } catch (error) {
         if (!mounted) return;
         setState(() {
           _submittingProfile = false;
-          _profileError = error.toString().replaceFirst('Exception: ', '');
+          _profileError =
+              'Could not save your Designer profile. Check your connection and try again.';
         });
         return;
       }
@@ -903,7 +946,7 @@ class _FabricatorGuestPhoneAuthSheetState
                             _otpInstructionText(),
                           FabricatorGuestAuthSheetStep.profile =>
                             _isArchitect
-                                ? 'We verified $_phoneNumber. Add your name and city to create your Architect account.'
+                                ? 'We verified $_phoneNumber. Add your name and city to create your Designer account.'
                                 : 'We verified $_phoneNumber. Add your name and city to create your fabricator account.',
                         },
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(

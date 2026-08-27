@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:app/core/router/app_router.dart';
 import 'package:go_router/go_router.dart';
-import 'package:app/features/auth/data/repositories/architect_verification_repository.dart';
+import 'package:app/core/di/injector.dart';
+import 'package:app/features/auth/domain/entities/professional_access.dart';
+import 'package:app/features/auth/domain/usecases/resolve_designer_access_usecase.dart';
 import 'package:app/features/auth/domain/entities/fabricator_auth_access_state.dart';
 
 /// Architect profile entry point.
@@ -29,6 +31,7 @@ class _ArchitectProfilePageState extends State<ArchitectProfilePage> {
   final _workspace = ArchitectWorkspaceStore.instance;
   late Future<void> _loadFuture;
   String? _verificationStatus;
+  ProfessionalAccessSnapshot? _accessSnapshot;
 
   @override
   void initState() {
@@ -38,14 +41,19 @@ class _ArchitectProfilePageState extends State<ArchitectProfilePage> {
 
   Future<void> _loadProfile() async {
     await _workspace.load();
-    _verificationStatus = await ArchitectVerificationRepository.instance
-        .currentStatus();
+    final access = await getIt<ResolveDesignerAccessUseCase>()(
+      ProfessionalAccessPolicy.profileView,
+      forceRefresh: true,
+    );
+    _accessSnapshot = access.snapshot;
+    _verificationStatus = access.snapshot.verificationStatus.name;
   }
 
   FabricatorAuthAccessState? get _accessStateOverride =>
       switch (_verificationStatus) {
         'pending' => FabricatorAuthAccessState.approvalPending,
-        'approved' => null,
+        'rejected' => FabricatorAuthAccessState.approvalRejected,
+        'approved' => FabricatorAuthAccessState.approved,
         _ => FabricatorAuthAccessState.verificationRequired,
       };
 
@@ -53,17 +61,21 @@ class _ArchitectProfilePageState extends State<ArchitectProfilePage> {
     final user = FirebaseAuth.instance.currentUser;
     return FabricatorProfile(
       userId: user?.uid ?? '',
-      fullName: _workspace.profileName,
+      fullName: _accessSnapshot?.fullName.trim().isNotEmpty == true
+          ? _accessSnapshot!.fullName
+          : _workspace.profileName,
       phoneNumber: user?.phoneNumber ?? '',
       email: user?.email ?? '',
       about: _workspace.profileBio,
       workCategoryCode: 'architect',
-      workCategoryLabel: _workspace.profileRole.trim().isEmpty
-          ? 'Architect'
-          : _workspace.profileRole,
+      workCategoryLabel: 'Designer',
       hasPasswordProvider: false,
-      isVerified: _workspace.profileComplete,
-      city: _workspace.profileLocation,
+      isVerified:
+          _accessSnapshot?.verificationStatus ==
+          ProfessionalVerificationStatus.approved,
+      city: _accessSnapshot?.city.trim().isNotEmpty == true
+          ? _accessSnapshot!.city
+          : _workspace.profileLocation,
       profileImageUrl: _workspace.profilePhotoUrl,
     );
   }
@@ -80,13 +92,19 @@ class _ArchitectProfilePageState extends State<ArchitectProfilePage> {
         }
         return FabricatorProfileSettingsPage(
           profileOverride: _architectProfile(),
-          roleLabel: 'Architect',
-          onEditProfile: () =>
-              context.pushNamed(AppRouter.fabricatorEditProfile),
+          roleLabel: 'Designer',
+          authRoleKey: 'architect',
+          onEditProfile: () async {
+            await context.pushNamed(
+              AppRouter.fabricatorEditProfile,
+              extra: const <String, dynamic>{'professionalRole': 'architect'},
+            );
+            if (!mounted) return;
+            setState(() => _loadFuture = _loadProfile());
+          },
           onLogout: widget.onSignOut == null
               ? null
               : () async => widget.onSignOut!(),
-          forceAuthenticated: true,
           showBackButton: false,
           subscriptionPlansRouteName: AppRouter.architectSubscription,
           subscriptionPaymentRouteName: null,

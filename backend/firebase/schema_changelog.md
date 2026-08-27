@@ -12,6 +12,29 @@ Record a new entry whenever one or more of these change:
 - Storage policy
 - hosting-backed backend contract that changes app/backend behavior
 
+## 2026-08-27 - Designer Canonical Identity Mirror
+
+- `schema_version`: `2026.08.27.1`
+- `firestore_rules_version`: `2026.08.27.1`
+- Firestore indexes and Storage policy unchanged
+
+What changed:
+
+- confirmed top-level `users/{uid}.fullName`, `name`, and `city` as the
+  canonical Designer identity fields
+- allowed an authenticated owner with `architect` role membership to mirror
+  only name, location, role label, and timestamp into the legacy
+  `architectWorkspace` map
+- kept role assignment and all unrelated workspace fields outside this
+  owner-managed identity rule
+
+Why:
+
+- the shared Designer profile-completion flow must update canonical identity
+  without granting clients permission to assign their own roles
+- existing Designer workspace screens still read legacy identity fields during
+  the incremental migration
+
 ## 2026-08-26 - Architect Verification Credential Owner Upload
 
 - `schema_version`: `2026.08.26.2`

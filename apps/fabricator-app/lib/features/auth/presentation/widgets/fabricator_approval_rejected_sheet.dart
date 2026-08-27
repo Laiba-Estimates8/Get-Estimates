@@ -8,18 +8,34 @@ class FabricatorApprovalRejectedSheet extends StatelessWidget {
   const FabricatorApprovalRejectedSheet({
     super.key,
     required this.launchContext,
+    this.roleLabel = 'fabricator',
+    this.verificationRouteName = AppRouter.fabricatorVerification,
+    this.allowResubmission = false,
   });
 
   static const _supportEmail = 'support@getestimates.pk';
   final BuildContext launchContext;
+  final String roleLabel;
+  final String verificationRouteName;
+  final bool allowResubmission;
 
-  static Future<void> show(BuildContext context) {
+  static Future<void> show(
+    BuildContext context, {
+    String roleLabel = 'fabricator',
+    String verificationRouteName = AppRouter.fabricatorVerification,
+    bool allowResubmission = false,
+  }) {
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => FabricatorApprovalRejectedSheet(launchContext: context),
+      builder: (_) => FabricatorApprovalRejectedSheet(
+        launchContext: context,
+        roleLabel: roleLabel,
+        verificationRouteName: verificationRouteName,
+        allowResubmission: allowResubmission,
+      ),
     );
   }
 
@@ -84,7 +100,9 @@ class FabricatorApprovalRejectedSheet extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                'Your fabricator account is signed in, but approval was rejected. Please contact support before using fabricator again.',
+                allowResubmission
+                    ? 'Your $roleLabel verification was rejected. Review your details and submit the verification form again.'
+                    : 'Your fabricator account is signed in, but approval was rejected. Please contact support before using fabricator again.',
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   color: isDark
                       ? AppColors.darkMutedText
@@ -130,6 +148,12 @@ class FabricatorApprovalRejectedSheet extends StatelessWidget {
                       context.pop();
                       await Future<void>.delayed(Duration.zero);
                       if (!launchContext.mounted) return;
+                      if (allowResubmission) {
+                        GoRouter.of(
+                          launchContext,
+                        ).goNamed(verificationRouteName);
+                        return;
+                      }
                       GoRouter.of(launchContext).pushNamed(
                         AppRouter.fabricatorMessages,
                         extra: <String, dynamic>{
@@ -140,12 +164,14 @@ class FabricatorApprovalRejectedSheet extends StatelessWidget {
                         },
                       );
                     },
-                    child: const SizedBox(
+                    child: SizedBox(
                       height: 52,
                       child: Center(
                         child: Text(
-                          'Contact support',
-                          style: TextStyle(
+                          allowResubmission
+                              ? 'Review and resubmit'
+                              : 'Contact support',
+                          style: const TextStyle(
                             color: Colors.white,
                             fontWeight: FontWeight.w700,
                           ),

@@ -30,6 +30,12 @@ This document describes the current shared Firestore contract exposed by the roo
 Important fields:
 
 - `users`: `role`, `roles`, app-facing profile fields, admin flags
+- Designer identity uses canonical owner-managed `users/{uid}.fullName`,
+  `users/{uid}.name`, and `users/{uid}.city`. For backward compatibility,
+  authenticated members of the internal `architect` role may mirror only
+  `profileName`, `profileLocation`, `profileRole`, and `updatedAt` inside
+  `users/{uid}.architectWorkspace`; other workspace mutations are not granted
+  by this identity-specific rule.
 - `product_drafts`: `status`; trashed rows also carry `previousStatus` and server timestamps in `trashedAt` and `updatedAt`. Restoring removes Trash metadata and returns the row to `draft`.
 - `app_config`: app-level config fragments. `material_pricing` includes
   `meshSlidingPkrSqft` and `meshZigzagHingedPkrSqft` as PKR-per-square-foot
