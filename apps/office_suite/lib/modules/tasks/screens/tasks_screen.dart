@@ -176,163 +176,172 @@ class _TasksScreenState extends State<TasksScreen>
             fixedTypeFilter: widget.fixedTypeFilter,
             canAssign: _canAssignTasks,
             onAssign: () => _openAssignSheet(context),
-            canCreateSiteVisit: _canCreateSiteVisit,
-            onCreateSiteVisit: () => _openSiteVisitForm(context),
           ),
-          // ── Header ─────────────────────────────────────────────────────────
-          _TasksHeader(
-            searchCtrl: _searchCtrl,
-            canAssign: false,
-            onAssign: () => _openAssignSheet(context),
-            showDateFilter: _isFSE,
-            selectedDate: _selectedDate,
-            onPickDate: _pickDate,
-            onClearDate: () => setState(() => _selectedDate = null),
-          ),
-
-          // ── Status tabs ─────────────────────────────────────────────────────
-          Container(
-            margin: const EdgeInsets.fromLTRB(20, 10, 20, 0),
-            padding: const EdgeInsets.all(5),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppColors.border),
-              boxShadow: AppShadow.card,
-            ),
-            child: TabBar(
-              controller: _tabCtrl,
-              dividerColor: Colors.transparent,
-              labelColor: Colors.white,
-              unselectedLabelColor: AppColors.textSecondary,
-              indicatorSize: TabBarIndicatorSize.tab,
-              indicator: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF155A46), AppColors.primary],
-                ),
-                borderRadius: BorderRadius.circular(12),
+          if (_canCreateSiteVisit)
+            Expanded(
+              child: SiteVisitFormSheet(
+                tasksService: _service,
+                attendanceService: _attendanceService,
+                auth: FirebaseAuth.instance,
+                inline: true,
               ),
-              labelStyle: AppText.bodySmall.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-              tabs: _tabs.map((t) => Tab(text: t.label, height: 38)).toList(),
+            )
+          else ...[
+            // ── Header ─────────────────────────────────────────────────────────
+            _TasksHeader(
+              searchCtrl: _searchCtrl,
+              canAssign: false,
+              onAssign: () => _openAssignSheet(context),
+              showDateFilter: _isFSE,
+              selectedDate: _selectedDate,
+              onPickDate: _pickDate,
+              onClearDate: () => setState(() => _selectedDate = null),
             ),
-          ),
 
-          // ── Task Type chips ─────────────────────────────────────────────────
-          if (!_isFSE)
+            // ── Status tabs ─────────────────────────────────────────────────────
             Container(
               margin: const EdgeInsets.fromLTRB(20, 10, 20, 0),
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.all(5),
               decoration: BoxDecoration(
                 color: AppColors.surface,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: AppColors.border),
+                boxShadow: AppShadow.card,
               ),
-              child: LayoutBuilder(
-                builder: (context, c) {
-                  final types = ['All', ...TaskType.all];
-                  final columns = c.maxWidth >= 900
-                      ? types.length
-                      : c.maxWidth >= 560
-                      ? 3
-                      : 2;
-                  final itemWidth =
-                      (c.maxWidth - ((columns - 1) * 8)) / columns;
+              child: TabBar(
+                controller: _tabCtrl,
+                dividerColor: Colors.transparent,
+                labelColor: Colors.white,
+                unselectedLabelColor: AppColors.textSecondary,
+                indicatorSize: TabBarIndicatorSize.tab,
+                indicator: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF155A46), AppColors.primary],
+                  ),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                labelStyle: AppText.bodySmall.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+                tabs: _tabs.map((t) => Tab(text: t.label, height: 38)).toList(),
+              ),
+            ),
 
-                  return Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: types.map((type) {
-                      final selected = _typeFilter == type;
-                      return SizedBox(
-                        width: itemWidth,
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(12),
-                          onTap: () => setState(() => _typeFilter = type),
-                          child: AnimatedContainer(
-                            duration: AppDuration.normal,
-                            curve: Curves.easeOutCubic,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 9,
-                            ),
-                            decoration: BoxDecoration(
-                              color: selected
-                                  ? _typeColor(type).withValues(alpha: 0.12)
-                                  : const Color(0xFFF8FAFC),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: selected
-                                    ? _typeColor(type)
-                                    : AppColors.border,
-                                width: selected ? 1.5 : 1,
+            // ── Task Type chips ─────────────────────────────────────────────────
+            if (!_isFSE)
+              Container(
+                margin: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: LayoutBuilder(
+                  builder: (context, c) {
+                    final types = ['All', ...TaskType.all];
+                    final columns = c.maxWidth >= 900
+                        ? types.length
+                        : c.maxWidth >= 560
+                        ? 3
+                        : 2;
+                    final itemWidth =
+                        (c.maxWidth - ((columns - 1) * 8)) / columns;
+
+                    return Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: types.map((type) {
+                        final selected = _typeFilter == type;
+                        return SizedBox(
+                          width: itemWidth,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: () => setState(() => _typeFilter = type),
+                            child: AnimatedContainer(
+                              duration: AppDuration.normal,
+                              curve: Curves.easeOutCubic,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 9,
                               ),
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(
-                                  type == 'All'
-                                      ? Icons.grid_view_rounded
-                                      : _typeIcon(type),
-                                  size: 12,
+                              decoration: BoxDecoration(
+                                color: selected
+                                    ? _typeColor(type).withValues(alpha: 0.12)
+                                    : const Color(0xFFF8FAFC),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
                                   color: selected
                                       ? _typeColor(type)
-                                      : AppColors.textHint,
+                                      : AppColors.border,
+                                  width: selected ? 1.5 : 1,
                                 ),
-                                const SizedBox(width: 5),
-                                Flexible(
-                                  child: Text(
-                                    type,
-                                    overflow: TextOverflow.ellipsis,
-                                    textAlign: TextAlign.center,
-                                    style: AppText.bodySmall.copyWith(
-                                      color: selected
-                                          ? _typeColor(type)
-                                          : AppColors.textSecondary,
-                                      fontWeight: selected
-                                          ? FontWeight.w700
-                                          : FontWeight.w400,
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    type == 'All'
+                                        ? Icons.grid_view_rounded
+                                        : _typeIcon(type),
+                                    size: 12,
+                                    color: selected
+                                        ? _typeColor(type)
+                                        : AppColors.textHint,
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Flexible(
+                                    child: Text(
+                                      type,
+                                      overflow: TextOverflow.ellipsis,
+                                      textAlign: TextAlign.center,
+                                      style: AppText.bodySmall.copyWith(
+                                        color: selected
+                                            ? _typeColor(type)
+                                            : AppColors.textSecondary,
+                                        fontWeight: selected
+                                            ? FontWeight.w700
+                                            : FontWeight.w400,
+                                      ),
                                     ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
-                        ),
-                      );
-                    }).toList(),
+                        );
+                      }).toList(),
+                    );
+                  },
+                ),
+              ),
+            const SizedBox(height: 4),
+
+            // ── Content ─────────────────────────────────────────────────────────
+            Expanded(
+              child: TabBarView(
+                controller: _tabCtrl,
+                children: _tabs.map((tab) {
+                  return _TaskList(
+                    stream: _service.getTasksStream(assignedTo: assignedTo),
+                    statusFilter: tab.status,
+                    typeFilter: _isFSE
+                        ? widget.fixedTypeFilter
+                        : (_typeFilter == 'All' ? null : _typeFilter),
+                    search: _search,
+                    selectedDate: _selectedDate,
+                    assignedToKeys: widget.filterByAssigned
+                        ? _assignedKeys
+                        : null,
+                    isSalesManager: _canAssignTasks,
+                    isFSE: _isFSE,
+                    service: _service,
+                    onTap: (task) => _openDetailSheet(context, task),
                   );
-                },
+                }).toList(),
               ),
             ),
-          const SizedBox(height: 4),
-
-          // ── Content ─────────────────────────────────────────────────────────
-          Expanded(
-            child: TabBarView(
-              controller: _tabCtrl,
-              children: _tabs.map((tab) {
-                return _TaskList(
-                  stream: _service.getTasksStream(assignedTo: assignedTo),
-                  statusFilter: tab.status,
-                  typeFilter: _isFSE
-                      ? widget.fixedTypeFilter
-                      : (_typeFilter == 'All' ? null : _typeFilter),
-                  search: _search,
-                  selectedDate: _selectedDate,
-                  assignedToKeys: widget.filterByAssigned
-                      ? _assignedKeys
-                      : null,
-                  isSalesManager: _canAssignTasks,
-                  isFSE: _isFSE,
-                  service: _service,
-                  onTap: (task) => _openDetailSheet(context, task),
-                );
-              }).toList(),
-            ),
-          ),
+          ],
         ],
       ),
     );
@@ -354,17 +363,6 @@ class _TasksScreenState extends State<TasksScreen>
             createdBy: _auth.currentUser?.uid,
           ),
         ),
-      ),
-    );
-  }
-
-  void _openSiteVisitForm(BuildContext context) {
-    showDialog<void>(
-      context: context,
-      builder: (_) => SiteVisitFormSheet(
-        tasksService: _service,
-        attendanceService: _attendanceService,
-        auth: FirebaseAuth.instance,
       ),
     );
   }
@@ -417,8 +415,6 @@ class _TaskCommandHero extends StatelessWidget {
     this.fixedTypeFilter,
     required this.canAssign,
     required this.onAssign,
-    required this.canCreateSiteVisit,
-    required this.onCreateSiteVisit,
   });
 
   final AnimationController entrance;
@@ -427,8 +423,6 @@ class _TaskCommandHero extends StatelessWidget {
   final String? fixedTypeFilter;
   final bool canAssign;
   final VoidCallback onAssign;
-  final bool canCreateSiteVisit;
-  final VoidCallback onCreateSiteVisit;
 
   @override
   Widget build(BuildContext context) {
@@ -556,23 +550,6 @@ class _TaskCommandHero extends StatelessWidget {
                         ),
                         icon: const Icon(Icons.add_task_rounded, size: 18),
                         label: const Text('Assign Task'),
-                      )
-                    else if (canCreateSiteVisit)
-                      FilledButton.icon(
-                        onPressed: onCreateSiteVisit,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          foregroundColor: const Color(0xFF155A46),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 18,
-                            vertical: 16,
-                          ),
-                        ),
-                        icon: const Icon(
-                          Icons.add_location_alt_outlined,
-                          size: 18,
-                        ),
-                        label: const Text('New Site Visit'),
                       ),
                   ],
                 ),
