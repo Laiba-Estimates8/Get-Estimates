@@ -5,5 +5,10 @@ class SetAuthLoggedInUseCase {
 
   final AuthFlowRepository _repository;
 
-  Future<void> call(bool value) => _repository.setLoggedIn(value);
+  Future<void> call(bool value) async {
+    await _repository.setLoggedIn(value);
+    if (value) {
+      await _repository.setHasAuthenticatedAccount(true);
+    }
+  }
 }

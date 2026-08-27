@@ -40,5 +40,21 @@ void main() {
       expect(cubit.state.target.destination, StartupDestination.homePreview);
       await cubit.close();
     });
+
+    test('shows intro before routing directly to role selection', () async {
+      final resolveStartupTarget = _MockResolveStartupTargetUseCase();
+      when(() => resolveStartupTarget()).thenAnswer(
+        (_) async =>
+            const StartupTarget(destination: StartupDestination.roleSelection),
+      );
+
+      final cubit = SplashCubit(resolveStartupTarget);
+      await cubit.initialize();
+
+      expect(cubit.state.status, SplashStatus.ready);
+      expect(cubit.state.showIntro, isTrue);
+      expect(cubit.state.target.destination, StartupDestination.roleSelection);
+      await cubit.close();
+    });
   });
 }

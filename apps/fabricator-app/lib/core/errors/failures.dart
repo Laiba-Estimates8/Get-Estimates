@@ -8,7 +8,10 @@ abstract class Failure {
 }
 
 class AuthFailure extends Failure {
-  const AuthFailure(super.message);
+  const AuthFailure(super.message, {this.code, this.cause});
+
+  final String? code;
+  final Object? cause;
 }
 
 class NetworkFailure extends Failure {

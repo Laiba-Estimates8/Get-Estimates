@@ -78,9 +78,13 @@ import 'package:app/core/di/injector.dart';
 class AppRouter {
   static String routeForStartupDestination(StartupDestination destination) {
     final isArchitect =
-        LocalStorageService.instance.selectedAuthRole == 'architect';
+        normalizeStartupAuthRole(
+          LocalStorageService.instance.selectedAuthRole,
+        ) ==
+        'architect';
     return switch (destination) {
       StartupDestination.onboarding => onboardingTwo,
+      StartupDestination.roleSelection => roleSelection,
       StartupDestination.homePreview =>
         isArchitect ? architectWorkspace : fabricatorInterface,
       StartupDestination.phoneEntry =>

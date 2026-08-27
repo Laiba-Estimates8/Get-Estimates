@@ -57,15 +57,17 @@ class _ArchitectDesignLibraryPageState
               children: [
                 _buildChrome(),
                 const SizedBox(height: 18),
-                 Row(
-                   children: [
-                     const Expanded(
-                       child: ArchitectWorkspaceSearch(hint: 'Search designs...'),
-                     ),
-                     const SizedBox(width: 10),
-                     _buildUploadButton(),
-                   ],
-                 ),
+                Row(
+                  children: [
+                    const Expanded(
+                      child: ArchitectWorkspaceSearch(
+                        hint: 'Search designs...',
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    _buildUploadButton(),
+                  ],
+                ),
                 const SizedBox(height: 18),
                 _buildFilterToggle(),
                 const SizedBox(height: 18),

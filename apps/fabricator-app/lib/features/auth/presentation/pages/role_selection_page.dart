@@ -2,6 +2,7 @@ import 'package:app/core/di/injector.dart';
 import 'package:app/core/router/app_router.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/features/auth/domain/entities/auth_sign_up_draft.dart';
+import 'package:app/features/auth/domain/entities/startup_target.dart';
 import 'package:app/features/auth/domain/usecases/load_auth_sign_up_draft_usecase.dart';
 import 'package:app/features/auth/domain/usecases/save_auth_sign_up_draft_usecase.dart';
 import 'package:app/features/auth/domain/repositories/auth_route_repository.dart';
@@ -41,8 +42,10 @@ class _RoleSelectionPageState extends State<RoleSelectionPage>
   }
 
   Future<void> _continueLockedRole() async {
-    final savedRole = LocalStorageService.instance.selectedAuthRole;
-    if (savedRole != 'architect' && savedRole != 'fabricator') return;
+    final savedRole = normalizeStartupAuthRole(
+      LocalStorageService.instance.selectedAuthRole,
+    );
+    if (savedRole == null) return;
     if (!mounted) return;
     final currentUser = FirebaseAuth.instance.currentUser;
     if (currentUser != null) {

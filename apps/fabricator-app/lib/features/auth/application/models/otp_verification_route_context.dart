@@ -5,7 +5,7 @@ class OtpVerificationRouteContext {
     this.phoneNumber = '',
     this.flow = 'phone-signup',
     this.fullName = '',
-    this.channel = 'phone',
+    this.channel = 'whatsapp',
     this.cooldownSeconds = 60,
     this.phoneFallbackUnlocked = false,
   });

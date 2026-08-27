@@ -18,10 +18,10 @@ class RestorePendingPhoneAuthUseCase {
     ]) {
       await Future<void>.delayed(delay);
       final pending = _loadPendingPhoneVerification();
-      if (pending?.hasVerificationId ?? false) {
+      if (pending?.hasSessionId ?? false) {
         return Success(
           PhoneVerificationFlowResult(
-            message: 'Continue with the OTP we sent to your phone.',
+            message: 'Continue with the OTP we sent to your WhatsApp number.',
             navigation: AuthNavigationResult(
               routeName: AppRouter.loginSignupFiveOtpVerification,
               arguments: pending!.toRouteArguments(),
@@ -31,7 +31,10 @@ class RestorePendingPhoneAuthUseCase {
       }
     }
     return const ResultFailure<PhoneVerificationFlowResult>(
-      AuthFailure('We could not verify this phone number. Please try again.'),
+      AuthFailure(
+        'We could not restore WhatsApp verification. Please request a new code.',
+        code: 'sessionExpired',
+      ),
     );
   }
 }

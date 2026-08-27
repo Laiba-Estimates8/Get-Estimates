@@ -1,123 +1,27 @@
 import 'package:app/core/logging/fabricator_logger.dart';
+import 'package:app/core/services/firebase_app_check_service.dart';
 import 'package:app/core/services/fabricator_notification_service.dart';
-import 'package:app/features/auth/data/datasources/phone_signup_profile_sync.dart';
 import 'package:app/features/auth/data/mappers/synthetic_auth_email.dart';
 import 'package:app/features/auth/application/models/hybrid_otp_request_result.dart';
 import 'package:app/features/auth/application/models/hybrid_otp_verification_result.dart';
-import 'package:app/core/storage/local_storage_service.dart';
-import 'package:app/features/auth/domain/entities/phone_verification_completion.dart';
+import 'package:app/features/auth/data/mappers/otp_auth_exception_mapper.dart';
 import 'package:app/features/auth/domain/entities/auth_session_user.dart';
+import 'package:app/features/auth/domain/entities/otp_auth_failure.dart';
 import 'package:app/features/auth/domain/repositories/auth_session_repository.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 class AuthenticationRepository implements AuthSessionRepository {
-  AuthenticationRepository({FirebaseAuth? auth})
-    : _auth = auth ?? FirebaseAuth.instance;
+  AuthenticationRepository({
+    FirebaseAuth? auth,
+    FirebaseAppCheckService? appCheckService,
+  }) : _auth = auth ?? FirebaseAuth.instance,
+       _appCheckService = appCheckService ?? FirebaseAppCheckService.instance;
 
   static final AuthenticationRepository instance = AuthenticationRepository();
 
   final FirebaseAuth _auth;
-
-  Future<void> _discardCurrentPhoneAuthSession() async {
-    final user = _auth.currentUser;
-    if (user == null) return;
-    try {
-      await user.reload();
-    } catch (_) {}
-    try {
-      await user.delete();
-    } catch (_) {}
-    try {
-      await _auth.signOut();
-    } catch (_) {}
-  }
-
-  Future<PhoneVerificationCompletion> _finalizeCanonicalPhoneIdentity({
-    required String phoneNumber,
-    String? fullNameFromSignup,
-    String? cityFromSignup,
-  }) async {
-    final traceId = FabricatorLogger.traceId('auth');
-    final stopwatch = Stopwatch()..start();
-    final callable = FirebaseFunctions.instance.httpsCallable(
-      'resolveOtpAuthResult',
-    );
-    FabricatorLogger.httpRequestStart(
-      feature: 'auth',
-      route: 'otp_verification',
-      endpoint: 'resolveOtpAuthResult',
-      traceId: traceId,
-      fields: {'phone': phoneNumber},
-    );
-    try {
-      final response = await callable.call<Map<String, dynamic>>(
-        <String, dynamic>{
-          'flow': 'signin',
-          'phoneE164': phoneNumber.trim(),
-          'requestedRole': 'fabricator',
-          'allowProfileCompletion': true,
-          'profileDraft': <String, dynamic>{
-            'fullName': (fullNameFromSignup ?? '').trim(),
-            'city': (cityFromSignup ?? '').trim(),
-          },
-        },
-      );
-      FabricatorLogger.httpResponseSuccess(
-        feature: 'auth',
-        route: 'otp_verification',
-        endpoint: 'resolveOtpAuthResult',
-        durationMs: stopwatch.elapsedMilliseconds,
-        traceId: traceId,
-      );
-      final data = Map<String, dynamic>.from(response.data);
-      final status = (data['status'] as String? ?? '').trim();
-      final customToken = (data['customToken'] as String? ?? '').trim();
-
-      switch (status) {
-        case 'signup_created':
-          return const PhoneVerificationCompletion(hadExistingAccount: false);
-        case 'signin_success':
-        case 'legacy_migration_completed':
-          if (status == 'legacy_migration_completed' &&
-              customToken.isNotEmpty) {
-            await _auth.signInWithCustomToken(customToken);
-          }
-          return const PhoneVerificationCompletion(hadExistingAccount: true);
-        case 'phone_conflict':
-        case 'signup_phone_exists':
-          await _discardCurrentPhoneAuthSession();
-          throw FirebaseAuthException(
-            code: 'phone-conflict',
-            message:
-                'This phone number is already linked to another GetEstimates account. Please use the original account or contact support.',
-          );
-        case 'signin_no_account':
-          throw FirebaseAuthException(
-            code: 'no-current-user',
-            message:
-                'This phone session could not be finalized. Please try again.',
-          );
-        default:
-          throw FirebaseAuthException(
-            code: 'internal-error',
-            message:
-                data['message'] as String? ??
-                'Could not finalize this phone sign-in.',
-          );
-      }
-    } catch (error) {
-      FabricatorLogger.httpResponseError(
-        feature: 'auth',
-        route: 'otp_verification',
-        endpoint: 'resolveOtpAuthResult',
-        durationMs: stopwatch.elapsedMilliseconds,
-        traceId: traceId,
-        error: error,
-      );
-      rethrow;
-    }
-  }
+  final FirebaseAppCheckService _appCheckService;
 
   @override
   Stream<AuthSessionUser?> get authStateChanges => _auth.authStateChanges().map(
@@ -191,28 +95,6 @@ class AuthenticationRepository implements AuthSessionRepository {
   }
 
   @override
-  Future<void> verifyPhoneNumber({
-    required String phoneNumber,
-    Duration timeout = const Duration(seconds: 60),
-    required AuthPhoneVerificationCompleted verificationCompleted,
-    required AuthPhoneVerificationFailed verificationFailed,
-    required AuthPhoneCodeSent codeSent,
-    required AuthPhoneCodeAutoRetrievalTimeout codeAutoRetrievalTimeout,
-    int? forceResendingToken,
-  }) {
-    return _auth.verifyPhoneNumber(
-      phoneNumber: phoneNumber,
-      timeout: timeout,
-      verificationCompleted: (credential) =>
-          verificationCompleted(AuthPhoneCredential(credential)),
-      verificationFailed: verificationFailed,
-      codeSent: codeSent,
-      codeAutoRetrievalTimeout: codeAutoRetrievalTimeout,
-      forceResendingToken: forceResendingToken,
-    );
-  }
-
-  @override
   Future<HybridOtpRequestResult> requestHybridOtp({
     required String phoneNumber,
     required String flow,
@@ -236,13 +118,15 @@ class AuthenticationRepository implements AuthSessionRepository {
       },
     );
     try {
-      final response = await callable
-          .call<Map<String, dynamic>>(<String, dynamic>{
-            'phoneE164': phoneNumber.trim(),
-            'flow': flow.trim(),
-            'requestedRole': requestedRole.trim(),
-            'displayName': (displayName ?? '').trim(),
-          });
+      final response = await _callWithAppCheckRetry(
+        endpoint: 'requestHybridOtp',
+        call: () => callable.call<Map<String, dynamic>>(<String, dynamic>{
+          'phoneE164': phoneNumber.trim(),
+          'flow': flow.trim(),
+          'requestedRole': requestedRole.trim(),
+          'displayName': (displayName ?? '').trim(),
+        }),
+      );
       FabricatorLogger.httpResponseSuccess(
         feature: 'auth',
         route: 'phone_entry',
@@ -261,15 +145,16 @@ class AuthenticationRepository implements AuthSessionRepository {
         sessionId: (data['sessionId'] as String?)?.trim(),
       );
     } catch (error) {
+      final mapped = mapOtpAuthException(error, endpoint: 'requestHybridOtp');
       FabricatorLogger.httpResponseError(
         feature: 'auth',
         route: 'phone_entry',
         endpoint: 'requestHybridOtp',
         durationMs: stopwatch.elapsedMilliseconds,
         traceId: traceId,
-        error: error,
+        error: mapped,
       );
-      rethrow;
+      throw mapped;
     }
   }
 
@@ -279,6 +164,7 @@ class AuthenticationRepository implements AuthSessionRepository {
     required String otp,
     required String phoneNumber,
     required String flow,
+    required String requestedRole,
     required bool allowProfileCompletion,
     String? fullName,
     String? city,
@@ -298,22 +184,24 @@ class AuthenticationRepository implements AuthSessionRepository {
         'otp': otp,
         'phone': phoneNumber,
         'flow': flow,
+        'requestedRole': requestedRole,
       },
     );
     try {
-      final response = await callable.call<Map<String, dynamic>>(
-        <String, dynamic>{
+      final response = await _callWithAppCheckRetry(
+        endpoint: 'verifyHybridOtp',
+        call: () => callable.call<Map<String, dynamic>>(<String, dynamic>{
           'sessionId': sessionId.trim(),
           'otp': otp.trim(),
           'phoneE164': phoneNumber.trim(),
-          'requestedRole': 'fabricator',
+          'requestedRole': requestedRole.trim(),
           'flow': flow.trim(),
           if (allowProfileCompletion) 'allowProfileCompletion': true,
           'profileDraft': <String, dynamic>{
             'fullName': (fullName ?? '').trim(),
             'city': (city ?? '').trim(),
           },
-        },
+        }),
       );
       FabricatorLogger.httpResponseSuccess(
         feature: 'auth',
@@ -334,16 +222,42 @@ class AuthenticationRepository implements AuthSessionRepository {
         uid: (data['uid'] as String?)?.trim(),
       );
     } catch (error) {
+      final mapped = mapOtpAuthException(error, endpoint: 'verifyHybridOtp');
       FabricatorLogger.httpResponseError(
         feature: 'auth',
         route: 'otp_verification',
         endpoint: 'verifyHybridOtp',
         durationMs: stopwatch.elapsedMilliseconds,
         traceId: traceId,
-        error: error,
+        error: mapped,
       );
-      rethrow;
+      throw mapped;
     }
+  }
+
+  Future<T> _callWithAppCheckRetry<T>({
+    required String endpoint,
+    required Future<T> Function() call,
+  }) async {
+    var forceRefresh = false;
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        await _appCheckService.ensureToken(forceRefresh: forceRefresh);
+        return await call();
+      } catch (error) {
+        final mapped = mapOtpAuthException(error, endpoint: endpoint);
+        if (attempt == 0 &&
+            mapped.reason == OtpAuthFailureReason.appCheckRejected) {
+          forceRefresh = true;
+          continue;
+        }
+        throw mapped;
+      }
+    }
+    throw const OtpAuthException(
+      reason: OtpAuthFailureReason.appCheckRejected,
+      code: 'app-check-retry-exhausted',
+    );
   }
 
   @override
@@ -384,157 +298,6 @@ class AuthenticationRepository implements AuthSessionRepository {
       );
       rethrow;
     }
-  }
-
-  @override
-  AuthPhoneCredential createPhoneCredential({
-    required String verificationId,
-    required String smsCode,
-  }) {
-    return AuthPhoneCredential(
-      PhoneAuthProvider.credential(
-        verificationId: verificationId,
-        smsCode: smsCode,
-      ),
-    );
-  }
-
-  Future<void> _ensurePasswordCredentialForPhone({
-    required User user,
-    required String phoneNumber,
-    String? signUpPassword,
-  }) async {
-    final password = (signUpPassword ?? '').trim();
-    if (password.isEmpty) return;
-    final hasPasswordProvider = user.providerData.any(
-      (provider) => provider.providerId == 'password',
-    );
-    if (hasPasswordProvider) return;
-
-    var digits = phoneNumber.replaceAll(RegExp(r'[^0-9]'), '');
-    if (digits.startsWith('92') && digits.length >= 12) {
-      digits = digits.substring(2);
-    }
-    if (digits.length > 10) {
-      digits = digits.substring(digits.length - 10);
-    }
-    final email = syntheticEmailFromTenDigits(digits);
-    if (email.isEmpty) return;
-
-    final credential = EmailAuthProvider.credential(
-      email: email,
-      password: password,
-    );
-    await user.linkWithCredential(credential);
-  }
-
-  @override
-  Future<PhoneVerificationCompletion> completePhoneVerification({
-    required AuthPhoneCredential credential,
-    required String phoneNumber,
-    String? fullNameFromSignup,
-    String? cityFromSignup,
-    String? signUpPassword,
-    bool linkCurrentUser = false,
-    bool fallbackToSignInIfCurrentUserMissing = false,
-  }) async {
-    final firebaseCredential = credential.nativeCredential;
-    if (firebaseCredential is! PhoneAuthCredential) {
-      throw StateError('Unsupported phone credential.');
-    }
-    User? user = _auth.currentUser;
-    if (linkCurrentUser) {
-      if (user != null) {
-        await user.linkWithCredential(firebaseCredential);
-        user = _auth.currentUser ?? user;
-      } else if (fallbackToSignInIfCurrentUserMissing) {
-        final result = await _auth.signInWithCredential(firebaseCredential);
-        user = result.user;
-      } else {
-        throw FirebaseAuthException(
-          code: 'no-current-user',
-          message: 'Session expired.',
-        );
-      }
-    } else {
-      final result = await _auth.signInWithCredential(firebaseCredential);
-      user = result.user;
-    }
-
-    if (user == null) {
-      throw FirebaseAuthException(
-        code: 'user-not-found',
-        message: 'Could not complete authentication.',
-      );
-    }
-
-    // Architect authentication is intentionally Firebase-native. The shared
-    // canonical resolver is Fabricator-specific and can reject an Architect
-    // test OTP after Firebase has already accepted the credential. The UID
-    // created by signInWithCredential is sufficient; the profile sync below
-    // creates/updates users/{uid} with role=architect and the router handles
-    // verification or the approved Architect workspace.
-    final isArchitect =
-        LocalStorageService.instance.selectedAuthRole == 'architect';
-    final completion = isArchitect
-        ? const PhoneVerificationCompletion(hadExistingAccount: false)
-        : await _finalizeCanonicalPhoneIdentity(
-            phoneNumber: phoneNumber,
-            fullNameFromSignup: fullNameFromSignup,
-            cityFromSignup: cityFromSignup,
-          );
-    final resolvedUser = _auth.currentUser ?? user;
-    await mergeFabricatorUserDocAfterPhoneSignIn(
-      user: resolvedUser,
-      phoneNumber: phoneNumber,
-      fullNameFromSignup: fullNameFromSignup,
-      cityFromSignup: cityFromSignup,
-    );
-    // Architect accounts are authenticated by Firebase Phone Auth only. The
-    // synthetic email/password link is a legacy Fabricator compatibility
-    // step and can fail for Firebase test-phone users, even after the phone
-    // credential has been accepted successfully.
-    if (!isArchitect) {
-      await _ensurePasswordCredentialForPhone(
-        user: resolvedUser,
-        phoneNumber: phoneNumber,
-        signUpPassword: signUpPassword,
-      );
-    }
-    return completion;
-  }
-
-  @override
-  Future<PhoneVerificationCompletion> finalizeVerifiedOtpSession({
-    required String phoneNumber,
-    String? fullNameFromSignup,
-    String? cityFromSignup,
-    String? signUpPassword,
-  }) async {
-    final completion = await _finalizeCanonicalPhoneIdentity(
-      phoneNumber: phoneNumber,
-      fullNameFromSignup: fullNameFromSignup,
-      cityFromSignup: cityFromSignup,
-    );
-    final resolvedUser = _auth.currentUser;
-    if (resolvedUser == null) {
-      throw FirebaseAuthException(
-        code: 'user-not-found',
-        message: 'Could not restore the authenticated account.',
-      );
-    }
-    await mergeFabricatorUserDocAfterPhoneSignIn(
-      user: resolvedUser,
-      phoneNumber: phoneNumber,
-      fullNameFromSignup: fullNameFromSignup,
-      cityFromSignup: cityFromSignup,
-    );
-    await _ensurePasswordCredentialForPhone(
-      user: resolvedUser,
-      phoneNumber: phoneNumber,
-      signUpPassword: signUpPassword,
-    );
-    return completion;
   }
 
   @override

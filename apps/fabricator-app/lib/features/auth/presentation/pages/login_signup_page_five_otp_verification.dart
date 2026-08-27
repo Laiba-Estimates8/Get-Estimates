@@ -5,6 +5,8 @@ import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/router/app_router.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/auth/application/usecases/resolve_otp_verification_route_context_usecase.dart';
+import 'package:app/features/auth/application/support/otp_auth_error_messages.dart';
+import 'package:app/features/auth/domain/entities/otp_auth_failure.dart';
 import 'package:app/features/auth/domain/usecases/load_auth_sign_up_draft_usecase.dart';
 import 'package:app/features/auth/presentation/cubit/otp_verification_cubit.dart';
 import 'package:app/shared/widgets/phone_verification_status_dialog.dart';
@@ -47,7 +49,7 @@ class _LoginSignupPageFiveOtpVerificationState
   String _flow = 'phone-signup';
   bool _routeArgsRead = false;
   String _routeFullName = '';
-  String _channel = 'phone';
+  String _channel = 'whatsapp';
   int _cooldownSeconds = 60;
   bool _phoneFallbackUnlocked = false;
 
@@ -68,16 +70,16 @@ class _LoginSignupPageFiveOtpVerificationState
     _phoneNumber = routeContext.phoneNumber;
     _flow = routeContext.flow;
     _routeFullName = routeContext.fullName;
-    _channel = routeContext.channel;
+    _channel = 'whatsapp';
     _cooldownSeconds = routeContext.cooldownSeconds;
-    _phoneFallbackUnlocked = routeContext.phoneFallbackUnlocked;
+    _phoneFallbackUnlocked = false;
     _otpVerificationCubit.initialize(
       verificationId: _verificationId,
       sessionId: _sessionId,
       phoneNumber: _phoneNumber,
       flow: _flow,
       fullNameOverride: _routeFullName,
-      channel: _channel,
+      channel: 'whatsapp',
       cooldownSeconds: _cooldownSeconds,
       phoneFallbackUnlocked: _phoneFallbackUnlocked,
     );
@@ -160,11 +162,14 @@ class _LoginSignupPageFiveOtpVerificationState
     await Future<void>.delayed(_kVerificationSuccessDelay);
   }
 
-  Future<void> _showVerificationFailure({required String message}) async {
+  Future<void> _showVerificationFailure({
+    required String message,
+    required OtpAuthFailureReason? reason,
+  }) async {
     if (!mounted) return;
     await _verificationDialog.showFailure(
       context,
-      title: 'Verification failed',
+      title: otpAuthFailureTitle(reason),
       message: message,
       onRetry: () async {
         if (!mounted) return;
@@ -181,9 +186,12 @@ class _LoginSignupPageFiveOtpVerificationState
         listener: (context, state) async {
           switch (state.status) {
             case OtpVerificationStatus.resendInProgress:
-              if (state.channel == 'phone') {
-                await _verificationDialog.showVerifying(context);
-              }
+              await _verificationDialog.showVerifying(
+                context,
+                title: 'Sending your WhatsApp code...',
+                message:
+                    'Please wait while we send a verification code to your WhatsApp number.',
+              );
               break;
             case OtpVerificationStatus.success:
               final navigation = state.navigation;
@@ -200,9 +208,9 @@ class _LoginSignupPageFiveOtpVerificationState
                 _verificationId = state.verificationId;
               }
               _sessionId = state.sessionId;
-              _channel = state.channel;
+              _channel = 'whatsapp';
               _cooldownSeconds = state.cooldownSeconds;
-              _phoneFallbackUnlocked = state.phoneFallbackUnlocked;
+              _phoneFallbackUnlocked = false;
               final infoMessage = state.infoMessage;
               if (infoMessage != null) {
                 await _showVerificationSuccess(message: infoMessage);
@@ -218,7 +226,10 @@ class _LoginSignupPageFiveOtpVerificationState
                 if (!_otpFocusNode.hasFocus) {
                   _otpFocusNode.requestFocus();
                 }
-                await _showVerificationFailure(message: error);
+                await _showVerificationFailure(
+                  message: error,
+                  reason: state.failureReason,
+                );
                 if (!context.mounted) return;
                 context.read<OtpVerificationCubit>().clearTransientState();
               }
@@ -355,7 +366,7 @@ class _LoginSignupPageFiveOtpVerificationState
                                 Text(
                                   maskedPhone.isNotEmpty
                                       ? 'Enter the 6-digit code sent to $maskedPhone'
-                                      : 'Enter the 6-digit code sent to your phone',
+                                      : 'Enter the 6-digit code sent to your WhatsApp number',
                                   style: TextStyle(
                                     color: const Color(0xFFF4F6F5),
                                     fontWeight: FontWeight.w400,
