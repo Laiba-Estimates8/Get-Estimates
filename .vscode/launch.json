@@ -66,7 +66,7 @@
       "program": "lib/main.dart",
       "flutterMode": "debug",
       "toolArgs": [
-        "--dart-define=FIREBASE_APP_CHECK_DEBUG_TOKEN=${env:FIREBASE_APP_CHECK_DEBUG_TOKEN}"
+        "--dart-define=FIREBASE_APP_CHECK_DEBUG_TOKEN=AB7BDD56-59F8-4BA4-93DB-65DE05DE3D33"
       ]
     },
     {

@@ -580,7 +580,7 @@ class _FabricatorEditPastProjectPageState
                                   width: double.infinity,
                                   child: ElevatedButton(
                                     style: ElevatedButton.styleFrom(
-                                    backgroundColor: AppColors.primaryGrStart,
+                                      backgroundColor: AppColors.primaryGrStart,
                                       foregroundColor: Colors.white,
                                       padding: EdgeInsets.symmetric(
                                         vertical: data.sy(14),
