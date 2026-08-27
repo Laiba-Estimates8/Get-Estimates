@@ -31,9 +31,9 @@ class _ArchitectApprovalPendingPageState
     final verificationStream = user == null
         ? null
         : FirebaseFirestore.instance
-            .collection('architect_verification')
-            .doc(user.uid)
-            .snapshots();
+              .collection('architect_verification')
+              .doc(user.uid)
+              .snapshots();
 
     return Scaffold(
       backgroundColor: AppColors.pageBackground(context),
@@ -43,13 +43,16 @@ class _ArchitectApprovalPendingPageState
             : StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
                 stream: verificationStream,
                 builder: (context, snapshot) {
-                  final status = snapshot.data?.data()?['status']
+                  final status = snapshot.data
+                      ?.data()?['status']
                       ?.toString()
                       .trim()
                       .toLowerCase();
-                  final verificationStatus = snapshot.data?.data()?[
-                    'verificationStatus'
-                  ]?.toString().trim().toLowerCase();
+                  final verificationStatus = snapshot.data
+                      ?.data()?['verificationStatus']
+                      ?.toString()
+                      .trim()
+                      .toLowerCase();
                   if (status == 'approved' ||
                       verificationStatus == 'approved') {
                     _openDashboard();

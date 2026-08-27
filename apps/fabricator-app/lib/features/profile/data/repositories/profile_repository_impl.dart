@@ -292,18 +292,18 @@ class ProfileRepositoryImpl implements ProfileRepository {
     );
     try {
       await _remoteDataSource.signOut().timeout(const Duration(seconds: 8));
-      await _localStorageService
-          .clearPendingPhoneAuth()
-          .timeout(const Duration(seconds: 2));
-      await _localStorageService
-          .clearPendingFabricatorAuthIntent()
-          .timeout(const Duration(seconds: 2));
+      await _localStorageService.clearPendingPhoneAuth().timeout(
+        const Duration(seconds: 2),
+      );
+      await _localStorageService.clearPendingFabricatorAuthIntent().timeout(
+        const Duration(seconds: 2),
+      );
       await _localStorageService
           .setIsLoggedIn(false)
           .timeout(const Duration(seconds: 2));
-      await _localDataSource
-          .clearCurrentProfile()
-          .timeout(const Duration(seconds: 2));
+      await _localDataSource.clearCurrentProfile().timeout(
+        const Duration(seconds: 2),
+      );
       FabricatorLogger.repositoryWriteSuccess(
         feature: 'profile',
         route: 'profile',
