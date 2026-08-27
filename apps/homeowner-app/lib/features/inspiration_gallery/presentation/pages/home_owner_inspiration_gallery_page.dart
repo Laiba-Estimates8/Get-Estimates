@@ -153,42 +153,12 @@ class _HomeOwnerInspirationGalleryPageState
       (_filterSubCategoryId.isNotEmpty ? 1 : 0) +
       _filterSelectedTags.length;
 
-  static const int _initialDisplayCount = 8;
-  static const int _pageSize = 8;
-  int _displayedCount = _initialDisplayCount;
-  int _lastFilteredItemsCount = 0;
   late final ScrollController _gridScrollController;
 
   @override
   void initState() {
     super.initState();
     _gridScrollController = ScrollController();
-    _gridScrollController.addListener(_onGridScroll);
-    _searchController.addListener(_onSearchChanged);
-  }
-
-  void _onSearchChanged() {
-    if (_displayedCount != _initialDisplayCount) {
-      setState(() {
-        _displayedCount = _initialDisplayCount;
-      });
-    }
-  }
-
-  void _onGridScroll() {
-    if (!_gridScrollController.hasClients) return;
-    final maxScroll = _gridScrollController.position.maxScrollExtent;
-    final currentScroll = _gridScrollController.position.pixels;
-    if (maxScroll - currentScroll <= 300) {
-      if (_displayedCount < _lastFilteredItemsCount) {
-        setState(() {
-          _displayedCount = (_displayedCount + _pageSize).clamp(
-            _initialDisplayCount,
-            _lastFilteredItemsCount,
-          );
-        });
-      }
-    }
   }
 
   @override
@@ -417,15 +387,19 @@ class _HomeOwnerInspirationGalleryPageState
   bool get _isArchitectureGalleryRoute =>
       _routeFlowKind == 'exteriorPlot' || _routeFlowKind == 'exteriorPlotAll';
 
+  bool get _isUnscopedGalleryRoute =>
+      _routeFlowKind.trim().isEmpty && !_routeWindowEstimatesPresent;
+
   bool _isArchitectureGalleryItem(_GalleryItemData item) =>
       inspirationRowIsArchitectureCategory(
         categoryId: item.categoryId,
         allTags: item.allTags,
       );
 
-  /// Home / category flows hide Architecture; plot-size routes show it only.
+  /// The main gallery shows every category. Estimate-specific routes keep
+  /// Architecture out unless the user explicitly opened a plot-size flow.
   List<_GalleryItemData> _poolForCurrentRoute(List<_GalleryItemData> mapped) =>
-      _isArchitectureGalleryRoute
+      _isArchitectureGalleryRoute || _isUnscopedGalleryRoute
       ? mapped
       : mapped.where((item) => !_isArchitectureGalleryItem(item)).toList();
 
@@ -1148,7 +1122,6 @@ class _HomeOwnerInspirationGalleryPageState
       _activeFilter = nextFilter;
       _loading = false;
       _refreshing = false;
-      _displayedCount = _initialDisplayCount;
 
       if (usedRouteFallback) {
         _filterCategoryId = '';
@@ -1251,10 +1224,6 @@ class _HomeOwnerInspirationGalleryPageState
   }
 
   Future<void> _loadGalleryItems({bool forceRefresh = false}) async {
-    if (!forceRefresh && _items.isNotEmpty) {
-      return;
-    }
-
     final sw = Stopwatch()..start();
     _galleryLoadStopwatch = sw;
     HomeownerLogger.repositoryLoadStart(
@@ -1299,8 +1268,18 @@ class _HomeOwnerInspirationGalleryPageState
           applyPending: !_hasAppliedPendingFromStream,
         );
         _hasAppliedPendingFromStream = true;
-        // Items are visible — refresh in background, do NOT await.
-        unawaited(_backgroundStalenessRefresh(sw));
+        if (forceRefresh) {
+          // A user-requested refresh is complete only after every Firebase
+          // page has been fetched and committed to the local catalog.
+          if (mounted) setState(() => _refreshing = true);
+          await HomeownerInspirationGalleryFeatureAccess.refreshGalleryItems(
+            forceRefresh: true,
+          );
+          if (mounted) setState(() => _refreshing = false);
+        } else {
+          // Items are visible — refresh stale data in the background.
+          unawaited(_backgroundStalenessRefresh(sw));
+        }
         HomeownerLogger.repositoryLoadSuccess(
           feature: _feature,
           route: _route,
@@ -1308,7 +1287,9 @@ class _HomeOwnerInspirationGalleryPageState
           traceId: HomeownerLogger.ensureTraceId('gallery'),
           durationMs: sw.elapsedMilliseconds,
           fields: <String, Object?>{
-            'source': 'local_cache_fast',
+            'source': forceRefresh
+                ? 'network_complete_refresh'
+                : 'local_cache_fast',
             'itemCount': _items.length,
             'forceRefresh': forceRefresh,
           },
@@ -1408,9 +1389,7 @@ class _HomeOwnerInspirationGalleryPageState
 
   @override
   void dispose() {
-    _gridScrollController.removeListener(_onGridScroll);
     _gridScrollController.dispose();
-    _searchController.removeListener(_onSearchChanged);
     _gallerySubscription?.cancel();
     _searchController.dispose();
     super.dispose();
@@ -1621,7 +1600,6 @@ class _HomeOwnerInspirationGalleryPageState
                             _filterSelectedTags
                               ..clear()
                               ..addAll(tempTags);
-                            _displayedCount = _initialDisplayCount;
                             if (_activeFilter != 'All' &&
                                 !_filters.contains(_activeFilter)) {
                               _activeFilter = 'All';
@@ -1990,7 +1968,7 @@ class _HomeOwnerInspirationGalleryPageState
                     _matchesAluminumPanelSelection(item, wardrobeSubCategoryId),
               )
               .toList()
-        : _isArchitectureGalleryRoute
+        : _isArchitectureGalleryRoute || _isUnscopedGalleryRoute
         ? _items
         : _items.where((item) => !_isArchitectureGalleryItem(item)).toList();
 
@@ -2033,9 +2011,7 @@ class _HomeOwnerInspirationGalleryPageState
               item.tag.toLowerCase().contains(query) ||
               item.allTags.any((t) => t.toLowerCase().contains(query));
           return matchesFilter && matchesSearch;
-        })
-        .where((item) => (item.imageUrl ?? '').trim().isNotEmpty)
-        .toList();
+        }).toList();
 
     final galleryShowsEmptyPlaceholder =
         !_loading && !_refreshing && filteredItems.isEmpty && _error.isEmpty;
@@ -2308,12 +2284,6 @@ class _HomeOwnerInspirationGalleryPageState
                               )
                             : LayoutBuilder(
                                 builder: (context, constraints) {
-                                  _lastFilteredItemsCount =
-                                      filteredItems.length;
-                                  final visibleCount = _displayedCount.clamp(
-                                    0,
-                                    filteredItems.length,
-                                  );
                                   final gridColumns =
                                       constraints.maxWidth >= 1180
                                       ? 4
@@ -2350,7 +2320,7 @@ class _HomeOwnerInspirationGalleryPageState
                                           ),
                                       mainAxisSpacing: data.sy(12),
                                       crossAxisSpacing: crossAxisSpacing,
-                                      itemCount: visibleCount,
+                                      itemCount: filteredItems.length,
                                       itemBuilder: (context, index) {
                                         final item = filteredItems[index];
                                         return RepaintBoundary(
