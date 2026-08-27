@@ -79,10 +79,15 @@ class TaskModel {
   final String? createdById;
   final String? clientName;
   final String? clientPhone;
+  final String? plotSize;
   final String? siteAddress;
   final double? siteLatitude;
   final double? siteLongitude;
   final String? visitPurpose;
+  final bool? needsAnotherVisit;
+  final DateTime? nextVisitDate;
+  final bool? appInstalled;
+  final String? meetingPerson;
   final DateTime? availabilityDate;
   final String? availabilityFrom; // e.g. '09:00 AM'
   final String? availabilityTill; // e.g. '05:00 PM'
@@ -122,10 +127,15 @@ class TaskModel {
     this.createdById,
     this.clientName,
     this.clientPhone,
+    this.plotSize,
     this.siteAddress,
     this.siteLatitude,
     this.siteLongitude,
     this.visitPurpose,
+    this.needsAnotherVisit,
+    this.nextVisitDate,
+    this.appInstalled,
+    this.meetingPerson,
     this.availabilityDate,
     this.availabilityFrom,
     this.availabilityTill,
@@ -166,10 +176,15 @@ class TaskModel {
       createdById: d['createdById'] as String?,
       clientName: d['clientName'] as String?,
       clientPhone: d['clientPhone'] as String?,
+      plotSize: d['plotSize'] as String?,
       siteAddress: d['siteAddress'] as String?,
       siteLatitude: (d['siteLatitude'] as num?)?.toDouble(),
       siteLongitude: (d['siteLongitude'] as num?)?.toDouble(),
       visitPurpose: d['visitPurpose'] as String?,
+      needsAnotherVisit: d['needsAnotherVisit'] as bool?,
+      nextVisitDate: (d['nextVisitDate'] as Timestamp?)?.toDate(),
+      appInstalled: d['appInstalled'] as bool?,
+      meetingPerson: d['meetingPerson'] as String?,
       availabilityDate: (d['availabilityDate'] as Timestamp?)?.toDate(),
       availabilityFrom: d['availabilityFrom'] as String?,
       availabilityTill: d['availabilityTill'] as String?,
@@ -209,10 +224,17 @@ class TaskModel {
     'createdById': createdById,
     'clientName': clientName,
     'clientPhone': clientPhone,
+    'plotSize': plotSize,
     'siteAddress': siteAddress,
     'siteLatitude': siteLatitude,
     'siteLongitude': siteLongitude,
     'visitPurpose': visitPurpose,
+    'needsAnotherVisit': needsAnotherVisit,
+    'nextVisitDate': nextVisitDate != null
+        ? Timestamp.fromDate(nextVisitDate!)
+        : null,
+    'appInstalled': appInstalled,
+    'meetingPerson': meetingPerson,
     'availabilityDate': availabilityDate != null
         ? Timestamp.fromDate(availabilityDate!)
         : null,
@@ -253,10 +275,15 @@ class TaskModel {
     String? createdById,
     String? clientName,
     String? clientPhone,
+    String? plotSize,
     String? siteAddress,
     double? siteLatitude,
     double? siteLongitude,
     String? visitPurpose,
+    bool? needsAnotherVisit,
+    DateTime? nextVisitDate,
+    bool? appInstalled,
+    String? meetingPerson,
     DateTime? availabilityDate,
     String? availabilityFrom,
     String? availabilityTill,
@@ -292,10 +319,15 @@ class TaskModel {
     createdById: createdById ?? this.createdById,
     clientName: clientName ?? this.clientName,
     clientPhone: clientPhone ?? this.clientPhone,
+    plotSize: plotSize ?? this.plotSize,
     siteAddress: siteAddress ?? this.siteAddress,
     siteLatitude: siteLatitude ?? this.siteLatitude,
     siteLongitude: siteLongitude ?? this.siteLongitude,
     visitPurpose: visitPurpose ?? this.visitPurpose,
+    needsAnotherVisit: needsAnotherVisit ?? this.needsAnotherVisit,
+    nextVisitDate: nextVisitDate ?? this.nextVisitDate,
+    appInstalled: appInstalled ?? this.appInstalled,
+    meetingPerson: meetingPerson ?? this.meetingPerson,
     availabilityDate: availabilityDate ?? this.availabilityDate,
     availabilityFrom: availabilityFrom ?? this.availabilityFrom,
     availabilityTill: availabilityTill ?? this.availabilityTill,

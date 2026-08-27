@@ -28,12 +28,15 @@ class _SiteVisitFormSheetState extends State<SiteVisitFormSheet> {
   final _formKey = GlobalKey<FormState>();
   final _leadId = TextEditingController();
   final _clientName = TextEditingController();
-  final _clientPhone = TextEditingController();
+  final _plotSize = TextEditingController();
   final _siteAddress = TextEditingController();
-  final _purpose = TextEditingController();
-  final _time = TextEditingController();
   final _notes = TextEditingController();
   DateTime _visitDate = DateTime.now();
+  DateTime? _nextVisitDate;
+  String? _constructionStage;
+  String? _meetingPerson;
+  bool _needsAnotherVisit = false;
+  bool _appInstalled = false;
   String _employeeName = 'Loading employee profile…';
   String _employeeId = '';
   double? _latitude;
@@ -45,7 +48,6 @@ class _SiteVisitFormSheetState extends State<SiteVisitFormSheet> {
   @override
   void initState() {
     super.initState();
-    _time.text = DateFormat('hh:mm a').format(DateTime.now());
     _loadProfile();
   }
 
@@ -76,10 +78,8 @@ class _SiteVisitFormSheetState extends State<SiteVisitFormSheet> {
     for (final controller in [
       _leadId,
       _clientName,
-      _clientPhone,
+      _plotSize,
       _siteAddress,
-      _purpose,
-      _time,
       _notes,
     ]) {
       controller.dispose();
@@ -97,6 +97,16 @@ class _SiteVisitFormSheetState extends State<SiteVisitFormSheet> {
     if (picked != null) setState(() => _visitDate = picked);
   }
 
+  Future<void> _pickNextVisitDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _nextVisitDate ?? _visitDate,
+      firstDate: _visitDate,
+      lastDate: DateTime.now().add(const Duration(days: 365)),
+    );
+    if (picked != null) setState(() => _nextVisitDate = picked);
+  }
+
   Future<void> _captureLocation() async {
     setState(() => _capturingLocation = true);
     try {
@@ -110,10 +120,11 @@ class _SiteVisitFormSheetState extends State<SiteVisitFormSheet> {
         context,
       ).showSnackBar(const SnackBar(content: Text('Site location captured.')));
     } catch (error) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text('$error')));
+      }
     } finally {
       if (mounted) setState(() => _capturingLocation = false);
     }
@@ -142,13 +153,16 @@ class _SiteVisitFormSheetState extends State<SiteVisitFormSheet> {
           createdByRole: 'FSE',
           geoVerified: _latitude != null,
           clientName: _clientName.text.trim(),
-          clientPhone: _clientPhone.text.trim(),
+          plotSize: _plotSize.text.trim(),
           siteAddress: _siteAddress.text.trim(),
           siteLatitude: _latitude,
           siteLongitude: _longitude,
-          visitPurpose: _purpose.text.trim(),
+          constructionStage: _constructionStage,
+          needsAnotherVisit: _needsAnotherVisit,
+          nextVisitDate: _nextVisitDate,
+          appInstalled: _appInstalled,
+          meetingPerson: _meetingPerson,
           availabilityDate: _visitDate,
-          availabilityFrom: _time.text.trim(),
           notes: _notes.text.trim(),
         ),
       );
@@ -159,10 +173,11 @@ class _SiteVisitFormSheetState extends State<SiteVisitFormSheet> {
         );
       }
     } catch (error) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Could not create site visit: $error')),
         );
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -221,23 +236,22 @@ class _SiteVisitFormSheetState extends State<SiteVisitFormSheet> {
                           child: TextFormField(
                             controller: _clientName,
                             decoration: _decoration(
-                              'Customer name',
+                              'Name',
                               Icons.person_outline,
                             ),
                             validator: (v) => v == null || v.trim().isEmpty
-                                ? 'Required'
+                                ? 'Name is required'
                                 : null,
                           ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
                           child: TextFormField(
-                            controller: _clientPhone,
+                            controller: _plotSize,
                             decoration: _decoration(
-                              'Customer phone',
-                              Icons.phone_outlined,
+                              'Plot size',
+                              Icons.square_foot_outlined,
                             ),
-                            keyboardType: TextInputType.phone,
                           ),
                         ),
                       ],
@@ -256,12 +270,29 @@ class _SiteVisitFormSheetState extends State<SiteVisitFormSheet> {
                         ),
                         const SizedBox(width: 12),
                         Expanded(
-                          child: TextFormField(
-                            controller: _purpose,
+                          child: DropdownButtonFormField<String>(
+                            initialValue: _constructionStage,
                             decoration: _decoration(
-                              'Visit purpose',
-                              Icons.flag_outlined,
+                              'Construction stage',
+                              Icons.construction_outlined,
                             ),
+                            items:
+                                const [
+                                      'Planning',
+                                      'Foundation',
+                                      'Grey Structure',
+                                      'Finishing',
+                                      'Completed',
+                                    ]
+                                    .map(
+                                      (stage) => DropdownMenuItem(
+                                        value: stage,
+                                        child: Text(stage),
+                                      ),
+                                    )
+                                    .toList(),
+                            onChanged: (value) =>
+                                setState(() => _constructionStage = value),
                           ),
                         ),
                       ],
@@ -286,23 +317,62 @@ class _SiteVisitFormSheetState extends State<SiteVisitFormSheet> {
                             onPressed: _pickDate,
                             icon: const Icon(Icons.calendar_today_outlined),
                             label: Text(
-                              DateFormat('dd MMM yyyy').format(_visitDate),
+                              'Visit date: ${DateFormat('dd MMM yyyy').format(_visitDate)}',
                             ),
                           ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
-                          child: TextFormField(
-                            controller: _time,
+                          child: DropdownButtonFormField<String>(
+                            initialValue: _meetingPerson,
                             decoration: _decoration(
-                              'Visit time',
-                              Icons.schedule_outlined,
+                              'Meeting person',
+                              Icons.groups_outlined,
                             ),
+                            items: const ['Guard', 'Thaikedar', 'Owner']
+                                .map(
+                                  (person) => DropdownMenuItem(
+                                    value: person,
+                                    child: Text(person),
+                                  ),
+                                )
+                                .toList(),
+                            onChanged: (value) =>
+                                setState(() => _meetingPerson = value),
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 14),
+                    SwitchListTile.adaptive(
+                      title: const Text('Need another visit?'),
+                      value: _needsAnotherVisit,
+                      contentPadding: EdgeInsets.zero,
+                      onChanged: (value) => setState(() {
+                        _needsAnotherVisit = value;
+                        if (!value) _nextVisitDate = null;
+                      }),
+                    ),
+                    if (_needsAnotherVisit) ...[
+                      OutlinedButton.icon(
+                        onPressed: _pickNextVisitDate,
+                        icon: const Icon(Icons.event_repeat_outlined),
+                        label: Text(
+                          _nextVisitDate == null
+                              ? 'Select next visit date'
+                              : 'Next visit: ${DateFormat('dd MMM yyyy').format(_nextVisitDate!)}',
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                    ],
+                    SwitchListTile.adaptive(
+                      title: const Text('App installed'),
+                      value: _appInstalled,
+                      contentPadding: EdgeInsets.zero,
+                      onChanged: (value) =>
+                          setState(() => _appInstalled = value),
+                    ),
+                    const SizedBox(height: 8),
                     OutlinedButton.icon(
                       onPressed: _capturingLocation ? null : _captureLocation,
                       icon: _capturingLocation
@@ -314,18 +384,15 @@ class _SiteVisitFormSheetState extends State<SiteVisitFormSheet> {
                           : const Icon(Icons.my_location),
                       label: Text(
                         _latitude == null
-                            ? 'Capture current site location'
+                            ? 'Capture site location'
                             : 'Location captured (${_latitude!.toStringAsFixed(5)}, ${_longitude!.toStringAsFixed(5)})',
                       ),
                     ),
                     const SizedBox(height: 14),
                     TextFormField(
                       controller: _notes,
-                      decoration: _decoration(
-                        'Notes / next action',
-                        Icons.notes_outlined,
-                      ),
-                      maxLines: 3,
+                      decoration: _decoration('Remarks', Icons.notes_outlined),
+                      maxLines: 6,
                     ),
                     const SizedBox(height: 22),
                     FilledButton.icon(
@@ -339,8 +406,8 @@ class _SiteVisitFormSheetState extends State<SiteVisitFormSheet> {
                                 color: Colors.white,
                               ),
                             )
-                          : const Icon(Icons.save_outlined),
-                      label: Text(_saving ? 'Saving…' : 'Save Site Visit'),
+                          : const Icon(Icons.send_outlined),
+                      label: Text(_saving ? 'Submitting…' : 'Submit'),
                     ),
                   ],
                 ),
