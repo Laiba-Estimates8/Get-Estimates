@@ -75,6 +75,20 @@ class TasksService {
 
   Future<void> verifyGeo(String id) => updateTask(id, {'geoVerified': true});
 
+  Future<void> reviewSiteVisit({
+    required String taskId,
+    required String status,
+    required String reviewerId,
+    required String reviewerName,
+    String? remarks,
+  }) => updateTask(taskId, {
+    'status': status,
+    'reviewedById': reviewerId,
+    'reviewedByName': reviewerName,
+    'reviewedAt': Timestamp.now(),
+    'reviewRemarks': remarks?.trim(),
+  });
+
   Future<void> updateAttachment(String id, String url) =>
       updateTask(id, {'attachmentUrl': url});
 
