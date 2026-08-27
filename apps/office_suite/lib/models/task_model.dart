@@ -63,6 +63,7 @@ class TaskModel {
   final String id;
   final String leadId;
   final String assignedTo; // FSE userId
+  final String? assignedToDepartment;
   final String? assignedToName;
   final String? assignedById;
   final String? assignedByName;
@@ -113,6 +114,7 @@ class TaskModel {
     required this.id,
     required this.leadId,
     required this.assignedTo,
+    this.assignedToDepartment,
     this.assignedToName,
     this.assignedById,
     this.assignedByName,
@@ -162,6 +164,7 @@ class TaskModel {
       id: doc.id,
       leadId: d['leadId'] as String? ?? '',
       assignedTo: d['assignedTo'] as String? ?? '',
+      assignedToDepartment: d['assignedToDepartment'] as String?,
       assignedToName: d['assignedToName'] as String?,
       assignedById: d['assignedById'] as String?,
       assignedByName: d['assignedByName'] as String?,
@@ -210,6 +213,7 @@ class TaskModel {
   Map<String, dynamic> toFirestore() => {
     'leadId': leadId,
     'assignedTo': assignedTo,
+    'assignedToDepartment': assignedToDepartment,
     'assignedToName': assignedToName,
     'assignedById': assignedById,
     'assignedByName': assignedByName,
@@ -262,6 +266,7 @@ class TaskModel {
   TaskModel copyWith({
     String? leadId,
     String? assignedTo,
+    String? assignedToDepartment,
     String? assignedToName,
     String? assignedById,
     String? assignedByName,
@@ -306,6 +311,7 @@ class TaskModel {
     id: id,
     leadId: leadId ?? this.leadId,
     assignedTo: assignedTo ?? this.assignedTo,
+    assignedToDepartment: assignedToDepartment ?? this.assignedToDepartment,
     assignedToName: assignedToName ?? this.assignedToName,
     assignedById: assignedById ?? this.assignedById,
     assignedByName: assignedByName ?? this.assignedByName,

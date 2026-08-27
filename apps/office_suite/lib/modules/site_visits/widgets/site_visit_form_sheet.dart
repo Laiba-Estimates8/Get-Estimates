@@ -14,11 +14,13 @@ class SiteVisitFormSheet extends StatefulWidget {
     required this.tasksService,
     required this.attendanceService,
     required this.auth,
+    this.inline = false,
   });
 
   final TasksService tasksService;
   final AttendanceService attendanceService;
   final FirebaseAuth auth;
+  final bool inline;
 
   @override
   State<SiteVisitFormSheet> createState() => _SiteVisitFormSheetState();
@@ -140,7 +142,8 @@ class _SiteVisitFormSheetState extends State<SiteVisitFormSheet> {
         TaskModel(
           id: '',
           leadId: _leadId.text.trim(),
-          assignedTo: user.uid,
+          assignedTo: 'MAG',
+          assignedToDepartment: 'MAG',
           assignedToName: _employeeName,
           assignedById: user.uid,
           assignedByName: _employeeName,
@@ -167,7 +170,7 @@ class _SiteVisitFormSheetState extends State<SiteVisitFormSheet> {
         ),
       );
       if (mounted) {
-        Navigator.pop(context);
+        if (!widget.inline) Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Site visit created successfully.')),
         );
