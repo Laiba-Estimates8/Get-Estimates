@@ -20,6 +20,10 @@ void main() {
     final titleWidget = tester.widget<Text>(title);
     expect(tester.getCenter(title).dx, closeTo(180, 2));
     expect(titleWidget.style?.color, Colors.black);
+    expect(find.byType(RefreshIndicator), findsOneWidget);
+    expect(find.text('Sync projects'), findsNothing);
+    final list = tester.widget<ListView>(find.byType(ListView));
+    expect(list.physics, isA<AlwaysScrollableScrollPhysics>());
     expect(tester.takeException(), isNull);
   });
 }

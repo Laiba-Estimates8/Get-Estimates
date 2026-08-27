@@ -5,11 +5,13 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/core/router/app_router.dart';
 import 'package:app/features/architect_workspace/data/architect_workspace_store.dart';
 import 'package:app/features/inspiration_gallery/presentation/cubit/inspiration_gallery_cubit.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
 const _dashboardPrimary = Color(0xFF4F9672);
 const _dashboardPrimaryDark = Color(0xFF3F7F62);
@@ -1922,23 +1924,38 @@ class _ArchitectInspirationCarouselState
               },
               itemBuilder: (context, index) {
                 final item = items[index % items.length];
-                return Container(
-                  decoration: BoxDecoration(
+                return Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: () {
+                      final cubit = context.read<InspirationGalleryCubit>();
+                      context.pushNamed(
+                        AppRouter.fabricatorInspirationProductDetails,
+                        extra: cubit.buildProductRouteArguments(item),
+                      );
+                    },
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: const Color(0x1A0F172A)),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x12000000),
-                        blurRadius: 5,
-                        offset: Offset(0, 2),
+                    child: Ink(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: const Color(0x1A0F172A)),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x12000000),
+                            blurRadius: 5,
+                            offset: Offset(0, 2),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                  clipBehavior: Clip.hardEdge,
-                  child: FirestoreImage(
-                    uri: item.imageUrl,
-                    fit: BoxFit.cover,
-                    fadeInDuration: Duration.zero,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(20),
+                        child: FirestoreImage(
+                          uri: item.imageUrl,
+                          fit: BoxFit.cover,
+                          fadeInDuration: Duration.zero,
+                        ),
+                      ),
+                    ),
                   ),
                 );
               },

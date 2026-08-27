@@ -13,6 +13,34 @@ final class DesignWorkingDrawingService {
   static const _maxAnalysisSide = 768;
   static const _maxDrawingSide = 900;
 
+  /// Chooses the cleanest technical/elevation reference from every image
+  /// attached to the selected design. White-background references are
+  /// preferred over lifestyle photographs; when several exist, the last one
+  /// wins because gallery records conventionally keep the elevation last.
+  static Future<DesignWorkingDrawingResult?> createFromCandidates({
+    required List<Uint8List> sourceImages,
+    required String category,
+    required String title,
+    DesignImageAnalyzer? analyzer,
+  }) async {
+    final candidates = sourceImages.where((bytes) => bytes.isNotEmpty).toList();
+    if (candidates.isEmpty) return null;
+
+    var selected = candidates.last;
+    for (final bytes in candidates) {
+      final decoded = img.decodeImage(bytes);
+      if (decoded != null && _whiteBackgroundBounds(decoded) != null) {
+        selected = bytes;
+      }
+    }
+    return create(
+      sourceBytes: selected,
+      category: category,
+      title: title,
+      analyzer: analyzer,
+    );
+  }
+
   static Future<DesignWorkingDrawingResult?> create({
     required Uint8List sourceBytes,
     required String category,
@@ -30,21 +58,21 @@ final class DesignWorkingDrawingService {
       title,
     );
     final analyzedBounds = _boundsFromAnalysis(analysis);
-    final automaticWhiteBackgroundBounds = analysis == null
-        ? _whiteBackgroundBounds(decoded)
-        : null;
+    final automaticWhiteBackgroundBounds = _whiteBackgroundBounds(decoded);
     final bounds = automaticWhiteBackgroundBounds ?? analyzedBounds;
-    final drawingBytes = _createTechnicalTrace(decoded, bounds: bounds);
+    final drawingBytes = _createTechnicalTrace(
+      decoded,
+      bounds: bounds,
+      cleanStudioBackground: automaticWhiteBackgroundBounds != null,
+    );
     if (drawingBytes.isEmpty) return null;
 
     return DesignWorkingDrawingResult(
       drawingBytes: drawingBytes,
       analysis: analysis ?? const <String, dynamic>{},
-      analysisSource:
-          analysis?['analysisSource']?.toString() ??
-          (automaticWhiteBackgroundBounds == null
-              ? 'source_trace'
-              : 'white_background_trace'),
+      analysisSource: automaticWhiteBackgroundBounds != null
+          ? 'white_background_trace'
+          : analysis?['analysisSource']?.toString() ?? 'source_trace',
     );
   }
 
@@ -183,6 +211,7 @@ final class DesignWorkingDrawingService {
   static Uint8List _createTechnicalTrace(
     img.Image source, {
     required _NormalizedBounds bounds,
+    required bool cleanStudioBackground,
   }) {
     final x = (bounds.left * source.width).round().clamp(0, source.width - 1);
     final y = (bounds.top * source.height).round().clamp(0, source.height - 1);
@@ -235,9 +264,10 @@ final class DesignWorkingDrawingService {
     final candidates = Uint8List(pixelCount);
     final visited = Uint8List(pixelCount);
     final structuralEdges = Uint8List(pixelCount);
+    final edgeThreshold = cleanStudioBackground ? 0.075 : 0.16;
     for (var y = 0; y < edges.height; y++) {
       for (var x = 0; x < edges.width; x++) {
-        if (edgeAt(x, y) >= 0.09) {
+        if (edgeAt(x, y) >= edgeThreshold) {
           candidates[(y * edges.width) + x] = 1;
         }
       }
@@ -280,14 +310,22 @@ final class DesignWorkingDrawingService {
 
       final componentWidth = maxX - minX + 1;
       final componentHeight = maxY - minY + 1;
-      final longHorizontal = componentWidth >= edges.width * 0.08;
-      final longVertical = componentHeight >= edges.height * 0.20;
+      final minimumLinePixels = cleanStudioBackground ? 12 : 80;
+      final longHorizontal =
+          component.length >= minimumLinePixels &&
+          componentWidth >= edges.width * (cleanStudioBackground ? 0.05 : 0.16);
+      final longVertical =
+          component.length >= minimumLinePixels &&
+          componentHeight >=
+              edges.height * (cleanStudioBackground ? 0.10 : 0.28);
       final solidDetail =
-          component.length >= 40 && componentWidth >= 5 && componentHeight >= 5;
-      if (longHorizontal ||
-          longVertical ||
-          component.length >= 250 ||
-          solidDetail) {
+          cleanStudioBackground &&
+          component.length >= 28 &&
+          componentWidth >= 4 &&
+          componentHeight >= 4;
+      final majorStructure =
+          component.length >= (cleanStudioBackground ? 180 : 650);
+      if (longHorizontal || longVertical || majorStructure || solidDetail) {
         for (final index in component) {
           structuralEdges[index] = 1;
         }
@@ -298,36 +336,38 @@ final class DesignWorkingDrawingService {
       for (var x = 0; x < edges.width; x++) {
         final index = (y * edges.width) + x;
         final magnitude = edgeAt(x, y);
-        if (structuralEdges[index] != 0) {
-          final strength = ((magnitude - 0.09) / 0.30).clamp(0.0, 1.0);
-          final ink = (82 - (strength * 52)).round().clamp(28, 82);
-          output.setPixelRgba(
-            x,
-            y,
-            ink,
-            math.min(255, ink + 10),
-            math.min(255, ink + 6),
-            255,
-          );
+        final structural = structuralEdges[index] != 0;
+        final nextToStructure =
+            !structural &&
+            ((x > 0 && structuralEdges[index - 1] != 0) ||
+                (x + 1 < edges.width && structuralEdges[index + 1] != 0) ||
+                (y > 0 && structuralEdges[index - edges.width] != 0) ||
+                (y + 1 < edges.height &&
+                    structuralEdges[index + edges.width] != 0));
+        if (structural || nextToStructure) {
+          final strength = ((magnitude - edgeThreshold) / 0.32).clamp(0.0, 1.0);
+          final ink = structural
+              ? (70 - (strength * 42)).round().clamp(24, 70)
+              : 185;
+          output.setPixelRgba(x, y, ink, ink, ink, 255);
           continue;
         }
 
-        // Flatten the product into drafting fills. Warm accent inserts remain
-        // distinguishable from the primary panels, but photographic grain and
-        // lighting are removed.
+        // Keep the sheet white. On a verified studio reference, a very light
+        // product fill makes solid leaves/panels readable without turning
+        // walls, plants, sky, and shadows into fabrication marks.
         final pixel = colorSurface.getPixel(x, y);
-        final belongsToProduct = pixel.luminanceNormalized < 0.88;
-        final isWarmAccent =
-            pixel.rNormalized - pixel.gNormalized >= 0.10 &&
-            pixel.rNormalized - pixel.bNormalized >= 0.16;
-        output.setPixelRgba(
-          x,
-          y,
-          belongsToProduct ? (isWarmAccent ? 214 : 232) : 255,
-          belongsToProduct ? (isWarmAccent ? 196 : 238) : 255,
-          belongsToProduct ? (isWarmAccent ? 178 : 234) : 255,
-          255,
-        );
+        final luminance = pixel.luminanceNormalized;
+        final fill = !cleanStudioBackground || luminance >= 0.92
+            ? 255
+            : luminance < 0.25
+            ? 205
+            : luminance < 0.45
+            ? 220
+            : luminance < 0.68
+            ? 236
+            : 247;
+        output.setPixelRgba(x, y, fill, fill, fill, 255);
       }
     }
     return img.encodePng(output, level: 6);

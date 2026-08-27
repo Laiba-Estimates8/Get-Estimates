@@ -23,6 +23,26 @@ String? resolveArchitectGateRole({
       : normalizedFirebase;
 }
 
+enum ArchitectProtectedAccess {
+  verificationRequired,
+  pending,
+  rejected,
+  approved,
+}
+
+ArchitectProtectedAccess resolveArchitectProtectedAccess(String? status) {
+  return switch (status?.trim().toLowerCase()) {
+    'approved' || 'active' || 'verified' => ArchitectProtectedAccess.approved,
+    'pending' ||
+    'verification_pending' ||
+    'pending_approval' => ArchitectProtectedAccess.pending,
+    'rejected' ||
+    'verification_rejected' ||
+    'declined' => ArchitectProtectedAccess.rejected,
+    _ => ArchitectProtectedAccess.verificationRequired,
+  };
+}
+
 class ArchitectAuthGate extends StatefulWidget {
   const ArchitectAuthGate({
     required this.child,

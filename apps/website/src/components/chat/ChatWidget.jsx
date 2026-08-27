@@ -6,11 +6,39 @@ const INITIAL_MESSAGES = [
   {
     role: "assistant",
     content:
-      "Assalam-o-Alaikum, welcome to Get Estimates.\n\nI can guide you with design ideas, measurements, materials, and estimate requirements.\n\nFor real prices and architecture or interior designing, our Support Team will review your details.",
+      "Assalam-o-Alaikum, welcome to Get Estimates.\n\nI’m your Design Concierge. What are you working on today — an estimate, a design, measurements, or something else?\n\nTell me the issue you’re facing and I’ll guide you with the next best step. If you need a human expert, I’ll connect you with our Support Team on WhatsApp.",
   },
 ];
 
 const SUGGESTIONS = ["Design guidance", "Interior designing", "House maps", "Talk to Support Team"];
+const PROFILE_STORAGE_KEY = "ge_chat_profile";
+const CHANNEL_STORAGE_KEY = "ge_chat_channel";
+const WHATSAPP_NUMBER = import.meta.env?.VITE_WHATSAPP_NUMBER?.toString().replace(/\D/g, "") || "923111780222";
+
+function readStoredProfile() {
+  try {
+    const stored = window.localStorage.getItem(PROFILE_STORAGE_KEY);
+    return stored ? JSON.parse(stored) : null;
+  } catch {
+    return null;
+  }
+}
+
+function readStoredChannel() {
+  try {
+    return window.localStorage.getItem(CHANNEL_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function buildWhatsAppUrl(profile) {
+  const message = `Assalam-o-Alaikum, I need help from Get Estimates.\n\nName: ${profile.fullName}\nWhatsApp: ${profile.whatsappNumber}\n\nPlease describe the issue you’re facing with your project:`;
+  const encodedMessage = encodeURIComponent(message);
+  return WHATSAPP_NUMBER
+    ? `https://wa.me/${WHATSAPP_NUMBER}?text=${encodedMessage}`
+    : `https://api.whatsapp.com/send?text=${encodedMessage}`;
+}
 
 function DesignReferenceCard({ design }) {
   if (!design) return null;
@@ -33,6 +61,10 @@ export function ChatWidget() {
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
+  const [profile, setProfile] = useState(() => readStoredProfile());
+  const [registration, setRegistration] = useState({ fullName: "", whatsappNumber: "" });
+  const [registrationComplete, setRegistrationComplete] = useState(() => Boolean(readStoredProfile()));
+  const [showHandoff, setShowHandoff] = useState(() => Boolean(readStoredProfile()) && !readStoredChannel());
   const bodyRef = useRef(null);
 
   useEffect(() => {
@@ -69,6 +101,7 @@ export function ChatWidget() {
       const reply = await sendSupportChatMessage({
         history: historyForApi,
         message: text,
+        userProfile: profile,
       });
       setMessages((current) => [
         ...current,
@@ -92,6 +125,28 @@ export function ChatWidget() {
     } finally {
       setSending(false);
     }
+  }
+
+  function saveRegistration(event) {
+    event.preventDefault();
+    const fullName = registration.fullName.trim();
+    const whatsappNumber = registration.whatsappNumber.trim();
+    if (fullName.length < 2 || whatsappNumber.replace(/\D/g, "").length < 7) {
+      setError("Please enter your full name and a valid WhatsApp number.");
+      return;
+    }
+
+    const nextProfile = { fullName, whatsappNumber };
+    window.localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(nextProfile));
+    setProfile(nextProfile);
+    setRegistrationComplete(true);
+    setShowHandoff(true);
+    setError("");
+  }
+
+  function continueToWhatsApp() {
+    window.localStorage.setItem(CHANNEL_STORAGE_KEY, "whatsapp");
+    window.open(buildWhatsAppUrl(profile), "_blank", "noopener,noreferrer");
   }
 
   return (
@@ -145,7 +200,7 @@ export function ChatWidget() {
               <span>Tell us what you are building</span>
             </div>
 
-            {messages.map((message, index) => (
+            {registrationComplete && !showHandoff && messages.map((message, index) => (
               <div
                 className={`gechat__row gechat__row--${
                   message.role === "user" ? "user" : "bot"
@@ -166,6 +221,57 @@ export function ChatWidget() {
               </div>
             ))}
 
+            {!registrationComplete ? (
+              <form className="gechat__registration" onSubmit={saveRegistration}>
+                <div className="gechat__registration-copy">
+                  <strong>Let’s get to know you</strong>
+                  <span>Share your details so our team can continue helping you here or on WhatsApp.</span>
+                </div>
+                <label>
+                  Full name
+                  <input
+                    value={registration.fullName}
+                    onChange={(event) => setRegistration((current) => ({ ...current, fullName: event.target.value }))}
+                    placeholder="Your full name"
+                    autoComplete="name"
+                    required
+                  />
+                </label>
+                <label>
+                  WhatsApp number
+                  <input
+                    value={registration.whatsappNumber}
+                    onChange={(event) => setRegistration((current) => ({ ...current, whatsappNumber: event.target.value }))}
+                    placeholder="e.g. +92 300 1234567"
+                    type="tel"
+                    autoComplete="tel"
+                    required
+                  />
+                </label>
+                <button className="gechat__registration-save" type="submit">Save details</button>
+              </form>
+            ) : null}
+
+            {registrationComplete && showHandoff ? (
+              <div className="gechat__handoff">
+                <div className="gechat__handoff-copy">
+                  <strong>Welcome, {profile?.fullName}.</strong>
+                  <span>How would you like to continue?</span>
+                </div>
+                <div className="gechat__handoff-actions">
+                  <button className="gechat__handoff-button gechat__handoff-button--primary" type="button" onClick={() => {
+                    window.localStorage.setItem(CHANNEL_STORAGE_KEY, "chat");
+                    setShowHandoff(false);
+                  }}>
+                    Continue with this chat
+                  </button>
+                  <a className="gechat__handoff-button gechat__handoff-button--whatsapp" href={buildWhatsAppUrl(profile)} target="_blank" rel="noreferrer" onClick={() => window.localStorage.setItem(CHANNEL_STORAGE_KEY, "whatsapp")}>
+                    Continue on WhatsApp
+                  </a>
+                </div>
+              </div>
+            ) : null}
+
             {sending ? (
               <div className="gechat__msg gechat__msg--bot gechat__msg--typing">
                 <span className="gechat__dot" />
@@ -174,25 +280,35 @@ export function ChatWidget() {
               </div>
             ) : null}
 
-            {messages.length === INITIAL_MESSAGES.length && !sending ? (
+            {registrationComplete && !showHandoff && messages.length === INITIAL_MESSAGES.length && !sending ? (
               <div className="gechat__suggestions" aria-label="Suggested questions">
                 {SUGGESTIONS.map((suggestion) => (
                   <button
                     className="gechat__chip"
                     type="button"
                     key={suggestion}
-                    onClick={() => submitMessage(suggestion)}
+                    onClick={() => suggestion === "Talk to Support Team" ? continueToWhatsApp() : submitMessage(suggestion)}
                   >
                     {suggestion}
                   </button>
                 ))}
               </div>
             ) : null}
+
+            {registrationComplete && !showHandoff && messages.length > INITIAL_MESSAGES.length && !sending ? (
+              <button className="gechat__support-cta" type="button" onClick={continueToWhatsApp}>
+                <span className="gechat__support-cta-icon" aria-hidden="true">↗</span>
+                <span>
+                  <strong>Need a human expert?</strong>
+                  <small>Talk to our Support Team on WhatsApp</small>
+                </span>
+              </button>
+            ) : null}
           </div>
 
           {error ? <p className="gechat__error">{error}</p> : null}
 
-          <form
+          {registrationComplete && !showHandoff ? <form
             className="gechat__inputbar"
             onSubmit={(event) => {
               event.preventDefault();
@@ -203,14 +319,14 @@ export function ChatWidget() {
               className="gechat__text-input"
               value={input}
               onChange={(event) => setInput(event.target.value)}
-              placeholder="Ask about your project..."
+              placeholder="Please describe the issue you’re facing with your project..."
               aria-label="Message"
               disabled={sending}
             />
             <button className="gechat__send" type="submit" disabled={sending || !input.trim()} aria-label="Send message">
-              -&gt;
+              <span className="gechat__send-icon" aria-hidden="true">↗</span>
             </button>
-          </form>
+          </form> : null}
 
           <p className="gechat__footnote">Type your message and our Support Team will review the details.</p>
         </section>

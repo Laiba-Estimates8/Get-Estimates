@@ -212,12 +212,13 @@ final class HomeOwnerEstimatePdfBuilder {
           workingDrawingBytes.isNotEmpty ||
               (finalGalleryImageBytes.isEmpty && imageBytes.isEmpty)
           ? null
-          : await DesignWorkingDrawingService.create(
-              // Gallery records keep the lifestyle preview first and the
-              // clean, white-background elevation/reference image last.
-              sourceBytes: finalGalleryImageBytes.isNotEmpty
-                  ? finalGalleryImageBytes.first
-                  : imageBytes.last,
+          : await DesignWorkingDrawingService.createFromCandidates(
+              // Select the cleanest white-background elevation from every
+              // attached image instead of tracing room/background content.
+              sourceImages: <Uint8List>[
+                ...imageBytes,
+                ...finalGalleryImageBytes,
+              ],
               category: flowTitle,
               title: product.title,
             );
@@ -398,12 +399,10 @@ final class HomeOwnerEstimatePdfBuilder {
         workingDrawingBytes.isNotEmpty ||
             (finalGalleryImageBytes.isEmpty && imageBytes.isEmpty)
         ? null
-        : await DesignWorkingDrawingService.create(
-            // Use the final gallery image for linework. The first image stays
-            // as the customer-facing selected-design preview in the PDF.
-            sourceBytes: finalGalleryImageBytes.isNotEmpty
-                ? finalGalleryImageBytes.first
-                : imageBytes.last,
+        : await DesignWorkingDrawingService.createFromCandidates(
+            // Use the cleanest elevation/reference for linework. The first
+            // image remains the customer-facing selected-design preview.
+            sourceImages: <Uint8List>[...imageBytes, ...finalGalleryImageBytes],
             category: flowTitle,
             title: product.title,
           );
@@ -840,7 +839,7 @@ final class HomeOwnerEstimatePdfBuilder {
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
             children: [
               pw.Text(
-                'DESIGN-DERIVED WORKING DRAWING',
+                'FABRICATION WORKING ELEVATION',
                 style: pw.TextStyle(
                   fontSize: 8,
                   fontWeight: pw.FontWeight.bold,
@@ -848,7 +847,7 @@ final class HomeOwnerEstimatePdfBuilder {
                 ),
               ),
               pw.Text(
-                'VERIFY ON SITE',
+                'FRONT VIEW - NTS',
                 style: pw.TextStyle(
                   fontSize: 6.5,
                   fontWeight: pw.FontWeight.bold,
@@ -917,6 +916,39 @@ final class HomeOwnerEstimatePdfBuilder {
                         color: PdfColors.grey700,
                       ),
                     ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          pw.SizedBox(height: 3),
+          pw.Container(
+            padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            decoration: pw.BoxDecoration(
+              color: PdfColors.white,
+              border: pw.Border.all(
+                color: const PdfColor.fromInt(0xFFD6E4DC),
+                width: 0.5,
+              ),
+              borderRadius: pw.BorderRadius.circular(3),
+            ),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text(
+                  'OVERALL OPENING: $widthLabel (W) x $heightLabel (H)',
+                  style: pw.TextStyle(
+                    fontSize: 6.5,
+                    fontWeight: pw.FontWeight.bold,
+                    color: frameColor,
+                  ),
+                ),
+                pw.SizedBox(height: 1.5),
+                pw.Text(
+                  'Fabricator: preserve the panel, leaf, rail, mullion and insert proportions shown. Confirm frame sections, hardware, opening direction and clearances on site before fabrication.',
+                  style: const pw.TextStyle(
+                    fontSize: 5.5,
+                    color: PdfColors.grey700,
                   ),
                 ),
               ],

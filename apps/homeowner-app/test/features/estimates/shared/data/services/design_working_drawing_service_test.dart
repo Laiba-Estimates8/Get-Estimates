@@ -17,12 +17,14 @@ void main() {
     expect(result, isNotNull);
     final drawing = img.decodePng(result!.drawingBytes);
     expect(drawing, isNotNull);
-    expect(drawing!.width, source.width);
-    expect(drawing.height, source.height);
+    expect(drawing!.width, lessThan(source.width));
+    expect(drawing.height, lessThan(source.height));
+    expect(drawing.width, greaterThan(140));
+    expect(drawing.height, greaterThan(100));
 
     final darkPixels = drawing.where((pixel) => pixel.luminance < 190).length;
     expect(darkPixels, greaterThan(700));
-    expect(result.analysisSource, 'test');
+    expect(result.analysisSource, 'white_background_trace');
   });
 
   test('model bounds crop away surrounding room content', () async {
@@ -86,6 +88,53 @@ void main() {
     expect(drawing.height, lessThan(150));
     expect(drawing.width / drawing.height, greaterThan(1.8));
   });
+
+  test(
+    'candidate selection prefers the clean elevation over a lifestyle image',
+    () async {
+      final lifestyle = _sampleGateImage();
+      img.fillCircle(
+        lifestyle,
+        x: 22,
+        y: 25,
+        radius: 18,
+        color: img.ColorRgb8(44, 112, 64),
+      );
+      final elevation = img.Image(width: 420, height: 260, numChannels: 4);
+      img.fill(elevation, color: img.ColorRgb8(255, 255, 255));
+      img.drawRect(
+        elevation,
+        x1: 65,
+        y1: 75,
+        x2: 355,
+        y2: 205,
+        color: img.ColorRgb8(42, 42, 42),
+        thickness: 8,
+      );
+      for (final x in [110, 155, 200, 245, 290, 335]) {
+        img.drawLine(
+          elevation,
+          x1: x,
+          y1: 82,
+          x2: x,
+          y2: 198,
+          color: img.ColorRgb8(70, 70, 70),
+          thickness: 5,
+        );
+      }
+
+      final result = await DesignWorkingDrawingService.createFromCandidates(
+        sourceImages: [img.encodePng(lifestyle), img.encodePng(elevation)],
+        category: 'Main Gate',
+        title: 'Panel gate with clean elevation',
+        analyzer: _fullFrameAnalyzer,
+      );
+
+    final drawing = img.decodePng(result!.drawingBytes)!;
+    expect(result.analysisSource, 'white_background_trace');
+    expect(drawing.width / drawing.height, greaterThan(1.8));
+    },
+  );
 }
 
 Future<Map<String, dynamic>?> _fullFrameAnalyzer(

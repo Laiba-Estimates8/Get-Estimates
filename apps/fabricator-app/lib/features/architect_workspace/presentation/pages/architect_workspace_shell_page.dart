@@ -14,6 +14,7 @@ import 'package:app/features/architect_workspace/presentation/pages/architect_in
 import 'package:app/features/architect_workspace/presentation/pages/architect_design_upload_page.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_motion.dart';
 import 'package:app/features/auth/presentation/widgets/architect_auth_gate.dart';
+import 'package:app/features/auth/presentation/widgets/fabricator_verification_required_sheet.dart';
 import 'package:app/features/auth/data/repositories/architect_verification_repository.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
@@ -23,6 +24,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:app/core/di/injector.dart';
 import 'package:app/core/router/route_payloads.dart';
+import 'package:app/core/router/app_router.dart';
 import 'package:app/features/inspiration_gallery/presentation/cubit/inspiration_gallery_cubit.dart';
 import 'package:app/shared/widgets/app_coming_soon_sheet.dart';
 
@@ -291,16 +293,38 @@ class _ArchitectWorkspaceShellPageState
       message: message,
     );
     if (!mounted || !granted) return;
-    if (index == 3 || index == 10) {
-      final status = await ArchitectVerificationRepository.instance
-          .currentStatus();
+    String? status;
+    try {
+      status = await ArchitectVerificationRepository.instance.currentStatus();
+    } catch (_) {
       if (!mounted) return;
-      if (status == 'pending') {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Could not check your verification status. Please try again.',
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+    if (!mounted) return;
+    switch (resolveArchitectProtectedAccess(status)) {
+      case ArchitectProtectedAccess.approved:
+        setState(() => _selectedIndex = index);
+        return;
+      case ArchitectProtectedAccess.pending:
         await _showApprovalPendingDialog();
         return;
-      }
+      case ArchitectProtectedAccess.rejected:
+      case ArchitectProtectedAccess.verificationRequired:
+        await FabricatorVerificationRequiredSheet.show(
+          context,
+          roleLabel: 'Architect',
+          verificationRouteName: AppRouter.architectVerification,
+        );
+        return;
     }
-    setState(() => _selectedIndex = index);
   }
 
   Future<void> _signOut() async {

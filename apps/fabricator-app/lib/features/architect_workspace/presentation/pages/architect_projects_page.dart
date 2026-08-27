@@ -30,39 +30,38 @@ class _ArchitectProjectsPageState extends State<ArchitectProjectsPage> {
       animation: _store,
       builder: (context, _) => SafeArea(
         child: ArchitectReveal(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
-            children: [
-              _ProjectsHeader(onAdd: _addProject),
-              const SizedBox(height: 18),
-              const ArchitectWorkspaceSearch(hint: 'Search projects...'),
-              const SizedBox(height: 18),
-              _ProjectStatusTabs(
-                selected: _selectedTab,
-                onChanged: (value) => setState(() => _selectedTab = value),
-              ),
-              const SizedBox(height: 18),
-              ..._filteredProjects.asMap().entries.map((entry) {
-                final project = entry.value;
-                final originalIndex = _store.projects.indexOf(project);
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
-                  child: _ProjectVisualCard(
-                    project: project,
-                    onTap: () => _editProject(originalIndex),
-                    onEdit: () => _editProject(originalIndex),
-                    onDelete: () => _deleteProject(originalIndex),
-                  ),
-                );
-              }),
-              if (_filteredProjects.isEmpty) const _ProjectEmptyState(),
-              const SizedBox(height: 18),
-              OutlinedButton.icon(
-                onPressed: () => _store.syncNow(),
-                icon: const Icon(Icons.sync),
-                label: const Text('Sync projects'),
-              ),
-            ],
+          child: RefreshIndicator(
+            onRefresh: _store.syncNow,
+            color: AppColors.primaryGrStart,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
+              children: [
+                _ProjectsHeader(onAdd: _addProject),
+                const SizedBox(height: 18),
+                const ArchitectWorkspaceSearch(hint: 'Search projects...'),
+                const SizedBox(height: 18),
+                _ProjectStatusTabs(
+                  selected: _selectedTab,
+                  onChanged: (value) => setState(() => _selectedTab = value),
+                ),
+                const SizedBox(height: 18),
+                ..._filteredProjects.asMap().entries.map((entry) {
+                  final project = entry.value;
+                  final originalIndex = _store.projects.indexOf(project);
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 14),
+                    child: _ProjectVisualCard(
+                      project: project,
+                      onTap: () => _editProject(originalIndex),
+                      onEdit: () => _editProject(originalIndex),
+                      onDelete: () => _deleteProject(originalIndex),
+                    ),
+                  );
+                }),
+                if (_filteredProjects.isEmpty) const _ProjectEmptyState(),
+              ],
+            ),
           ),
         ),
       ),

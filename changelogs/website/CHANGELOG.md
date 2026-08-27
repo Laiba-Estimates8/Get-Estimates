@@ -4,6 +4,7 @@ This folder tracks day-wise changes for `apps/website`.
 
 ## Latest Entries
 
+- [2026-08-27](./2026-08-27.md) - Added chatbot registration with chat and WhatsApp handoff choices.
 - [2026-08-10](./2026-08-10.md) - Added clear loading and error states when opening inspiration product details.
 - [2026-08-10](./2026-08-10.md) - Removed admin-managed product prices from public inspiration details.
 - [2026-08-10](./2026-08-10.md) - Made the centered inspiration detail watermark more transparent.
