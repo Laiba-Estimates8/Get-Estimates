@@ -1,11 +1,11 @@
 import 'dart:async';
 
 import 'package:app/features/auth/application/models/auth_navigation_result.dart';
+import 'package:app/features/auth/application/support/otp_auth_error_messages.dart';
 import 'package:app/features/auth/application/usecases/resend_phone_otp_usecase.dart';
 import 'package:app/features/auth/application/usecases/submit_otp_verification_usecase.dart';
+import 'package:app/features/auth/domain/entities/otp_auth_failure.dart';
 import 'package:app/features/auth/domain/usecases/load_auth_sign_up_draft_usecase.dart';
-import 'package:cloud_functions/cloud_functions.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -37,6 +37,7 @@ class OtpVerificationState {
     this.flow = 'phone-signup',
     this.fullNameOverride = '',
     this.allowGuestProfileCompletion = false,
+    this.failureReason,
   });
 
   const OtpVerificationState.initial()
@@ -44,7 +45,7 @@ class OtpVerificationState {
         status: OtpVerificationStatus.idle,
         otpCode: '',
         secondsRemaining: 60,
-        channel: 'phone',
+        channel: 'whatsapp',
         cooldownSeconds: 60,
         phoneFallbackUnlocked: false,
       );
@@ -64,6 +65,7 @@ class OtpVerificationState {
   final String flow;
   final String fullNameOverride;
   final bool allowGuestProfileCompletion;
+  final OtpAuthFailureReason? failureReason;
 
   bool get isLoading =>
       status == OtpVerificationStatus.submitting ||
@@ -71,10 +73,8 @@ class OtpVerificationState {
 
   bool get canConfirm =>
       otpCode.length == 6 &&
-      ((channel == 'whatsapp' && sessionId != null && sessionId!.isNotEmpty) ||
-          (channel != 'whatsapp' &&
-              verificationId != null &&
-              verificationId!.isNotEmpty)) &&
+      channel == 'whatsapp' &&
+      sessionId?.isNotEmpty == true &&
       !isLoading;
 
   OtpVerificationState copyWith({
@@ -96,6 +96,8 @@ class OtpVerificationState {
     String? channel,
     int? cooldownSeconds,
     bool? phoneFallbackUnlocked,
+    OtpAuthFailureReason? failureReason,
+    bool clearFailureReason = false,
   }) {
     return OtpVerificationState(
       status: status ?? this.status,
@@ -115,6 +117,9 @@ class OtpVerificationState {
       fullNameOverride: fullNameOverride ?? this.fullNameOverride,
       allowGuestProfileCompletion:
           allowGuestProfileCompletion ?? this.allowGuestProfileCompletion,
+      failureReason: clearFailureReason
+          ? null
+          : failureReason ?? this.failureReason,
     );
   }
 }
@@ -138,7 +143,7 @@ class OtpVerificationCubit extends Cubit<OtpVerificationState> {
     String flow = 'phone-signup',
     String fullNameOverride = '',
     bool allowGuestProfileCompletion = false,
-    String channel = 'phone',
+    String channel = 'whatsapp',
     int cooldownSeconds = 60,
     bool phoneFallbackUnlocked = false,
   }) {
@@ -152,14 +157,17 @@ class OtpVerificationCubit extends Cubit<OtpVerificationState> {
         flow: flow,
         fullNameOverride: fullNameOverride,
         allowGuestProfileCompletion: allowGuestProfileCompletion,
-        channel: channel,
+        // Ignore stale route arguments from the removed Firebase Phone Auth
+        // path. The verifier accepts WhatsApp sessions only.
+        channel: 'whatsapp',
         cooldownSeconds: cooldownSeconds,
-        phoneFallbackUnlocked: phoneFallbackUnlocked,
+        phoneFallbackUnlocked: false,
         otpCode: '',
         secondsRemaining: cooldownSeconds,
         clearError: true,
         clearInfo: true,
         clearNavigation: true,
+        clearFailureReason: true,
       ),
     );
     _startResendTimer(cooldownSeconds);
@@ -172,19 +180,21 @@ class OtpVerificationCubit extends Cubit<OtpVerificationState> {
       state.copyWith(
         otpCode: limited,
         clearError: true,
+        clearFailureReason: true,
         status: state.isLoading ? state.status : OtpVerificationStatus.idle,
       ),
     );
   }
 
   Future<void> verifyOtp() async {
-    final verificationId = state.verificationId;
-    if (state.channel != 'whatsapp' &&
-        (verificationId == null || verificationId.isEmpty)) {
+    final sessionId = state.sessionId;
+    if (state.channel != 'whatsapp' || sessionId?.isNotEmpty != true) {
       emit(
         state.copyWith(
           status: OtpVerificationStatus.failure,
-          errorMessage: 'Session expired. Please go back and resend.',
+          errorMessage:
+              'Your WhatsApp verification session expired. Request a new code to continue.',
+          failureReason: OtpAuthFailureReason.sessionExpired,
         ),
       );
       return;
@@ -196,17 +206,18 @@ class OtpVerificationCubit extends Cubit<OtpVerificationState> {
         clearError: true,
         clearInfo: true,
         clearNavigation: true,
+        clearFailureReason: true,
       ),
     );
     try {
       final result = await _submitOtpVerification(
-        verificationId: verificationId ?? '',
+        verificationId: state.verificationId ?? '',
         smsCode: state.otpCode,
         phoneNumber: state.phoneNumber,
         flow: state.flow,
         draft: _loadDraft(),
-        channel: state.channel,
-        sessionId: state.sessionId,
+        channel: 'whatsapp',
+        sessionId: sessionId,
         fullNameOverride: state.fullNameOverride,
         allowGuestProfileCompletion: state.allowGuestProfileCompletion,
       );
@@ -216,6 +227,7 @@ class OtpVerificationCubit extends Cubit<OtpVerificationState> {
             state.copyWith(
               status: OtpVerificationStatus.success,
               navigation: navigation,
+              clearFailureReason: true,
             ),
           );
         },
@@ -224,6 +236,7 @@ class OtpVerificationCubit extends Cubit<OtpVerificationState> {
             state.copyWith(
               status: OtpVerificationStatus.failure,
               errorMessage: failure.message,
+              failureReason: otpAuthFailureReasonFromFailure(failure),
               otpCode: '',
               clearNavigation: true,
             ),
@@ -231,10 +244,12 @@ class OtpVerificationCubit extends Cubit<OtpVerificationState> {
         },
       );
     } catch (error) {
+      final reason = error is OtpAuthException ? error.reason : null;
       emit(
         state.copyWith(
           status: OtpVerificationStatus.failure,
           errorMessage: _friendlyAsyncError(error),
+          failureReason: reason,
           otpCode: '',
           clearNavigation: true,
         ),
@@ -251,6 +266,7 @@ class OtpVerificationCubit extends Cubit<OtpVerificationState> {
         clearError: true,
         clearInfo: true,
         clearNavigation: true,
+        clearFailureReason: true,
       ),
     );
     try {
@@ -258,33 +274,28 @@ class OtpVerificationCubit extends Cubit<OtpVerificationState> {
         phoneNumber: state.phoneNumber,
         flow: state.flow,
         draft: _loadDraft(),
-        currentChannel: state.channel,
+        currentChannel: 'whatsapp',
         fullNameOverride: state.fullNameOverride,
         allowGuestProfileCompletion: state.allowGuestProfileCompletion,
-        phoneFallbackUnlocked: state.phoneFallbackUnlocked,
+        phoneFallbackUnlocked: false,
       );
       result.when(
         success: (value) {
           final args = value.navigation.arguments ?? const <String, dynamic>{};
-          final nextVerificationId =
-              args['verificationId'] as String? ?? state.verificationId;
           final nextSessionId = args['sessionId'] as String? ?? state.sessionId;
-          final nextChannel = (args['channel'] as String?) ?? state.channel;
           final nextCooldown =
               (args['cooldownSeconds'] as int?) ?? state.cooldownSeconds;
-          final nextPhoneFallbackUnlocked =
-              (args['phoneFallbackUnlocked'] as bool?) ??
-              state.phoneFallbackUnlocked;
           emit(
             state.copyWith(
               status: OtpVerificationStatus.resendSuccess,
               infoMessage: value.message,
-              verificationId: nextVerificationId,
+              verificationId: null,
               sessionId: nextSessionId,
-              channel: nextChannel,
+              channel: 'whatsapp',
               cooldownSeconds: nextCooldown,
-              phoneFallbackUnlocked: nextPhoneFallbackUnlocked,
+              phoneFallbackUnlocked: false,
               secondsRemaining: nextCooldown,
+              clearFailureReason: true,
             ),
           );
           _startResendTimer(nextCooldown);
@@ -294,15 +305,18 @@ class OtpVerificationCubit extends Cubit<OtpVerificationState> {
             state.copyWith(
               status: OtpVerificationStatus.resendFailure,
               errorMessage: failure.message,
+              failureReason: otpAuthFailureReasonFromFailure(failure),
             ),
           );
         },
       );
     } catch (error) {
+      final reason = error is OtpAuthException ? error.reason : null;
       emit(
         state.copyWith(
           status: OtpVerificationStatus.resendFailure,
           errorMessage: _friendlyAsyncError(error),
+          failureReason: reason,
         ),
       );
     }
@@ -315,6 +329,7 @@ class OtpVerificationCubit extends Cubit<OtpVerificationState> {
         clearError: true,
         clearInfo: true,
         clearNavigation: true,
+        clearFailureReason: true,
       ),
     );
   }
@@ -344,20 +359,9 @@ class OtpVerificationCubit extends Cubit<OtpVerificationState> {
   }
 
   String _friendlyAsyncError(Object error) {
-    if (error is FirebaseFunctionsException) {
-      final message = error.message?.trim() ?? '';
-      return message.isNotEmpty
-          ? message
-          : 'We could not complete the OTP request right now. Please try again.';
+    if (error is OtpAuthException) {
+      return otpAuthFailureMessage(error.reason);
     }
-    if (error is FirebaseAuthException) {
-      return error.message?.trim().isNotEmpty == true
-          ? error.message!.trim()
-          : 'Verification failed. Please try again.';
-    }
-    final message = error.toString().replaceFirst('Exception: ', '').trim();
-    return message.isNotEmpty
-        ? message
-        : 'We could not complete the OTP request right now. Please try again.';
+    return 'We could not complete WhatsApp verification. Please try again.';
   }
 }

@@ -1,4 +1,35 @@
-enum StartupDestination { onboarding, homePreview, phoneEntry, otpVerification }
+enum StartupDestination {
+  onboarding,
+  roleSelection,
+  homePreview,
+  phoneEntry,
+  otpVerification,
+}
+
+String? normalizeStartupAuthRole(String? role) {
+  return switch (role?.trim().toLowerCase()) {
+    'fabricator' => 'fabricator',
+    'architect' => 'architect',
+    _ => null,
+  };
+}
+
+StartupDestination signedOutStartupDestinationForRole(String? role) {
+  return normalizeStartupAuthRole(role) == null
+      ? StartupDestination.roleSelection
+      : StartupDestination.homePreview;
+}
+
+StartupDestination resolveSignedOutStartupDestination({
+  required bool hasSeenOnboarding,
+  required bool hasAuthenticatedAccount,
+  required String? role,
+}) {
+  if (!hasSeenOnboarding || !hasAuthenticatedAccount) {
+    return StartupDestination.onboarding;
+  }
+  return signedOutStartupDestinationForRole(role);
+}
 
 class StartupTarget {
   const StartupTarget({

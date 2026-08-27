@@ -5,13 +5,13 @@ import 'package:app/core/router/app_router.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/auth/application/usecases/complete_guest_fabricator_profile_usecase.dart';
+import 'package:app/features/auth/application/support/otp_auth_error_messages.dart';
 import 'package:app/features/auth/domain/entities/fabricator_auth_access_state.dart';
 import 'package:app/features/auth/domain/entities/fabricator_guest_profile_input.dart';
 import 'package:app/features/auth/domain/usecases/load_auth_sign_up_draft_usecase.dart';
 import 'package:app/features/auth/domain/usecases/load_pending_phone_verification_usecase.dart';
 import 'package:app/features/auth/domain/usecases/reset_non_fabricator_auth_session_usecase.dart';
 import 'package:app/features/auth/domain/usecases/save_auth_sign_up_draft_usecase.dart';
-import 'package:app/features/auth/presentation/config/otp_channel_entry_options.dart';
 import 'package:app/features/auth/presentation/cubit/otp_verification_cubit.dart';
 import 'package:app/features/auth/presentation/cubit/phone_entry_cubit.dart';
 import 'package:app/features/auth/presentation/widgets/fabricator_auth_gate.dart';
@@ -73,7 +73,7 @@ class _FabricatorGuestPhoneAuthSheetState
     extends State<FabricatorGuestPhoneAuthSheet>
     with WidgetsBindingObserver {
   static const String _kInitialVerificationMessage =
-      'Please wait while we confirm this app installation. A secure verification window may open if Google needs an extra check.';
+      'Please wait while we send a verification code to your WhatsApp number.';
   static const Duration _kSuccessDelay = Duration(milliseconds: 900);
   static const int _kOtpLength = 6;
 
@@ -232,6 +232,11 @@ class _FabricatorGuestPhoneAuthSheetState
         );
         break;
       case PhoneEntryStatus.requestingOtp:
+        await _verificationDialog.showVerifying(
+          context,
+          title: 'Sending your WhatsApp code...',
+          message: _kInitialVerificationMessage,
+        );
         return;
       case PhoneEntryStatus.codeSent:
       case PhoneEntryStatus.restoredPending:
@@ -239,11 +244,10 @@ class _FabricatorGuestPhoneAuthSheetState
         _verificationId = args['verificationId'] as String?;
         _sessionId = args['sessionId'] as String?;
         _phoneNumber = (args['phoneNumber'] as String?) ?? _phoneNumber;
-        _otpChannel = (args['channel'] as String?) ?? _otpChannel;
+        _otpChannel = 'whatsapp';
         _otpCooldownSeconds =
             (args['cooldownSeconds'] as int?) ?? _otpCooldownSeconds;
-        _phoneFallbackUnlocked =
-            (args['phoneFallbackUnlocked'] as bool?) ?? _phoneFallbackUnlocked;
+        _phoneFallbackUnlocked = false;
         _otpCubit.initialize(
           verificationId: _verificationId,
           sessionId: _sessionId,
@@ -260,20 +264,20 @@ class _FabricatorGuestPhoneAuthSheetState
         });
         await _verificationDialog.showSuccess(
           context,
-          message: state.message ?? 'We sent an OTP to your phone number.',
+          message: state.message ?? 'We sent an OTP to your WhatsApp number.',
         );
         return;
       case PhoneEntryStatus.verified:
         await _handleVerifiedNavigation(
           state.navigation,
-          state.message ?? 'Your phone was verified successfully.',
+          state.message ?? 'Your WhatsApp number was verified successfully.',
         );
         return;
       case PhoneEntryStatus.failure:
         await _verificationDialog.showFailure(
           context,
-          title: 'Verification failed',
-          message: state.message ?? 'We could not verify this phone number.',
+          title: otpAuthFailureTitle(state.failureReason),
+          message: state.message ?? 'We could not verify your WhatsApp number.',
         );
         _phoneCubit.clearTransientState();
         return;
@@ -288,21 +292,20 @@ class _FabricatorGuestPhoneAuthSheetState
   ) async {
     switch (state.status) {
       case OtpVerificationStatus.resendInProgress:
-        if (state.channel == 'phone') {
-          await _verificationDialog.showVerifying(
-            context,
-            message: _kInitialVerificationMessage,
-          );
-        }
+        await _verificationDialog.showVerifying(
+          context,
+          title: 'Sending your WhatsApp code...',
+          message: _kInitialVerificationMessage,
+        );
         return;
       case OtpVerificationStatus.resendSuccess:
         if (state.verificationId != null && state.verificationId!.isNotEmpty) {
           _verificationId = state.verificationId;
         }
         _sessionId = state.sessionId;
-        _otpChannel = state.channel;
+        _otpChannel = 'whatsapp';
         _otpCooldownSeconds = state.cooldownSeconds;
-        _phoneFallbackUnlocked = state.phoneFallbackUnlocked;
+        _phoneFallbackUnlocked = false;
         await _verificationDialog.showSuccess(
           context,
           message: state.infoMessage ?? _otpSuccessMessage(state.channel),
@@ -312,16 +315,17 @@ class _FabricatorGuestPhoneAuthSheetState
       case OtpVerificationStatus.success:
         await _handleVerifiedNavigation(
           state.navigation,
-          'Your phone was verified successfully.',
+          'Your WhatsApp number was verified successfully.',
         );
         return;
       case OtpVerificationStatus.failure:
       case OtpVerificationStatus.resendFailure:
         await _verificationDialog.showFailure(
           context,
-          title: 'Verification failed',
+          title: otpAuthFailureTitle(state.failureReason),
           message:
-              state.errorMessage ?? 'Verification failed. Please try again.',
+              state.errorMessage ??
+              'We could not complete WhatsApp verification. Please try again.',
         );
         _otpCubit.clearTransientState();
         return;
@@ -332,29 +336,18 @@ class _FabricatorGuestPhoneAuthSheetState
   }
 
   String _otpSuccessMessage(String channel) {
-    return channel == 'whatsapp'
-        ? 'A new OTP has been sent to your WhatsApp number.'
-        : 'A new OTP has been sent to your phone.';
+    return 'A new OTP has been sent to your WhatsApp number.';
   }
 
   String _otpInstructionText() {
-    final destination = _otpChannel == 'whatsapp'
-        ? 'WhatsApp number'
-        : 'phone number';
-    if (_otpChannel == 'phone' && _phoneFallbackUnlocked) {
-      return 'Enter the 6-digit code sent to your $destination. WhatsApp resend attempts are already used for this session.';
-    }
-    return 'Enter the 6-digit code sent to your $destination.';
+    return 'Enter the 6-digit code sent to your WhatsApp number.';
   }
 
   String _resendButtonText(OtpVerificationState state) {
     if (state.secondsRemaining > 0) {
-      final target = state.channel == 'whatsapp' ? 'WhatsApp' : 'phone';
-      return 'Resend via $target in ${state.secondsRemaining}s';
+      return 'Resend on WhatsApp in ${state.secondsRemaining}s';
     }
-    return state.channel == 'whatsapp'
-        ? 'Resend on WhatsApp'
-        : 'Resend by phone';
+    return 'Resend on WhatsApp';
   }
 
   Future<void> _handleVerifiedNavigation(
@@ -401,7 +394,7 @@ class _FabricatorGuestPhoneAuthSheetState
         context,
         title: 'Use a fabricator account',
         message:
-            'This phone sign-in resolved to a non-fabricator account. Please continue with the phone number linked to your fabricator profile.',
+            'This WhatsApp sign-in resolved to a non-fabricator account. Please continue with the WhatsApp number linked to your fabricator profile.',
       );
       _otpCubit.clearTransientState();
       if (!mounted) return;
@@ -956,111 +949,23 @@ class _FabricatorGuestPhoneAuthSheetState
                                       const SizedBox(height: 12),
                                       _buildTermsRow(compact: true),
                                       const SizedBox(height: 14),
-                                      if (OtpChannelEntryOptions
-                                              .showWhatsappButton &&
-                                          OtpChannelEntryOptions
-                                              .showPhoneButton)
-                                        Row(
-                                          children: [
-                                            Expanded(
-                                              child: _buildPrimaryButton(
-                                                label: 'Send OTP',
-                                                enabled:
-                                                    canSend &&
-                                                    OtpChannelEntryOptions
-                                                        .enableWhatsappOtp,
-                                                loading:
-                                                    state.status ==
-                                                        PhoneEntryStatus
-                                                            .requestingOtp &&
-                                                    state.requestedChannel ==
-                                                        'whatsapp',
-                                                onTap: () {
-                                                  _phoneCubit.setAgreed(
-                                                    _hasAcceptedTerms,
-                                                  );
-                                                  _phoneCubit.sendOtpForChannel(
-                                                    'whatsapp',
-                                                  );
-                                                },
-                                                icon: _buildWhatsappIcon(),
-                                              ),
-                                            ),
-                                            const SizedBox(width: 10),
-                                            Expanded(
-                                              child: _buildPrimaryButton(
-                                                label: 'Send Phone OTP',
-                                                enabled:
-                                                    canSend &&
-                                                    OtpChannelEntryOptions
-                                                        .enablePhoneOtp,
-                                                loading:
-                                                    state.status ==
-                                                        PhoneEntryStatus
-                                                            .requestingOtp &&
-                                                    state.requestedChannel ==
-                                                        'phone',
-                                                onTap: () {
-                                                  _phoneCubit.setAgreed(
-                                                    _hasAcceptedTerms,
-                                                  );
-                                                  _phoneCubit.sendOtpForChannel(
-                                                    'phone',
-                                                  );
-                                                },
-                                              ),
-                                            ),
-                                          ],
-                                        )
-                                      else ...[
-                                        if (OtpChannelEntryOptions
-                                            .showWhatsappButton)
-                                          _buildPrimaryButton(
-                                            label: 'Send OTP',
-                                            enabled:
-                                                canSend &&
-                                                OtpChannelEntryOptions
-                                                    .enableWhatsappOtp,
-                                            loading:
-                                                state.status ==
-                                                    PhoneEntryStatus
-                                                        .requestingOtp &&
-                                                state.requestedChannel ==
-                                                    'whatsapp',
-                                            onTap: () {
-                                              _phoneCubit.setAgreed(
-                                                _hasAcceptedTerms,
-                                              );
-                                              _phoneCubit.sendOtpForChannel(
+                                      _buildPrimaryButton(
+                                        label: 'Send OTP on WhatsApp',
+                                        enabled: canSend,
+                                        loading:
+                                            state.status ==
+                                                PhoneEntryStatus
+                                                    .requestingOtp &&
+                                            state.requestedChannel ==
                                                 'whatsapp',
-                                              );
-                                            },
-                                            icon: _buildWhatsappIcon(),
-                                          ),
-                                        if (OtpChannelEntryOptions
-                                            .showPhoneButton)
-                                          _buildPrimaryButton(
-                                            label: 'Send Phone OTP',
-                                            enabled:
-                                                canSend &&
-                                                OtpChannelEntryOptions
-                                                    .enablePhoneOtp,
-                                            loading:
-                                                state.status ==
-                                                    PhoneEntryStatus
-                                                        .requestingOtp &&
-                                                state.requestedChannel ==
-                                                    'phone',
-                                            onTap: () {
-                                              _phoneCubit.setAgreed(
-                                                _hasAcceptedTerms,
-                                              );
-                                              _phoneCubit.sendOtpForChannel(
-                                                'phone',
-                                              );
-                                            },
-                                          ),
-                                      ],
+                                        onTap: () {
+                                          _phoneCubit.setAgreed(
+                                            _hasAcceptedTerms,
+                                          );
+                                          _phoneCubit.sendOtp();
+                                        },
+                                        icon: _buildWhatsappIcon(),
+                                      ),
                                     ],
                                   );
                                 },

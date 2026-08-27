@@ -32,7 +32,7 @@ class AuthFlowRepositoryImpl implements AuthFlowRepository {
     required String fullName,
     String city = '',
     bool allowProfileCompletion = false,
-    String channel = 'phone',
+    String channel = 'whatsapp',
     String? sessionId,
     int cooldownSeconds = 60,
     int resendAttempt = 0,
@@ -89,5 +89,10 @@ class AuthFlowRepositoryImpl implements AuthFlowRepository {
   @override
   Future<void> setLoggedIn(bool value) {
     return _localDataSource.setLoggedIn(value);
+  }
+
+  @override
+  Future<void> setHasAuthenticatedAccount(bool value) {
+    return _localDataSource.setHasAuthenticatedAccount(value);
   }
 }

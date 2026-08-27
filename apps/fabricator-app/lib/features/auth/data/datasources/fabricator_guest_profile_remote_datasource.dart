@@ -22,7 +22,8 @@ class FabricatorGuestProfileRemoteDataSource {
     if (user == null) {
       throw FirebaseAuthException(
         code: 'no-current-user',
-        message: 'Your session expired. Please verify your phone again.',
+        message:
+            'Your session expired. Please verify your WhatsApp number again.',
       );
     }
 

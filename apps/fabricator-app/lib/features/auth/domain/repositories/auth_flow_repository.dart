@@ -14,7 +14,7 @@ abstract class AuthFlowRepository {
     required String fullName,
     String city = '',
     bool allowProfileCompletion = false,
-    String channel = 'phone',
+    String channel = 'whatsapp',
     String? sessionId,
     int cooldownSeconds = 60,
     int resendAttempt = 0,
@@ -37,4 +37,6 @@ abstract class AuthFlowRepository {
   Future<void> clearPendingPhoneVerification();
 
   Future<void> setLoggedIn(bool value);
+
+  Future<void> setHasAuthenticatedAccount(bool value);
 }

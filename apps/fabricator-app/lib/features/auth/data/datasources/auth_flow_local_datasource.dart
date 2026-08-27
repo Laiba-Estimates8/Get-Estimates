@@ -50,7 +50,7 @@ class AuthFlowLocalDataSource {
     required String fullName,
     String city = '',
     bool allowProfileCompletion = false,
-    String channel = 'phone',
+    String channel = 'whatsapp',
     String? sessionId,
     int cooldownSeconds = 60,
     int resendAttempt = 0,
@@ -121,5 +121,9 @@ class AuthFlowLocalDataSource {
 
   Future<void> setLoggedIn(bool value) {
     return _localStorageService.setIsLoggedIn(value);
+  }
+
+  Future<void> setHasAuthenticatedAccount(bool value) {
+    return _localStorageService.setHasAuthenticatedAccount(value);
   }
 }

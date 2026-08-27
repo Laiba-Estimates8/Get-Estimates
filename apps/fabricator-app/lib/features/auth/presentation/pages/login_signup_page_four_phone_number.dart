@@ -7,7 +7,8 @@ import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/auth/application/usecases/resolve_phone_entry_route_context_usecase.dart';
 import 'package:app/features/auth/domain/usecases/load_auth_sign_up_draft_usecase.dart';
 import 'package:app/features/auth/domain/entities/auth_sign_up_draft.dart';
-import 'package:app/features/auth/presentation/config/otp_channel_entry_options.dart';
+import 'package:app/features/auth/application/support/otp_auth_error_messages.dart';
+import 'package:app/features/auth/domain/entities/otp_auth_failure.dart';
 import 'package:app/features/auth/presentation/cubit/phone_entry_cubit.dart';
 import 'package:app/shared/widgets/phone_verification_status_dialog.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
@@ -104,18 +105,7 @@ class _LoginSignupPageFourPhoneNumberState
 
   Future<void> _sendOtp() async {
     FocusScope.of(context).unfocus();
-    // Firebase test phone numbers are supported by Phone Auth, not the
-    // WhatsApp hybrid provider. Keep Fabricator WhatsApp-first, but make the
-    // Architect authentication path use the real Firebase phone channel.
-    final role = _loadDraft().role;
-    await _phoneEntryCubit.sendOtpForChannel(
-      role == AuthUserRole.architect ? 'phone' : 'whatsapp',
-    );
-  }
-
-  Future<void> _sendPhoneOtp() async {
-    FocusScope.of(context).unfocus();
-    await _phoneEntryCubit.sendOtpForChannel('phone');
+    await _phoneEntryCubit.sendOtp();
   }
 
   Future<void> _showVerificationSuccess({required String message}) async {
@@ -124,12 +114,15 @@ class _LoginSignupPageFourPhoneNumberState
     await Future<void>.delayed(_kVerificationSuccessDelay);
   }
 
-  Future<void> _showVerificationFailure({required String message}) async {
+  Future<void> _showVerificationFailure({
+    required String message,
+    required OtpAuthFailureReason? reason,
+  }) async {
     if (!mounted) return;
     final isRateLimited = _isFirebaseRateLimitMessage(message);
     await _verificationDialog.showFailure(
       context,
-      title: 'Verification failed',
+      title: otpAuthFailureTitle(reason),
       message: message,
       // Firebase temporarily blocks a number/device after repeated OTP
       // requests. Retrying from this dialog immediately repeats the blocked
@@ -161,6 +154,12 @@ class _LoginSignupPageFourPhoneNumberState
               await _verificationDialog.showVerifying(context);
               break;
             case PhoneEntryStatus.requestingOtp:
+              await _verificationDialog.showVerifying(
+                context,
+                title: 'Sending your WhatsApp code...',
+                message:
+                    'Please wait while we send a verification code to your WhatsApp number.',
+              );
               break;
             case PhoneEntryStatus.codeSent:
             case PhoneEntryStatus.restoredPending:
@@ -180,7 +179,10 @@ class _LoginSignupPageFourPhoneNumberState
             case PhoneEntryStatus.failure:
               final message = state.message;
               if (message != null) {
-                await _showVerificationFailure(message: message);
+                await _showVerificationFailure(
+                  message: message,
+                  reason: state.failureReason,
+                );
                 if (!context.mounted) return;
                 context.read<PhoneEntryCubit>().clearTransientState();
               }
@@ -201,9 +203,6 @@ class _LoginSignupPageFourPhoneNumberState
           final isWhatsappLoading =
               state.status == PhoneEntryStatus.requestingOtp &&
               state.requestedChannel == 'whatsapp';
-          final isPhoneLoading =
-              state.status == PhoneEntryStatus.requestingOtp &&
-              state.requestedChannel == 'phone';
           final canSend = state.canSend;
 
           return ResponsivePage(
@@ -299,7 +298,7 @@ class _LoginSignupPageFourPhoneNumberState
                           ),
                           SizedBox(height: data.sy(4)),
                           Text(
-                            'Verify your phone',
+                            'Verify your WhatsApp number',
                             style: TextStyle(
                               color: titleColor,
                               fontWeight: FontWeight.w600,
@@ -427,64 +426,15 @@ class _LoginSignupPageFourPhoneNumberState
                             ],
                           ),
                           SizedBox(height: data.sy(12)),
-                          if (OtpChannelEntryOptions.showWhatsappButton &&
-                              OtpChannelEntryOptions.showPhoneButton)
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: _OtpEntryButton(
-                                    height: data.sy(40).clamp(36.0, 40.0),
-                                    borderRadius: data.sr(6),
-                                    label: 'Send OTP',
-                                    enabled:
-                                        canSend &&
-                                        OtpChannelEntryOptions
-                                            .enableWhatsappOtp,
-                                    loading: isWhatsappLoading,
-                                    onTap: _sendOtp,
-                                    icon: _buildWhatsappIcon(),
-                                  ),
-                                ),
-                                SizedBox(width: data.sx(8).clamp(6.0, 10.0)),
-                                Expanded(
-                                  child: _OtpEntryButton(
-                                    height: data.sy(40).clamp(36.0, 40.0),
-                                    borderRadius: data.sr(6),
-                                    label: 'Send Phone OTP',
-                                    enabled:
-                                        canSend &&
-                                        OtpChannelEntryOptions.enablePhoneOtp,
-                                    loading: isPhoneLoading,
-                                    onTap: _sendPhoneOtp,
-                                  ),
-                                ),
-                              ],
-                            )
-                          else ...[
-                            if (OtpChannelEntryOptions.showWhatsappButton)
-                              _OtpEntryButton(
-                                height: data.sy(40).clamp(36.0, 40.0),
-                                borderRadius: data.sr(6),
-                                label: 'Send OTP',
-                                enabled:
-                                    canSend &&
-                                    OtpChannelEntryOptions.enableWhatsappOtp,
-                                loading: isWhatsappLoading,
-                                onTap: _sendOtp,
-                                icon: _buildWhatsappIcon(),
-                              ),
-                            if (OtpChannelEntryOptions.showPhoneButton)
-                              _OtpEntryButton(
-                                height: data.sy(40).clamp(36.0, 40.0),
-                                borderRadius: data.sr(6),
-                                label: 'Send Phone OTP',
-                                enabled:
-                                    canSend &&
-                                    OtpChannelEntryOptions.enablePhoneOtp,
-                                loading: isPhoneLoading,
-                                onTap: _sendPhoneOtp,
-                              ),
-                          ],
+                          _OtpEntryButton(
+                            height: data.sy(40).clamp(36.0, 40.0),
+                            borderRadius: data.sr(6),
+                            label: 'Send OTP on WhatsApp',
+                            enabled: canSend,
+                            loading: isWhatsappLoading,
+                            onTap: _sendOtp,
+                            icon: _buildWhatsappIcon(),
+                          ),
                           SizedBox(height: data.sy(6).clamp(4.0, 8.0)),
                           Center(
                             child: Text.rich(
