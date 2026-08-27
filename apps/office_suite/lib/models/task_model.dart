@@ -63,6 +63,7 @@ class TaskModel {
   final String id;
   final String leadId;
   final String assignedTo; // FSE userId
+  final String? assignedToName;
   final String? assignedById;
   final String? assignedByName;
   final String? assignedByRole;
@@ -79,6 +80,9 @@ class TaskModel {
   final String? clientName;
   final String? clientPhone;
   final String? siteAddress;
+  final double? siteLatitude;
+  final double? siteLongitude;
+  final String? visitPurpose;
   final DateTime? availabilityDate;
   final String? availabilityFrom; // e.g. '09:00 AM'
   final String? availabilityTill; // e.g. '05:00 PM'
@@ -104,6 +108,7 @@ class TaskModel {
     required this.id,
     required this.leadId,
     required this.assignedTo,
+    this.assignedToName,
     this.assignedById,
     this.assignedByName,
     this.assignedByRole,
@@ -118,6 +123,9 @@ class TaskModel {
     this.clientName,
     this.clientPhone,
     this.siteAddress,
+    this.siteLatitude,
+    this.siteLongitude,
+    this.visitPurpose,
     this.availabilityDate,
     this.availabilityFrom,
     this.availabilityTill,
@@ -144,6 +152,7 @@ class TaskModel {
       id: doc.id,
       leadId: d['leadId'] as String? ?? '',
       assignedTo: d['assignedTo'] as String? ?? '',
+      assignedToName: d['assignedToName'] as String?,
       assignedById: d['assignedById'] as String?,
       assignedByName: d['assignedByName'] as String?,
       assignedByRole: d['assignedByRole'] as String?,
@@ -158,6 +167,9 @@ class TaskModel {
       clientName: d['clientName'] as String?,
       clientPhone: d['clientPhone'] as String?,
       siteAddress: d['siteAddress'] as String?,
+      siteLatitude: (d['siteLatitude'] as num?)?.toDouble(),
+      siteLongitude: (d['siteLongitude'] as num?)?.toDouble(),
+      visitPurpose: d['visitPurpose'] as String?,
       availabilityDate: (d['availabilityDate'] as Timestamp?)?.toDate(),
       availabilityFrom: d['availabilityFrom'] as String?,
       availabilityTill: d['availabilityTill'] as String?,
@@ -183,6 +195,7 @@ class TaskModel {
   Map<String, dynamic> toFirestore() => {
     'leadId': leadId,
     'assignedTo': assignedTo,
+    'assignedToName': assignedToName,
     'assignedById': assignedById,
     'assignedByName': assignedByName,
     'assignedByRole': assignedByRole,
@@ -197,6 +210,9 @@ class TaskModel {
     'clientName': clientName,
     'clientPhone': clientPhone,
     'siteAddress': siteAddress,
+    'siteLatitude': siteLatitude,
+    'siteLongitude': siteLongitude,
+    'visitPurpose': visitPurpose,
     'availabilityDate': availabilityDate != null
         ? Timestamp.fromDate(availabilityDate!)
         : null,
@@ -224,6 +240,7 @@ class TaskModel {
   TaskModel copyWith({
     String? leadId,
     String? assignedTo,
+    String? assignedToName,
     String? assignedById,
     String? assignedByName,
     String? assignedByRole,
@@ -237,6 +254,9 @@ class TaskModel {
     String? clientName,
     String? clientPhone,
     String? siteAddress,
+    double? siteLatitude,
+    double? siteLongitude,
+    String? visitPurpose,
     DateTime? availabilityDate,
     String? availabilityFrom,
     String? availabilityTill,
@@ -259,6 +279,7 @@ class TaskModel {
     id: id,
     leadId: leadId ?? this.leadId,
     assignedTo: assignedTo ?? this.assignedTo,
+    assignedToName: assignedToName ?? this.assignedToName,
     assignedById: assignedById ?? this.assignedById,
     assignedByName: assignedByName ?? this.assignedByName,
     assignedByRole: assignedByRole ?? this.assignedByRole,
@@ -272,6 +293,9 @@ class TaskModel {
     clientName: clientName ?? this.clientName,
     clientPhone: clientPhone ?? this.clientPhone,
     siteAddress: siteAddress ?? this.siteAddress,
+    siteLatitude: siteLatitude ?? this.siteLatitude,
+    siteLongitude: siteLongitude ?? this.siteLongitude,
+    visitPurpose: visitPurpose ?? this.visitPurpose,
     availabilityDate: availabilityDate ?? this.availabilityDate,
     availabilityFrom: availabilityFrom ?? this.availabilityFrom,
     availabilityTill: availabilityTill ?? this.availabilityTill,

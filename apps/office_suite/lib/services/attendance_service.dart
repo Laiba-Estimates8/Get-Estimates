@@ -643,6 +643,15 @@ class AttendanceService {
     }
   }
 
+  /// Reads the current device/browser position for a field visit form.
+  Future<({double latitude, double longitude})> readCurrentLocation() async {
+    final position = await _readCurrentLocation(required: true);
+    if (position == null) {
+      throw StateError('Could not read the current location.');
+    }
+    return position;
+  }
+
   /// Records check-in when the user taps **Check In** (not on login).
   Future<String?> autoCheckIn({
     required String userId,

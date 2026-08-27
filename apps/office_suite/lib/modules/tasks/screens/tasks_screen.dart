@@ -1,17 +1,20 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:office_suite/models/lead_model.dart';
 import 'package:office_suite/models/task_model.dart';
 import 'package:office_suite/services/tasks_service.dart';
 import 'package:office_suite/services/auth_service.dart';
+import 'package:office_suite/services/attendance_service.dart';
 import 'package:office_suite/services/leads_service.dart';
 import 'package:office_suite/services/storage_service.dart';
 import 'package:office_suite/theme/app_theme.dart';
 import 'package:office_suite/theme/breakpoints.dart';
 import 'package:office_suite/widgets/animated_card.dart';
+import 'package:office_suite/modules/site_visits/widgets/site_visit_form_sheet.dart';
 
 class TasksScreen extends StatefulWidget {
   const TasksScreen({
@@ -43,6 +46,7 @@ class _TasksScreenState extends State<TasksScreen>
     with TickerProviderStateMixin {
   final TasksService _service = TasksService();
   final AuthService _auth = AuthService();
+  final AttendanceService _attendanceService = AttendanceService();
   Set<String> _assignedKeys = <String>{};
 
   late TabController _tabCtrl;
@@ -154,6 +158,9 @@ class _TasksScreenState extends State<TasksScreen>
 
   bool get _isFSE => (widget.role ?? '').toLowerCase() == 'fse';
 
+  bool get _canCreateSiteVisit =>
+      _isFSE && widget.fixedTypeFilter == TaskType.siteVisit;
+
   @override
   Widget build(BuildContext context) {
     final assignedTo = widget.filterByAssigned ? null : null;
@@ -169,6 +176,8 @@ class _TasksScreenState extends State<TasksScreen>
             fixedTypeFilter: widget.fixedTypeFilter,
             canAssign: _canAssignTasks,
             onAssign: () => _openAssignSheet(context),
+            canCreateSiteVisit: _canCreateSiteVisit,
+            onCreateSiteVisit: () => _openSiteVisitForm(context),
           ),
           // ── Header ─────────────────────────────────────────────────────────
           _TasksHeader(
@@ -349,6 +358,17 @@ class _TasksScreenState extends State<TasksScreen>
     );
   }
 
+  void _openSiteVisitForm(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      builder: (_) => SiteVisitFormSheet(
+        tasksService: _service,
+        attendanceService: _attendanceService,
+        auth: FirebaseAuth.instance,
+      ),
+    );
+  }
+
   // ── Task detail sheet ────────────────────────────────────────────────────
 
   void _openDetailSheet(BuildContext context, TaskModel task) {
@@ -397,6 +417,8 @@ class _TaskCommandHero extends StatelessWidget {
     this.fixedTypeFilter,
     required this.canAssign,
     required this.onAssign,
+    required this.canCreateSiteVisit,
+    required this.onCreateSiteVisit,
   });
 
   final AnimationController entrance;
@@ -405,6 +427,8 @@ class _TaskCommandHero extends StatelessWidget {
   final String? fixedTypeFilter;
   final bool canAssign;
   final VoidCallback onAssign;
+  final bool canCreateSiteVisit;
+  final VoidCallback onCreateSiteVisit;
 
   @override
   Widget build(BuildContext context) {
@@ -532,6 +556,23 @@ class _TaskCommandHero extends StatelessWidget {
                         ),
                         icon: const Icon(Icons.add_task_rounded, size: 18),
                         label: const Text('Assign Task'),
+                      )
+                    else if (canCreateSiteVisit)
+                      FilledButton.icon(
+                        onPressed: onCreateSiteVisit,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: const Color(0xFF155A46),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 18,
+                            vertical: 16,
+                          ),
+                        ),
+                        icon: const Icon(
+                          Icons.add_location_alt_outlined,
+                          size: 18,
+                        ),
+                        label: const Text('New Site Visit'),
                       ),
                   ],
                 ),
@@ -1576,6 +1617,63 @@ class _TaskDetailSheetState extends State<_TaskDetailSheet> {
                 ? AppColors.success
                 : AppColors.textHint,
           ),
+          if (task.taskType == TaskType.siteVisit) ...[
+            _DetailRow(
+              label: 'Customer',
+              value: task.clientName?.trim().isEmpty ?? true
+                  ? '—'
+                  : task.clientName!,
+              icon: Icons.person_outline,
+            ),
+            _DetailRow(
+              label: 'Phone',
+              value: task.clientPhone?.trim().isEmpty ?? true
+                  ? '—'
+                  : task.clientPhone!,
+              icon: Icons.phone_outlined,
+            ),
+            _DetailRow(
+              label: 'Site Address',
+              value: task.siteAddress?.trim().isEmpty ?? true
+                  ? '—'
+                  : task.siteAddress!,
+              icon: Icons.location_city_outlined,
+            ),
+            _DetailRow(
+              label: 'Visit Date',
+              value: task.availabilityDate == null
+                  ? '—'
+                  : _fmtDate(task.availabilityDate!),
+              icon: Icons.calendar_today_outlined,
+            ),
+            _DetailRow(
+              label: 'Visit Time',
+              value: task.availabilityFrom?.trim().isEmpty ?? true
+                  ? '—'
+                  : task.availabilityFrom!,
+              icon: Icons.schedule_outlined,
+            ),
+            _DetailRow(
+              label: 'Purpose',
+              value: task.visitPurpose?.trim().isEmpty ?? true
+                  ? '—'
+                  : task.visitPurpose!,
+              icon: Icons.flag_outlined,
+            ),
+            if (task.siteLatitude != null && task.siteLongitude != null)
+              _DetailRow(
+                label: 'Captured Coordinates',
+                value:
+                    '${task.siteLatitude!.toStringAsFixed(5)}, ${task.siteLongitude!.toStringAsFixed(5)}',
+                icon: Icons.gps_fixed,
+              ),
+            if (task.notes?.trim().isNotEmpty ?? false)
+              _DetailRow(
+                label: 'Notes',
+                value: task.notes!,
+                icon: Icons.notes_outlined,
+              ),
+          ],
 
           const SizedBox(height: 8),
 
