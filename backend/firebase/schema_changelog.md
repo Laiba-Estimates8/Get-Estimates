@@ -808,3 +808,8 @@ What changed:
 Why:
 
 - Automatic Gate pricing must be added once, independently of the gate dimensions
+# 2026-08-27 - Architect provider support threads
+
+- Extended the existing callable provider-support contract to authenticated Architect accounts.
+- Architect conversations use `architect_support_{uid}` with `requesterRole: architect` and `architectId`, while existing Fabricator thread identities remain unchanged.
+- Kept support access authenticated and role-checked by the callable backend.

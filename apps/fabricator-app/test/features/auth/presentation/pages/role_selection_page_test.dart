@@ -29,6 +29,14 @@ void main() {
     });
   });
 
+  test('only Architect profile destinations bypass verification', () {
+    expect(isArchitectViewOnlyDestination(3), isTrue);
+    expect(isArchitectViewOnlyDestination(10), isTrue);
+    expect(isArchitectViewOnlyDestination(1), isFalse);
+    expect(isArchitectViewOnlyDestination(2), isFalse);
+    expect(isArchitectViewOnlyDestination(5), isFalse);
+  });
+
   test('selected Architect dashboard role wins during post-OTP return', () {
     expect(
       resolveArchitectGateRole(

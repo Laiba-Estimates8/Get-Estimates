@@ -309,15 +309,24 @@ class _ArchitectWorkspaceShellPageState
       return;
     }
     if (!mounted) return;
+    final viewOnlyDestination = isArchitectViewOnlyDestination(index);
     switch (resolveArchitectProtectedAccess(status)) {
       case ArchitectProtectedAccess.approved:
         setState(() => _selectedIndex = index);
         return;
       case ArchitectProtectedAccess.pending:
+        if (viewOnlyDestination) {
+          setState(() => _selectedIndex = index);
+          return;
+        }
         await _showApprovalPendingDialog();
         return;
       case ArchitectProtectedAccess.rejected:
       case ArchitectProtectedAccess.verificationRequired:
+        if (viewOnlyDestination) {
+          setState(() => _selectedIndex = index);
+          return;
+        }
         await FabricatorVerificationRequiredSheet.show(
           context,
           roleLabel: 'Architect',

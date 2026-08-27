@@ -242,7 +242,7 @@ Subscription note:
 
 Important fields:
 
-- `support_threads`: `participants`, status, timestamps
+- `support_threads`: `participants`, `requesterRole`, provider-scoped subject and identity, status, timestamps. Provider support thread ids use `fabricator_support_{uid}` or `architect_support_{uid}`.
 - `saved_estimates`: `userId`, estimate payload, update timestamps
 - `notifications`: `targetUserId`, read state, type, destination context
 

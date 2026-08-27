@@ -15,6 +15,8 @@ import 'package:app/features/auth/domain/usecases/save_auth_sign_up_draft_usecas
 import 'package:app/features/auth/presentation/cubit/otp_verification_cubit.dart';
 import 'package:app/features/auth/presentation/cubit/phone_entry_cubit.dart';
 import 'package:app/features/auth/presentation/widgets/fabricator_auth_gate.dart';
+import 'package:app/features/auth/presentation/widgets/fabricator_verification_required_sheet.dart';
+import 'package:app/features/architect_workspace/data/architect_workspace_store.dart';
 import 'package:app/features/auth/presentation/widgets/pakistan_phone_formatter.dart';
 import 'package:app/shared/widgets/app_message_popup.dart';
 import 'package:app/shared/widgets/phone_verification_status_dialog.dart';
@@ -450,6 +452,21 @@ class _FabricatorGuestPhoneAuthSheetState
     String successMessage,
   ) async {
     await LocalStorageService.instance.setSelectedAuthRole('architect');
+    await ArchitectWorkspaceStore.instance.load();
+    final hasIdentity =
+        ArchitectWorkspaceStore.instance.profileName.trim().isNotEmpty &&
+        ArchitectWorkspaceStore.instance.profileLocation.trim().isNotEmpty;
+    if (!hasIdentity) {
+      if (!mounted) return;
+      await _verificationDialog.dismiss();
+      if (!mounted) return;
+      setState(() {
+        _step = FabricatorGuestAuthSheetStep.profile;
+        _profileError = '';
+        _attemptedProfileSubmit = false;
+      });
+      return;
+    }
     if (!mounted) return;
     await _verificationDialog.showSuccess(context, message: successMessage);
     await Future<void>.delayed(_kSuccessDelay);
@@ -486,6 +503,31 @@ class _FabricatorGuestPhoneAuthSheetState
         phoneNumber: phoneNumber,
       ),
     );
+    if (_isArchitect) {
+      try {
+        await ArchitectWorkspaceStore.instance.updateIdentity(
+          name: _fullNameController.text,
+          location: _selectedCity!,
+        );
+        if (!mounted) return;
+        setState(() => _submittingProfile = false);
+        context.pop(true);
+        if (!widget.hostContext.mounted) return;
+        await FabricatorVerificationRequiredSheet.show(
+          widget.hostContext,
+          roleLabel: 'Architect',
+          verificationRouteName: AppRouter.architectVerification,
+        );
+        return;
+      } catch (error) {
+        if (!mounted) return;
+        setState(() {
+          _submittingProfile = false;
+          _profileError = error.toString().replaceFirst('Exception: ', '');
+        });
+        return;
+      }
+    }
     try {
       await _completeGuestProfile(
         FabricatorGuestProfileInput(
@@ -860,7 +902,9 @@ class _FabricatorGuestPhoneAuthSheetState
                           FabricatorGuestAuthSheetStep.otp =>
                             _otpInstructionText(),
                           FabricatorGuestAuthSheetStep.profile =>
-                            'We verified $_phoneNumber. Add your name and city to create your fabricator account.',
+                            _isArchitect
+                                ? 'We verified $_phoneNumber. Add your name and city to create your Architect account.'
+                                : 'We verified $_phoneNumber. Add your name and city to create your fabricator account.',
                         },
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           color: isDark

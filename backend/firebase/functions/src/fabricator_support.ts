@@ -7,7 +7,6 @@ if (!admin.apps.length) {
 
 const db = admin.firestore();
 
-const SUPPORT_THREAD_PREFIX = "fabricator_support_";
 const SUPPORT_MESSAGE_LIMIT = 200;
 
 function trimOrEmpty(value: unknown): string {
@@ -29,6 +28,13 @@ function hasFabricatorRole(data: Record<string, unknown>): boolean {
   return roles.some((entry) => normalizeRoleKey(entry) === "fabricator");
 }
 
+function hasArchitectRole(data: Record<string, unknown>): boolean {
+  if (normalizeRoleKey(data.role) === "architect") return true;
+  const roles = data.roles;
+  return Array.isArray(roles) &&
+    roles.some((entry) => normalizeRoleKey(entry) === "architect");
+}
+
 function ensureAuthenticatedCaller(
   context: functions.https.CallableContext,
 ): string {
@@ -42,7 +48,7 @@ function ensureAuthenticatedCaller(
   return uid;
 }
 
-async function assertFabricatorSupportCaller(uid: string): Promise<void> {
+async function resolveProviderRole(uid: string): Promise<"fabricator" | "architect"> {
   const [userSnap, fabricatorSnap] = await Promise.all([
     db.collection("users").doc(uid).get(),
     db.collection("fabricators").doc(uid).get(),
@@ -50,27 +56,33 @@ async function assertFabricatorSupportCaller(uid: string): Promise<void> {
 
   const userData = (userSnap.data() || {}) as Record<string, unknown>;
   if (hasFabricatorRole(userData) || fabricatorSnap.exists) {
-    return;
+    return "fabricator";
+  }
+  if (hasArchitectRole(userData)) {
+    return "architect";
   }
 
   throw new functions.https.HttpsError(
     "permission-denied",
-    "This signed-in account is not allowed to open fabricator support.",
+    "This signed-in account is not allowed to open provider support.",
   );
 }
 
-async function ensureSupportThread(uid: string): Promise<string> {
-  const threadId = `${SUPPORT_THREAD_PREFIX}${uid}`;
+async function ensureSupportThread(
+  uid: string,
+  role: "fabricator" | "architect",
+): Promise<string> {
+  const threadId = `${role}_support_${uid}`;
   const threadRef = db.collection("support_threads").doc(threadId);
   const snap = await threadRef.get();
 
   const basePayload: Record<string, unknown> = {
-    threadType: "fabricator_support",
-    requesterRole: "fabricator",
-    fabricatorId: uid,
+    threadType: `${role}_support`,
+    requesterRole: role,
+    ...(role === "architect" ? {architectId: uid} : {fabricatorId: uid}),
     participants: [uid],
     status: "open",
-    subject: "Fabricator Support",
+    subject: role === "architect" ? "Architect Support" : "Fabricator Support",
     updatedAt: admin.firestore.FieldValue.serverTimestamp(),
   };
 
@@ -100,8 +112,8 @@ function timestampToMillis(value: unknown): number | null {
 export const ensureFabricatorSupportThread = functions.https.onCall(
   async (_data, context) => {
     const uid = ensureAuthenticatedCaller(context);
-    await assertFabricatorSupportCaller(uid);
-    const threadId = await ensureSupportThread(uid);
+    const role = await resolveProviderRole(uid);
+    const threadId = await ensureSupportThread(uid, role);
     functions.logger.info("ensureFabricatorSupportThread", {uid, threadId});
     return {threadId};
   },
@@ -110,9 +122,9 @@ export const ensureFabricatorSupportThread = functions.https.onCall(
 export const getFabricatorSupportThread = functions.https.onCall(
   async (_data, context) => {
     const uid = ensureAuthenticatedCaller(context);
-    await assertFabricatorSupportCaller(uid);
+    const role = await resolveProviderRole(uid);
 
-    const threadId = await ensureSupportThread(uid);
+    const threadId = await ensureSupportThread(uid, role);
     const threadRef = db.collection("support_threads").doc(threadId);
     const [threadSnap, messagesSnap] = await Promise.all([
       threadRef.get(),
@@ -146,7 +158,7 @@ export const getFabricatorSupportThread = functions.https.onCall(
 export const sendFabricatorSupportMessage = functions.https.onCall(
   async (data, context) => {
     const uid = ensureAuthenticatedCaller(context);
-    await assertFabricatorSupportCaller(uid);
+    const role = await resolveProviderRole(uid);
 
     const text = trimOrEmpty(data?.text);
     if (!text) {
@@ -156,7 +168,7 @@ export const sendFabricatorSupportMessage = functions.https.onCall(
       );
     }
 
-    const threadId = await ensureSupportThread(uid);
+    const threadId = await ensureSupportThread(uid, role);
     const threadRef = db.collection("support_threads").doc(threadId);
     const messageRef = threadRef.collection("messages").doc();
     const shortText = text.length > 200 ? `${text.slice(0, 200)}…` : text;
@@ -168,12 +180,12 @@ export const sendFabricatorSupportMessage = functions.https.onCall(
       createdAt: admin.firestore.FieldValue.serverTimestamp(),
     });
     batch.set(threadRef, {
-      threadType: "fabricator_support",
-      requesterRole: "fabricator",
-      fabricatorId: uid,
+      threadType: `${role}_support`,
+      requesterRole: role,
+      ...(role === "architect" ? {architectId: uid} : {fabricatorId: uid}),
       participants: [uid],
       status: "open",
-      subject: "Fabricator Support",
+      subject: role === "architect" ? "Architect Support" : "Fabricator Support",
       lastMessage: shortText,
       updatedAt: admin.firestore.FieldValue.serverTimestamp(),
     }, {merge: true});

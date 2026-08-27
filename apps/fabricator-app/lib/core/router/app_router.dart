@@ -56,6 +56,7 @@ import 'package:app/features/profile/presentation/pages/fabricator_public_profil
 import 'package:app/features/profile/presentation/pages/fabricator_profile_settings_page.dart';
 import 'package:app/features/subscription/presentation/pages/fabricator_subscription_payment_page.dart';
 import 'package:app/features/subscription/presentation/pages/fabricator_subscription_plans_page.dart';
+import 'package:app/features/subscription/presentation/pages/architect_subscription_page.dart';
 import 'package:app/features/bid_projects/presentation/pages/fabricator_project_bids_page.dart';
 import 'package:app/features/shell/presentation/pages/fabricator_projects_page.dart';
 import 'package:app/features/estimates/safety_grills/presentation/pages/fabricator_safety_grills_dimensions_page.dart';
@@ -164,6 +165,7 @@ class AppRouter {
       RouteNames.fabricatorSubscriptionPlans;
   static const fabricatorSubscriptionPayment =
       RouteNames.fabricatorSubscriptionPayment;
+  static const architectSubscription = RouteNames.architectSubscription;
   static const String fabricatorProfilePopRouteKey = 'profilePopRoute';
   static const String fabricatorProfileUserIdKey = 'profileUserId';
   static const String fabricatorProfileReadOnlyKey = 'profileReadOnly';
@@ -510,6 +512,11 @@ class AppRouter {
         ),
       ),
       _route(
+        path: architectSubscription,
+        builder: (_) =>
+            const ArchitectAuthGate(child: ArchitectSubscriptionPage()),
+      ),
+      _route(
         path: fabricatorPublicProfile,
         builder: (state) => FabricatorPublicProfilePage(
           slug: state.pathParameters['slug'] ?? '',
@@ -560,6 +567,7 @@ class AppRouter {
           allowVerificationRequired: true,
           allowApprovalPending: true,
           allowApprovalRejected: true,
+          allowArchitect: true,
           child: const FabricatorLiveChatPage(),
         ),
       ),

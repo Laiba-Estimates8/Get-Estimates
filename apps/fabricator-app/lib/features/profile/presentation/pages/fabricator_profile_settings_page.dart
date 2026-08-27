@@ -8,7 +8,6 @@ import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/theme/app_theme_controller.dart';
 import 'package:app/features/auth/domain/entities/fabricator_auth_access_state.dart';
-import 'package:app/features/auth/domain/entities/fabricator_auth_intent.dart';
 import 'package:app/features/auth/presentation/widgets/fabricator_auth_gate.dart';
 import 'package:app/features/past_projects/presentation/cubit/fabricator_past_projects_cubit.dart';
 import 'package:app/features/profile/domain/entities/fabricator_profile.dart';
@@ -33,6 +32,9 @@ class FabricatorProfileSettingsPage extends StatefulWidget {
     this.onLogout,
     this.forceAuthenticated = false,
     this.showBackButton = true,
+    this.subscriptionPlansRouteName = AppRouter.fabricatorSubscriptionPlans,
+    this.subscriptionPaymentRouteName = AppRouter.fabricatorSubscriptionPayment,
+    this.accessStateOverride,
   });
 
   /// Allows another provider workspace to use this exact profile surface while
@@ -43,6 +45,9 @@ class FabricatorProfileSettingsPage extends StatefulWidget {
   final Future<void> Function()? onLogout;
   final bool forceAuthenticated;
   final bool showBackButton;
+  final String subscriptionPlansRouteName;
+  final String? subscriptionPaymentRouteName;
+  final FabricatorAuthAccessState? accessStateOverride;
 
   @override
   State<FabricatorProfileSettingsPage> createState() =>
@@ -147,9 +152,10 @@ class _FabricatorProfileSettingsPageState
     return FutureBuilder<FabricatorAuthAccessState>(
       future: _accessStateFuture,
       builder: (context, accessSnapshot) {
-        final accessState = accessSnapshot.data;
+        final accessState = widget.accessStateOverride ?? accessSnapshot.data;
         final isGuestProfile =
-            !widget.forceAuthenticated &&
+            (!widget.forceAuthenticated ||
+                widget.accessStateOverride != null) &&
             !isReadOnlyProfile &&
             accessState == FabricatorAuthAccessState.guest;
         final isLimitedUnverifiedProfile =
@@ -761,27 +767,29 @@ class _FabricatorProfileSettingsPageState
             subtitle: 'Review plans and submit payment proof',
             trailing: Icons.chevron_right,
             onTap: () => context.pushNamed(
-              AppRouter.fabricatorSubscriptionPlans,
+              widget.subscriptionPlansRouteName,
               extra: {
                 AppRouter.fabricatorPopRouteKey: AppRouter.fabricatorProfile,
               },
             ),
           ),
-          Divider(color: dividerColor, height: data.sy(14)),
-          _rowItem(
-            context: context,
-            data: data,
-            icon: Icons.receipt_long_outlined,
-            title: 'Payment Details',
-            subtitle: 'Upload or re-submit your payment screenshot',
-            trailing: Icons.chevron_right,
-            onTap: () => context.pushNamed(
-              AppRouter.fabricatorSubscriptionPayment,
-              extra: {
-                AppRouter.fabricatorPopRouteKey: AppRouter.fabricatorProfile,
-              },
+          if (widget.subscriptionPaymentRouteName != null) ...[
+            Divider(color: dividerColor, height: data.sy(14)),
+            _rowItem(
+              context: context,
+              data: data,
+              icon: Icons.receipt_long_outlined,
+              title: 'Payment Details',
+              subtitle: 'Upload or re-submit your payment screenshot',
+              trailing: Icons.chevron_right,
+              onTap: () => context.pushNamed(
+                widget.subscriptionPaymentRouteName!,
+                extra: {
+                  AppRouter.fabricatorPopRouteKey: AppRouter.fabricatorProfile,
+                },
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );
@@ -981,24 +989,12 @@ class _FabricatorProfileSettingsPageState
 
   Future<void> _openContactSupport(BuildContext context) async {
     final extra = <String, dynamic>{
-      AppRouter.fabricatorPopRouteKey: AppRouter.fabricatorProfile,
+      AppRouter.fabricatorPopRouteKey: widget.roleLabel == 'Architect'
+          ? AppRouter.architectProfile
+          : AppRouter.fabricatorProfile,
+      'title': '${widget.roleLabel} Support',
     };
-    final result = await FabricatorAuthGate.requireAuth(
-      context,
-      intent: FabricatorAuthIntent(
-        routeName: AppRouter.fabricatorMessages,
-        routeArguments: extra,
-      ),
-      title: 'Log in to open your messages',
-      message:
-          'Enter your phone number to open your support and project chats.',
-      allowVerificationRequired: true,
-      allowApprovalPending: true,
-    );
-    if (!context.mounted || result != FabricatorAuthRequirementResult.granted) {
-      return;
-    }
-    context.pushNamed(AppRouter.fabricatorMessages, extra: extra);
+    context.pushNamed(AppRouter.fabricatorLiveChat, extra: extra);
   }
 
   Widget _buildAccountCard(

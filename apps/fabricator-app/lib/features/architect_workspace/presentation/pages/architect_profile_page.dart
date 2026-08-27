@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:app/core/router/app_router.dart';
 import 'package:go_router/go_router.dart';
+import 'package:app/features/auth/data/repositories/architect_verification_repository.dart';
+import 'package:app/features/auth/domain/entities/fabricator_auth_access_state.dart';
 
 /// Architect profile entry point.
 ///
@@ -26,12 +28,26 @@ class ArchitectProfilePage extends StatefulWidget {
 class _ArchitectProfilePageState extends State<ArchitectProfilePage> {
   final _workspace = ArchitectWorkspaceStore.instance;
   late Future<void> _loadFuture;
+  String? _verificationStatus;
 
   @override
   void initState() {
     super.initState();
-    _loadFuture = _workspace.load();
+    _loadFuture = _loadProfile();
   }
+
+  Future<void> _loadProfile() async {
+    await _workspace.load();
+    _verificationStatus = await ArchitectVerificationRepository.instance
+        .currentStatus();
+  }
+
+  FabricatorAuthAccessState? get _accessStateOverride =>
+      switch (_verificationStatus) {
+        'pending' => FabricatorAuthAccessState.approvalPending,
+        'approved' => null,
+        _ => FabricatorAuthAccessState.verificationRequired,
+      };
 
   FabricatorProfile _architectProfile() {
     final user = FirebaseAuth.instance.currentUser;
@@ -72,6 +88,9 @@ class _ArchitectProfilePageState extends State<ArchitectProfilePage> {
               : () async => widget.onSignOut!(),
           forceAuthenticated: true,
           showBackButton: false,
+          subscriptionPlansRouteName: AppRouter.architectSubscription,
+          subscriptionPaymentRouteName: null,
+          accessStateOverride: _accessStateOverride,
         );
       },
     );
