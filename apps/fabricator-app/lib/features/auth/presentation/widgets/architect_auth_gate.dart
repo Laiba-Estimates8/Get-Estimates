@@ -43,6 +43,8 @@ ArchitectProtectedAccess resolveArchitectProtectedAccess(String? status) {
   };
 }
 
+bool isArchitectViewOnlyDestination(int index) => index == 3 || index == 10;
+
 class ArchitectAuthGate extends StatefulWidget {
   const ArchitectAuthGate({
     required this.child,

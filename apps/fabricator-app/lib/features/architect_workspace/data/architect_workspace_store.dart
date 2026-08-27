@@ -591,6 +591,16 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
     await _persist();
   }
 
+  Future<void> updateIdentity({
+    required String name,
+    required String location,
+  }) async {
+    profileName = name.trim();
+    profileLocation = location.trim();
+    profileRole = profileRole.trim().isEmpty ? 'Architect' : profileRole;
+    await _persist();
+  }
+
   Future<void> syncNow() async {
     isSyncing = true;
     notifyListeners();

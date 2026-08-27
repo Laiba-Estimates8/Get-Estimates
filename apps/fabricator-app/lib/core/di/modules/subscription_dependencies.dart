@@ -7,6 +7,9 @@ import 'package:app/features/subscription/domain/usecases/submit_fabricator_subs
 import 'package:app/features/subscription/domain/usecases/update_fabricator_subscription_cancel_preference_usecase.dart';
 import 'package:app/features/subscription/domain/usecases/watch_fabricator_subscription_view_data_usecase.dart';
 import 'package:app/features/subscription/presentation/cubit/fabricator_subscription_cubit.dart';
+import 'package:app/features/subscription/data/repositories/architect_subscription_repository_impl.dart';
+import 'package:app/features/subscription/domain/repositories/architect_subscription_repository.dart';
+import 'package:app/features/subscription/presentation/cubit/architect_subscription_cubit.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -14,6 +17,20 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:get_it/get_it.dart';
 
 void registerSubscriptionDependencies(GetIt getIt) {
+  if (!getIt.isRegistered<ArchitectSubscriptionRepository>()) {
+    getIt.registerLazySingleton<ArchitectSubscriptionRepository>(
+      () => ArchitectSubscriptionRepositoryImpl(
+        getIt<FirebaseAuth>(),
+        getIt<FirebaseFirestore>(),
+      ),
+    );
+  }
+  if (!getIt.isRegistered<ArchitectSubscriptionCubit>()) {
+    getIt.registerFactory<ArchitectSubscriptionCubit>(
+      () =>
+          ArchitectSubscriptionCubit(getIt<ArchitectSubscriptionRepository>()),
+    );
+  }
   if (!getIt.isRegistered<FabricatorSubscriptionLocalDataSource>()) {
     getIt.registerLazySingleton<FabricatorSubscriptionLocalDataSource>(
       FabricatorSubscriptionLocalDataSource.new,
