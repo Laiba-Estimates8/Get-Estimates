@@ -17,6 +17,7 @@ void main() {
       localDatasource = InspirationGalleryLocalDatasource(database);
       repository = InspirationGalleryCatalogRepositoryImpl(
         localDatasource: localDatasource,
+        minimumCompleteCatalogSize: 1,
       );
     });
 

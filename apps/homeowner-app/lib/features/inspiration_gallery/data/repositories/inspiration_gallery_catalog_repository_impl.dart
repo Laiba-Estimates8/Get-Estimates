@@ -1,5 +1,3 @@
-import 'dart:async' show unawaited;
-
 import 'package:app/features/inspiration_gallery/data/datasources/inspiration_gallery_remote_data_source.dart';
 import 'package:app/features/inspiration_gallery/data/datasources/inspiration_gallery_local_datasource.dart';
 import 'package:app/features/inspiration_gallery/data/local_models/homeowner_inspiration_gallery_local_model.dart';
@@ -11,11 +9,15 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 class InspirationGalleryCatalogRepositoryImpl
     implements InspirationGalleryCatalogRepository {
-  InspirationGalleryCatalogRepositoryImpl({required this._localDatasource});
+  InspirationGalleryCatalogRepositoryImpl({
+    required this._localDatasource,
+    this.minimumCompleteCatalogSize = 961,
+  });
 
   static const Duration cacheStaleAfter = Duration(hours: 6);
 
   final InspirationGalleryLocalDatasource _localDatasource;
+  final int minimumCompleteCatalogSize;
   Future<void>? _refreshInFlight;
   Future<void>? _completeRefreshInFlight;
 
@@ -71,12 +73,18 @@ class InspirationGalleryCatalogRepositoryImpl
 
   Future<void> _refreshGalleryItems({required bool forceRefresh}) async {
     final latestCachedAt = await _localDatasource.latestCachedAt();
-    if (latestCachedAt != null && !forceRefresh) {
+    final cachedItemCount = latestCachedAt == null
+        ? 0
+        : (await _localDatasource.listAllItems()).length;
+    final couldBeLegacyCappedCache =
+        cachedItemCount < minimumCompleteCatalogSize;
+    if (latestCachedAt != null && !forceRefresh && !couldBeLegacyCappedCache) {
       final cacheAge = DateTime.now().difference(latestCachedAt);
       if (cacheAge <= cacheStaleAfter) return;
 
-      // Keep the existing catalog visible while the full refresh runs.
-      unawaited(_refreshCompleteCatalog(forceRefresh: true));
+      // The caller may run this off the UI path, but the repository keeps the
+      // operation awaitable so completion and failures are never lost.
+      await _refreshCompleteCatalog(forceRefresh: true);
       return;
     }
 
@@ -86,13 +94,20 @@ class InspirationGalleryCatalogRepositoryImpl
       // background. This avoids making first paint wait for every document.
       final preview = await fetchInitialInspirationSources();
       if (preview.galleryDocs.isNotEmpty || preview.productDocs.isNotEmpty) {
-        await _replaceCachedSources(preview);
+        // A preview is intentionally stale. If the complete read is
+        // interrupted, the next app visit must retry instead of treating the
+        // first 80 rows as a fresh six-hour catalog.
+        await _replaceCachedSources(
+          preview,
+          cachedAt: DateTime.fromMillisecondsSinceEpoch(0),
+        );
       }
     }
 
-    // Pull-to-refresh and cold-start completion both use the same guarded
-    // full refresh. It is intentionally not awaited by the first-paint path.
-    unawaited(_refreshCompleteCatalog(forceRefresh: true));
+    // Pull-to-refresh and cold-start completion both wait for a complete,
+    // paginated catalog. UI callers can still launch this method unawaited
+    // after cached rows are already visible.
+    await _refreshCompleteCatalog(forceRefresh: true);
   }
 
   Future<void> _refreshCompleteCatalog({required bool forceRefresh}) async {
@@ -119,9 +134,10 @@ class InspirationGalleryCatalogRepositoryImpl
   }
 
   Future<void> _replaceCachedSources(
-    ActiveInspirationFirestoreSources sources,
-  ) async {
-    final cachedAt = DateTime.now();
+    ActiveInspirationFirestoreSources sources, {
+    DateTime? cachedAt,
+  }) async {
+    final cacheTimestamp = cachedAt ?? DateTime.now();
     final models = <HomeownerInspirationGalleryLocalModel>[
       ...sources.galleryDocs.map(
         (doc) => _mapRemoteDoc(
@@ -131,7 +147,7 @@ class InspirationGalleryCatalogRepositoryImpl
           fallbackLabel: 'Design',
           productIdFromDoc: (data) =>
               (data['productId'] ?? '').toString().trim(),
-          cachedAt: cachedAt,
+          cachedAt: cacheTimestamp,
         ),
       ),
       ...sources.productDocs.map(
@@ -141,7 +157,7 @@ class InspirationGalleryCatalogRepositoryImpl
           localId: 'product:${doc.id}',
           fallbackLabel: 'Product',
           productIdFromDoc: (_) => doc.id,
-          cachedAt: cachedAt,
+          cachedAt: cacheTimestamp,
         ),
       ),
     ];
@@ -161,6 +177,8 @@ class InspirationGalleryCatalogRepositoryImpl
   Future<bool> isCacheStale() async {
     final latest = await _localDatasource.latestCachedAt();
     if (latest == null) return true;
+    final cachedItemCount = (await _localDatasource.listAllItems()).length;
+    if (cachedItemCount < minimumCompleteCatalogSize) return true;
     return DateTime.now().difference(latest) > cacheStaleAfter;
   }
 
