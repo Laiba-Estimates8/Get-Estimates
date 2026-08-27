@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:office_suite/core/logging/office_suite_logger.dart';
 import 'package:office_suite/models/attendance_model.dart';
@@ -580,18 +581,28 @@ class AttendanceService {
         return null;
       }
 
-      var perm = await Geolocator.checkPermission();
-      if (perm == LocationPermission.denied) {
-        perm = await Geolocator.requestPermission();
-      }
-      final canAccess =
-          perm == LocationPermission.whileInUse ||
-          perm == LocationPermission.always;
-      if (!canAccess) {
-        if (required) {
-          throw StateError('Location permission not granted.');
+      // On web, the browser is the permission authority. Calling the
+      // geolocator permission preflight can report `denied` even when the
+      // current origin is already allowed, so let getCurrentPosition perform
+      // the authoritative browser check.
+      if (!kIsWeb) {
+        var perm = await Geolocator.checkPermission();
+        if (perm == LocationPermission.denied) {
+          perm = await Geolocator.requestPermission();
         }
-        return null;
+        final canAccess =
+            perm == LocationPermission.whileInUse ||
+            perm == LocationPermission.always;
+        if (!canAccess) {
+          if (required) {
+            throw StateError(
+              perm == LocationPermission.deniedForever
+                  ? 'Location permission is blocked. Enable it in device settings.'
+                  : 'Location permission not granted.',
+            );
+          }
+          return null;
+        }
       }
 
       double? lat;
@@ -604,7 +615,12 @@ class AttendanceService {
         ).timeout(const Duration(seconds: 15));
         lat = pos.latitude;
         lng = pos.longitude;
-      } catch (_) {
+      } catch (error) {
+        if (kIsWeb && error is PermissionDeniedException && required) {
+          throw StateError(
+            'Browser location permission is blocked. Allow Location for this site and try again.',
+          );
+        }
         final last = await Geolocator.getLastKnownPosition();
         if (last != null) {
           lat = last.latitude;
