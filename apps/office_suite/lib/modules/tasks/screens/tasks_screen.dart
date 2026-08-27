@@ -158,6 +158,11 @@ class _TasksScreenState extends State<TasksScreen>
 
   bool get _isFSE => (widget.role ?? '').toLowerCase() == 'fse';
 
+  bool get _isMAG {
+    final role = (widget.role ?? '').toLowerCase();
+    return role == 'mag' || role == 'magmanager';
+  }
+
   bool get _canCreateSiteVisit =>
       _isFSE && widget.fixedTypeFilter == TaskType.siteVisit;
 
@@ -383,6 +388,7 @@ class _TasksScreenState extends State<TasksScreen>
             service: _service,
             isSalesManager: _canAssignTasks,
             isFSE: _isFSE,
+            isMAG: _isMAG,
           ),
         ),
       ),
@@ -1373,11 +1379,13 @@ class _TaskDetailSheet extends StatefulWidget {
     required this.service,
     required this.isSalesManager,
     required this.isFSE,
+    required this.isMAG,
   });
   final TaskModel task;
   final TasksService service;
   final bool isSalesManager;
   final bool isFSE;
+  final bool isMAG;
 
   @override
   State<_TaskDetailSheet> createState() => _TaskDetailSheetState();
@@ -1457,6 +1465,72 @@ class _TaskDetailSheetState extends State<_TaskDetailSheet> {
           backgroundColor: AppColors.success,
           behavior: SnackBarBehavior.floating,
         ),
+      );
+    }
+  }
+
+  Future<void> _reviewSiteVisit(String status) async {
+    final remarksController = TextEditingController();
+    final remarks = await showDialog<String?>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          status == TaskStatus.approved
+              ? 'Approve Site Visit'
+              : 'Reject Site Visit',
+        ),
+        content: TextField(
+          controller: remarksController,
+          autofocus: true,
+          maxLines: 4,
+          decoration: const InputDecoration(
+            labelText: 'Review remarks (optional)',
+            hintText: 'Add feedback for the FSE',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, remarksController.text),
+            child: Text(status == TaskStatus.approved ? 'Approve' : 'Reject'),
+          ),
+        ],
+      ),
+    );
+    remarksController.dispose();
+    if (remarks == null) return;
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    setState(() => _updating = true);
+    try {
+      await widget.service.reviewSiteVisit(
+        taskId: widget.task.id,
+        status: status,
+        reviewerId: user.uid,
+        reviewerName: user.displayName ?? user.email ?? 'MAG reviewer',
+        remarks: remarks,
+      );
+      if (!mounted) return;
+      setState(() {
+        _status = status;
+        _updating = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Site Visit ${status.toLowerCase()} successfully.'),
+          backgroundColor: status == TaskStatus.approved
+              ? AppColors.success
+              : AppColors.error,
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _updating = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not update Site Visit: $error')),
       );
     }
   }
@@ -1671,9 +1745,91 @@ class _TaskDetailSheetState extends State<_TaskDetailSheet> {
                 value: task.notes!,
                 icon: Icons.notes_outlined,
               ),
+            if (task.reviewedAt != null) ...[
+              _DetailRow(
+                label: 'Reviewed By',
+                value: task.reviewedByName ?? task.reviewedById ?? 'MAG',
+                icon: Icons.verified_user_outlined,
+              ),
+              if (task.reviewRemarks?.trim().isNotEmpty ?? false)
+                _DetailRow(
+                  label: 'Review Remarks',
+                  value: task.reviewRemarks!,
+                  icon: Icons.rate_review_outlined,
+                ),
+            ],
           ],
 
           const SizedBox(height: 8),
+
+          if (widget.isMAG &&
+              task.taskType == TaskType.siteVisit &&
+              _status == TaskStatus.pending) ...[
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF3F8F5),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFCFE5D8)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.fact_check_outlined,
+                        color: AppColors.primary,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(child: Text('MAG Review', style: AppText.h3)),
+                      Text(
+                        'Pending review',
+                        style: AppText.label.copyWith(color: AppColors.warning),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Review the visit details and decide whether MAG accepts this submission.',
+                    style: AppText.bodySmall,
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _updating
+                              ? null
+                              : () => _reviewSiteVisit(TaskStatus.rejected),
+                          icon: const Icon(Icons.close_rounded),
+                          label: const Text('Reject'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.error,
+                            side: const BorderSide(color: AppColors.error),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: _updating
+                              ? null
+                              : () => _reviewSiteVisit(TaskStatus.approved),
+                          icon: const Icon(Icons.check_circle_outline),
+                          label: const Text('Approve'),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppColors.success,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
 
           // ── Assign FSE button (Sales Manager, CX vetting task, unassigned)
           if (widget.isSalesManager &&
@@ -2767,6 +2923,10 @@ Color _statusColor(String status) {
       return AppColors.warning;
     case TaskStatus.completed:
       return AppColors.success;
+    case TaskStatus.approved:
+      return AppColors.success;
+    case TaskStatus.rejected:
+      return AppColors.error;
     default:
       return AppColors.textHint;
   }

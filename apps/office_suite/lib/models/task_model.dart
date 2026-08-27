@@ -15,6 +15,8 @@ abstract class TaskStatus {
   static const pending = 'Pending';
   static const inProgress = 'In Progress';
   static const completed = 'Completed';
+  static const approved = 'Approved';
+  static const rejected = 'Rejected';
 
   static const all = [pending, inProgress, completed];
 }
@@ -64,6 +66,10 @@ class TaskModel {
   final String leadId;
   final String assignedTo; // FSE userId
   final String? assignedToDepartment;
+  final String? reviewedById;
+  final String? reviewedByName;
+  final DateTime? reviewedAt;
+  final String? reviewRemarks;
   final String? assignedToName;
   final String? assignedById;
   final String? assignedByName;
@@ -115,6 +121,10 @@ class TaskModel {
     required this.leadId,
     required this.assignedTo,
     this.assignedToDepartment,
+    this.reviewedById,
+    this.reviewedByName,
+    this.reviewedAt,
+    this.reviewRemarks,
     this.assignedToName,
     this.assignedById,
     this.assignedByName,
@@ -165,6 +175,10 @@ class TaskModel {
       leadId: d['leadId'] as String? ?? '',
       assignedTo: d['assignedTo'] as String? ?? '',
       assignedToDepartment: d['assignedToDepartment'] as String?,
+      reviewedById: d['reviewedById'] as String?,
+      reviewedByName: d['reviewedByName'] as String?,
+      reviewedAt: (d['reviewedAt'] as Timestamp?)?.toDate(),
+      reviewRemarks: d['reviewRemarks'] as String?,
       assignedToName: d['assignedToName'] as String?,
       assignedById: d['assignedById'] as String?,
       assignedByName: d['assignedByName'] as String?,
@@ -214,6 +228,10 @@ class TaskModel {
     'leadId': leadId,
     'assignedTo': assignedTo,
     'assignedToDepartment': assignedToDepartment,
+    'reviewedById': reviewedById,
+    'reviewedByName': reviewedByName,
+    'reviewedAt': reviewedAt != null ? Timestamp.fromDate(reviewedAt!) : null,
+    'reviewRemarks': reviewRemarks,
     'assignedToName': assignedToName,
     'assignedById': assignedById,
     'assignedByName': assignedByName,
@@ -267,6 +285,10 @@ class TaskModel {
     String? leadId,
     String? assignedTo,
     String? assignedToDepartment,
+    String? reviewedById,
+    String? reviewedByName,
+    DateTime? reviewedAt,
+    String? reviewRemarks,
     String? assignedToName,
     String? assignedById,
     String? assignedByName,
@@ -312,6 +334,10 @@ class TaskModel {
     leadId: leadId ?? this.leadId,
     assignedTo: assignedTo ?? this.assignedTo,
     assignedToDepartment: assignedToDepartment ?? this.assignedToDepartment,
+    reviewedById: reviewedById ?? this.reviewedById,
+    reviewedByName: reviewedByName ?? this.reviewedByName,
+    reviewedAt: reviewedAt ?? this.reviewedAt,
+    reviewRemarks: reviewRemarks ?? this.reviewRemarks,
     assignedToName: assignedToName ?? this.assignedToName,
     assignedById: assignedById ?? this.assignedById,
     assignedByName: assignedByName ?? this.assignedByName,
