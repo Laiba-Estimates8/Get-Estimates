@@ -34,6 +34,9 @@ class FirebaseAppBootstrap {
     'PHONE_AUTH_FORCE_RECAPTCHA',
     defaultValue: false,
   );
+  static const String _kAppCheckDebugToken = String.fromEnvironment(
+    'FIREBASE_APP_CHECK_DEBUG_TOKEN',
+  );
 
   static Completer<void> _firebaseReadyCompleter = Completer<void>();
   static FirebaseBootstrapStatus _status = FirebaseBootstrapStatus.notStarted;
@@ -73,7 +76,11 @@ class FirebaseAppBootstrap {
 
         await FirebaseAppCheck.instance.activate(
           providerAndroid: kDebugMode
-              ? const AndroidDebugProvider()
+              ? AndroidDebugProvider(
+                  debugToken: _kAppCheckDebugToken.isEmpty
+                      ? null
+                      : _kAppCheckDebugToken,
+                )
               : const AndroidPlayIntegrityProvider(),
           providerApple: kDebugMode
               ? const AppleDebugProvider()

@@ -15,6 +15,9 @@ const bool _kPhoneAuthDebugBypass = bool.fromEnvironment(
   'PHONE_AUTH_DEBUG_BYPASS',
   defaultValue: false,
 );
+const String _kAppCheckDebugToken = String.fromEnvironment(
+  'FIREBASE_APP_CHECK_DEBUG_TOKEN',
+);
 
 bool _isBenignNetworkAsyncError(Object error) {
   final s = error.toString().toLowerCase();
@@ -165,7 +168,11 @@ class FirebaseInitializer {
     try {
       await FirebaseAppCheck.instance.activate(
         providerAndroid: kDebugMode
-            ? const AndroidDebugProvider()
+            ? AndroidDebugProvider(
+                debugToken: _kAppCheckDebugToken.isEmpty
+                    ? null
+                    : _kAppCheckDebugToken,
+              )
             : const AndroidPlayIntegrityProvider(),
         providerApple: kDebugMode
             ? const AppleDebugProvider()
