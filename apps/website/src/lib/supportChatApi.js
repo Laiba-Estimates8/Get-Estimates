@@ -15,9 +15,13 @@ function getSupportSessionId() {
   return created;
 }
 
-export async function sendSupportChatMessage({message, history = [], extraContext = ""}) {
+export async function sendSupportChatMessage({message, history = [], extraContext = "", userProfile = null}) {
   const trimmed = message?.toString().trim() ?? "";
   if (!trimmed) return null;
+
+  const profileContext = userProfile?.fullName && userProfile?.whatsappNumber
+    ? `Registered website visitor: ${userProfile.fullName}; WhatsApp: ${userProfile.whatsappNumber}.`
+    : "";
 
   const response = await fetch(SUPPORT_CHAT_ENDPOINT, {
     method: "POST",
@@ -30,7 +34,8 @@ export async function sendSupportChatMessage({message, history = [], extraContex
       userMessage: trimmed,
       pageUrl: typeof window !== "undefined" ? window.location.href : "",
       pageTitle: typeof document !== "undefined" ? document.title : "",
-      extraContext,
+      extraContext: [extraContext, profileContext].filter(Boolean).join("\n"),
+      userProfile,
       history: history
         .slice(-6)
         .map((entry) => ({

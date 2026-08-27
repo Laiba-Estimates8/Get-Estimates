@@ -1053,6 +1053,396 @@
   }
 }
 
+/* ---------- Visitor registration and channel handoff ---------- */
+.gechat__registration,
+.gechat__handoff {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  padding: 16px;
+  border: 1px solid rgba(47, 107, 97, 0.12);
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 12px 26px rgba(47, 107, 97, 0.07);
+}
+
+.gechat__registration-copy,
+.gechat__handoff-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.gechat__registration-copy strong,
+.gechat__handoff-copy strong {
+  color: #234b43;
+  font-size: 15px;
+}
+
+.gechat__registration-copy span,
+.gechat__handoff-copy span {
+  color: #6d7c76;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.gechat__registration label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: #48665e;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.gechat__registration input {
+  width: 100%;
+  box-sizing: border-box;
+  height: 42px;
+  padding: 9px 12px;
+  border: 1px solid rgba(47, 107, 97, 0.16);
+  border-radius: 12px;
+  color: #1f2523;
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+  text-transform: none;
+}
+
+.gechat__registration input:focus {
+  border-color: #84a79d;
+  box-shadow: 0 0 0 3px rgba(132, 167, 157, 0.14);
+}
+
+.gechat__registration-save,
+.gechat__handoff-button {
+  min-height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 12px;
+  padding: 10px 13px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.gechat__registration-save,
+.gechat__handoff-button--primary {
+  background: linear-gradient(135deg, #2f6b61, #668b81);
+  color: #fff;
+}
+
+.gechat__handoff-actions {
+  display: grid;
+  gap: 8px;
+}
+
+.gechat__handoff-button--whatsapp {
+  border: 1px solid rgba(47, 107, 97, 0.16);
+  background: #f4faf7;
+  color: #2f6b61;
+}
+
+/* ---------- Minimal aesthetic motion refresh ---------- */
+.gechat {
+  --gechat-ink: #183b35;
+  --gechat-soft-ink: #72837d;
+}
+
+.gechat__panel {
+  isolation: isolate;
+  overflow: hidden;
+  background: #fbfcfa;
+  border: 1px solid rgba(40, 91, 81, 0.13);
+  box-shadow: 0 26px 70px rgba(29, 70, 61, 0.19), 0 2px 10px rgba(29, 70, 61, 0.06);
+}
+
+.gechat__panel::before {
+  position: absolute;
+  z-index: -1;
+  top: -90px;
+  right: -90px;
+  width: 230px;
+  height: 230px;
+  border-radius: 50%;
+  background: rgba(206, 229, 219, 0.44);
+  content: "";
+  filter: blur(3px);
+  animation: gechat-ambient 8s ease-in-out infinite alternate;
+}
+
+.gechat__header {
+  min-height: 92px;
+  padding: 17px 18px 16px;
+  background: linear-gradient(135deg, #2b665b 0%, #78a397 100%);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.2) inset;
+}
+
+.gechat__header-avatar {
+  position: relative;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.13);
+  box-shadow: 0 8px 20px rgba(24, 59, 53, 0.12), 0 1px 0 rgba(255, 255, 255, 0.24) inset;
+}
+
+.gechat__header-avatar::after {
+  position: absolute;
+  top: -25%;
+  left: -70%;
+  width: 45%;
+  height: 150%;
+  background: rgba(255, 255, 255, 0.2);
+  content: "";
+  transform: rotate(24deg);
+  animation: gechat-sheen 5.5s ease-in-out infinite;
+}
+
+.gechat__header-title {
+  letter-spacing: -0.045em;
+}
+
+.gechat__body {
+  position: relative;
+  padding: 20px 18px 18px;
+  gap: 13px;
+  background: linear-gradient(180deg, #fcfdfb 0%, #f3f7f4 100%);
+}
+
+.gechat__body-intro {
+  margin-bottom: 4px;
+  letter-spacing: 0.12em;
+}
+
+.gechat__intro-line {
+  width: 28px;
+  background: linear-gradient(90deg, #d2aa63, #ebd39e);
+}
+
+.gechat__registration,
+.gechat__handoff {
+  position: relative;
+  padding: 18px;
+  border: 1px solid rgba(43, 102, 91, 0.11);
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.86);
+  box-shadow: 0 16px 34px rgba(36, 87, 76, 0.08), 0 1px 0 rgba(255, 255, 255, 0.9) inset;
+  animation: gechat-card-in 0.46s cubic-bezier(0.22, 1, 0.36, 1) both;
+  backdrop-filter: blur(10px);
+}
+
+.gechat__registration-copy strong,
+.gechat__handoff-copy strong {
+  color: var(--gechat-ink);
+  font-size: 16px;
+  letter-spacing: -0.02em;
+}
+
+.gechat__registration-copy span,
+.gechat__handoff-copy span {
+  color: var(--gechat-soft-ink);
+  font-size: 12.5px;
+}
+
+.gechat__registration label {
+  color: #58736b;
+  letter-spacing: 0.08em;
+}
+
+.gechat__registration input {
+  height: 44px;
+  border-color: rgba(43, 102, 91, 0.13);
+  border-radius: 13px;
+  background: rgba(250, 253, 251, 0.88);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.gechat__registration input:focus {
+  border-color: rgba(86, 139, 126, 0.62);
+  box-shadow: 0 0 0 4px rgba(126, 176, 160, 0.13);
+  transform: translateY(-1px);
+}
+
+.gechat__registration-save,
+.gechat__handoff-button {
+  min-height: 44px;
+  border-radius: 13px;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.gechat__registration-save:hover,
+.gechat__handoff-button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 20px rgba(43, 102, 91, 0.15);
+}
+
+.gechat__registration-save:active,
+.gechat__handoff-button:active {
+  transform: translateY(0);
+}
+
+.gechat__handoff-actions {
+  gap: 9px;
+}
+
+.gechat__handoff-button--primary {
+  background: linear-gradient(135deg, #2b665b, #6d988d);
+}
+
+.gechat__handoff-button--whatsapp {
+  background: rgba(243, 250, 246, 0.85);
+}
+
+.gechat__msg {
+  animation: gechat-message-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.gechat__row:nth-child(2) .gechat__msg { animation-delay: 0.04s; }
+.gechat__row:nth-child(3) .gechat__msg { animation-delay: 0.08s; }
+
+.gechat__chip {
+  transition: transform 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.gechat__chip:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 16px rgba(43, 102, 91, 0.1);
+}
+
+.gechat__launcher {
+  animation: gechat-launcher-breathe 4s ease-in-out infinite;
+}
+
+.gechat__launcher:hover,
+.gechat__launcher--open {
+  animation-play-state: paused;
+}
+
+.gechat__send {
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: #2b665b;
+  color: #ffffff;
+  font-size: 22px;
+  line-height: 1;
+  transition: transform 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.gechat__send-icon {
+  display: block;
+  transform: translate(1px, -1px);
+}
+
+.gechat__send:hover:not(:disabled) {
+  background: #204f47;
+  box-shadow: 0 10px 20px rgba(43, 102, 91, 0.18);
+  transform: translateY(-2px);
+}
+
+.gechat__send:disabled {
+  background: #b8c9c3;
+}
+
+@keyframes gechat-card-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes gechat-message-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes gechat-launcher-breathe {
+  0%, 100% { box-shadow: 0 16px 32px rgba(47, 107, 97, 0.18), 0 0 0 7px rgba(255, 253, 248, 0.25); }
+  50% { box-shadow: 0 19px 38px rgba(47, 107, 97, 0.23), 0 0 0 9px rgba(227, 194, 123, 0.1); }
+}
+
+@keyframes gechat-ambient {
+  from { transform: translate3d(0, 0, 0) scale(1); opacity: 0.65; }
+  to { transform: translate3d(-18px, 16px, 0) scale(1.12); opacity: 0.95; }
+}
+
+@keyframes gechat-sheen {
+  0%, 65% { left: -70%; opacity: 0; }
+  78%, 100% { left: 125%; opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gechat__panel::before,
+  .gechat__header-avatar::after,
+  .gechat__launcher,
+  .gechat__registration,
+  .gechat__handoff,
+  .gechat__msg {
+    animation: none;
+  }
+
+  .gechat__registration input,
+  .gechat__registration-save,
+  .gechat__handoff-button,
+  .gechat__chip {
+    transition: none;
+  }
+}
+
+.gechat__support-cta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 2px;
+  padding: 11px 13px;
+  border: 1px solid rgba(43, 102, 91, 0.14);
+  border-radius: 15px;
+  background: rgba(244, 250, 247, 0.9);
+  color: #2b665b;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.gechat__support-cta:hover {
+  background: #ffffff;
+  box-shadow: 0 10px 22px rgba(43, 102, 91, 0.1);
+  transform: translateY(-2px);
+}
+
+.gechat__support-cta-icon {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  place-items: center;
+  border-radius: 10px;
+  background: #2b665b;
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.gechat__support-cta span:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.gechat__support-cta strong {
+  font-size: 12px;
+}
+
+.gechat__support-cta small {
+  color: #73847d;
+  font-size: 10.5px;
+}
+
 /* ---------- Concierge refresh: richer hierarchy and media composer ---------- */
 .gechat {
   --gechat-primary: #315c52;
@@ -1490,5 +1880,126 @@
 
   .gechat__launcher-caption {
     display: none;
+  }
+}
+
+/* Final chatbot polish layer */
+.gechat__panel {
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid rgba(40, 91, 81, 0.13);
+  box-shadow: 0 26px 70px rgba(29, 70, 61, 0.19), 0 2px 10px rgba(29, 70, 61, 0.06);
+}
+
+.gechat__panel::before {
+  position: absolute;
+  z-index: -1;
+  top: -90px;
+  right: -90px;
+  width: 230px;
+  height: 230px;
+  border-radius: 50%;
+  background: rgba(206, 229, 219, 0.44);
+  content: "";
+  animation: gechat-ambient 8s ease-in-out infinite alternate;
+}
+
+.gechat__header {
+  min-height: 92px;
+  padding: 17px 18px 16px;
+  background: linear-gradient(135deg, #2b665b 0%, #78a397 100%);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.2) inset;
+}
+
+.gechat__header-avatar {
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 8px 20px rgba(24, 59, 53, 0.12), 0 1px 0 rgba(255, 255, 255, 0.24) inset;
+}
+
+.gechat__header-avatar::after {
+  position: absolute;
+  top: -25%;
+  left: -70%;
+  width: 45%;
+  height: 150%;
+  background: rgba(255, 255, 255, 0.2);
+  content: "";
+  transform: rotate(24deg);
+  animation: gechat-sheen 5.5s ease-in-out infinite;
+}
+
+.gechat__body {
+  position: relative;
+  padding: 20px 18px 18px;
+  gap: 13px;
+  background: linear-gradient(180deg, #fcfdfb 0%, #f3f7f4 100%);
+}
+
+.gechat__registration,
+.gechat__handoff {
+  padding: 18px;
+  border: 1px solid rgba(43, 102, 91, 0.11);
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.86);
+  box-shadow: 0 16px 34px rgba(36, 87, 76, 0.08), 0 1px 0 rgba(255, 255, 255, 0.9) inset;
+  animation: gechat-card-in 0.46s cubic-bezier(0.22, 1, 0.36, 1) both;
+  backdrop-filter: blur(10px);
+}
+
+.gechat__registration-copy strong,
+.gechat__handoff-copy strong {
+  color: #183b35;
+  font-size: 16px;
+  letter-spacing: -0.02em;
+}
+
+.gechat__registration input {
+  border-radius: 13px;
+  background: rgba(250, 253, 251, 0.88);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.gechat__registration input:focus {
+  border-color: rgba(86, 139, 126, 0.62);
+  box-shadow: 0 0 0 4px rgba(126, 176, 160, 0.13);
+  transform: translateY(-1px);
+}
+
+.gechat__registration-save,
+.gechat__handoff-button {
+  min-height: 44px;
+  border-radius: 13px;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.gechat__registration-save:hover,
+.gechat__handoff-button:hover,
+.gechat__chip:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 20px rgba(43, 102, 91, 0.15);
+}
+
+.gechat__msg {
+  animation: gechat-message-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.gechat__launcher {
+  animation: gechat-launcher-breathe 4s ease-in-out infinite;
+}
+
+.gechat__launcher:hover,
+.gechat__launcher--open {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gechat__panel::before,
+  .gechat__header-avatar::after,
+  .gechat__launcher,
+  .gechat__registration,
+  .gechat__handoff,
+  .gechat__msg {
+    animation: none;
   }
 }

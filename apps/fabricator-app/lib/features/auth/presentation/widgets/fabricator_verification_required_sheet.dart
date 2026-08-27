@@ -4,15 +4,29 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 class FabricatorVerificationRequiredSheet extends StatelessWidget {
-  const FabricatorVerificationRequiredSheet({super.key});
+  const FabricatorVerificationRequiredSheet({
+    super.key,
+    this.roleLabel = 'fabricator',
+    this.verificationRouteName = AppRouter.fabricatorVerification,
+  });
 
-  static Future<void> show(BuildContext context) {
+  final String roleLabel;
+  final String verificationRouteName;
+
+  static Future<void> show(
+    BuildContext context, {
+    String roleLabel = 'fabricator',
+    String verificationRouteName = AppRouter.fabricatorVerification,
+  }) {
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => const FabricatorVerificationRequiredSheet(),
+      builder: (_) => FabricatorVerificationRequiredSheet(
+        roleLabel: roleLabel,
+        verificationRouteName: verificationRouteName,
+      ),
     );
   }
 
@@ -76,7 +90,7 @@ class FabricatorVerificationRequiredSheet extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                'You are signed in, but your fabricator verification is not completed yet. You can keep exploring the app now, or complete verification to unlock protected fabricator actions.',
+                'You are signed in, but your $roleLabel verification is not completed yet. You can keep exploring the app now, or complete verification to unlock protected $roleLabel actions.',
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   color: isDark
                       ? AppColors.darkMutedText
@@ -96,7 +110,7 @@ class FabricatorVerificationRequiredSheet extends StatelessWidget {
                     borderRadius: BorderRadius.circular(16),
                     onTap: () {
                       context.pop();
-                      context.goNamed(AppRouter.fabricatorVerification);
+                      context.goNamed(verificationRouteName);
                     },
                     child: const SizedBox(
                       height: 52,

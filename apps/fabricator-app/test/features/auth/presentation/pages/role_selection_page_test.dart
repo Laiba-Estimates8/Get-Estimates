@@ -6,6 +6,29 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  group('resolveArchitectProtectedAccess', () {
+    test('requires verification when no submission exists', () {
+      expect(
+        resolveArchitectProtectedAccess(null),
+        ArchitectProtectedAccess.verificationRequired,
+      );
+    });
+
+    test('keeps pending accounts out of protected screens', () {
+      expect(
+        resolveArchitectProtectedAccess('verification_pending'),
+        ArchitectProtectedAccess.pending,
+      );
+    });
+
+    test('grants protected screens only after approval', () {
+      expect(
+        resolveArchitectProtectedAccess('approved'),
+        ArchitectProtectedAccess.approved,
+      );
+    });
+  });
+
   test('selected Architect dashboard role wins during post-OTP return', () {
     expect(
       resolveArchitectGateRole(
