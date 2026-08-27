@@ -31,7 +31,14 @@ class ResolveStartupTargetUseCase {
       final pendingPhoneAuth = _localStorageService.getPendingPhoneAuth();
       if (pendingPhoneAuth != null) {
         await _localStorageService.setIsLoggedIn(false);
-        return const StartupTarget(destination: StartupDestination.homePreview);
+        return StartupTarget(
+          destination: resolveSignedOutStartupDestination(
+            hasSeenOnboarding: seenOnboarding,
+            hasAuthenticatedAccount:
+                _localStorageService.hasAuthenticatedAccount,
+            role: _localStorageService.selectedAuthRole,
+          ),
+        );
       }
     }
 
@@ -42,17 +49,31 @@ class ResolveStartupTargetUseCase {
       );
     }
     if (FirebaseAppBootstrap.status == FirebaseBootstrapStatus.unsupported) {
-      return const StartupTarget(destination: StartupDestination.homePreview);
+      final destination = resolveSignedOutStartupDestination(
+        hasSeenOnboarding: seenOnboarding,
+        hasAuthenticatedAccount: _localStorageService.hasAuthenticatedAccount,
+        role: _localStorageService.selectedAuthRole,
+      );
+      return StartupTarget(destination: destination);
     }
 
     final firebaseUser = _authenticationRepository.currentUser;
+    if (firebaseUser != null) {
+      await _localStorageService.setHasAuthenticatedAccount(true);
+    }
 
     if (!seenOnboarding) {
       await _localStorageService.setIsLoggedIn(firebaseUser != null);
       target = const StartupTarget(destination: StartupDestination.onboarding);
     } else if (firebaseUser == null) {
       await _localStorageService.setIsLoggedIn(false);
-      target = const StartupTarget(destination: StartupDestination.homePreview);
+      target = StartupTarget(
+        destination: resolveSignedOutStartupDestination(
+          hasSeenOnboarding: seenOnboarding,
+          hasAuthenticatedAccount: _localStorageService.hasAuthenticatedAccount,
+          role: _localStorageService.selectedAuthRole,
+        ),
+      );
     } else {
       await _localStorageService.clearPendingPhoneAuth();
       await _localStorageService.setIsLoggedIn(true);

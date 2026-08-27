@@ -66,6 +66,9 @@ class LocalStorageService {
 
   static const String _kHasSeenOnboarding = 'hasSeenOnboarding';
   static const String _kIsLoggedIn = 'isLoggedIn';
+  static const String _kHasAuthenticatedAccount = 'hasAuthenticatedAccount';
+  static const String _kAuthHistoryMigrationComplete =
+      'authHistoryMigrationComplete';
   static const String _kSelectedAuthRole = 'selectedAuthRole';
   static const String _kQuickSignInEnabled = 'quickSignInEnabled';
   static const String _kThemeMode = 'themeMode';
@@ -104,6 +107,27 @@ class LocalStorageService {
 
   Future<void> _load() async {
     _prefs = await SharedPreferences.getInstance();
+    await _migrateAuthHistory();
+  }
+
+  Future<void> _migrateAuthHistory() async {
+    final prefs = _prefs!;
+    if (prefs.getBool(_kAuthHistoryMigrationComplete) ?? false) return;
+
+    // Existing installations cannot distinguish a never-authenticated guest
+    // from an account holder who logged out. Preserve their current behavior
+    // rather than unexpectedly replaying onboarding after an update.
+    if (!(prefs.getBool(_kHasAuthenticatedAccount) ?? false) &&
+        (prefs.getBool(_kHasSeenOnboarding) ?? false) &&
+        _isSupportedRole(prefs.getString(_kSelectedAuthRole))) {
+      await prefs.setBool(_kHasAuthenticatedAccount, true);
+    }
+    await prefs.setBool(_kAuthHistoryMigrationComplete, true);
+  }
+
+  static bool _isSupportedRole(String? role) {
+    final normalized = role?.trim().toLowerCase();
+    return normalized == 'fabricator' || normalized == 'architect';
   }
 
   bool get hasSeenOnboarding => _prefs?.getBool(_kHasSeenOnboarding) ?? false;
@@ -114,6 +138,14 @@ class LocalStorageService {
   }
 
   bool get isLoggedIn => _prefs?.getBool(_kIsLoggedIn) ?? false;
+
+  bool get hasAuthenticatedAccount =>
+      _prefs?.getBool(_kHasAuthenticatedAccount) ?? false;
+
+  Future<void> setHasAuthenticatedAccount(bool value) async {
+    await ensureInitialized();
+    await _prefs!.setBool(_kHasAuthenticatedAccount, value);
+  }
 
   String? get selectedAuthRole => _prefs?.getString(_kSelectedAuthRole);
 

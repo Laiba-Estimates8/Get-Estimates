@@ -122,4 +122,8 @@ class AuthFlowLocalDataSource {
   Future<void> setLoggedIn(bool value) {
     return _localStorageService.setIsLoggedIn(value);
   }
+
+  Future<void> setHasAuthenticatedAccount(bool value) {
+    return _localStorageService.setHasAuthenticatedAccount(value);
+  }
 }

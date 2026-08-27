@@ -36,6 +36,9 @@ void main() {
       () => localStorageService.setIsLoggedIn(any()),
     ).thenAnswer((_) async {});
     when(
+      () => localStorageService.setHasAuthenticatedAccount(any()),
+    ).thenAnswer((_) async {});
+    when(
       () => localStorageService.setSelectedAuthRole(any()),
     ).thenAnswer((_) async {});
   });
@@ -88,4 +91,12 @@ void main() {
       expect(session.hasVerificationId, isTrue);
     },
   );
+
+  test('persists account history through the feature repository', () async {
+    await repository.setHasAuthenticatedAccount(true);
+
+    verify(
+      () => localStorageService.setHasAuthenticatedAccount(true),
+    ).called(1);
+  });
 }

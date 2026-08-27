@@ -37,4 +37,6 @@ abstract class AuthFlowRepository {
   Future<void> clearPendingPhoneVerification();
 
   Future<void> setLoggedIn(bool value);
+
+  Future<void> setHasAuthenticatedAccount(bool value);
 }
