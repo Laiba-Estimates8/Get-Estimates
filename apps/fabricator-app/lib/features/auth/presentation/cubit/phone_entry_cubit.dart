@@ -1,9 +1,9 @@
 import 'package:app/features/auth/application/models/auth_navigation_result.dart';
+import 'package:app/features/auth/application/support/otp_auth_error_messages.dart';
 import 'package:app/features/auth/application/usecases/restore_pending_phone_auth_usecase.dart';
 import 'package:app/features/auth/application/usecases/start_phone_verification_usecase.dart';
+import 'package:app/features/auth/domain/entities/otp_auth_failure.dart';
 import 'package:app/features/auth/domain/usecases/load_auth_sign_up_draft_usecase.dart';
-import 'package:cloud_functions/cloud_functions.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -29,6 +29,7 @@ class PhoneEntryState {
     required this.requestedChannel,
     this.message,
     this.navigation,
+    this.failureReason,
   });
 
   const PhoneEntryState.initial()
@@ -51,6 +52,7 @@ class PhoneEntryState {
   final String? requestedChannel;
   final String? message;
   final AuthNavigationResult? navigation;
+  final OtpAuthFailureReason? failureReason;
 
   bool get isBusy =>
       status == PhoneEntryStatus.requestingOtp ||
@@ -71,6 +73,8 @@ class PhoneEntryState {
     bool clearMessage = false,
     AuthNavigationResult? navigation,
     bool clearNavigation = false,
+    OtpAuthFailureReason? failureReason,
+    bool clearFailureReason = false,
   }) {
     return PhoneEntryState(
       status: status ?? this.status,
@@ -85,6 +89,9 @@ class PhoneEntryState {
           : requestedChannel ?? this.requestedChannel,
       message: clearMessage ? null : message ?? this.message,
       navigation: clearNavigation ? null : navigation ?? this.navigation,
+      failureReason: clearFailureReason
+          ? null
+          : failureReason ?? this.failureReason,
     );
   }
 }
@@ -119,6 +126,7 @@ class PhoneEntryCubit extends Cubit<PhoneEntryState> {
         clearRequestedChannel: true,
         clearMessage: true,
         clearNavigation: true,
+        clearFailureReason: true,
       ),
     );
     if (restoredPendingPhoneAuth) {
@@ -136,19 +144,15 @@ class PhoneEntryCubit extends Cubit<PhoneEntryState> {
 
   Future<void> sendOtp() async {
     if (!state.canSend) return;
-    await sendOtpForChannel('whatsapp');
-  }
-
-  Future<void> sendOtpForChannel(String preferredChannel) async {
-    if (!state.canSend) return;
     final draft = _loadDraft();
     final phoneNumber = '+92${state.phoneDigits}';
     emit(
       state.copyWith(
         status: PhoneEntryStatus.requestingOtp,
-        requestedChannel: preferredChannel,
+        requestedChannel: 'whatsapp',
         clearMessage: true,
         clearNavigation: true,
+        clearFailureReason: true,
       ),
     );
     try {
@@ -157,7 +161,6 @@ class PhoneEntryCubit extends Cubit<PhoneEntryState> {
         flow: state.flowKind,
         draft: draft,
         allowGuestProfileCompletion: state.allowGuestProfileCompletion,
-        preferredChannel: preferredChannel,
       );
       result.when(
         success: (value) {
@@ -171,6 +174,7 @@ class PhoneEntryCubit extends Cubit<PhoneEntryState> {
               status: status,
               message: value.message,
               navigation: value.navigation,
+              clearFailureReason: true,
             ),
           );
         },
@@ -180,17 +184,20 @@ class PhoneEntryCubit extends Cubit<PhoneEntryState> {
               status: PhoneEntryStatus.failure,
               clearRequestedChannel: true,
               message: failure.message,
+              failureReason: otpAuthFailureReasonFromFailure(failure),
               clearNavigation: true,
             ),
           );
         },
       );
     } catch (error) {
+      final reason = error is OtpAuthException ? error.reason : null;
       emit(
         state.copyWith(
           status: PhoneEntryStatus.failure,
           clearRequestedChannel: true,
           message: _friendlyAsyncError(error),
+          failureReason: reason,
           clearNavigation: true,
         ),
       );
@@ -204,6 +211,7 @@ class PhoneEntryCubit extends Cubit<PhoneEntryState> {
         clearRequestedChannel: true,
         clearMessage: true,
         clearNavigation: true,
+        clearFailureReason: true,
       ),
     );
     final result = await _restorePendingPhoneAuth();
@@ -214,6 +222,8 @@ class PhoneEntryCubit extends Cubit<PhoneEntryState> {
             status: PhoneEntryStatus.restoredPending,
             message: value.message,
             navigation: value.navigation,
+            requestedChannel: 'whatsapp',
+            clearFailureReason: true,
           ),
         );
       },
@@ -223,6 +233,7 @@ class PhoneEntryCubit extends Cubit<PhoneEntryState> {
             status: PhoneEntryStatus.failure,
             clearRequestedChannel: true,
             message: failure.message,
+            failureReason: otpAuthFailureReasonFromFailure(failure),
             clearNavigation: true,
           ),
         );
@@ -237,6 +248,7 @@ class PhoneEntryCubit extends Cubit<PhoneEntryState> {
         clearRequestedChannel: true,
         clearMessage: true,
         clearNavigation: true,
+        clearFailureReason: true,
       ),
     );
   }
@@ -252,20 +264,9 @@ class PhoneEntryCubit extends Cubit<PhoneEntryState> {
   }
 
   String _friendlyAsyncError(Object error) {
-    if (error is FirebaseFunctionsException) {
-      final message = error.message?.trim() ?? '';
-      return message.isNotEmpty
-          ? message
-          : 'We could not send the OTP right now. Please try again.';
+    if (error is OtpAuthException) {
+      return otpAuthFailureMessage(error.reason);
     }
-    if (error is FirebaseAuthException) {
-      return error.message?.trim().isNotEmpty == true
-          ? error.message!.trim()
-          : 'We could not verify this phone number. Please try again.';
-    }
-    final message = error.toString().replaceFirst('Exception: ', '').trim();
-    return message.isNotEmpty
-        ? message
-        : 'We could not send the OTP right now. Please try again.';
+    return 'We could not send the WhatsApp verification code. Please try again.';
   }
 }

@@ -6,7 +6,7 @@ import 'package:app/features/auth/domain/usecases/load_auth_sign_up_draft_usecas
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
-Future<void> mergeFabricatorUserDocAfterPhoneSignIn({
+Future<void> mergeFabricatorUserDocAfterOtpSignIn({
   required User user,
   required String phoneNumber,
   String? fullNameFromSignup,
@@ -23,7 +23,7 @@ Future<void> mergeFabricatorUserDocAfterPhoneSignIn({
   final readStopwatch = Stopwatch()..start();
   FabricatorLogger.info('firestore_query_start', {
     'feature': 'auth',
-    'route': 'phone_sign_in',
+    'route': 'otp_sign_in',
     'collection': 'users',
     'documentPath': 'users/{uid}',
     'uid': user.uid,
@@ -31,7 +31,7 @@ Future<void> mergeFabricatorUserDocAfterPhoneSignIn({
   });
   final existing = await ref.get();
   // A new Architect has no KYC document yet. Do not read that collection
-  // during the initial phone-auth sync: the user document can be created
+  // during the initial OTP identity sync: the user document can be created
   // immediately, while the Architect verification form creates its own
   // record afterward. This also keeps the login path compatible with older
   // deployed rules that do not yet grant an owner read on that collection.
@@ -51,7 +51,7 @@ Future<void> mergeFabricatorUserDocAfterPhoneSignIn({
     existing.exists ? 'firestore_query_success' : 'firestore_query_empty',
     {
       'feature': 'auth',
-      'route': 'phone_sign_in',
+      'route': 'otp_sign_in',
       'collection': 'users',
       'documentPath': 'users/{uid}',
       'uid': user.uid,
@@ -136,7 +136,7 @@ Future<void> mergeFabricatorUserDocAfterPhoneSignIn({
   final writeStopwatch = Stopwatch()..start();
   FabricatorLogger.info('firestore_write_start', {
     'feature': 'auth',
-    'route': 'phone_sign_in',
+    'route': 'otp_sign_in',
     'collection': 'users',
     'documentPath': 'users/{uid}',
     'uid': user.uid,
@@ -148,7 +148,7 @@ Future<void> mergeFabricatorUserDocAfterPhoneSignIn({
     await ref.set(payload, SetOptions(merge: true));
     FabricatorLogger.info('firestore_write_success', {
       'feature': 'auth',
-      'route': 'phone_sign_in',
+      'route': 'otp_sign_in',
       'collection': 'users',
       'documentPath': 'users/{uid}',
       'uid': user.uid,
@@ -160,7 +160,7 @@ Future<void> mergeFabricatorUserDocAfterPhoneSignIn({
       'firestore_write_error',
       {
         'feature': 'auth',
-        'route': 'phone_sign_in',
+        'route': 'otp_sign_in',
         'collection': 'users',
         'documentPath': 'users/{uid}',
         'uid': user.uid,
@@ -173,7 +173,7 @@ Future<void> mergeFabricatorUserDocAfterPhoneSignIn({
     if (error.code != 'permission-denied') rethrow;
 
     // Role and approval fields are server-authoritative. Older/deployed rules
-    // may reject the richer identity payload, so finish phone authentication
+    // may reject the richer identity payload, so finish OTP authentication
     // with the owner-editable profile fields instead of failing a valid OTP.
     final ownerProfilePayload = <String, dynamic>{
       'phoneNumber': phoneNumber,
@@ -186,7 +186,7 @@ Future<void> mergeFabricatorUserDocAfterPhoneSignIn({
     await ref.set(ownerProfilePayload, SetOptions(merge: true));
     FabricatorLogger.warning('firestore_identity_metadata_deferred', {
       'feature': 'auth',
-      'route': 'phone_sign_in',
+      'route': 'otp_sign_in',
       'collection': 'users',
       'documentPath': 'users/{uid}',
       'uid': user.uid,
@@ -198,7 +198,7 @@ Future<void> mergeFabricatorUserDocAfterPhoneSignIn({
       'firestore_write_error',
       {
         'feature': 'auth',
-        'route': 'phone_sign_in',
+        'route': 'otp_sign_in',
         'collection': 'users',
         'documentPath': 'users/{uid}',
         'uid': user.uid,

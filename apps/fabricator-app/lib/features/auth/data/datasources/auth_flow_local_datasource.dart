@@ -50,7 +50,7 @@ class AuthFlowLocalDataSource {
     required String fullName,
     String city = '',
     bool allowProfileCompletion = false,
-    String channel = 'phone',
+    String channel = 'whatsapp',
     String? sessionId,
     int cooldownSeconds = 60,
     int resendAttempt = 0,

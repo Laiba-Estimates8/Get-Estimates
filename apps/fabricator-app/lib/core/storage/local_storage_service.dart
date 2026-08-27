@@ -12,7 +12,7 @@ class PendingPhoneAuthSession {
     required this.city,
     required this.startedAtMs,
     required this.allowProfileCompletion,
-    this.channel = 'phone',
+    this.channel = 'whatsapp',
     this.sessionId,
     this.cooldownSeconds = 60,
     this.resendAttempt = 0,
@@ -133,7 +133,7 @@ class LocalStorageService {
     required String fullName,
     String city = '',
     bool allowProfileCompletion = false,
-    String channel = 'phone',
+    String channel = 'whatsapp',
     String? sessionId,
     int cooldownSeconds = 60,
     int resendAttempt = 0,
@@ -230,7 +230,7 @@ class LocalStorageService {
       city: _prefs?.getString(_kPendingPhoneAuthCity) ?? '',
       allowProfileCompletion:
           _prefs?.getBool(_kPendingPhoneAuthAllowProfileCompletion) ?? false,
-      channel: _prefs?.getString(_kPendingPhoneAuthChannel) ?? 'phone',
+      channel: _prefs?.getString(_kPendingPhoneAuthChannel) ?? 'whatsapp',
       sessionId: _prefs?.getString(_kPendingPhoneAuthSessionId),
       cooldownSeconds: _prefs?.getInt(_kPendingPhoneAuthCooldownSeconds) ?? 60,
       resendAttempt: _prefs?.getInt(_kPendingPhoneAuthResendAttempt) ?? 0,
@@ -239,11 +239,27 @@ class LocalStorageService {
       verificationId: _prefs?.getString(_kPendingPhoneAuthVerificationId),
       startedAtMs: startedAtMs,
     );
+    if (session.channel.trim().toLowerCase() != 'whatsapp') {
+      // Do not resume a legacy Firebase Phone Auth verification ID as a
+      // WhatsApp session. Startup cleanup removes these old keys; this guard
+      // also protects entry points that read storage directly.
+      return null;
+    }
     return session.isExpired() ? null : session;
   }
 
   Future<void> clearExpiredPendingPhoneAuth() async {
     await ensureInitialized();
+    final channel = _prefs
+        ?.getString(_kPendingPhoneAuthChannel)
+        ?.trim()
+        .toLowerCase();
+    if (channel != null && channel.isNotEmpty && channel != 'whatsapp') {
+      // Remove pre-migration Firebase Phone Auth state instead of allowing a
+      // stale verification ID to survive every app restart.
+      await clearPendingPhoneAuth();
+      return;
+    }
     final session = getPendingPhoneAuth();
     if (session != null) return;
     await clearPendingPhoneAuth();
