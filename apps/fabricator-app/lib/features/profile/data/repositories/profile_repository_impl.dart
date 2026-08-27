@@ -341,6 +341,7 @@ class ProfileRepositoryImpl implements ProfileRepository {
       await _localStorageService.clearPendingPhoneAuth();
       await _localStorageService.clearPendingFabricatorAuthIntent();
       await _localStorageService.setIsLoggedIn(false);
+      await _localStorageService.setHasAuthenticatedAccount(false);
       await _localDataSource.clearCurrentProfile();
       FabricatorLogger.repositoryWriteSuccess(
         feature: 'profile',

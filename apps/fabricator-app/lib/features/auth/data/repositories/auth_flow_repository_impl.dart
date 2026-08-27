@@ -90,4 +90,9 @@ class AuthFlowRepositoryImpl implements AuthFlowRepository {
   Future<void> setLoggedIn(bool value) {
     return _localDataSource.setLoggedIn(value);
   }
+
+  @override
+  Future<void> setHasAuthenticatedAccount(bool value) {
+    return _localDataSource.setHasAuthenticatedAccount(value);
+  }
 }
