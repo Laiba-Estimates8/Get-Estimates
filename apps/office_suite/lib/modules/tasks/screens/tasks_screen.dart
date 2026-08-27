@@ -1626,6 +1626,13 @@ class _TaskDetailSheetState extends State<_TaskDetailSheet> {
               icon: Icons.person_outline,
             ),
             _DetailRow(
+              label: 'Plot Size',
+              value: task.plotSize?.trim().isEmpty ?? true
+                  ? '—'
+                  : task.plotSize!,
+              icon: Icons.square_foot_outlined,
+            ),
+            _DetailRow(
               label: 'Phone',
               value: task.clientPhone?.trim().isEmpty ?? true
                   ? '—'
@@ -1647,18 +1654,32 @@ class _TaskDetailSheetState extends State<_TaskDetailSheet> {
               icon: Icons.calendar_today_outlined,
             ),
             _DetailRow(
-              label: 'Visit Time',
-              value: task.availabilityFrom?.trim().isEmpty ?? true
+              label: 'Construction Stage',
+              value: task.constructionStage?.trim().isEmpty ?? true
                   ? '—'
-                  : task.availabilityFrom!,
-              icon: Icons.schedule_outlined,
+                  : task.constructionStage!,
+              icon: Icons.construction_outlined,
             ),
             _DetailRow(
-              label: 'Purpose',
-              value: task.visitPurpose?.trim().isEmpty ?? true
+              label: 'Meeting Person',
+              value: task.meetingPerson?.trim().isEmpty ?? true
                   ? '—'
-                  : task.visitPurpose!,
-              icon: Icons.flag_outlined,
+                  : task.meetingPerson!,
+              icon: Icons.groups_outlined,
+            ),
+            _DetailRow(
+              label: 'App Installed',
+              value: task.appInstalled == true ? 'Yes' : 'No',
+              icon: Icons.phone_android_outlined,
+            ),
+            _DetailRow(
+              label: 'Another Visit',
+              value: task.needsAnotherVisit == true
+                  ? (task.nextVisitDate == null
+                        ? 'Yes'
+                        : 'Yes — ${_fmtDate(task.nextVisitDate!)}')
+                  : 'No',
+              icon: Icons.event_repeat_outlined,
             ),
             if (task.siteLatitude != null && task.siteLongitude != null)
               _DetailRow(
