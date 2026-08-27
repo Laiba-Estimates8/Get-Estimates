@@ -26,10 +26,8 @@ bool _isActiveForGallery(Map<String, dynamic> data) {
 }
 
 const Duration _galleryDocsCacheTtl = Duration(minutes: 10);
-const Duration _firestoreGalleryFetchTimeout = Duration(seconds: 15);
-const int _fallbackBroadReadLimit = 80;
+const Duration _firestoreGalleryFetchTimeout = Duration(seconds: 30);
 const int _completeGalleryReadPageSize = 80;
-const int _completeGalleryReadLimit = 480;
 const int _initialGalleryReadLimit = 80;
 
 List<QueryDocumentSnapshot<Map<String, dynamic>>>? _cachedGalleryDocs;
@@ -87,18 +85,17 @@ _fetchActiveInspirationGalleryDocuments() async {
     fields: <String, Object?>{
       'collection': 'inspiration_gallery',
       'queryShape':
-          'status==active paginated(pageSize:$_completeGalleryReadPageSize)',
+          'all rows paginated(pageSize:$_completeGalleryReadPageSize), '
+          'active filtered client-side',
     },
   );
   try {
-    final activeQuery = col.where('status', isEqualTo: 'active');
     var docs = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
     DocumentSnapshot<Map<String, dynamic>>? lastDocument;
-    while (docs.length < _completeGalleryReadLimit) {
-      final remaining = _completeGalleryReadLimit - docs.length;
-      var pageQuery = activeQuery.limit(
-        min(_completeGalleryReadPageSize, remaining),
-      );
+    while (true) {
+      var pageQuery = col
+          .orderBy(FieldPath.documentId)
+          .limit(_completeGalleryReadPageSize);
       if (lastDocument != null) {
         pageQuery = pageQuery.startAfterDocument(lastDocument);
       }
@@ -110,23 +107,11 @@ _fetchActiveInspirationGalleryDocuments() async {
       if (snapshot.docs.isEmpty) break;
       docs.addAll(snapshot.docs);
       lastDocument = snapshot.docs.last;
-      if (snapshot.docs.length < min(_completeGalleryReadPageSize, remaining)) {
+      if (snapshot.docs.length < _completeGalleryReadPageSize) {
         break;
       }
     }
-
-    if (docs.isEmpty) {
-      final broad = await col
-          .limit(_fallbackBroadReadLimit)
-          .get()
-          .timeout(
-            _firestoreGalleryFetchTimeout,
-            onTimeout: () => throw TimeoutException(
-              'Firestore gallery legacy fetch timed out',
-            ),
-          );
-      docs = broad.docs.where((d) => _isActiveForGallery(d.data())).toList();
-    }
+    docs = docs.where((d) => _isActiveForGallery(d.data())).toList();
 
     docs.sort(_cmpUpdatedAtNewestFirst);
     HomeownerLogger.repositoryLoadSuccess(
@@ -137,7 +122,8 @@ _fetchActiveInspirationGalleryDocuments() async {
       fields: <String, Object?>{
         'collection': 'inspiration_gallery',
         'queryShape':
-            'status==active paginated(pageSize:$_completeGalleryReadPageSize)',
+            'all rows paginated(pageSize:$_completeGalleryReadPageSize), '
+            'active filtered client-side',
         'documentCount': docs.length,
       },
     );
@@ -166,33 +152,11 @@ _fetchActiveInspirationGalleryDocuments() async {
       stackTrace: st,
       fields: <String, Object?>{
         'collection': 'inspiration_gallery',
-        'queryShape': 'status==active',
-        'fallback': 'broad_read',
+        'queryShape': 'all rows paginated',
+        'result': 'complete_read_failed',
       },
     );
-    final broad = await col
-        .limit(_fallbackBroadReadLimit)
-        .get()
-        .timeout(
-          _firestoreGalleryFetchTimeout,
-          onTimeout: () => throw TimeoutException(
-            'Firestore gallery fallback fetch timed out',
-          ),
-        );
-    final docs = broad.docs.where((d) => _isActiveForGallery(d.data())).toList()
-      ..sort(_cmpUpdatedAtNewestFirst);
-    HomeownerLogger.repositoryLoadSuccess(
-      feature: 'gallery',
-      route: 'homeowner_inspiration_gallery',
-      operation: 'fetchActiveInspirationGalleryDocumentsFallback',
-      durationMs: DateTime.now().difference(startedAt).inMilliseconds,
-      fields: <String, Object?>{
-        'collection': 'inspiration_gallery',
-        'queryShape': 'limit($_fallbackBroadReadLimit)',
-        'documentCount': docs.length,
-      },
-    );
-    return docs;
+    rethrow;
   }
 }
 
@@ -235,18 +199,17 @@ _fetchActiveInspirationProductDocuments() async {
     fields: <String, Object?>{
       'collection': 'products',
       'queryShape':
-          'status==active paginated(pageSize:$_completeGalleryReadPageSize)',
+          'all rows paginated(pageSize:$_completeGalleryReadPageSize), '
+          'active filtered client-side',
     },
   );
   try {
-    final activeQuery = col.where('status', isEqualTo: 'active');
     var docs = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
     DocumentSnapshot<Map<String, dynamic>>? lastDocument;
-    while (docs.length < _completeGalleryReadLimit) {
-      final remaining = _completeGalleryReadLimit - docs.length;
-      var pageQuery = activeQuery.limit(
-        min(_completeGalleryReadPageSize, remaining),
-      );
+    while (true) {
+      var pageQuery = col
+          .orderBy(FieldPath.documentId)
+          .limit(_completeGalleryReadPageSize);
       if (lastDocument != null) {
         pageQuery = pageQuery.startAfterDocument(lastDocument);
       }
@@ -258,23 +221,11 @@ _fetchActiveInspirationProductDocuments() async {
       if (snapshot.docs.isEmpty) break;
       docs.addAll(snapshot.docs);
       lastDocument = snapshot.docs.last;
-      if (snapshot.docs.length < min(_completeGalleryReadPageSize, remaining)) {
+      if (snapshot.docs.length < _completeGalleryReadPageSize) {
         break;
       }
     }
-
-    if (docs.isEmpty) {
-      final broad = await col
-          .limit(_fallbackBroadReadLimit)
-          .get()
-          .timeout(
-            _firestoreGalleryFetchTimeout,
-            onTimeout: () => throw TimeoutException(
-              'Firestore products legacy fetch timed out',
-            ),
-          );
-      docs = broad.docs.where((d) => _isActiveForGallery(d.data())).toList();
-    }
+    docs = docs.where((d) => _isActiveForGallery(d.data())).toList();
 
     docs.sort(_cmpUpdatedAtNewestFirst);
     HomeownerLogger.repositoryLoadSuccess(
@@ -285,7 +236,8 @@ _fetchActiveInspirationProductDocuments() async {
       fields: <String, Object?>{
         'collection': 'products',
         'queryShape':
-            'status==active paginated(pageSize:$_completeGalleryReadPageSize)',
+            'all rows paginated(pageSize:$_completeGalleryReadPageSize), '
+            'active filtered client-side',
         'documentCount': docs.length,
       },
     );
@@ -314,33 +266,11 @@ _fetchActiveInspirationProductDocuments() async {
       stackTrace: st,
       fields: <String, Object?>{
         'collection': 'products',
-        'queryShape': 'status==active',
-        'fallback': 'broad_read',
+        'queryShape': 'all rows paginated',
+        'result': 'complete_read_failed',
       },
     );
-    final broad = await col
-        .limit(_fallbackBroadReadLimit)
-        .get()
-        .timeout(
-          _firestoreGalleryFetchTimeout,
-          onTimeout: () => throw TimeoutException(
-            'Firestore products fallback fetch timed out',
-          ),
-        );
-    final docs = broad.docs.where((d) => _isActiveForGallery(d.data())).toList()
-      ..sort(_cmpUpdatedAtNewestFirst);
-    HomeownerLogger.repositoryLoadSuccess(
-      feature: 'gallery',
-      route: 'homeowner_inspiration_gallery',
-      operation: 'fetchActiveInspirationProductDocumentsFallback',
-      durationMs: DateTime.now().difference(startedAt).inMilliseconds,
-      fields: <String, Object?>{
-        'collection': 'products',
-        'queryShape': 'limit($_fallbackBroadReadLimit)',
-        'documentCount': docs.length,
-      },
-    );
-    return docs;
+    rethrow;
   }
 }
 
