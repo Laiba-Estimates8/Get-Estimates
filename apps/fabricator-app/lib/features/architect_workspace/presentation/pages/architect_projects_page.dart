@@ -650,7 +650,7 @@ class _ProjectEmptyState extends StatelessWidget {
         ),
         SizedBox(height: 5),
         Text(
-          'Add projects from your Architect Profile. They will appear here automatically.',
+          'Add projects from your Designer Profile. They will appear here automatically.',
           textAlign: TextAlign.center,
           style: TextStyle(color: Color(0xFF5F7380), fontSize: 12),
         ),

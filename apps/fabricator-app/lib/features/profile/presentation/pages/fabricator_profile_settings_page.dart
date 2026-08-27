@@ -28,6 +28,7 @@ class FabricatorProfileSettingsPage extends StatefulWidget {
     super.key,
     this.profileOverride,
     this.roleLabel = 'Fabricator',
+    this.authRoleKey = 'fabricator',
     this.onEditProfile,
     this.onLogout,
     this.forceAuthenticated = false,
@@ -41,6 +42,7 @@ class FabricatorProfileSettingsPage extends StatefulWidget {
   /// supplying only its own profile data.
   final FabricatorProfile? profileOverride;
   final String roleLabel;
+  final String authRoleKey;
   final VoidCallback? onEditProfile;
   final Future<void> Function()? onLogout;
   final bool forceAuthenticated;
@@ -93,9 +95,7 @@ class _FabricatorProfileSettingsPageState
     }
     // Preserve the last authenticated role so the shared login screen can
     // restore the same sign-in flow after logout.
-    await LocalStorageService.instance.setSelectedAuthRole(
-      widget.roleLabel.toLowerCase(),
-    );
+    await LocalStorageService.instance.setSelectedAuthRole(widget.authRoleKey);
     if (!context.mounted) return;
     FabricatorLogger.uiAction('profile_logout_signout_start', <String, Object?>{
       'traceId': traceId,
@@ -580,7 +580,12 @@ class _FabricatorProfileSettingsPageState
                 InkWell(
                   onTap:
                       widget.onEditProfile ??
-                      () => context.pushNamed(AppRouter.fabricatorEditProfile),
+                      () => context.pushNamed(
+                        AppRouter.fabricatorEditProfile,
+                        extra: <String, dynamic>{
+                          'professionalRole': widget.authRoleKey,
+                        },
+                      ),
                   borderRadius: BorderRadius.circular(data.sr(8)),
                   child: Padding(
                     padding: EdgeInsets.all(data.sr(2)),
@@ -809,7 +814,10 @@ class _FabricatorProfileSettingsPageState
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: () => context.pushNamed(AppRouter.fabricatorEditProfile),
+        onTap: () => context.pushNamed(
+          AppRouter.fabricatorEditProfile,
+          extra: <String, dynamic>{'professionalRole': widget.authRoleKey},
+        ),
         borderRadius: BorderRadius.circular(data.sr(14)),
         child: Container(
           width: double.infinity,
@@ -989,10 +997,11 @@ class _FabricatorProfileSettingsPageState
 
   Future<void> _openContactSupport(BuildContext context) async {
     final extra = <String, dynamic>{
-      AppRouter.fabricatorPopRouteKey: widget.roleLabel == 'Architect'
+      AppRouter.fabricatorPopRouteKey: widget.authRoleKey == 'architect'
           ? AppRouter.architectProfile
           : AppRouter.fabricatorProfile,
       'title': '${widget.roleLabel} Support',
+      'professionalRole': widget.authRoleKey,
     };
     context.pushNamed(AppRouter.fabricatorLiveChat, extra: extra);
   }

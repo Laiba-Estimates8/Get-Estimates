@@ -59,210 +59,192 @@ class _QCHomeView extends StatelessWidget {
             ),
           );
         },
-        child:
-            BlocBuilder<
-              FabricatorVerificationListCubit,
-              FabricatorVerificationListState
-            >(
-              builder: (context, state) {
-                final records = state.items;
-                final pending = records.where((item) => item.isPending).length;
-                final approved = records
-                    .where((item) => item.isApproved)
-                    .length;
-                final rejected = records
-                    .where((item) => item.isRejected)
-                    .length;
+        child: BlocBuilder<FabricatorVerificationListCubit, FabricatorVerificationListState>(
+          builder: (context, state) {
+            final records = state.items;
+            final pending = records.where((item) => item.isPending).length;
+            final approved = records.where((item) => item.isApproved).length;
+            final rejected = records.where((item) => item.isRejected).length;
 
-                return SingleChildScrollView(
-                  padding: EdgeInsets.all(adaptivePagePadding(context)),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // ── KYC Stats ──────────────────────────────────────────────
-                      FadeSlideIn(
-                        child: Row(
-                          children: [
-                            _QCStat(
-                              label: 'Pending KYC',
-                              value: '$pending',
-                              color: AppColors.warning,
-                            ),
-                            const SizedBox(width: 10),
-                            _QCStat(
-                              label: 'Approved',
-                              value: '$approved',
-                              color: AppColors.success,
-                            ),
-                            const SizedBox(width: 10),
-                            _QCStat(
-                              label: 'Rejected',
-                              value: '$rejected',
-                              color: AppColors.error,
-                            ),
-                            const SizedBox(width: 10),
-                            _QCStat(
-                              label: 'Total',
-                              value: '${records.length}',
-                              color: AppColors.primary,
-                            ),
-                          ],
+            return SingleChildScrollView(
+              padding: EdgeInsets.all(adaptivePagePadding(context)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // ── KYC Stats ──────────────────────────────────────────────
+                  FadeSlideIn(
+                    child: Row(
+                      children: [
+                        _QCStat(
+                          label: 'Pending KYC',
+                          value: '$pending',
+                          color: AppColors.warning,
                         ),
-                      ),
-                      const SizedBox(height: 20),
-
-                      // ── Fabricator KYC section ─────────────────────────────────
-                      FadeSlideIn(
-                        delay: const Duration(milliseconds: 60),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              'Fabricator KYC Management',
-                              style: AppText.h3,
-                            ),
-                            FilledButton.icon(
-                              onPressed: () => _showCreateFabricator(
-                                context,
-                                fabricatorService,
-                              ),
-                              icon: const Icon(Icons.add, size: 18),
-                              label: const Text('Add Fabricator'),
-                              style: FilledButton.styleFrom(
-                                backgroundColor: AppColors.primary,
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 10,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                              ),
-                            ),
-                          ],
+                        const SizedBox(width: 10),
+                        _QCStat(
+                          label: 'Approved',
+                          value: '$approved',
+                          color: AppColors.success,
                         ),
-                      ),
-                      const SizedBox(height: 10),
-                      if (state.isLoading)
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 32),
-                          child: Center(child: CircularProgressIndicator()),
-                        )
-                      else if (records.isEmpty)
-                        FadeSlideIn(
-                          delay: const Duration(milliseconds: 80),
-                          child: HoverCard(
-                            padding: const EdgeInsets.all(24),
-                            child: Center(
-                              child: Column(
-                                children: [
-                                  const Icon(
-                                    Icons.precision_manufacturing_outlined,
-                                    size: 40,
-                                    color: AppColors.textHint,
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    'No fabricator verification records yet.',
-                                    style: AppText.body.copyWith(
-                                      color: AppColors.textSecondary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        )
-                      else
-                        ...records.asMap().entries.map(
-                          (e) => FadeSlideIn(
-                            delay: Duration(milliseconds: 80 + e.key * 40),
-                            child: _FabricatorKYCCard(
-                              record: e.value,
-                              isBusy: state.actionUid == e.value.uid,
-                            ),
-                          ),
+                        const SizedBox(width: 10),
+                        _QCStat(
+                          label: 'Rejected',
+                          value: '$rejected',
+                          color: AppColors.error,
                         ),
-
-                      const SizedBox(height: 24),
-
-                      // ── Architect KYC section ───────────────────────────────────
-                      const _ArchitectKycQueue(),
-                      const SizedBox(height: 24),
-
-                      // ── Vetting Requests section ────────────────────────────────
-                      FadeSlideIn(
-                        delay: const Duration(milliseconds: 200),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text('Vetting Requests', style: AppText.h3),
-                            FilledButton.icon(
-                              onPressed: () => _createVettingRequest(
-                                context,
-                                vettingService,
-                              ),
-                              icon: const Icon(Icons.add, size: 18),
-                              label: const Text('New Request'),
-                              style: FilledButton.styleFrom(
-                                backgroundColor: AppColors.primary,
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 10,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                              ),
-                            ),
-                          ],
+                        const SizedBox(width: 10),
+                        _QCStat(
+                          label: 'Total',
+                          value: '${records.length}',
+                          color: AppColors.primary,
                         ),
-                      ),
-                      const SizedBox(height: 10),
-                      StreamBuilder<QuerySnapshot>(
-                        stream: vettingService.getVettingRequestsStream(),
-                        builder: (context, vSnap) {
-                          final reqs = vSnap.hasData
-                              ? vSnap.data!.docs
-                                    .map(
-                                      (d) =>
-                                          VettingRequestModel.fromFirestore(d),
-                                    )
-                                    .toList()
-                              : <VettingRequestModel>[];
-
-                          if (reqs.isEmpty) {
-                            return HoverCard(
-                              padding: const EdgeInsets.all(24),
-                              child: Center(
-                                child: Text(
-                                  'No vetting requests yet.',
-                                  style: AppText.body.copyWith(
-                                    color: AppColors.textSecondary,
-                                  ),
-                                ),
-                              ),
-                            );
-                          }
-                          return Column(
-                            children: reqs
-                                .map(
-                                  (r) => _VettingRow(
-                                    req: r,
-                                    service: vettingService,
-                                  ),
-                                )
-                                .toList(),
-                          );
-                        },
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                );
-              },
-            ),
+                  const SizedBox(height: 20),
+
+                  // ── Fabricator KYC section ─────────────────────────────────
+                  FadeSlideIn(
+                    delay: const Duration(milliseconds: 60),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('Fabricator KYC Management', style: AppText.h3),
+                        FilledButton.icon(
+                          onPressed: () =>
+                              _showCreateFabricator(context, fabricatorService),
+                          icon: const Icon(Icons.add, size: 18),
+                          label: const Text('Add Fabricator'),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  if (state.isLoading)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 32),
+                      child: Center(child: CircularProgressIndicator()),
+                    )
+                  else if (records.isEmpty)
+                    FadeSlideIn(
+                      delay: const Duration(milliseconds: 80),
+                      child: HoverCard(
+                        padding: const EdgeInsets.all(24),
+                        child: Center(
+                          child: Column(
+                            children: [
+                              const Icon(
+                                Icons.precision_manufacturing_outlined,
+                                size: 40,
+                                color: AppColors.textHint,
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                'No fabricator verification records yet.',
+                                style: AppText.body.copyWith(
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    )
+                  else
+                    ...records.asMap().entries.map(
+                      (e) => FadeSlideIn(
+                        delay: Duration(milliseconds: 80 + e.key * 40),
+                        child: _FabricatorKYCCard(
+                          record: e.value,
+                          isBusy: state.actionUid == e.value.uid,
+                        ),
+                      ),
+                    ),
+
+                  const SizedBox(height: 24),
+
+                  // ── Architect KYC section ───────────────────────────────────
+                  const _ArchitectKycQueue(),
+                  const SizedBox(height: 24),
+
+                  // ── Vetting Requests section ────────────────────────────────
+                  FadeSlideIn(
+                    delay: const Duration(milliseconds: 200),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('Vetting Requests', style: AppText.h3),
+                        FilledButton.icon(
+                          onPressed: () =>
+                              _createVettingRequest(context, vettingService),
+                          icon: const Icon(Icons.add, size: 18),
+                          label: const Text('New Request'),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  StreamBuilder<QuerySnapshot>(
+                    stream: vettingService.getVettingRequestsStream(),
+                    builder: (context, vSnap) {
+                      final reqs = vSnap.hasData
+                          ? vSnap.data!.docs
+                                .map(
+                                  (d) => VettingRequestModel.fromFirestore(d),
+                                )
+                                .toList()
+                          : <VettingRequestModel>[];
+
+                      if (reqs.isEmpty) {
+                        return HoverCard(
+                          padding: const EdgeInsets.all(24),
+                          child: Center(
+                            child: Text(
+                              'No vetting requests yet.',
+                              style: AppText.body.copyWith(
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ),
+                        );
+                      }
+                      return Column(
+                        children: reqs
+                            .map(
+                              (r) =>
+                                  _VettingRow(req: r, service: vettingService),
+                            )
+                            .toList(),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -647,12 +629,15 @@ class _ArchitectKycQueue extends StatelessWidget {
           .collection('architect_verification')
           .snapshots(),
       builder: (context, snapshot) {
-        final docs = snapshot.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+        final docs =
+            snapshot.data?.docs ??
+            const <QueryDocumentSnapshot<Map<String, dynamic>>>[];
         final pending = docs.where((doc) {
-          final status = (doc.data()['status'] ?? doc.data()['verificationStatus'] ?? '')
-              .toString()
-              .trim()
-              .toLowerCase();
+          final status =
+              (doc.data()['status'] ?? doc.data()['verificationStatus'] ?? '')
+                  .toString()
+                  .trim()
+                  .toLowerCase();
           return status == 'pending';
         }).toList();
 
@@ -662,7 +647,7 @@ class _ArchitectKycQueue extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Architect KYC Management', style: AppText.h3),
+                Text('Designer KYC Management', style: AppText.h3),
                 Text(
                   '${pending.length} pending',
                   style: AppText.bodySmall.copyWith(color: AppColors.warning),
@@ -674,15 +659,17 @@ class _ArchitectKycQueue extends StatelessWidget {
               HoverCard(
                 padding: const EdgeInsets.all(18),
                 child: Text(
-                  'Architect approvals are unavailable right now.',
+                  'Designer approvals are unavailable right now.',
                   style: AppText.body.copyWith(color: AppColors.error),
                 ),
               )
             else if (snapshot.connectionState == ConnectionState.waiting)
-              const Center(child: Padding(
-                padding: EdgeInsets.all(18),
-                child: CircularProgressIndicator(),
-              ))
+              const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(18),
+                  child: CircularProgressIndicator(),
+                ),
+              )
             else if (pending.isEmpty)
               HoverCard(
                 padding: const EdgeInsets.all(18),
@@ -690,7 +677,10 @@ class _ArchitectKycQueue extends StatelessWidget {
                   children: [
                     const Icon(Icons.architecture, color: AppColors.textHint),
                     const SizedBox(width: 10),
-                    Text('No architect verification requests yet.', style: AppText.body),
+                    Text(
+                      'No Designer verification requests yet.',
+                      style: AppText.body,
+                    ),
                   ],
                 ),
               )
@@ -714,48 +704,61 @@ class _ArchitectKycCard extends StatelessWidget {
         ? reviewer!.displayName!.trim()
         : 'Office Reviewer';
     final now = FieldValue.serverTimestamp();
-    final userRef = FirebaseFirestore.instance.collection('users').doc(document.id);
+    final userRef = FirebaseFirestore.instance
+        .collection('users')
+        .doc(document.id);
     final userSnapshot = await userRef.get();
     final workspace = userSnapshot.data()?['architectWorkspace'];
-    final profileComplete = workspace is Map && workspace['profileComplete'] == true;
+    final profileComplete =
+        workspace is Map && workspace['profileComplete'] == true;
     final batch = FirebaseFirestore.instance.batch();
     batch.set(document.reference, {
       'status': status,
       'verificationStatus': status,
-      'accountStatus': status == 'approved' ? 'approved' : 'verification_rejected',
+      'accountStatus': status == 'approved'
+          ? 'approved'
+          : 'verification_rejected',
       'reviewedAt': now,
       'reviewedByUid': reviewer?.uid ?? '',
       'reviewedByName': reviewerName,
       'reviewedByRole': 'qc',
       'updatedAt': now,
     }, SetOptions(merge: true));
+    batch.set(userRef, {
+      'role': 'architect',
+      'roles': FieldValue.arrayUnion(const ['architect']),
+      'accountStatus': status == 'approved'
+          ? 'approved'
+          : 'verification_rejected',
+      'verificationStatus': status,
+      'updatedAt': now,
+    }, SetOptions(merge: true));
     batch.set(
-      userRef,
+      FirebaseFirestore.instance
+          .collection('architect_public_profiles')
+          .doc(document.id),
       {
+        'uid': document.id,
         'role': 'architect',
-        'roles': FieldValue.arrayUnion(const ['architect']),
-        'accountStatus': status == 'approved' ? 'approved' : 'verification_rejected',
         'verificationStatus': status,
+        'profileComplete': profileComplete,
         'updatedAt': now,
       },
       SetOptions(merge: true),
     );
-    batch.set(FirebaseFirestore.instance.collection('architect_public_profiles').doc(document.id), {
-      'uid': document.id,
-      'role': 'architect',
-      'verificationStatus': status,
-      'profileComplete': profileComplete,
-      'updatedAt': now,
-    }, SetOptions(merge: true));
     batch.set(FirebaseFirestore.instance.collection('notifications').doc(), {
       'targetUserId': document.id,
       'recipientUid': document.id,
       'type': 'architect_verification',
-      'action': status == 'approved' ? 'architect_approved' : 'architect_rejected',
-      'title': status == 'approved' ? 'Congratulations — your profile is approved!' : 'Architect profile review update',
+      'action': status == 'approved'
+          ? 'architect_approved'
+          : 'architect_rejected',
+      'title': status == 'approved'
+          ? 'Congratulations — your profile is approved!'
+          : 'Designer profile review update',
       'body': status == 'approved'
-          ? 'Welcome to Get Estimates! Your architect profile is approved. Complete your profile, add your portfolio, and start connecting with homeowners.'
-          : 'Your architect verification needs attention. Please review your details and submit again.',
+          ? 'Welcome to Get Estimates! Your Designer profile is approved. Complete your profile, add your portfolio, and start connecting with homeowners.'
+          : 'Your Designer verification needs attention. Please review your details and submit again.',
       'isRead': false,
       'read': false,
       'createdAt': now,
@@ -765,7 +768,11 @@ class _ArchitectKycCard extends StatelessWidget {
     await batch.commit();
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(status == 'approved' ? 'Architect approved' : 'Architect rejected')),
+        SnackBar(
+          content: Text(
+            status == 'approved' ? 'Designer approved' : 'Designer rejected',
+          ),
+        ),
       );
     }
   }
@@ -773,7 +780,8 @@ class _ArchitectKycCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final data = document.data();
-    final name = (data['fullName'] ?? data['studioName'] ?? 'Architect').toString();
+    final name = (data['fullName'] ?? data['studioName'] ?? 'Designer')
+        .toString();
     final studio = (data['studioName'] ?? '').toString();
     final location = (data['location'] ?? '').toString();
     return Padding(
@@ -791,21 +799,30 @@ class _ArchitectKycCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(name, style: AppText.body.copyWith(fontWeight: FontWeight.w700)),
+                  Text(
+                    name,
+                    style: AppText.body.copyWith(fontWeight: FontWeight.w700),
+                  ),
                   if (studio.isNotEmpty) Text(studio, style: AppText.bodySmall),
                   if (location.isNotEmpty) Text(location, style: AppText.label),
                   const SizedBox(height: 4),
-                  Text('Pending architect verification', style: AppText.label.copyWith(color: AppColors.warning)),
+                  Text(
+                    'Pending Designer verification',
+                    style: AppText.label.copyWith(color: AppColors.warning),
+                  ),
                 ],
               ),
             ),
             IconButton(
-              tooltip: 'Approve architect',
+              tooltip: 'Approve Designer',
               onPressed: () => _decide(context, 'approved'),
-              icon: const Icon(Icons.check_circle_outline, color: AppColors.success),
+              icon: const Icon(
+                Icons.check_circle_outline,
+                color: AppColors.success,
+              ),
             ),
             IconButton(
-              tooltip: 'Reject architect',
+              tooltip: 'Reject Designer',
               onPressed: () => _decide(context, 'rejected'),
               icon: const Icon(Icons.cancel_outlined, color: AppColors.error),
             ),

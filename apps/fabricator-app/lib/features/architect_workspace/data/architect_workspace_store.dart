@@ -126,7 +126,7 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
   bool serviceRatesAdded = false;
   String profileName = '';
   String studioName = '';
-  String profileRole = 'Architect';
+  String profileRole = 'Designer';
   String profileLocation = '';
   String profileBio = '';
   String profileSpecialties = '';
@@ -581,7 +581,7 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
   }) async {
     profileName = name.trim();
     studioName = studio.trim();
-    profileRole = role.trim().isEmpty ? 'Architect' : role.trim();
+    profileRole = role.trim().isEmpty ? 'Designer' : role.trim();
     profileLocation = location.trim();
     profileBio = bio.trim();
     profileSpecialties = specialties.trim();
@@ -597,7 +597,7 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
   }) async {
     profileName = name.trim();
     profileLocation = location.trim();
-    profileRole = profileRole.trim().isEmpty ? 'Architect' : profileRole;
+    profileRole = profileRole.trim().isEmpty ? 'Designer' : profileRole;
     await _persist();
   }
 
@@ -650,9 +650,11 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
           .collection('users')
           .doc(user.uid)
           .get();
-      final rawWorkspace = snapshot.data()?['architectWorkspace'];
-      if (rawWorkspace is! Map) return;
-      final workspace = Map<String, dynamic>.from(rawWorkspace);
+      final userData = snapshot.data() ?? const <String, dynamic>{};
+      final rawWorkspace = userData['architectWorkspace'];
+      final workspace = rawWorkspace is Map
+          ? Map<String, dynamic>.from(rawWorkspace)
+          : <String, dynamic>{};
       _decodeListValue(
         workspace['portfolio'],
         portfolio,
@@ -679,11 +681,19 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
           workspace['professionalInfoAdded'] as bool? ?? professionalInfoAdded;
       serviceRatesAdded =
           workspace['serviceRatesAdded'] as bool? ?? serviceRatesAdded;
-      profileName = workspace['profileName'] as String? ?? profileName;
+      profileName =
+          (userData['fullName'] ?? userData['name'])
+                  ?.toString()
+                  .trim()
+                  .isNotEmpty ==
+              true
+          ? (userData['fullName'] ?? userData['name']).toString().trim()
+          : workspace['profileName'] as String? ?? profileName;
       studioName = workspace['studioName'] as String? ?? studioName;
       profileRole = workspace['profileRole'] as String? ?? profileRole;
-      profileLocation =
-          workspace['profileLocation'] as String? ?? profileLocation;
+      profileLocation = userData['city']?.toString().trim().isNotEmpty == true
+          ? userData['city'].toString().trim()
+          : workspace['profileLocation'] as String? ?? profileLocation;
       profileBio = workspace['profileBio'] as String? ?? profileBio;
       profileSpecialties =
           workspace['profileSpecialties'] as String? ?? profileSpecialties;

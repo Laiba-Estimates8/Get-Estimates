@@ -8,6 +8,7 @@ import 'package:app/core/router/route_guards.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/features/auth/presentation/pages/change_password_page.dart';
 import 'package:app/features/auth/domain/entities/startup_target.dart';
+import 'package:app/features/auth/domain/entities/professional_access.dart';
 import 'package:app/features/auth/presentation/pages/fabricator_approval_pending_page.dart';
 import 'package:app/features/auth/presentation/pages/fabricator_verification_page.dart';
 import 'package:app/features/auth/presentation/pages/architect_verification_page.dart';
@@ -227,11 +228,17 @@ class AppRouter {
       ),
       _route(
         path: architectProjects,
-        builder: (_) => const ArchitectAuthGate(child: ArchitectProjectsPage()),
+        builder: (_) => const DesignerProtectedRouteGate(
+          policy: ProfessionalAccessPolicy.verifiedOnly,
+          child: ArchitectProjectsPage(),
+        ),
       ),
       _route(
         path: architectProfile,
-        builder: (_) => const ArchitectAuthGate(child: ArchitectProfilePage()),
+        builder: (_) => const DesignerProtectedRouteGate(
+          policy: ProfessionalAccessPolicy.profileView,
+          child: ArchitectProfilePage(),
+        ),
       ),
       _route(path: loginSignupOne, builder: (_) => const LoginSignupPageOne()),
       // Reserved for future sign-up form restoration.
@@ -513,8 +520,10 @@ class AppRouter {
       ),
       _route(
         path: architectSubscription,
-        builder: (_) =>
-            const ArchitectAuthGate(child: ArchitectSubscriptionPage()),
+        builder: (_) => const DesignerProtectedRouteGate(
+          policy: ProfessionalAccessPolicy.verifiedOnly,
+          child: ArchitectSubscriptionPage(),
+        ),
       ),
       _route(
         path: fabricatorPublicProfile,
@@ -524,15 +533,19 @@ class AppRouter {
       ),
       _route(
         path: fabricatorEditProfile,
-        builder: (state) => FabricatorProtectedRouteGate(
-          routeName: fabricatorEditProfile,
-          routeArguments: _args(state),
-          allowVerificationRequired: true,
-          allowApprovalPending: true,
-          allowApprovalRejected: true,
-          allowArchitect: true,
-          child: const FabricatorEditProfilePage(),
-        ),
+        builder: (state) => _args(state)['professionalRole'] == 'architect'
+            ? const DesignerProtectedRouteGate(
+                policy: ProfessionalAccessPolicy.profileView,
+                child: FabricatorEditProfilePage(),
+              )
+            : FabricatorProtectedRouteGate(
+                routeName: fabricatorEditProfile,
+                routeArguments: _args(state),
+                allowVerificationRequired: true,
+                allowApprovalPending: true,
+                allowApprovalRejected: true,
+                child: const FabricatorEditProfilePage(),
+              ),
       ),
       _route(
         path: fabricatorPastProjects,
@@ -561,15 +574,19 @@ class AppRouter {
       _route(path: fabricatorHelp, builder: (_) => const FabricatorHelpPage()),
       _route(
         path: fabricatorLiveChat,
-        builder: (state) => FabricatorProtectedRouteGate(
-          routeName: fabricatorLiveChat,
-          routeArguments: _args(state),
-          allowVerificationRequired: true,
-          allowApprovalPending: true,
-          allowApprovalRejected: true,
-          allowArchitect: true,
-          child: const FabricatorLiveChatPage(),
-        ),
+        builder: (state) => _args(state)['professionalRole'] == 'architect'
+            ? const DesignerProtectedRouteGate(
+                policy: ProfessionalAccessPolicy.authenticatedOnly,
+                child: FabricatorLiveChatPage(),
+              )
+            : FabricatorProtectedRouteGate(
+                routeName: fabricatorLiveChat,
+                routeArguments: _args(state),
+                allowVerificationRequired: true,
+                allowApprovalPending: true,
+                allowApprovalRejected: true,
+                child: const FabricatorLiveChatPage(),
+              ),
       ),
       _route(
         path: fabricatorPublicLeadChat,

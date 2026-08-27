@@ -1,4 +1,7 @@
 import 'package:app/features/architect_workspace/data/architect_workspace_store.dart';
+import 'package:app/core/di/injector.dart';
+import 'package:app/features/auth/domain/entities/professional_access.dart';
+import 'package:app/features/auth/domain/usecases/resolve_designer_access_usecase.dart';
 import 'package:app/features/profile/domain/entities/fabricator_profile.dart';
 import 'package:app/features/profile/presentation/pages/fabricator_my_profile_page.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -28,28 +31,42 @@ class _ArchitectDashboardProfilePageState
     extends State<ArchitectDashboardProfilePage> {
   final _workspace = ArchitectWorkspaceStore.instance;
   late Future<void> _loadFuture;
+  ProfessionalAccessSnapshot? _accessSnapshot;
 
   @override
   void initState() {
     super.initState();
-    _loadFuture = _workspace.load();
+    _loadFuture = _loadProfile();
+  }
+
+  Future<void> _loadProfile() async {
+    await _workspace.load();
+    final access = await getIt<ResolveDesignerAccessUseCase>()(
+      ProfessionalAccessPolicy.profileView,
+      forceRefresh: true,
+    );
+    _accessSnapshot = access.snapshot;
   }
 
   FabricatorProfile _architectProfile() {
     final user = FirebaseAuth.instance.currentUser;
     return FabricatorProfile(
       userId: user?.uid ?? '',
-      fullName: _workspace.profileName,
+      fullName: _accessSnapshot?.fullName.trim().isNotEmpty == true
+          ? _accessSnapshot!.fullName
+          : _workspace.profileName,
       phoneNumber: user?.phoneNumber ?? '',
       email: user?.email ?? '',
       about: _workspace.profileBio,
       workCategoryCode: 'architect',
-      workCategoryLabel: _workspace.profileRole.trim().isEmpty
-          ? 'Architect'
-          : _workspace.profileRole,
+      workCategoryLabel: 'Designer',
       hasPasswordProvider: false,
-      isVerified: _workspace.profileComplete,
-      city: _workspace.profileLocation,
+      isVerified:
+          _accessSnapshot?.verificationStatus ==
+          ProfessionalVerificationStatus.approved,
+      city: _accessSnapshot?.city.trim().isNotEmpty == true
+          ? _accessSnapshot!.city
+          : _workspace.profileLocation,
       profileImageUrl: _workspace.profilePhotoUrl,
     );
   }

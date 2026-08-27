@@ -1924,16 +1924,19 @@ class _ArchitectInspirationCarouselState
               },
               itemBuilder: (context, index) {
                 final item = items[index % items.length];
+                void openItem() {
+                  final cubit = context.read<InspirationGalleryCubit>();
+                  context.pushNamed(
+                    AppRouter.fabricatorInspirationProductDetails,
+                    extra: cubit.buildProductRouteArguments(item),
+                  );
+                }
+
                 return Material(
                   color: Colors.transparent,
                   child: InkWell(
-                    onTap: () {
-                      final cubit = context.read<InspirationGalleryCubit>();
-                      context.pushNamed(
-                        AppRouter.fabricatorInspirationProductDetails,
-                        extra: cubit.buildProductRouteArguments(item),
-                      );
-                    },
+                    onTap: openItem,
+                    onDoubleTap: openItem,
                     borderRadius: BorderRadius.circular(20),
                     child: Ink(
                       decoration: BoxDecoration(

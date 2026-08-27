@@ -84,7 +84,7 @@ class _ArchitectVerificationPageState extends State<ArchitectVerificationPage> {
       await workspace.updateProfile(
         name: _name.text,
         studio: _name.text,
-        role: 'Architect & Interior Designer',
+        role: 'Designer',
         location: '',
         bio: '${_experience.text} experience',
         specialties: '',
@@ -108,7 +108,7 @@ class _ArchitectVerificationPageState extends State<ArchitectVerificationPage> {
         builder: (dialogContext) => AlertDialog(
           title: const Text('Submission failed'),
           content: Text(
-            'We could not submit your Architect verification.\n\n$error',
+            'We could not submit your Designer verification.\n\n$error',
           ),
           actions: [
             TextButton(
@@ -230,7 +230,7 @@ class _ArchitectVerificationPageState extends State<ArchitectVerificationPage> {
                       Expanded(
                         child: Center(
                           child: Text(
-                            'Architect Verification',
+                            'Designer Verification',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               color: title,
@@ -272,7 +272,7 @@ class _ArchitectVerificationPageState extends State<ArchitectVerificationPage> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Complete this form to get verified and manage Architect projects',
+                              'Complete this form to get verified and manage Designer projects',
                               style: TextStyle(
                                 color: muted,
                                 fontSize: data.sp(12).clamp(11.0, 12.0),

@@ -91,7 +91,7 @@ class _ArchitectApprovalPendingPageState
             ),
             const SizedBox(height: 22),
             Text(
-              'Architect verification pending',
+              'Designer verification pending',
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: AppColors.textFor(context),
