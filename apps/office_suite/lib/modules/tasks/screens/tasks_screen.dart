@@ -736,7 +736,11 @@ class _TaskList extends StatelessWidget {
 
         if (assignedToKeys != null && assignedToKeys!.isNotEmpty) {
           tasks = tasks
-              .where((t) => assignedToKeys!.contains(t.assignedTo.trim()))
+              .where(
+                (t) =>
+                    assignedToKeys!.contains(t.assignedTo.trim()) ||
+                    assignedToKeys!.contains(t.assignedToUserId?.trim() ?? ''),
+              )
               .toList();
         }
 
