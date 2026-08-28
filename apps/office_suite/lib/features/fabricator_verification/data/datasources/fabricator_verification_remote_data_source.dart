@@ -84,6 +84,13 @@ class FabricatorVerificationRemoteDataSource {
     );
   }
 
+  Future<void> deleteFabricator({required String uid}) async {
+    final batch = _firestore.batch();
+    batch.delete(_firestore.collection('fabricators_verification').doc(uid));
+    batch.delete(_firestore.collection('fabricators').doc(uid));
+    await batch.commit();
+  }
+
   Future<void> _writeDecision({
     required String uid,
     required String reviewerUid,

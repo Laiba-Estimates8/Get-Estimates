@@ -48,4 +48,9 @@ class FirestoreFabricatorVerificationRepository
       reason: reason,
     );
   }
+
+  @override
+  Future<void> deleteFabricator(String uid) {
+    return _remoteDataSource.deleteFabricator(uid: uid);
+  }
 }

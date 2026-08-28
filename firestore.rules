@@ -1754,7 +1754,8 @@ service cloud.firestore {
       allow create, update: if false;
       allow delete: if isSignedIn() && (
         request.auth.uid == fabricatorId ||
-        isAdminOrSupport()
+        isAdminOrSupport() ||
+        hasAnyRole(['operationsmanager', 'admin', 'qc'])
       );
     }
 
@@ -2152,7 +2153,10 @@ service cloud.firestore {
         isAdminOrSupport() ||
         hasAnyRole(['operationsmanager', 'admin', 'qc'])
       );
-      allow delete: if isSignedIn() && isAdminOrSupport();
+      allow delete: if isSignedIn() && (
+        isAdminOrSupport() ||
+        hasAnyRole(['operationsmanager', 'admin', 'qc'])
+      );
     }
 
     // Support chat thread roots are participant-scoped conversations between

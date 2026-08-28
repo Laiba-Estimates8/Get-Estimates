@@ -5,6 +5,7 @@ import 'data/datasources/fabricator_verification_remote_data_source.dart';
 import 'data/repositories/firestore_fabricator_verification_repository.dart';
 import 'domain/entities/reviewer_context.dart';
 import 'domain/usecases/approve_fabricator_usecase.dart';
+import 'domain/usecases/delete_fabricator_usecase.dart';
 import 'domain/usecases/get_fabricator_verification_detail_usecase.dart';
 import 'domain/usecases/reject_fabricator_usecase.dart';
 import 'domain/usecases/watch_fabricator_verifications_usecase.dart';
@@ -24,12 +25,14 @@ class FabricatorVerificationFeature {
   );
   static final _approveUseCase = ApproveFabricatorUseCase(_repository);
   static final _rejectUseCase = RejectFabricatorUseCase(_repository);
+  static final _deleteUseCase = DeleteFabricatorUseCase(_repository);
 
   static FabricatorVerificationListCubit createListCubit() {
     return FabricatorVerificationListCubit(
       watchUseCase: _watchUseCase,
       approveUseCase: _approveUseCase,
       rejectUseCase: _rejectUseCase,
+      deleteUseCase: _deleteUseCase,
     )..subscribe();
   }
 

@@ -166,6 +166,8 @@ class _VendorsScreenState extends State<VendorsScreen> {
                                       }
                                     }
                                   : null,
+                              onDelete: () =>
+                                  _confirmDeleteFabricator(context, record),
                             );
                           },
                         );
@@ -239,6 +241,44 @@ class _VendorsScreenState extends State<VendorsScreen> {
         initialRecord: record,
         initialFabricator: _compatFabricator(record),
         service: _service,
+      ),
+    );
+  }
+
+  Future<void> _confirmDeleteFabricator(
+    BuildContext context,
+    FabricatorVerificationRecord record,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete fabricator?'),
+        content: Text(
+          'This will remove ${record.businessName} from the Fabricators directory and verification queue. The Firebase sign-in account will remain available.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton.icon(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            icon: const Icon(Icons.delete_outline),
+            label: const Text('Delete'),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    final deleted = await context
+        .read<FabricatorVerificationListCubit>()
+        .delete(record.uid);
+    if (!context.mounted || !deleted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Fabricator deleted successfully.'),
+        backgroundColor: AppColors.success,
       ),
     );
   }
@@ -421,6 +461,7 @@ class _FabricatorCard extends StatelessWidget {
     required this.onView,
     this.onApprove,
     this.onReject,
+    required this.onDelete,
   });
 
   final FabricatorVerificationRecord record;
@@ -428,6 +469,7 @@ class _FabricatorCard extends StatelessWidget {
   final VoidCallback onView;
   final Future<void> Function()? onApprove;
   final Future<void> Function()? onReject;
+  final Future<void> Function() onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -547,6 +589,15 @@ class _FabricatorCard extends StatelessWidget {
                         : () async => onReject!.call(),
                   ),
                 ],
+                const SizedBox(width: 4),
+                _ActionBtn(
+                  icon: isBusy
+                      ? Icons.hourglass_top_rounded
+                      : Icons.delete_outline,
+                  color: AppColors.error,
+                  tooltip: 'Delete fabricator',
+                  onTap: isBusy ? null : () async => onDelete.call(),
+                ),
               ],
             ),
           ],
