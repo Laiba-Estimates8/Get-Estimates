@@ -4,6 +4,7 @@ This folder tracks day-wise changes for `apps/fabricator-app`.
 
 ## Latest Entries
 
+- [2026-08-28](./2026-08-28.md) - Added shared nine-category Architect design uploads with conditional subcategories and typed draft metadata.
 - [2026-08-27](./2026-08-27.md) - Connected Fabricator and Architect OTP requests to Firebase App Check while preserving production enforcement.
 - [2026-08-26](./2026-08-26.md) - Routed Fabricator and Designer role choices directly to their guest dashboards while retaining action-gated login.
 - [2026-08-26](./2026-08-26.md) - Refreshed the Fabricator and Designer role chooser, removed a redundant login popup, and fixed Android document selection.
