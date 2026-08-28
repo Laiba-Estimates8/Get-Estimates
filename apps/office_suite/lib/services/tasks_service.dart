@@ -105,6 +105,24 @@ class TasksService {
     await batch.commit();
   }
 
+  Future<void> recordSiteVisitContactAttempt({
+    required String taskId,
+    required String channel,
+    required String actorId,
+    required String actorName,
+    required bool launched,
+  }) => _db.collection(_col).doc(taskId).collection('reviews').add({
+    'taskId': taskId,
+    'eventType': 'contact_attempt',
+    'status': 'Contacted',
+    'channel': channel,
+    'launched': launched,
+    'reviewerId': actorId,
+    'reviewerName': actorName,
+    'reviewerRole': 'MAG',
+    'reviewedAt': Timestamp.now(),
+  });
+
   Future<void> updateAttachment(String id, String url) =>
       updateTask(id, {'attachmentUrl': url});
 

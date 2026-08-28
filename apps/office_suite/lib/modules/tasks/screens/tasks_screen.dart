@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:office_suite/models/lead_model.dart';
@@ -1406,6 +1407,8 @@ class _SiteVisitReviewHistory extends StatelessWidget {
               ...docs.map((doc) {
                 final data = doc.data() as Map<String, dynamic>;
                 final reviewedAt = (data['reviewedAt'] as Timestamp?)?.toDate();
+                final eventType = (data['eventType'] ?? 'review').toString();
+                final isContactAttempt = eventType == 'contact_attempt';
                 final status = (data['status'] ?? 'Reviewed').toString();
                 final reviewer =
                     (data['reviewerName'] ?? data['reviewerId'] ?? 'MAG')
@@ -1417,18 +1420,22 @@ class _SiteVisitReviewHistory extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Icon(
-                        status == TaskStatus.approved
+                        isContactAttempt
+                            ? Icons.contact_phone_outlined
+                            : status == TaskStatus.approved
                             ? Icons.check_circle
                             : Icons.cancel,
                         size: 16,
-                        color: status == TaskStatus.approved
+                        color: isContactAttempt
+                            ? AppColors.primary
+                            : status == TaskStatus.approved
                             ? AppColors.success
                             : AppColors.error,
                       ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          '$status by $reviewer${reviewedAt == null ? '' : ' • ${DateFormat('dd MMM yyyy, hh:mm a').format(reviewedAt)}'}${remarks.isEmpty ? '' : '\n$remarks'}',
+                          '${isContactAttempt ? '${(data['channel'] ?? 'Contact').toString().replaceFirstMapped(RegExp(r'^[a-z]'), (m) => m.group(0)!.toUpperCase())} contact attempt' : status} by $reviewer${reviewedAt == null ? '' : ' • ${DateFormat('dd MMM yyyy, hh:mm a').format(reviewedAt)}'}${remarks.isEmpty ? '' : '\n$remarks'}',
                           style: AppText.bodySmall,
                         ),
                       ),
@@ -1440,6 +1447,94 @@ class _SiteVisitReviewHistory extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+class _ContactLeadCard extends StatelessWidget {
+  const _ContactLeadCard({
+    required this.lead,
+    required this.loading,
+    required this.onPressed,
+  });
+  final LeadModel? lead;
+  final bool loading;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasPhone = lead?.phone.trim().isNotEmpty == true;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF4F9F6),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFD5E9DD)),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final compact = constraints.maxWidth < 560;
+          final icon = Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: const Color(0xFFDFF2E6),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Icon(
+              Icons.contact_phone_outlined,
+              color: AppColors.primary,
+            ),
+          );
+          final details = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Lead contact',
+                style: AppText.body.copyWith(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                loading
+                    ? 'Loading linked lead…'
+                    : hasPhone
+                    ? 'Phone number available'
+                    : 'Phone number not available',
+                style: AppText.bodySmall,
+              ),
+            ],
+          );
+          final action = FilledButton.icon(
+            onPressed: loading || lead == null ? null : onPressed,
+            icon: const Icon(Icons.forum_outlined, size: 17),
+            label: const Text('Contact Lead'),
+          );
+          if (compact) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    icon,
+                    const SizedBox(width: 12),
+                    Expanded(child: details),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                action,
+              ],
+            );
+          }
+          return Row(
+            children: [
+              icon,
+              const SizedBox(width: 12),
+              Expanded(child: details),
+              action,
+            ],
+          );
+        },
+      ),
     );
   }
 }
@@ -1569,6 +1664,8 @@ class _TaskDetailSheet extends StatefulWidget {
 
 class _TaskDetailSheetState extends State<_TaskDetailSheet> {
   final LeadsService _leadsService = LeadsService();
+  LeadModel? _lead;
+  bool _loadingLead = false;
   late String _status;
   late bool _geoVerified;
   bool _updating = false;
@@ -1593,6 +1690,88 @@ class _TaskDetailSheetState extends State<_TaskDetailSheet> {
     super.initState();
     _status = widget.task.status;
     _geoVerified = widget.task.geoVerified;
+    if (widget.task.taskType == TaskType.siteVisit &&
+        widget.task.leadId.trim().isNotEmpty) {
+      _loadLead();
+    }
+  }
+
+  Future<void> _loadLead() async {
+    setState(() => _loadingLead = true);
+    try {
+      final lead = await _leadsService.getLead(widget.task.leadId.trim());
+      if (mounted) setState(() => _lead = lead);
+    } finally {
+      if (mounted) setState(() => _loadingLead = false);
+    }
+  }
+
+  Future<void> _openContactLead() async {
+    if (_loadingLead) return;
+    if (_lead == null) await _loadLead();
+    if (!mounted) return;
+    final lead = _lead;
+    if (lead == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Linked lead could not be found.')),
+      );
+      return;
+    }
+    final channel = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          lead.customerName.isEmpty ? 'Contact Lead' : lead.customerName,
+        ),
+        content: Text(
+          '${lead.fullAddress}\n\nPhone: ${lead.phone.isEmpty ? 'Not available' : lead.phone}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+          if (lead.phone.trim().isNotEmpty)
+            OutlinedButton.icon(
+              onPressed: () => Navigator.pop(context, 'call'),
+              icon: const Icon(Icons.call_outlined),
+              label: const Text('Call'),
+            ),
+          if (lead.phone.trim().isNotEmpty)
+            FilledButton.icon(
+              onPressed: () => Navigator.pop(context, 'whatsapp'),
+              icon: const Icon(Icons.chat_outlined),
+              label: const Text('WhatsApp'),
+            ),
+        ],
+      ),
+    );
+    if (channel == null) return;
+    final phone = lead.phone.replaceAll(RegExp(r'[^0-9+]'), '');
+    final normalized = phone.startsWith('0')
+        ? '92${phone.substring(1)}'
+        : phone;
+    final uri = channel == 'call'
+        ? Uri.parse('tel:$phone')
+        : Uri.parse('https://wa.me/$normalized');
+    final launched = await launchUrl(uri, webOnlyWindowName: '_blank');
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null) {
+      await widget.service.recordSiteVisitContactAttempt(
+        taskId: widget.task.id,
+        channel: channel,
+        actorId: user.uid,
+        actorName: user.displayName ?? user.email ?? 'MAG reviewer',
+        launched: launched,
+      );
+    }
+    if (mounted && !launched) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not open the selected contact action.'),
+        ),
+      );
+    }
   }
 
   Future<void> _changeStatus(String s) async {
@@ -1734,6 +1913,13 @@ class _TaskDetailSheetState extends State<_TaskDetailSheet> {
         children: [
           if (task.taskType == TaskType.siteVisit)
             _SiteVisitDetailHero(task: task, status: _status),
+          if (task.taskType == TaskType.siteVisit) const SizedBox(height: 16),
+          if (task.taskType == TaskType.siteVisit)
+            _ContactLeadCard(
+              lead: _lead,
+              loading: _loadingLead,
+              onPressed: _openContactLead,
+            ),
           if (task.taskType == TaskType.siteVisit) const SizedBox(height: 16),
           // ── Header: type badge + status + edit status ─────────────────
           Row(
