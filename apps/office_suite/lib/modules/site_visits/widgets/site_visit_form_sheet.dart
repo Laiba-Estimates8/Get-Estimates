@@ -55,8 +55,16 @@ class _SiteVisitFormSheetState extends State<SiteVisitFormSheet> {
   @override
   void initState() {
     super.initState();
+    _leadId.text = _generateLeadProjectId();
     _loadProfile();
     _loadMagReviewers();
+  }
+
+  String _generateLeadProjectId() {
+    final now = DateTime.now();
+    final timestamp = DateFormat('yyyyMMdd-HHmmss').format(now);
+    final milliseconds = now.millisecond.toString().padLeft(3, '0');
+    return 'SV-$timestamp-$milliseconds';
   }
 
   Future<void> _loadMagReviewers() async {
@@ -208,6 +216,7 @@ class _SiteVisitFormSheetState extends State<SiteVisitFormSheet> {
         ),
       );
       if (mounted) {
+        setState(() => _leadId.text = _generateLeadProjectId());
         if (!widget.inline) Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Site visit created successfully.')),
@@ -398,10 +407,18 @@ class _SiteVisitFormSheetState extends State<SiteVisitFormSheet> {
                             Expanded(
                               child: TextFormField(
                                 controller: _leadId,
-                                decoration: _decoration(
-                                  'Lead / project ID',
-                                  Icons.folder_outlined,
-                                ),
+                                readOnly: true,
+                                decoration:
+                                    _decoration(
+                                      'Lead / project ID',
+                                      Icons.folder_outlined,
+                                    ).copyWith(
+                                      helperText: 'Generated automatically',
+                                      suffixIcon: const Tooltip(
+                                        message: 'Auto-generated ID',
+                                        child: Icon(Icons.auto_awesome),
+                                      ),
+                                    ),
                               ),
                             ),
                             const SizedBox(width: 12),
