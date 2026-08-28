@@ -739,7 +739,10 @@ class _TaskList extends StatelessWidget {
               .where(
                 (t) =>
                     assignedToKeys!.contains(t.assignedTo.trim()) ||
-                    assignedToKeys!.contains(t.assignedToUserId?.trim() ?? ''),
+                    assignedToKeys!.contains(
+                      t.assignedToUserId?.trim() ?? '',
+                    ) ||
+                    assignedToKeys!.contains(t.createdById?.trim() ?? ''),
               )
               .toList();
         }
