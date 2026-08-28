@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:app/features/architect_workspace/data/architect_workspace_store.dart';
 import 'package:app/features/profile/domain/entities/fabricator_profile.dart';
 import 'package:app/features/profile/presentation/pages/fabricator_profile_settings_page.dart';
@@ -32,14 +34,36 @@ class _ArchitectProfilePageState extends State<ArchitectProfilePage> {
   late Future<void> _loadFuture;
   String? _verificationStatus;
   ProfessionalAccessSnapshot? _accessSnapshot;
+  StreamSubscription<User?>? _authSubscription;
 
   @override
   void initState() {
     super.initState();
     _loadFuture = _loadProfile();
+    _authSubscription = FirebaseAuth.instance.authStateChanges().listen(
+      _onAuthStateChanged,
+    );
+  }
+
+  void _onAuthStateChanged(User? user) {
+    if (!mounted) return;
+    if (user == null) {
+      setState(() {
+        _accessSnapshot = null;
+        _verificationStatus = null;
+        _loadFuture = Future<void>.value();
+      });
+      return;
+    }
+    setState(() => _loadFuture = _loadProfile());
   }
 
   Future<void> _loadProfile() async {
+    if (FirebaseAuth.instance.currentUser == null) {
+      _accessSnapshot = null;
+      _verificationStatus = null;
+      return;
+    }
     await _workspace.load();
     final access = await getIt<ResolveDesignerAccessUseCase>()(
       ProfessionalAccessPolicy.profileView,
@@ -50,22 +74,36 @@ class _ArchitectProfilePageState extends State<ArchitectProfilePage> {
   }
 
   FabricatorAuthAccessState? get _accessStateOverride =>
-      switch (_verificationStatus) {
-        'pending' => FabricatorAuthAccessState.approvalPending,
-        'rejected' => FabricatorAuthAccessState.approvalRejected,
-        'approved' => FabricatorAuthAccessState.approved,
-        _ => FabricatorAuthAccessState.verificationRequired,
-      };
+      FirebaseAuth.instance.currentUser == null
+      ? null
+      : switch (_verificationStatus) {
+          'pending' => FabricatorAuthAccessState.approvalPending,
+          'rejected' => FabricatorAuthAccessState.approvalRejected,
+          'approved' => FabricatorAuthAccessState.approved,
+          _ => FabricatorAuthAccessState.verificationRequired,
+        };
 
   FabricatorProfile _architectProfile() {
     final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      return const FabricatorProfile(
+        userId: '',
+        fullName: '',
+        phoneNumber: '',
+        email: '',
+        about: '',
+        workCategoryCode: 'architect',
+        workCategoryLabel: 'Designer',
+        hasPasswordProvider: false,
+      );
+    }
     return FabricatorProfile(
-      userId: user?.uid ?? '',
+      userId: user.uid,
       fullName: _accessSnapshot?.fullName.trim().isNotEmpty == true
           ? _accessSnapshot!.fullName
           : _workspace.profileName,
-      phoneNumber: user?.phoneNumber ?? '',
-      email: user?.email ?? '',
+      phoneNumber: user.phoneNumber ?? '',
+      email: user.email ?? '',
       about: _workspace.profileBio,
       workCategoryCode: 'architect',
       workCategoryLabel: 'Designer',
@@ -78,6 +116,12 @@ class _ArchitectProfilePageState extends State<ArchitectProfilePage> {
           : _workspace.profileLocation,
       profileImageUrl: _workspace.profilePhotoUrl,
     );
+  }
+
+  @override
+  void dispose() {
+    _authSubscription?.cancel();
+    super.dispose();
   }
 
   @override
