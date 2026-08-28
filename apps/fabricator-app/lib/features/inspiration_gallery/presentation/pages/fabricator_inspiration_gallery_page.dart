@@ -599,6 +599,7 @@ class _FabricatorInspirationGalleryPageState
                                     item.id,
                                   ),
                                   onTap: () => _onTapGalleryItem(item),
+                                  onDoubleTap: () => _onTapGalleryItem(item),
                                   onToggleLike: () => _onToggleLike(item),
                                 ),
                               );
@@ -768,6 +769,7 @@ class _GalleryCard extends StatefulWidget {
     required this.tileWidth,
     required this.isLiked,
     required this.onTap,
+    required this.onDoubleTap,
     required this.onToggleLike,
   });
 
@@ -776,6 +778,7 @@ class _GalleryCard extends StatefulWidget {
   final double tileWidth;
   final bool isLiked;
   final VoidCallback onTap;
+  final VoidCallback onDoubleTap;
   final VoidCallback onToggleLike;
 
   @override
@@ -848,72 +851,76 @@ class _GalleryCardState extends State<_GalleryCard> {
     final memPx = (tileWidth * MediaQuery.devicePixelRatioOf(context)).round();
     final memCacheHeight = (memPx / ratio).round();
 
-    return InkWell(
+    return GestureDetector(
       onTap: widget.onTap,
-      borderRadius: BorderRadius.circular(data.sr(12)),
-      child: AspectRatio(
-        aspectRatio: ratio,
-        child: Container(
-          decoration: BoxDecoration(
-            color: isDark ? AppColors.darkSurface : Colors.white,
-            borderRadius: BorderRadius.circular(data.sr(12)),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              if (preferredImageUri.isNotEmpty)
-                Positioned.fill(
-                  child: LayoutBuilder(
-                    builder: (context, constraints) => FirestoreImage(
-                      uri: preferredImageUri,
-                      fit: BoxFit.contain,
-                      width: constraints.maxWidth,
-                      height: constraints.maxHeight,
-                      memCacheWidth: memPx,
-                      memCacheHeight: memCacheHeight,
-                      fadeInDuration: Duration.zero,
-                      placeholder: ColoredBox(
-                        color: isDark
-                            ? AppColors.darkSurfaceElevated
-                            : const Color(0xFFE5E7EB),
+      onDoubleTap: widget.onDoubleTap,
+      child: InkWell(
+        onTap: widget.onTap,
+        borderRadius: BorderRadius.circular(data.sr(12)),
+        child: AspectRatio(
+          aspectRatio: ratio,
+          child: Container(
+            decoration: BoxDecoration(
+              color: isDark ? AppColors.darkSurface : Colors.white,
+              borderRadius: BorderRadius.circular(data.sr(12)),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (preferredImageUri.isNotEmpty)
+                  Positioned.fill(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) => FirestoreImage(
+                        uri: preferredImageUri,
+                        fit: BoxFit.contain,
+                        width: constraints.maxWidth,
+                        height: constraints.maxHeight,
+                        memCacheWidth: memPx,
+                        memCacheHeight: memCacheHeight,
+                        fadeInDuration: Duration.zero,
+                        placeholder: ColoredBox(
+                          color: isDark
+                              ? AppColors.darkSurfaceElevated
+                              : const Color(0xFFE5E7EB),
+                        ),
                       ),
                     ),
+                  )
+                else
+                  ColoredBox(
+                    color: isDark
+                        ? AppColors.darkSurfaceElevated
+                        : const Color(0xFFE5E7EB),
                   ),
-                )
-              else
-                ColoredBox(
-                  color: isDark
-                      ? AppColors.darkSurfaceElevated
-                      : const Color(0xFFE5E7EB),
-                ),
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Color(0x0022141E), Color(0x6B22141E)],
-                    stops: [0.7, 1.0],
-                  ),
-                ),
-              ),
-              Positioned(
-                top: data.sy(6),
-                right: data.sx(6),
-                child: InkWell(
-                  onTap: widget.onToggleLike,
-                  child: Icon(
-                    widget.isLiked
-                        ? Icons.favorite
-                        : Icons.favorite_border_rounded,
-                    color: widget.isLiked
-                        ? const Color(0xFFE74C5B)
-                        : Colors.white,
-                    size: data.sr(24).clamp(20.0, 24.0),
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0x0022141E), Color(0x6B22141E)],
+                      stops: [0.7, 1.0],
+                    ),
                   ),
                 ),
-              ),
-            ],
+                Positioned(
+                  top: data.sy(6),
+                  right: data.sx(6),
+                  child: InkWell(
+                    onTap: widget.onToggleLike,
+                    child: Icon(
+                      widget.isLiked
+                          ? Icons.favorite
+                          : Icons.favorite_border_rounded,
+                      color: widget.isLiked
+                          ? const Color(0xFFE74C5B)
+                          : Colors.white,
+                      size: data.sr(24).clamp(20.0, 24.0),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

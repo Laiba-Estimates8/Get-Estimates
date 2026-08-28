@@ -17,7 +17,10 @@ import 'package:app/features/auth/presentation/widgets/fabricator_auth_gate.dart
 import 'package:app/features/auth/presentation/widgets/fabricator_approval_pending_sheet.dart';
 import 'package:app/features/auth/presentation/widgets/fabricator_approval_rejected_sheet.dart';
 import 'package:app/features/auth/presentation/widgets/fabricator_verification_required_sheet.dart';
-import 'package:app/features/inspiration_gallery/application/usecases/load_inspiration_preview_slides_usecase.dart';
+import 'package:app/features/inspiration_gallery/application/usecases/load_inspiration_gallery_usecase.dart';
+import 'package:app/features/inspiration_gallery/application/usecases/build_inspiration_product_details_route_args_usecase.dart';
+import 'package:app/features/inspiration_gallery/domain/entities/inspiration_gallery_item.dart';
+import 'package:app/features/inspiration_gallery/domain/entities/inspiration_gallery_filters.dart';
 import 'package:app/features/notifications/presentation/cubit/notifications_cubit.dart';
 import 'package:app/features/profile/presentation/widgets/fabricator_profile_photo_widgets.dart';
 import 'package:app/features/shell/presentation/cubit/fabricator_projects_cubit.dart';
@@ -1691,7 +1694,7 @@ class _InspirationGalleryCardState extends State<_InspirationGalleryCard>
   late PageController _pageController;
   Timer? _timer;
   int _currentIndex = 0;
-  List<String> _slides = const [];
+  List<InspirationGalleryItem> _slides = const [];
   bool _loadedFromGallery = false;
   bool _galleryLoading = true;
 
@@ -1758,16 +1761,20 @@ class _InspirationGalleryCardState extends State<_InspirationGalleryCard>
 
   Future<void> _loadRandomGallerySlides() async {
     try {
-      final result = await getIt<LoadInspirationPreviewSlidesUseCase>().call(
-        limit: 24,
+      final result = await getIt<LoadInspirationGalleryUseCase>().call(
+        forceRefresh: false,
       );
-      final urls = result.when(
-        success: (items) => items.toList(growable: false),
-        failure: (_) => const <String>[],
+      final items = result.when(
+        success: (items) => items
+            .where((item) => item.imageUrl.trim().isNotEmpty)
+            .take(24)
+            .toList(growable: true),
+        failure: (_) => <InspirationGalleryItem>[],
       );
+      items.shuffle(_random);
 
       if (!mounted) return;
-      if (urls.isEmpty) {
+      if (items.isEmpty) {
         setState(() {
           _slides = const [];
           _loadedFromGallery = false;
@@ -1776,12 +1783,11 @@ class _InspirationGalleryCardState extends State<_InspirationGalleryCard>
         return;
       }
 
-      urls.shuffle(_random);
       final midpoint = _virtualItemCount ~/ 2;
-      final newInitial = midpoint - (midpoint % urls.length);
+      final newInitial = midpoint - (midpoint % items.length);
 
       setState(() {
-        _slides = urls;
+        _slides = items;
         _loadedFromGallery = true;
         _currentIndex = newInitial;
         _galleryLoading = false;
@@ -1795,7 +1801,7 @@ class _InspirationGalleryCardState extends State<_InspirationGalleryCard>
       unawaited(
         FirestoreImagePrecache.warmUris(
           context,
-          urls,
+          items.map((item) => item.imageUrl),
           limit: 12,
           logicalTileSize: 220,
         ),
@@ -1864,12 +1870,33 @@ class _InspirationGalleryCardState extends State<_InspirationGalleryCard>
                         if (_slides.isEmpty) {
                           return const SizedBox.shrink();
                         }
-                        return _CarouselCardItem(
-                          data: data,
-                          imageAsset: _slides[index % _slides.length],
-                          isNetwork: _loadedFromGallery,
-                          cardWidth: cardWidth,
-                          cardHeight: carouselH,
+                        final item = _slides[index % _slides.length];
+                        void openItem() {
+                          context.pushNamed(
+                            AppRouter.fabricatorInspirationProductDetails,
+                            extra:
+                                getIt<
+                                  BuildInspirationProductDetailsRouteArgsUseCase
+                                >()(
+                                  item: item,
+                                  routePayload:
+                                      const InspirationGalleryRoutePayload(),
+                                  routeContext:
+                                      const InspirationGalleryRouteContext(),
+                                ),
+                          );
+                        }
+
+                        return GestureDetector(
+                          onTap: openItem,
+                          onDoubleTap: openItem,
+                          child: _CarouselCardItem(
+                            data: data,
+                            imageAsset: item.imageUrl,
+                            isNetwork: _loadedFromGallery,
+                            cardWidth: cardWidth,
+                            cardHeight: carouselH,
+                          ),
                         );
                       },
                     ),
