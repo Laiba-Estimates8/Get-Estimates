@@ -235,10 +235,7 @@ class AppRouter {
       ),
       _route(
         path: architectProfile,
-        builder: (_) => const DesignerProtectedRouteGate(
-          policy: ProfessionalAccessPolicy.profileView,
-          child: ArchitectProfilePage(),
-        ),
+        builder: (_) => const ArchitectProfilePage(),
       ),
       _route(path: loginSignupOne, builder: (_) => const LoginSignupPageOne()),
       // Reserved for future sign-up form restoration.
@@ -500,7 +497,14 @@ class AppRouter {
       ),
       _route(
         path: fabricatorMyProfile,
-        builder: (_) => const FabricatorMyProfilePage(),
+        builder: (state) => FabricatorProtectedRouteGate(
+          routeName: fabricatorMyProfile,
+          routeArguments: _args(state),
+          allowVerificationRequired: true,
+          allowApprovalPending: true,
+          allowApprovalRejected: true,
+          child: const FabricatorMyProfilePage(),
+        ),
       ),
       _route(
         path: fabricatorSubscriptionPlans,
@@ -533,19 +537,15 @@ class AppRouter {
       ),
       _route(
         path: fabricatorEditProfile,
-        builder: (state) => _args(state)['professionalRole'] == 'architect'
-            ? const DesignerProtectedRouteGate(
-                policy: ProfessionalAccessPolicy.profileView,
-                child: FabricatorEditProfilePage(),
-              )
-            : FabricatorProtectedRouteGate(
-                routeName: fabricatorEditProfile,
-                routeArguments: _args(state),
-                allowVerificationRequired: true,
-                allowApprovalPending: true,
-                allowApprovalRejected: true,
-                child: const FabricatorEditProfilePage(),
-              ),
+        builder: (state) => FabricatorProtectedRouteGate(
+          routeName: fabricatorEditProfile,
+          routeArguments: _args(state),
+          allowVerificationRequired: true,
+          allowApprovalPending: true,
+          allowApprovalRejected: true,
+          allowArchitect: true,
+          child: const FabricatorEditProfilePage(),
+        ),
       ),
       _route(
         path: fabricatorPastProjects,
@@ -574,19 +574,15 @@ class AppRouter {
       _route(path: fabricatorHelp, builder: (_) => const FabricatorHelpPage()),
       _route(
         path: fabricatorLiveChat,
-        builder: (state) => _args(state)['professionalRole'] == 'architect'
-            ? const DesignerProtectedRouteGate(
-                policy: ProfessionalAccessPolicy.authenticatedOnly,
-                child: FabricatorLiveChatPage(),
-              )
-            : FabricatorProtectedRouteGate(
-                routeName: fabricatorLiveChat,
-                routeArguments: _args(state),
-                allowVerificationRequired: true,
-                allowApprovalPending: true,
-                allowApprovalRejected: true,
-                child: const FabricatorLiveChatPage(),
-              ),
+        builder: (state) => FabricatorProtectedRouteGate(
+          routeName: fabricatorLiveChat,
+          routeArguments: _args(state),
+          allowVerificationRequired: true,
+          allowApprovalPending: true,
+          allowApprovalRejected: true,
+          allowArchitect: true,
+          child: const FabricatorLiveChatPage(),
+        ),
       ),
       _route(
         path: fabricatorPublicLeadChat,

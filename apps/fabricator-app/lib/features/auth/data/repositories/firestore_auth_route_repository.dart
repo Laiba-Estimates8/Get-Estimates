@@ -71,15 +71,24 @@ class FirestoreAuthRouteRepository implements AuthRouteRepository {
     final persistedRole = LocalStorageService.instance.selectedAuthRole;
     final resolvedUid = uid ?? _auth.currentUser?.uid;
     String? firebaseRole;
+    final firebaseRoles = <String>{};
     if (resolvedUid != null && resolvedUid.isNotEmpty) {
       try {
         final userData = await _firestore
             .collection('users')
             .doc(resolvedUid)
             .get();
-        final role = userData.data()?['role']?.toString().trim().toLowerCase();
+        final data = userData.data() ?? const <String, dynamic>{};
+        final role = data['role']?.toString().trim().toLowerCase();
         if (role == 'architect' || role == 'fabricator') {
           firebaseRole = role;
+          firebaseRoles.add(role!);
+        }
+        for (final value in data['roles'] as List? ?? const <Object>[]) {
+          final roleValue = value.toString().trim().toLowerCase();
+          if (roleValue == 'architect' || roleValue == 'fabricator') {
+            firebaseRoles.add(roleValue);
+          }
         }
       } catch (_) {
         // Local role remains the fallback while Firebase is unavailable.
@@ -91,7 +100,15 @@ class FirestoreAuthRouteRepository implements AuthRouteRepository {
     // Firebase is authoritative once a user has authenticated. The local
     // selection is only used before the account document exists (for example
     // during the first signup screens).
-    final selectedRole = switch (firebaseRole ?? persistedRole) {
+    final activeRole =
+        persistedRole != null &&
+            firebaseRoles.contains(persistedRole.trim().toLowerCase())
+        ? persistedRole.trim().toLowerCase()
+        : firebaseRole ??
+              (firebaseRoles.length == 1
+                  ? firebaseRoles.single
+                  : persistedRole);
+    final selectedRole = switch (activeRole) {
       'architect' => AuthUserRole.architect,
       'fabricator' => AuthUserRole.fabricator,
       _ => getIt<LoadAuthSignUpDraftUseCase>()().role,

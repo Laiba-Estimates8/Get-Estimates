@@ -119,7 +119,7 @@ class _FabricatorGuestPhoneAuthSheetState
   final PakistanPhoneFormatter _phoneFormatter = PakistanPhoneFormatter();
 
   FabricatorGuestAuthSheetStep _step = FabricatorGuestAuthSheetStep.phone;
-  bool _hasAcceptedTerms = true;
+  bool _hasAcceptedTerms = false;
   bool _attemptedProfileSubmit = false;
   bool _submittingProfile = false;
   String? _selectedCity;
@@ -387,21 +387,6 @@ class _FabricatorGuestPhoneAuthSheetState
       return;
     }
     if (navigation.requiresGuestProfileCompletion == true) {
-      if (navigation.routeName == AppRouter.fabricatorVerification) {
-        if (!mounted) return;
-        await _verificationDialog.showSuccess(context, message: successMessage);
-        await Future<void>.delayed(_kSuccessDelay);
-        if (!mounted) return;
-        await _verificationDialog.dismiss();
-        if (!mounted) return;
-        context.pop(true);
-        if (!widget.hostContext.mounted) return;
-        widget.hostContext.goNamed(
-          AppRouter.fabricatorVerification,
-          extra: navigation.arguments,
-        );
-        return;
-      }
       if (!mounted) return;
       setState(() {
         _step = FabricatorGuestAuthSheetStep.profile;
@@ -438,32 +423,6 @@ class _FabricatorGuestPhoneAuthSheetState
     if (!widget.hostContext.mounted) return;
 
     if (widget.resumeInline) {
-      return;
-    }
-
-    if (accessState == FabricatorAuthAccessState.verificationRequired) {
-      if (!widget.hostContext.mounted) return;
-      widget.hostContext.goNamed(
-        AppRouter.fabricatorInterface,
-        extra: const <String, dynamic>{'showVerificationRequiredSheet': true},
-      );
-      return;
-    }
-
-    if (accessState == FabricatorAuthAccessState.approvalPending) {
-      if (!widget.hostContext.mounted) return;
-      widget.hostContext.goNamed(
-        AppRouter.fabricatorInterface,
-        extra: const <String, dynamic>{'showApprovalPendingSheet': true},
-      );
-      return;
-    }
-    if (accessState == FabricatorAuthAccessState.approvalRejected) {
-      if (!widget.hostContext.mounted) return;
-      widget.hostContext.goNamed(
-        AppRouter.fabricatorInterface,
-        extra: const <String, dynamic>{'showApprovalRejectedSheet': true},
-      );
       return;
     }
 
@@ -592,10 +551,8 @@ class _FabricatorGuestPhoneAuthSheetState
       if (!mounted) return;
       context.pop(true);
       if (!widget.hostContext.mounted) return;
-      widget.hostContext.goNamed(
-        AppRouter.fabricatorInterface,
-        extra: const <String, dynamic>{'showVerificationRequiredSheet': true},
-      );
+      if (widget.resumeInline) return;
+      widget.hostContext.goNamed(AppRouter.fabricatorInterface);
       return;
     } catch (error) {
       if (!mounted) return;

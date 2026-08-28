@@ -2,6 +2,7 @@ import 'package:app/core/router/app_router.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/architect_workspace/data/architect_workspace_store.dart';
 import 'package:app/features/auth/data/repositories/architect_verification_repository.dart';
+import 'package:app/features/auth/presentation/widgets/fabricator_approval_pending_sheet.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter/material.dart';
@@ -94,10 +95,9 @@ class _ArchitectVerificationPageState extends State<ArchitectVerificationPage> {
       await workspace.setProfileComplete(true);
       await Future<void>.delayed(const Duration(milliseconds: 350));
       if (!mounted) return;
-      context.goNamed(
-        AppRouter.architectWorkspace,
-        extra: const <String, dynamic>{'showApprovalPendingDialog': true},
-      );
+      await FabricatorApprovalPendingSheet.show(context, roleLabel: 'Designer');
+      if (!mounted) return;
+      context.goNamed(AppRouter.architectWorkspace);
     } catch (error, stackTrace) {
       debugPrint('Architect KYC submission failed: $error');
       debugPrintStack(stackTrace: stackTrace);

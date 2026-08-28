@@ -43,8 +43,6 @@ class DesignerAccessRemoteDataSource {
             .toSet() ??
         const <String>{};
     final role = userData['role']?.toString().trim().toLowerCase() ?? '';
-    final selectedRole =
-        userData['selectedRole']?.toString().trim().toLowerCase() ?? '';
 
     String firstValue(Iterable<Object?> values) {
       for (final value in values) {
@@ -54,13 +52,17 @@ class DesignerAccessRemoteDataSource {
       return '';
     }
 
+    final availableRoles = roles
+        .map(ProfessionalRole.fromBackend)
+        .whereType<ProfessionalRole>()
+        .toSet();
+    final primaryRole = ProfessionalRole.fromBackend(role);
+    if (primaryRole != null) availableRoles.add(primaryRole);
+
     return ProfessionalAccessModel(
       uid: user.uid,
       isAuthenticated: true,
-      hasDesignerRole:
-          role == 'architect' ||
-          selectedRole == 'architect' ||
-          roles.contains('architect'),
+      hasDesignerRole: role == 'architect' || roles.contains('architect'),
       fullName: firstValue([
         userData['fullName'],
         userData['name'],
@@ -69,6 +71,8 @@ class DesignerAccessRemoteDataSource {
       ]),
       city: firstValue([userData['city'], workspace['profileLocation']]),
       verificationStatus: _statusFor(verificationData, userData),
+      availableRoles: availableRoles,
+      primaryRole: primaryRole,
     );
   }
 
@@ -83,6 +87,7 @@ class DesignerAccessRemoteDataSource {
       'fullName': fullName,
       'name': fullName,
       'city': city,
+      'roles': FieldValue.arrayUnion(const ['architect']),
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
     await userRef.update({

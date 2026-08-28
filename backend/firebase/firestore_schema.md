@@ -30,6 +30,11 @@ This document describes the current shared Firestore contract exposed by the roo
 Important fields:
 
 - `users`: `role`, `roles`, app-facing profile fields, admin flags
+- During Fabricator or Designer WhatsApp signup, an authenticated owner may
+  create a new professional identity with one `fabricator` or `architect`
+  membership, or add exactly one of those memberships to the existing
+  `roles[]` list without replacing its established primary `role`. Client
+  signup cannot grant office/admin roles or write an approved status.
 - Designer identity uses canonical owner-managed `users/{uid}.fullName`,
   `users/{uid}.name`, and `users/{uid}.city`. For backward compatibility,
   authenticated members of the internal `architect` role may mirror only

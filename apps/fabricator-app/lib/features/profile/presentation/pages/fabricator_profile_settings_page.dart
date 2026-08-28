@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:app/core/app_footer_version_label.dart';
 import 'package:app/core/di/injector.dart';
 import 'package:app/core/navigation/route_args.dart';
@@ -8,7 +10,9 @@ import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/theme/app_theme_controller.dart';
 import 'package:app/features/auth/domain/entities/fabricator_auth_access_state.dart';
-import 'package:app/features/auth/presentation/widgets/fabricator_auth_gate.dart';
+import 'package:app/features/auth/domain/entities/professional_access.dart';
+import 'package:app/features/auth/domain/usecases/resolve_professional_access_usecase.dart';
+import 'package:app/features/auth/application/usecases/fabricator_auth_session_usecase.dart';
 import 'package:app/features/past_projects/presentation/cubit/fabricator_past_projects_cubit.dart';
 import 'package:app/features/profile/domain/entities/fabricator_profile.dart';
 import 'package:app/features/profile/domain/entities/fabricator_profile_completion.dart';
@@ -60,12 +64,60 @@ class _FabricatorProfileSettingsPageState
     extends State<FabricatorProfileSettingsPage> {
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
-  late final Future<FabricatorAuthAccessState> _accessStateFuture;
+  late Future<FabricatorAuthAccessState> _accessStateFuture;
+  StreamSubscription<Object?>? _authSubscription;
 
   @override
   void initState() {
     super.initState();
-    _accessStateFuture = FabricatorAuthGate.currentAccessState();
+    _accessStateFuture = _resolveAccessState();
+    if (getIt.isRegistered<FabricatorAuthSessionUseCase>()) {
+      try {
+        _authSubscription = getIt<FabricatorAuthSessionUseCase>()
+            .authenticatedUserChanges
+            .listen((_) {
+              if (!mounted) return;
+              setState(() => _accessStateFuture = _resolveAccessState());
+            });
+      } catch (_) {
+        // Lightweight widget tests may provide only the synchronous access
+        // contract. Production repositories always expose the auth stream.
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _authSubscription?.cancel();
+    super.dispose();
+  }
+
+  Future<FabricatorAuthAccessState> _resolveAccessState() async {
+    if (!getIt.isRegistered<ResolveProfessionalAccessUseCase>()) {
+      return getIt<FabricatorAuthSessionUseCase>().currentAccessState();
+    }
+    final role =
+        ProfessionalRole.fromBackend(widget.authRoleKey) ??
+        ProfessionalRole.fabricator;
+    final resolution = await getIt<ResolveProfessionalAccessUseCase>()(
+      role: role,
+      policy: ProfessionalAccessPolicy.profileView,
+      forceRefresh: true,
+    );
+    if (resolution.decision == ProfessionalAccessDecision.loginRequired) {
+      return FabricatorAuthAccessState.guest;
+    }
+    return switch (resolution.snapshot.verificationStatus) {
+      ProfessionalVerificationStatus.approved =>
+        FabricatorAuthAccessState.approved,
+      ProfessionalVerificationStatus.pending =>
+        FabricatorAuthAccessState.approvalPending,
+      ProfessionalVerificationStatus.rejected =>
+        FabricatorAuthAccessState.approvalRejected,
+      ProfessionalVerificationStatus.notSubmitted ||
+      ProfessionalVerificationStatus.unknown =>
+        FabricatorAuthAccessState.verificationRequired,
+    };
   }
 
   Future<void> _confirmLogout(BuildContext context) async {
@@ -449,11 +501,10 @@ class _FabricatorProfileSettingsPageState
     final profile = isGuestProfile
         ? const FabricatorProfile(
             userId: '',
-            fullName: 'Guest123',
-            phoneNumber: 'Not signed in',
-            email: 'guest123@example.com',
-            about:
-                'Browse the fabricator profile experience, FAQs, theme settings, and sign in when you need support chat or account features.',
+            fullName: 'Guest',
+            phoneNumber: '',
+            email: '',
+            about: '',
             workCategoryCode: '',
             workCategoryLabel: '',
             hasPasswordProvider: false,

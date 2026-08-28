@@ -14,6 +14,8 @@ import 'package:app/features/auth/data/datasources/fabricator_guest_profile_remo
 import 'package:app/features/auth/data/datasources/fabricator_verification_draft_local_datasource.dart';
 import 'package:app/features/auth/data/datasources/designer_access_local_datasource.dart';
 import 'package:app/features/auth/data/datasources/designer_access_remote_datasource.dart';
+import 'package:app/features/auth/data/datasources/professional_access_local_datasource.dart';
+import 'package:app/features/auth/data/datasources/professional_access_remote_datasource.dart';
 import 'package:app/features/auth/data/repositories/authentication_repository.dart';
 import 'package:app/features/auth/data/repositories/auth_flow_repository_impl.dart';
 import 'package:app/features/auth/data/repositories/fabricator_guest_profile_repository_impl.dart';
@@ -21,6 +23,7 @@ import 'package:app/features/auth/data/repositories/fabricator_verification_draf
 import 'package:app/features/auth/data/repositories/fabricator_verification_repository_impl.dart';
 import 'package:app/features/auth/data/repositories/firestore_auth_route_repository.dart';
 import 'package:app/features/auth/data/repositories/designer_access_repository_impl.dart';
+import 'package:app/features/auth/data/repositories/professional_access_repository_impl.dart';
 import 'package:app/features/auth/domain/repositories/auth_route_repository.dart';
 import 'package:app/features/auth/domain/repositories/auth_session_repository.dart';
 import 'package:app/features/auth/domain/repositories/auth_flow_repository.dart';
@@ -28,6 +31,9 @@ import 'package:app/features/auth/domain/repositories/fabricator_guest_profile_r
 import 'package:app/features/auth/domain/repositories/fabricator_verification_draft_repository.dart';
 import 'package:app/features/auth/domain/repositories/fabricator_verification_repository.dart';
 import 'package:app/features/auth/domain/repositories/designer_access_repository.dart';
+import 'package:app/features/auth/domain/repositories/professional_access_repository.dart';
+import 'package:app/features/auth/domain/usecases/complete_professional_identity_usecase.dart';
+import 'package:app/features/auth/domain/usecases/resolve_professional_access_usecase.dart';
 import 'package:app/features/auth/domain/usecases/complete_designer_identity_usecase.dart';
 import 'package:app/features/auth/domain/usecases/resolve_designer_access_usecase.dart';
 import 'package:app/features/auth/domain/usecases/clear_fabricator_verification_draft_usecase.dart';
@@ -55,9 +61,42 @@ import 'package:app/features/auth/presentation/cubit/otp_verification_cubit.dart
 import 'package:app/features/auth/presentation/cubit/phone_entry_cubit.dart';
 import 'package:app/features/auth/presentation/cubit/splash_cubit.dart';
 import 'package:app/features/auth/presentation/cubit/designer_access_cubit.dart';
+import 'package:app/features/auth/presentation/cubit/professional_access_cubit.dart';
 import 'package:get_it/get_it.dart';
 
 void registerAuthDependencies(GetIt getIt) {
+  if (!getIt.isRegistered<ProfessionalAccessLocalDataSource>()) {
+    getIt.registerLazySingleton<ProfessionalAccessLocalDataSource>(
+      ProfessionalAccessLocalDataSource.new,
+    );
+  }
+  if (!getIt.isRegistered<ProfessionalAccessRemoteDataSource>()) {
+    getIt.registerLazySingleton<ProfessionalAccessRemoteDataSource>(
+      ProfessionalAccessRemoteDataSource.new,
+    );
+  }
+  if (!getIt.isRegistered<ProfessionalAccessRepository>()) {
+    getIt.registerLazySingleton<ProfessionalAccessRepository>(
+      () => ProfessionalAccessRepositoryImpl(
+        getIt<ProfessionalAccessRemoteDataSource>(),
+        getIt<ProfessionalAccessLocalDataSource>(),
+      ),
+    );
+  }
+  if (!getIt.isRegistered<ResolveProfessionalAccessUseCase>()) {
+    getIt.registerLazySingleton<ResolveProfessionalAccessUseCase>(
+      () => ResolveProfessionalAccessUseCase(
+        getIt<ProfessionalAccessRepository>(),
+      ),
+    );
+  }
+  if (!getIt.isRegistered<CompleteProfessionalIdentityUseCase>()) {
+    getIt.registerLazySingleton<CompleteProfessionalIdentityUseCase>(
+      () => CompleteProfessionalIdentityUseCase(
+        getIt<ProfessionalAccessRepository>(),
+      ),
+    );
+  }
   if (!getIt.isRegistered<DesignerAccessLocalDataSource>()) {
     getIt.registerLazySingleton<DesignerAccessLocalDataSource>(
       DesignerAccessLocalDataSource.new,
@@ -366,6 +405,11 @@ void registerAuthDependencies(GetIt getIt) {
   if (!getIt.isRegistered<DesignerAccessCubit>()) {
     getIt.registerFactory<DesignerAccessCubit>(
       () => DesignerAccessCubit(getIt<ResolveDesignerAccessUseCase>()),
+    );
+  }
+  if (!getIt.isRegistered<ProfessionalAccessCubit>()) {
+    getIt.registerFactory<ProfessionalAccessCubit>(
+      () => ProfessionalAccessCubit(getIt<ResolveProfessionalAccessUseCase>()),
     );
   }
 }

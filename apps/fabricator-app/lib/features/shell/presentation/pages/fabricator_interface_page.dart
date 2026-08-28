@@ -66,7 +66,6 @@ String _logDashboardAction(
 }
 
 class _FabricatorInterfacePageState extends State<FabricatorInterfacePage> {
-  bool _handledInitialSheet = false;
   bool _statusCaptureOpening = false;
 
   Future<void> _openStatusCamera(BuildContext context) async {
@@ -91,47 +90,6 @@ class _FabricatorInterfacePageState extends State<FabricatorInterfacePage> {
     } finally {
       _statusCaptureOpening = false;
     }
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_handledInitialSheet) return;
-    _handledInitialSheet = true;
-    final args = RouteArgsScope.maybeOf(context) ?? const <String, dynamic>{};
-    final showVerification = args['showVerificationRequiredSheet'] == true;
-    final showPending = args['showApprovalPendingSheet'] == true;
-    final showRejected = args['showApprovalRejectedSheet'] == true;
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted) return;
-      if (showVerification) {
-        await FabricatorVerificationRequiredSheet.show(context);
-        return;
-      }
-      if (showRejected) {
-        await FabricatorApprovalRejectedSheet.show(context);
-        return;
-      }
-      if (showPending) {
-        await FabricatorApprovalPendingSheet.show(context);
-        return;
-      }
-      final accessState = await FabricatorAuthGate.currentAccessState();
-      if (!mounted) return;
-      switch (accessState) {
-        case FabricatorAuthAccessState.approvalPending:
-          await FabricatorApprovalPendingSheet.show(context);
-          return;
-        case FabricatorAuthAccessState.approvalRejected:
-          await FabricatorApprovalRejectedSheet.show(context);
-          return;
-        case FabricatorAuthAccessState.guest:
-        case FabricatorAuthAccessState.pendingOtp:
-        case FabricatorAuthAccessState.verificationRequired:
-        case FabricatorAuthAccessState.approved:
-          return;
-      }
-    });
   }
 
   @override

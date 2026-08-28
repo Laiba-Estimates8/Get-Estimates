@@ -836,3 +836,24 @@ Why:
 - Extended the existing callable provider-support contract to authenticated Architect accounts.
 - Architect conversations use `architect_support_{uid}` with `requesterRole: architect` and `architectId`, while existing Fabricator thread identities remain unchanged.
 - Kept support access authenticated and role-checked by the callable backend.
+
+## 2026-08-28 - Owner-safe professional membership bootstrap
+
+- `firestore_rules_version`: `2026.08.28.1`
+- no collection, index, or Storage policy change
+
+What changed:
+
+- allowed an authenticated owner to create a new Fabricator or Designer user
+  identity with one matching professional role
+- allowed existing accounts to append exactly one `fabricator` or `architect`
+  membership while preserving every existing role
+- kept verification approval and office/admin roles server-authoritative
+
+Why:
+
+- WhatsApp custom-token authentication must be able to establish the selected
+  professional membership before the shared access coordinator resumes the
+  original protected action
+- multi-role users must not lose an existing Homeowner or professional role
+  when switching workspaces
