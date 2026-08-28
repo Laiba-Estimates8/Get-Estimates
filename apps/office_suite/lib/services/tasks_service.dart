@@ -123,6 +123,24 @@ class TasksService {
     'reviewedAt': Timestamp.now(),
   });
 
+  Future<void> submitFseFeedback({
+    required String taskId,
+    required int rating,
+    required String feedback,
+    required String reviewerId,
+    required String reviewerName,
+  }) => _db.collection(_col).doc(taskId).collection('reviews').add({
+    'taskId': taskId,
+    'eventType': 'fse_feedback',
+    'status': 'FSE Feedback',
+    'rating': rating,
+    'remarks': feedback.trim(),
+    'reviewerId': reviewerId,
+    'reviewerName': reviewerName,
+    'reviewerRole': 'MAG',
+    'reviewedAt': Timestamp.now(),
+  });
+
   Future<void> updateAttachment(String id, String url) =>
       updateTask(id, {'attachmentUrl': url});
 

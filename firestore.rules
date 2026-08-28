@@ -2540,6 +2540,18 @@ service cloud.firestore {
         allow create: if isSignedIn() &&
           (isAdminOrSupport() || isOfficeStaff()) &&
           request.resource.data.reviewerId == request.auth.uid &&
+          (
+            !('eventType' in request.resource.data) ||
+            request.resource.data.eventType != 'fse_feedback' ||
+            (
+              hasAnyRole(['mag', 'magmanager']) &&
+              request.resource.data.rating is int &&
+              request.resource.data.rating >= 1 &&
+              request.resource.data.rating <= 5 &&
+              request.resource.data.remarks is string &&
+              request.resource.data.remarks.size() > 0
+            )
+          ) &&
           request.resource.data.keys().hasAll([
             'taskId',
             'status',
