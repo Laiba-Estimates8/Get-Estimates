@@ -1546,6 +1546,207 @@ class _AssignTaskSheetState extends State<_AssignTaskSheet> {
   }
 }
 
+class _MagFseFeedbackPanel extends StatelessWidget {
+  const _MagFseFeedbackPanel({
+    required this.rating,
+    required this.controller,
+    required this.submitting,
+    required this.onRatingChanged,
+    required this.onSubmit,
+  });
+
+  final int rating;
+  final TextEditingController controller;
+  final bool submitting;
+  final ValueChanged<int> onRatingChanged;
+  final VoidCallback onSubmit;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFFFFFBF1), Color(0xFFF5FAF7)],
+        ),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFE8D9AF)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.workspace_premium_outlined,
+                color: Color(0xFFB7791F),
+              ),
+              const SizedBox(width: 10),
+              Expanded(child: Text('MAG Review for FSE', style: AppText.h3)),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Rate the FSE’s lead handling and share clear coaching feedback.',
+            style: AppText.bodySmall,
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              ...List.generate(5, (index) {
+                final value = index + 1;
+                return IconButton(
+                  tooltip: '$value star${value == 1 ? '' : 's'}',
+                  onPressed: submitting ? null : () => onRatingChanged(value),
+                  icon: Icon(
+                    value <= rating
+                        ? Icons.star_rounded
+                        : Icons.star_border_rounded,
+                    color: const Color(0xFFE0A11B),
+                    size: 30,
+                  ),
+                );
+              }),
+              Text(
+                rating == 0 ? 'Select rating' : '$rating / 5',
+                style: AppText.label.copyWith(color: AppColors.textSecondary),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: controller,
+            enabled: !submitting,
+            minLines: 3,
+            maxLines: 5,
+            decoration: const InputDecoration(
+              labelText: 'Feedback for FSE',
+              hintText:
+                  'Mention strengths, issues, and the expected next action…',
+              alignLabelWithHint: true,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Align(
+            alignment: Alignment.centerRight,
+            child: FilledButton.icon(
+              onPressed: submitting ? null : onSubmit,
+              icon: submitting
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Icon(Icons.send_outlined),
+              label: const Text('Submit FSE Review'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FseFeedbackHistory extends StatelessWidget {
+  const _FseFeedbackHistory({required this.taskId});
+  final String taskId;
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<QuerySnapshot>(
+      stream: FirebaseFirestore.instance
+          .collection('tasks')
+          .doc(taskId)
+          .collection('reviews')
+          .orderBy('reviewedAt', descending: true)
+          .snapshots(),
+      builder: (context, snapshot) {
+        final docs = (snapshot.data?.docs ?? const <QueryDocumentSnapshot>[])
+            .where((doc) {
+              final data = doc.data() as Map<String, dynamic>;
+              return data['eventType'] == 'fse_feedback';
+            })
+            .toList();
+        if (docs.isEmpty) return const SizedBox.shrink();
+        return Container(
+          margin: const EdgeInsets.only(top: 8, bottom: 8),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFFFCF4),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFE8D9AF)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(
+                    Icons.rate_review_outlined,
+                    color: Color(0xFFB7791F),
+                  ),
+                  const SizedBox(width: 8),
+                  Text('MAG Feedback', style: AppText.h3),
+                ],
+              ),
+              const SizedBox(height: 12),
+              ...docs.map((doc) {
+                final data = doc.data() as Map<String, dynamic>;
+                final rating = (data['rating'] as num?)?.toInt() ?? 0;
+                final reviewer =
+                    (data['reviewerName'] ?? data['reviewerId'] ?? 'MAG')
+                        .toString();
+                final feedback = (data['remarks'] ?? '').toString();
+                final reviewedAt = (data['reviewedAt'] as Timestamp?)?.toDate();
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          ...List.generate(
+                            5,
+                            (index) => Icon(
+                              index < rating
+                                  ? Icons.star_rounded
+                                  : Icons.star_border_rounded,
+                              size: 19,
+                              color: const Color(0xFFE0A11B),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              '$reviewer${reviewedAt == null ? '' : ' • ${DateFormat('dd MMM yyyy, hh:mm a').format(reviewedAt)}'}',
+                              style: AppText.label,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        feedback,
+                        style: AppText.bodySmall.copyWith(height: 1.5),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
 class _SiteVisitReviewHistory extends StatelessWidget {
   const _SiteVisitReviewHistory({required this.taskId});
   final String taskId;
@@ -1560,7 +1761,12 @@ class _SiteVisitReviewHistory extends StatelessWidget {
           .orderBy('reviewedAt', descending: true)
           .snapshots(),
       builder: (context, snapshot) {
-        final docs = snapshot.data?.docs ?? const <QueryDocumentSnapshot>[];
+        final docs = (snapshot.data?.docs ?? const <QueryDocumentSnapshot>[])
+            .where((doc) {
+              final data = doc.data() as Map<String, dynamic>;
+              return data['eventType'] != 'fse_feedback';
+            })
+            .toList();
         if (docs.isEmpty) return const SizedBox.shrink();
         return Container(
           margin: const EdgeInsets.only(top: 8, bottom: 8),
@@ -1840,8 +2046,11 @@ class _TaskDetailSheet extends StatefulWidget {
 
 class _TaskDetailSheetState extends State<_TaskDetailSheet> {
   final LeadsService _leadsService = LeadsService();
+  final TextEditingController _fseFeedbackController = TextEditingController();
   LeadModel? _lead;
   bool _loadingLead = false;
+  int _fseRating = 0;
+  bool _submittingFseFeedback = false;
   late String _status;
   late bool _geoVerified;
   bool _updating = false;
@@ -1870,6 +2079,12 @@ class _TaskDetailSheetState extends State<_TaskDetailSheet> {
         widget.task.leadId.trim().isNotEmpty) {
       _loadLead();
     }
+  }
+
+  @override
+  void dispose() {
+    _fseFeedbackController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadLead() async {
@@ -2092,6 +2307,48 @@ class _TaskDetailSheetState extends State<_TaskDetailSheet> {
       setState(() => _updating = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Could not update Site Visit: $error')),
+      );
+    }
+  }
+
+  Future<void> _submitFseFeedback() async {
+    final feedback = _fseFeedbackController.text.trim();
+    if (_fseRating == 0 || feedback.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Select a rating and add feedback for the FSE.'),
+        ),
+      );
+      return;
+    }
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    setState(() => _submittingFseFeedback = true);
+    try {
+      await widget.service.submitFseFeedback(
+        taskId: widget.task.id,
+        rating: _fseRating,
+        feedback: feedback,
+        reviewerId: user.uid,
+        reviewerName: user.displayName ?? user.email ?? 'MAG reviewer',
+      );
+      if (!mounted) return;
+      setState(() {
+        _fseRating = 0;
+        _submittingFseFeedback = false;
+        _fseFeedbackController.clear();
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('FSE review submitted successfully.'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _submittingFseFeedback = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not submit FSE review: $error')),
       );
     }
   }
@@ -2435,6 +2692,22 @@ class _TaskDetailSheetState extends State<_TaskDetailSheet> {
             ),
             const SizedBox(height: 16),
           ],
+
+          if (widget.isMAG &&
+              task.taskType == TaskType.siteVisit &&
+              task.id.isNotEmpty) ...[
+            _MagFseFeedbackPanel(
+              rating: _fseRating,
+              controller: _fseFeedbackController,
+              submitting: _submittingFseFeedback,
+              onRatingChanged: (rating) => setState(() => _fseRating = rating),
+              onSubmit: _submitFseFeedback,
+            ),
+            const SizedBox(height: 16),
+          ],
+
+          if (task.taskType == TaskType.siteVisit && task.id.isNotEmpty)
+            _FseFeedbackHistory(taskId: task.id),
 
           if (task.taskType == TaskType.siteVisit && task.id.isNotEmpty)
             _SiteVisitReviewHistory(taskId: task.id),
