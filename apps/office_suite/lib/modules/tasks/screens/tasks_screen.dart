@@ -1444,6 +1444,109 @@ class _SiteVisitReviewHistory extends StatelessWidget {
   }
 }
 
+class _SiteVisitDetailHero extends StatelessWidget {
+  const _SiteVisitDetailHero({required this.task, required this.status});
+  final TaskModel task;
+  final String status;
+
+  @override
+  Widget build(BuildContext context) {
+    final statusColor = _statusColor(status);
+    final customer = task.clientName?.trim().isNotEmpty == true
+        ? task.clientName!
+        : 'Unnamed site visit';
+    final location = task.siteAddress?.trim().isNotEmpty == true
+        ? task.siteAddress!
+        : 'Location not provided';
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF0D4D3D), Color(0xFF2D8065)],
+        ),
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x24155A46),
+            blurRadius: 18,
+            offset: Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 52,
+            height: 52,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.13),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
+            ),
+            child: const Icon(
+              Icons.location_on_rounded,
+              color: Colors.white,
+              size: 26,
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  customer,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.h2.copyWith(color: Colors.white),
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.place_outlined,
+                      size: 14,
+                      color: Colors.white.withValues(alpha: 0.78),
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        location,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.bodySmall.copyWith(
+                          color: Colors.white.withValues(alpha: 0.78),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.93),
+              borderRadius: BorderRadius.circular(30),
+            ),
+            child: Text(
+              status,
+              style: AppText.label.copyWith(
+                color: statusColor,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 // ── Task detail sheet ─────────────────────────────────────────────────────────
 
 class _TaskDetailSheet extends StatefulWidget {
@@ -1623,10 +1726,15 @@ class _TaskDetailSheetState extends State<_TaskDetailSheet> {
     final statusColor = _statusColor(_status);
 
     return _BottomSheet(
-      title: task.taskType,
+      title: task.taskType == TaskType.siteVisit
+          ? 'Site Visit Review'
+          : task.taskType,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (task.taskType == TaskType.siteVisit)
+            _SiteVisitDetailHero(task: task, status: _status),
+          if (task.taskType == TaskType.siteVisit) const SizedBox(height: 16),
           // ── Header: type badge + status + edit status ─────────────────
           Row(
             children: [
@@ -2907,8 +3015,11 @@ class _DetailRow extends StatelessWidget {
             width: 32,
             height: 32,
             decoration: BoxDecoration(
-              color: AppColors.background,
+              gradient: const LinearGradient(
+                colors: [Color(0xFFEAF4EF), Color(0xFFF7FBF9)],
+              ),
               borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: const Color(0xFFD7E8DE)),
             ),
             child: Icon(icon, size: 15, color: AppColors.textSecondary),
           ),
