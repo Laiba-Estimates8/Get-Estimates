@@ -116,19 +116,10 @@ class FirestoreAuthRouteRepository implements AuthRouteRepository {
         if (verificationStatus == 'approved') {
           return AppRouter.architectWorkspace;
         }
-        if (verificationStatus == 'pending') {
-          return AppRouter.architectApprovalPending;
-        }
-        if (verificationStatus == 'rejected') {
-          return AppRouter.architectVerification;
-        }
-        final workspace = userDocument.data()?['architectWorkspace'];
-        final profileComplete = workspace is Map
-            ? workspace['profileComplete'] == true
-            : false;
-        return profileComplete
-            ? AppRouter.architectWorkspace
-            : AppRouter.architectVerification;
+        // Verification is an action-level restriction. Do not strand a
+        // signed-in Designer on verification after restart; the workspace
+        // remains browsable and protected actions show the status sheet.
+        return AppRouter.architectWorkspace;
       } catch (_) {
         return AppRouter.architectVerification;
       }

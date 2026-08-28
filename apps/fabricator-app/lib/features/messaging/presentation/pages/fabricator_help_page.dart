@@ -1,8 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:app/core/router/app_router.dart';
+import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/features/auth/domain/entities/fabricator_auth_intent.dart';
-import 'package:app/features/auth/presentation/widgets/fabricator_auth_gate.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_back_title_header_row.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
@@ -116,27 +115,20 @@ class _FabricatorHelpPageState extends State<FabricatorHelpPage> {
                     _buildTopBar(context, data),
                     SizedBox(height: data.sy(28)),
                     InkWell(
-                      onTap: () async {
+                      onTap: () {
+                        final args = RouteArgs.fromContext(context);
                         final extra = <String, dynamic>{
                           AppRouter.fabricatorPopRouteKey:
                               AppRouter.fabricatorHelp,
+                          if (RouteArgs.string(args, 'professionalRole') !=
+                              null)
+                            'professionalRole': RouteArgs.string(
+                              args,
+                              'professionalRole',
+                            ),
                         };
-                        final result = await FabricatorAuthGate.requireAuth(
-                          context,
-                          intent: FabricatorAuthIntent(
-                            routeName: AppRouter.fabricatorMessages,
-                            routeArguments: extra,
-                          ),
-                          title: 'Log in to open your messages',
-                          message:
-                              'Enter your phone number to open your support and project chats.',
-                        );
-                        if (!context.mounted ||
-                            result != FabricatorAuthRequirementResult.granted) {
-                          return;
-                        }
                         context.pushNamed(
-                          AppRouter.fabricatorMessages,
+                          AppRouter.fabricatorLiveChat,
                           extra: extra,
                         );
                       },
