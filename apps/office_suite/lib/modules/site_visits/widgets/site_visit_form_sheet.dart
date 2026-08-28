@@ -37,12 +37,15 @@ class _SiteVisitFormSheetState extends State<SiteVisitFormSheet> {
   DateTime? _nextVisitDate;
   String? _constructionStage;
   String? _meetingPerson;
+  String? _assignedMagUserId;
+  List<Map<String, String>> _magReviewers = const [];
   bool _needsAnotherVisit = false;
   bool _appInstalled = false;
   String _employeeName = 'Loading employee profile…';
   String _employeeId = '';
   double? _latitude;
   double? _longitude;
+  double? _locationAccuracy;
   bool _loadingProfile = true;
   bool _capturingLocation = false;
   bool _saving = false;
@@ -51,6 +54,32 @@ class _SiteVisitFormSheetState extends State<SiteVisitFormSheet> {
   void initState() {
     super.initState();
     _loadProfile();
+    _loadMagReviewers();
+  }
+
+  Future<void> _loadMagReviewers() async {
+    try {
+      final snap = await FirebaseFirestore.instance
+          .collection('users')
+          .where(
+            'role',
+            whereIn: const ['mag', 'MAG', 'magmanager', 'MAGManager'],
+          )
+          .get();
+      if (!mounted) return;
+      setState(() {
+        _magReviewers = snap.docs.map((doc) {
+          final data = doc.data();
+          return <String, String>{
+            'id': doc.id,
+            'name': (data['name'] ?? data['fullName'] ?? doc.id).toString(),
+          };
+        }).toList();
+      });
+    } catch (_) {
+      // Department routing remains available even if the optional reviewer
+      // directory cannot be loaded.
+    }
   }
 
   Future<void> _loadProfile() async {
@@ -117,6 +146,7 @@ class _SiteVisitFormSheetState extends State<SiteVisitFormSheet> {
       setState(() {
         _latitude = position.latitude;
         _longitude = position.longitude;
+        _locationAccuracy = position.accuracy;
       });
       ScaffoldMessenger.of(
         context,
@@ -144,6 +174,7 @@ class _SiteVisitFormSheetState extends State<SiteVisitFormSheet> {
           leadId: _leadId.text.trim(),
           assignedTo: 'MAG',
           assignedToDepartment: 'MAG',
+          assignedToUserId: _assignedMagUserId,
           assignedToName: _employeeName,
           assignedById: user.uid,
           assignedByName: _employeeName,
@@ -160,6 +191,7 @@ class _SiteVisitFormSheetState extends State<SiteVisitFormSheet> {
           siteAddress: _siteAddress.text.trim(),
           siteLatitude: _latitude,
           siteLongitude: _longitude,
+          siteLocationAccuracy: _locationAccuracy,
           constructionStage: _constructionStage,
           needsAnotherVisit: _needsAnotherVisit,
           nextVisitDate: _nextVisitDate,
@@ -231,6 +263,25 @@ class _SiteVisitFormSheetState extends State<SiteVisitFormSheet> {
                             ? 'Loading…'
                             : '$_employeeName${_employeeId.isEmpty ? '' : ' ($_employeeId)'}',
                       ),
+                    ),
+                    const SizedBox(height: 14),
+                    DropdownButtonFormField<String>(
+                      initialValue: _assignedMagUserId,
+                      decoration: _decoration(
+                        'Assign MAG reviewer (optional)',
+                        Icons.person_pin_outlined,
+                      ),
+                      items: _magReviewers
+                          .map(
+                            (reviewer) => DropdownMenuItem(
+                              value: reviewer['id'],
+                              child: Text(reviewer['name']!),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (value) => setState(() {
+                        _assignedMagUserId = value;
+                      }),
                     ),
                     const SizedBox(height: 14),
                     Row(

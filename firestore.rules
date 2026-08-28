@@ -2515,8 +2515,41 @@ service cloud.firestore {
 
     match /tasks/{taskId} {
       allow read: if isSignedIn() && (isAdminOrSupport() || isOfficeStaff());
-      allow create, update, delete: if isSignedIn() &&
+      allow create, delete: if isSignedIn() &&
         (isAdminOrSupport() || isOfficeStaff());
+      allow update: if isSignedIn() &&
+        (isAdminOrSupport() || isOfficeStaff()) &&
+        (
+          (
+            !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+              'reviewedById',
+              'reviewedByName',
+              'reviewedAt',
+              'reviewRemarks'
+            ]) &&
+            (!('status' in request.resource.data) ||
+             !(request.resource.data.status in ['Approved', 'Rejected']))
+          ) ||
+          hasAnyRole(['mag', 'magmanager'])
+        );
+
+      // Site Visit decisions are append-only so the review trail cannot be
+      // edited or deleted after an approval/rejection is recorded.
+      match /reviews/{reviewId} {
+        allow read: if isSignedIn() && (isAdminOrSupport() || isOfficeStaff());
+        allow create: if isSignedIn() &&
+          (isAdminOrSupport() || isOfficeStaff()) &&
+          request.resource.data.reviewerId == request.auth.uid &&
+          request.resource.data.keys().hasAll([
+            'taskId',
+            'status',
+            'reviewerId',
+            'reviewerName',
+            'reviewerRole',
+            'reviewedAt'
+          ]);
+        allow update, delete: if false;
+      }
     }
 
     match /reports/{reportId} {

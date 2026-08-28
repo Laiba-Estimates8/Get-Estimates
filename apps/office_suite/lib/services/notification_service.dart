@@ -238,6 +238,27 @@ class NotificationService {
   ];
 
   List<_NotificationSource> _forSalesAndMAG() => [
+    _snapshotSource(
+      _db.collection('tasks').where('status', isEqualTo: 'Pending').snapshots(),
+      (snap) {
+        final pending = snap.docs.where((doc) {
+          final data = doc.data();
+          return data['taskType'] == 'SiteVisit' &&
+              data['assignedToDepartment'] == 'MAG';
+        }).length;
+        return pending == 0
+            ? const []
+            : [
+                AppNotificationItem(
+                  title: 'Site Visits awaiting review',
+                  message: '$pending Site Visit report(s) need MAG review.',
+                  icon: Icons.fact_check_outlined,
+                  color: const Color(0xFF0F766E),
+                  targetRoute: routeTasks,
+                ),
+              ];
+      },
+    ),
     _snapshotSource(_db.collection('leads').snapshots(), (snap) {
       final newLeads = snap.docs
           .where((d) => (d.data()['status'] ?? '').toString() == 'New')
@@ -344,6 +365,33 @@ class NotificationService {
             );
           }
           return items;
+        },
+      ),
+      _snapshotSource(
+        _db
+            .collection('tasks')
+            .where('createdById', isEqualTo: userId)
+            .snapshots(),
+        (snap) {
+          final reviewed = snap.docs.where((doc) {
+            final data = doc.data();
+            final type = (data['taskType'] ?? '').toString();
+            final status = (data['status'] ?? '').toString();
+            return type == 'SiteVisit' &&
+                (status == 'Approved' || status == 'Rejected');
+          }).length;
+          return reviewed == 0
+              ? const []
+              : [
+                  AppNotificationItem(
+                    title: 'Site Visit review completed',
+                    message:
+                        '$reviewed Site Visit result(s) are ready to view.',
+                    icon: Icons.fact_check_outlined,
+                    color: const Color(0xFF16A34A),
+                    targetRoute: routeTasks,
+                  ),
+                ];
         },
       ),
     ];
