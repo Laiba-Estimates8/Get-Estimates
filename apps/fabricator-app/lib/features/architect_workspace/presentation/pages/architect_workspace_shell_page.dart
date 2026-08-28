@@ -268,7 +268,9 @@ class _ArchitectWorkspaceShellPageState
   }
 
   void _openIndex(int index) {
-    if (index == 0 || index == 9) {
+    // The settings menu is a safe, guest-readable surface. Its individual
+    // actions still perform their own auth or verification checks.
+    if (index == 0 || index == 3 || index == 7 || index == 9) {
       setState(() => _selectedIndex = index);
       return;
     }
