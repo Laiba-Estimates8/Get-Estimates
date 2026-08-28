@@ -66,6 +66,7 @@ class TaskModel {
   final String leadId;
   final String assignedTo; // FSE userId
   final String? assignedToDepartment;
+  final String? assignedToUserId;
   final String? reviewedById;
   final String? reviewedByName;
   final DateTime? reviewedAt;
@@ -90,6 +91,7 @@ class TaskModel {
   final String? siteAddress;
   final double? siteLatitude;
   final double? siteLongitude;
+  final double? siteLocationAccuracy;
   final String? visitPurpose;
   final bool? needsAnotherVisit;
   final DateTime? nextVisitDate;
@@ -121,6 +123,7 @@ class TaskModel {
     required this.leadId,
     required this.assignedTo,
     this.assignedToDepartment,
+    this.assignedToUserId,
     this.reviewedById,
     this.reviewedByName,
     this.reviewedAt,
@@ -143,6 +146,7 @@ class TaskModel {
     this.siteAddress,
     this.siteLatitude,
     this.siteLongitude,
+    this.siteLocationAccuracy,
     this.visitPurpose,
     this.needsAnotherVisit,
     this.nextVisitDate,
@@ -175,6 +179,7 @@ class TaskModel {
       leadId: d['leadId'] as String? ?? '',
       assignedTo: d['assignedTo'] as String? ?? '',
       assignedToDepartment: d['assignedToDepartment'] as String?,
+      assignedToUserId: d['assignedToUserId'] as String?,
       reviewedById: d['reviewedById'] as String?,
       reviewedByName: d['reviewedByName'] as String?,
       reviewedAt: (d['reviewedAt'] as Timestamp?)?.toDate(),
@@ -197,6 +202,7 @@ class TaskModel {
       siteAddress: d['siteAddress'] as String?,
       siteLatitude: (d['siteLatitude'] as num?)?.toDouble(),
       siteLongitude: (d['siteLongitude'] as num?)?.toDouble(),
+      siteLocationAccuracy: (d['siteLocationAccuracy'] as num?)?.toDouble(),
       visitPurpose: d['visitPurpose'] as String?,
       needsAnotherVisit: d['needsAnotherVisit'] as bool?,
       nextVisitDate: (d['nextVisitDate'] as Timestamp?)?.toDate(),
@@ -228,6 +234,7 @@ class TaskModel {
     'leadId': leadId,
     'assignedTo': assignedTo,
     'assignedToDepartment': assignedToDepartment,
+    'assignedToUserId': assignedToUserId,
     'reviewedById': reviewedById,
     'reviewedByName': reviewedByName,
     'reviewedAt': reviewedAt != null ? Timestamp.fromDate(reviewedAt!) : null,
@@ -250,6 +257,7 @@ class TaskModel {
     'siteAddress': siteAddress,
     'siteLatitude': siteLatitude,
     'siteLongitude': siteLongitude,
+    'siteLocationAccuracy': siteLocationAccuracy,
     'visitPurpose': visitPurpose,
     'needsAnotherVisit': needsAnotherVisit,
     'nextVisitDate': nextVisitDate != null
@@ -285,6 +293,7 @@ class TaskModel {
     String? leadId,
     String? assignedTo,
     String? assignedToDepartment,
+    String? assignedToUserId,
     String? reviewedById,
     String? reviewedByName,
     DateTime? reviewedAt,
@@ -306,6 +315,7 @@ class TaskModel {
     String? siteAddress,
     double? siteLatitude,
     double? siteLongitude,
+    double? siteLocationAccuracy,
     String? visitPurpose,
     bool? needsAnotherVisit,
     DateTime? nextVisitDate,
@@ -334,6 +344,7 @@ class TaskModel {
     leadId: leadId ?? this.leadId,
     assignedTo: assignedTo ?? this.assignedTo,
     assignedToDepartment: assignedToDepartment ?? this.assignedToDepartment,
+    assignedToUserId: assignedToUserId ?? this.assignedToUserId,
     reviewedById: reviewedById ?? this.reviewedById,
     reviewedByName: reviewedByName ?? this.reviewedByName,
     reviewedAt: reviewedAt ?? this.reviewedAt,
@@ -355,6 +366,7 @@ class TaskModel {
     siteAddress: siteAddress ?? this.siteAddress,
     siteLatitude: siteLatitude ?? this.siteLatitude,
     siteLongitude: siteLongitude ?? this.siteLongitude,
+    siteLocationAccuracy: siteLocationAccuracy ?? this.siteLocationAccuracy,
     visitPurpose: visitPurpose ?? this.visitPurpose,
     needsAnotherVisit: needsAnotherVisit ?? this.needsAnotherVisit,
     nextVisitDate: nextVisitDate ?? this.nextVisitDate,

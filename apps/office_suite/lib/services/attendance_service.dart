@@ -567,7 +567,7 @@ class AttendanceService {
     }
   }
 
-  Future<({double latitude, double longitude})?> _readCurrentLocation({
+  Future<({double latitude, double longitude, double accuracy})?> _readCurrentLocation({
     bool required = false,
   }) async {
     try {
@@ -607,6 +607,7 @@ class AttendanceService {
 
       double? lat;
       double? lng;
+      double? accuracy;
       try {
         final pos = await Geolocator.getCurrentPosition(
           locationSettings: const LocationSettings(
@@ -615,6 +616,7 @@ class AttendanceService {
         ).timeout(const Duration(seconds: 15));
         lat = pos.latitude;
         lng = pos.longitude;
+        accuracy = pos.accuracy;
       } catch (error) {
         if (kIsWeb && error is PermissionDeniedException && required) {
           throw StateError(
@@ -625,6 +627,7 @@ class AttendanceService {
         if (last != null) {
           lat = last.latitude;
           lng = last.longitude;
+          accuracy = last.accuracy;
         }
       }
 
@@ -636,7 +639,7 @@ class AttendanceService {
         }
         return null;
       }
-      return (latitude: lat, longitude: lng);
+      return (latitude: lat, longitude: lng, accuracy: accuracy ?? 0);
     } catch (e) {
       if (required) rethrow;
       return null;
@@ -644,7 +647,7 @@ class AttendanceService {
   }
 
   /// Reads the current device/browser position for a field visit form.
-  Future<({double latitude, double longitude})> readCurrentLocation() async {
+  Future<({double latitude, double longitude, double accuracy})> readCurrentLocation() async {
     final position = await _readCurrentLocation(required: true);
     if (position == null) {
       throw StateError('Could not read the current location.');

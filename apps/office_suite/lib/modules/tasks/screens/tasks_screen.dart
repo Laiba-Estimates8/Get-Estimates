@@ -1371,6 +1371,79 @@ class _AssignTaskSheetState extends State<_AssignTaskSheet> {
   }
 }
 
+class _SiteVisitReviewHistory extends StatelessWidget {
+  const _SiteVisitReviewHistory({required this.taskId});
+  final String taskId;
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<QuerySnapshot>(
+      stream: FirebaseFirestore.instance
+          .collection('tasks')
+          .doc(taskId)
+          .collection('reviews')
+          .orderBy('reviewedAt', descending: true)
+          .snapshots(),
+      builder: (context, snapshot) {
+        final docs = snapshot.data?.docs ?? const <QueryDocumentSnapshot>[];
+        if (docs.isEmpty) return const SizedBox.shrink();
+        return Container(
+          margin: const EdgeInsets.only(top: 8, bottom: 8),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Audit history',
+                style: AppText.body.copyWith(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 8),
+              ...docs.map((doc) {
+                final data = doc.data() as Map<String, dynamic>;
+                final reviewedAt = (data['reviewedAt'] as Timestamp?)?.toDate();
+                final status = (data['status'] ?? 'Reviewed').toString();
+                final reviewer =
+                    (data['reviewerName'] ?? data['reviewerId'] ?? 'MAG')
+                        .toString();
+                final remarks = (data['remarks'] ?? '').toString().trim();
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        status == TaskStatus.approved
+                            ? Icons.check_circle
+                            : Icons.cancel,
+                        size: 16,
+                        color: status == TaskStatus.approved
+                            ? AppColors.success
+                            : AppColors.error,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          '$status by $reviewer${reviewedAt == null ? '' : ' • ${DateFormat('dd MMM yyyy, hh:mm a').format(reviewedAt)}'}${remarks.isEmpty ? '' : '\n$remarks'}',
+                          style: AppText.bodySmall,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
 // ── Task detail sheet ─────────────────────────────────────────────────────────
 
 class _TaskDetailSheet extends StatefulWidget {
@@ -1502,6 +1575,14 @@ class _TaskDetailSheetState extends State<_TaskDetailSheet> {
     );
     remarksController.dispose();
     if (remarks == null) return;
+    if (status == TaskStatus.rejected && remarks.trim().isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('A rejection reason is required.')),
+        );
+      }
+      return;
+    }
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
     setState(() => _updating = true);
@@ -1739,6 +1820,12 @@ class _TaskDetailSheetState extends State<_TaskDetailSheet> {
                     '${task.siteLatitude!.toStringAsFixed(5)}, ${task.siteLongitude!.toStringAsFixed(5)}',
                 icon: Icons.gps_fixed,
               ),
+            if (task.siteLocationAccuracy != null)
+              _DetailRow(
+                label: 'GPS Accuracy',
+                value: '${task.siteLocationAccuracy!.toStringAsFixed(1)} m',
+                icon: Icons.track_changes_outlined,
+              ),
             if (task.notes?.trim().isNotEmpty ?? false)
               _DetailRow(
                 label: 'Notes',
@@ -1758,6 +1845,12 @@ class _TaskDetailSheetState extends State<_TaskDetailSheet> {
                   icon: Icons.rate_review_outlined,
                 ),
             ],
+            if (task.assignedToUserId?.trim().isNotEmpty ?? false)
+              _DetailRow(
+                label: 'Assigned MAG Reviewer',
+                value: task.assignedToUserId!,
+                icon: Icons.person_pin_outlined,
+              ),
           ],
 
           const SizedBox(height: 8),
@@ -1830,6 +1923,9 @@ class _TaskDetailSheetState extends State<_TaskDetailSheet> {
             ),
             const SizedBox(height: 16),
           ],
+
+          if (task.taskType == TaskType.siteVisit && task.id.isNotEmpty)
+            _SiteVisitReviewHistory(taskId: task.id),
 
           // ── Assign FSE button (Sales Manager, CX vetting task, unassigned)
           if (widget.isSalesManager &&

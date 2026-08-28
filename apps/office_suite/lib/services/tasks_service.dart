@@ -81,13 +81,29 @@ class TasksService {
     required String reviewerId,
     required String reviewerName,
     String? remarks,
-  }) => updateTask(taskId, {
-    'status': status,
-    'reviewedById': reviewerId,
-    'reviewedByName': reviewerName,
-    'reviewedAt': Timestamp.now(),
-    'reviewRemarks': remarks?.trim(),
-  });
+  }) async {
+    final batch = _db.batch();
+    final taskRef = _db.collection(_col).doc(taskId);
+    final reviewRef = taskRef.collection('reviews').doc();
+    final now = Timestamp.now();
+    batch.set(reviewRef, {
+      'taskId': taskId,
+      'status': status,
+      'reviewerId': reviewerId,
+      'reviewerName': reviewerName,
+      'reviewerRole': 'MAG',
+      'reviewedAt': now,
+      'remarks': remarks?.trim(),
+    });
+    batch.update(taskRef, {
+      'status': status,
+      'reviewedById': reviewerId,
+      'reviewedByName': reviewerName,
+      'reviewedAt': now,
+      'reviewRemarks': remarks?.trim(),
+    });
+    await batch.commit();
+  }
 
   Future<void> updateAttachment(String id, String url) =>
       updateTask(id, {'attachmentUrl': url});
