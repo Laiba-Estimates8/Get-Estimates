@@ -211,7 +211,7 @@ class _TasksScreenState extends State<TasksScreen>
                             isSalesManager: false,
                             isFSE: true,
                             service: _service,
-                            followUpsOnly: true,
+                            followUpsOnly: _siteVisitWorkspaceTab == 1,
                             onTap: (task) => _openDetailSheet(context, task),
                           ),
                   ),
@@ -452,6 +452,7 @@ class _SiteVisitWorkspaceTabs extends StatelessWidget {
     const items = [
       (label: 'Site Visit', icon: Icons.add_location_alt_outlined),
       (label: 'Follow Up', icon: Icons.event_repeat_outlined),
+      (label: 'Site Visit Leads', icon: Icons.reviews_outlined),
     ];
     return Container(
       margin: const EdgeInsets.fromLTRB(20, 12, 20, 0),
@@ -491,13 +492,17 @@ class _SiteVisitWorkspaceTabs extends StatelessWidget {
                       color: selected ? Colors.white : AppColors.textSecondary,
                     ),
                     const SizedBox(width: 7),
-                    Text(
-                      item.label,
-                      style: AppText.bodySmall.copyWith(
-                        color: selected
-                            ? Colors.white
-                            : AppColors.textSecondary,
-                        fontWeight: FontWeight.w700,
+                    Flexible(
+                      child: Text(
+                        item.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.bodySmall.copyWith(
+                          color: selected
+                              ? Colors.white
+                              : AppColors.textSecondary,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ],
@@ -1054,12 +1059,77 @@ class _TaskCard extends StatelessWidget {
                       ),
                   ],
                 ),
+                if (task.taskType == TaskType.siteVisit && task.id.isNotEmpty)
+                  _TaskReviewPreview(taskId: task.id),
               ],
             ),
           ),
           const Icon(Icons.chevron_right, color: AppColors.textHint, size: 18),
         ],
       ),
+    );
+  }
+}
+
+class _TaskReviewPreview extends StatelessWidget {
+  const _TaskReviewPreview({required this.taskId});
+  final String taskId;
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<QuerySnapshot>(
+      stream: FirebaseFirestore.instance
+          .collection('tasks')
+          .doc(taskId)
+          .collection('reviews')
+          .orderBy('reviewedAt', descending: true)
+          .snapshots(),
+      builder: (context, snapshot) {
+        QueryDocumentSnapshot? latestFeedback;
+        for (final doc in snapshot.data?.docs ?? <QueryDocumentSnapshot>[]) {
+          final data = doc.data() as Map<String, dynamic>;
+          if (data['eventType'] == 'fse_feedback') {
+            latestFeedback = doc;
+            break;
+          }
+        }
+        if (latestFeedback == null) return const SizedBox.shrink();
+        final data = latestFeedback.data() as Map<String, dynamic>;
+        final rating = ((data['rating'] as num?)?.toInt() ?? 0).clamp(0, 5);
+        final feedback = (data['remarks'] ?? '').toString().trim();
+        return Container(
+          margin: const EdgeInsets.only(top: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFFFAED),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: const Color(0xFFE9D79F)),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                List.generate(5, (index) => index < rating ? '★' : '☆').join(),
+                style: const TextStyle(
+                  color: Color(0xFFE0A11B),
+                  fontSize: 18,
+                  height: 1,
+                  fontFamily: 'Arial',
+                ),
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text(
+                  feedback.isEmpty ? 'MAG review submitted' : feedback,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.bodySmall,
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
