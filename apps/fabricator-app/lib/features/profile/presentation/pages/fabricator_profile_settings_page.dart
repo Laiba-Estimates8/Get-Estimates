@@ -977,6 +977,7 @@ class _FabricatorProfileSettingsPageState
               AppRouter.fabricatorHelp,
               extra: {
                 AppRouter.fabricatorPopRouteKey: AppRouter.fabricatorProfile,
+                'professionalRole': widget.authRoleKey,
               },
             ),
           ),
