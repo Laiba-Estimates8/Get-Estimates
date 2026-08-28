@@ -53,6 +53,8 @@ class ResolveDesignerAccessUseCase {
         ProfessionalAccessDecision.approvalRejected,
       ProfessionalVerificationStatus.notSubmitted =>
         ProfessionalAccessDecision.verificationRequired,
+      ProfessionalVerificationStatus.unknown =>
+        ProfessionalAccessDecision.temporarilyUnavailable,
     };
     return ProfessionalAccessResolution(snapshot: snapshot, decision: decision);
   }

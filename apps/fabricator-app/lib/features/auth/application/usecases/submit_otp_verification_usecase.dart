@@ -178,8 +178,8 @@ class SubmitOtpVerificationUseCase {
 
   String _profileCompletionRoute(AuthSignUpDraft draft) {
     return draft.role == AuthUserRole.architect
-        ? AppRouter.architectVerification
-        : AppRouter.fabricatorVerification;
+        ? AppRouter.architectWorkspace
+        : AppRouter.fabricatorInterface;
   }
 
   String _requestedRole(AuthSignUpDraft draft) {

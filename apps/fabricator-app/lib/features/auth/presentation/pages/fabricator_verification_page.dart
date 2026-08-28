@@ -13,6 +13,7 @@ import 'package:app/features/auth/domain/usecases/clear_fabricator_verification_
 import 'package:app/features/auth/domain/usecases/load_fabricator_verification_draft_usecase.dart';
 import 'package:app/features/auth/domain/usecases/save_fabricator_verification_draft_usecase.dart';
 import 'package:app/features/auth/presentation/cubit/fabricator_verification_cubit.dart';
+import 'package:app/features/auth/presentation/widgets/fabricator_approval_pending_sheet.dart';
 import 'package:app/shared/config/fabricator_category_map.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
@@ -243,10 +244,9 @@ class _FabricatorVerificationPageState
           }
           if (state.status == FabricatorVerificationStatus.success) {
             if (!context.mounted) return;
-            context.goNamed(
-              AppRouter.fabricatorInterface,
-              extra: const <String, dynamic>{'showApprovalPendingSheet': true},
-            );
+            await FabricatorApprovalPendingSheet.show(context);
+            if (!context.mounted) return;
+            context.goNamed(AppRouter.fabricatorInterface);
             return;
           }
           final error = state.errorMessage;

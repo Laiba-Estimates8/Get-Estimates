@@ -92,11 +92,9 @@ class ResolveStartupTargetUseCase {
         ),
         FabricatorAuthAccessState.approvalPending => const StartupTarget(
           destination: StartupDestination.homePreview,
-          arguments: <String, dynamic>{'showApprovalPendingSheet': true},
         ),
         FabricatorAuthAccessState.approvalRejected => const StartupTarget(
           destination: StartupDestination.homePreview,
-          arguments: <String, dynamic>{'showApprovalRejectedSheet': true},
         ),
         FabricatorAuthAccessState.approved => StartupTarget(
           destination: StartupDestination.homePreview,

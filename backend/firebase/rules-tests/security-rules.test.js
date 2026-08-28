@@ -34,6 +34,7 @@ const SOCIAL_REPORTER = "social-reporter-user";
 const ARCHITECT = "architect-owner";
 const CTO = "cto-user";
 const SUPERADMIN = "superadmin-user";
+const NEW_DESIGNER = "new-designer";
 
 async function main() {
   const testEnv = await initializeTestEnvironment({
@@ -152,6 +153,7 @@ async function main() {
     const architectDb = testEnv.authenticatedContext(ARCHITECT).firestore();
     const ctoDb = testEnv.authenticatedContext(CTO).firestore();
     const superadminDb = testEnv.authenticatedContext(SUPERADMIN).firestore();
+    const newDesignerDb = testEnv.authenticatedContext(NEW_DESIGNER).firestore();
 
     // Anonymous clients may browse public catalog content but cannot touch
     // private identity or estimate data.
@@ -192,6 +194,31 @@ async function main() {
       role: "admin",
       roles: ["admin"],
       isAdmin: true,
+    }));
+    await assertSucceeds(updateDoc(doc(homeownerDb, "users", HOMEOWNER), {
+      roles: ["homeowner", "architect"],
+      selectedRole: "architect",
+      selectedRoleAt: new Date(),
+      updatedAt: new Date(),
+    }));
+    await assertFails(updateDoc(doc(homeownerDb, "users", HOMEOWNER), {
+      roles: ["homeowner", "architect", "admin"],
+      selectedRole: "architect",
+      selectedRoleAt: new Date(),
+      updatedAt: new Date(),
+    }));
+    await assertSucceeds(setDoc(doc(newDesignerDb, "users", NEW_DESIGNER), {
+      uid: NEW_DESIGNER,
+      phone: "+923001234567",
+      phoneNumber: "+923001234567",
+      role: "architect",
+      roles: ["architect"],
+      selectedRole: "architect",
+      selectedRoleAt: new Date(),
+      accountStatus: "verification_required",
+      verificationStatus: "not_submitted",
+      createdAt: new Date(),
+      updatedAt: new Date(),
     }));
     await assertSucceeds(setDoc(doc(homeownerDb, "saved_estimates", "homeowner-estimate"), {
       userId: HOMEOWNER,

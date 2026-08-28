@@ -290,20 +290,27 @@ class ProfileRepositoryImpl implements ProfileRepository {
       operation: 'signOut',
       traceId: traceId,
     );
+    Object? signOutError;
+    StackTrace? signOutStackTrace;
     try {
       await _remoteDataSource.signOut().timeout(const Duration(seconds: 8));
-      await _localStorageService.clearPendingPhoneAuth().timeout(
-        const Duration(seconds: 2),
-      );
-      await _localStorageService.clearPendingFabricatorAuthIntent().timeout(
-        const Duration(seconds: 2),
-      );
-      await _localStorageService
-          .setIsLoggedIn(false)
-          .timeout(const Duration(seconds: 2));
-      await _localDataSource.clearCurrentProfile().timeout(
-        const Duration(seconds: 2),
-      );
+    } catch (error, stackTrace) {
+      signOutError = error;
+      signOutStackTrace = stackTrace;
+    }
+    try {
+      // Session cleanup must happen even when Firebase sign-out times out. The
+      // UID-scoped profile payload remains available for the same account's
+      // next offline-first sign-in, but it is no longer the active profile.
+      await Future.wait<void>([
+        _localStorageService.clearPendingPhoneAuth(),
+        _localStorageService.clearPendingFabricatorAuthIntent(),
+        _localStorageService.setIsLoggedIn(false),
+        _localDataSource.clearActiveProfileReference(),
+      ]).timeout(const Duration(seconds: 4));
+      if (signOutError != null) {
+        Error.throwWithStackTrace(signOutError, signOutStackTrace!);
+      }
       FabricatorLogger.repositoryWriteSuccess(
         feature: 'profile',
         route: 'profile',
@@ -335,14 +342,12 @@ class ProfileRepositoryImpl implements ProfileRepository {
       operation: 'requestCurrentAccountDeletion',
       traceId: traceId,
     );
+    final accountUid = _localDataSource.currentUserId;
+    var deletionRequested = false;
     try {
       await _remoteDataSource.requestCurrentAccountDeletion();
+      deletionRequested = true;
       await _remoteDataSource.signOut();
-      await _localStorageService.clearPendingPhoneAuth();
-      await _localStorageService.clearPendingFabricatorAuthIntent();
-      await _localStorageService.setIsLoggedIn(false);
-      await _localStorageService.setHasAuthenticatedAccount(false);
-      await _localDataSource.clearCurrentProfile();
       FabricatorLogger.repositoryWriteSuccess(
         feature: 'profile',
         route: 'profile',
@@ -361,6 +366,21 @@ class ProfileRepositoryImpl implements ProfileRepository {
         error: error,
       );
       return ResultFailure(_mapFailure(error));
+    } finally {
+      if (deletionRequested) {
+        try {
+          await Future.wait<void>([
+            _localStorageService.clearPendingPhoneAuth(),
+            _localStorageService.clearPendingFabricatorAuthIntent(),
+            _localStorageService.setIsLoggedIn(false),
+            _localStorageService.setHasAuthenticatedAccount(false),
+            _localDataSource.clearDeletedAccountCaches(accountUid),
+          ]);
+        } catch (_) {
+          // The server-side deletion request is authoritative. Local cleanup
+          // is best-effort and will be retried by normal guest initialization.
+        }
+      }
     }
   }
 

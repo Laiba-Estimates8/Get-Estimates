@@ -1,5 +1,4 @@
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/core/navigation/route_args.dart';
 import 'package:app/features/architect_workspace/data/architect_inquiry.dart';
 import 'package:app/features/architect_workspace/data/architect_workspace_store.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_dashboard_page.dart';
@@ -18,6 +17,7 @@ import 'package:app/features/auth/domain/entities/professional_access.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:app/core/storage/local_storage_service.dart';
+import 'package:app/features/profile/application/usecases/sign_out_usecase.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -38,56 +38,6 @@ class _ArchitectWorkspaceShellPageState
     extends State<ArchitectWorkspaceShellPage> {
   int _selectedIndex = 0;
   final _scaffoldKey = GlobalKey<ScaffoldState>();
-  bool _routeArgsHandled = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_routeArgsHandled) return;
-    _routeArgsHandled = true;
-    final args = RouteArgs.fromContext(context);
-    if (RouteArgs.boolValue(args, 'showApprovalPendingDialog') == true) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _showApprovalPendingDialog();
-      });
-    }
-  }
-
-  Future<void> _showApprovalPendingDialog() {
-    return showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => AlertDialog(
-        icon: const CircleAvatar(
-          radius: 28,
-          backgroundColor: Color(0xFFEAF4EF),
-          child: Icon(
-            Icons.schedule_rounded,
-            color: Color(0xFF3F7F62),
-            size: 30,
-          ),
-        ),
-        title: const Text(
-          'Approval pending',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontWeight: FontWeight.w800),
-        ),
-        content: const Text(
-          'Your Designer verification was submitted successfully. You can continue viewing the dashboard while our team reviews it. Once approved, your full profile will be available to homeowners.',
-          textAlign: TextAlign.center,
-          style: TextStyle(height: 1.45),
-        ),
-        actionsAlignment: MainAxisAlignment.center,
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Continue to dashboard'),
-          ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final navData = _navData(context);
@@ -302,8 +252,8 @@ class _ArchitectWorkspaceShellPageState
     // Keep the shared phone/OTP flow on the Architect branch after logout,
     // matching the role persistence used by the Fabricator profile flow.
     await LocalStorageService.instance.setSelectedAuthRole('architect');
-    await FirebaseAuth.instance.signOut();
-    await LocalStorageService.instance.setIsLoggedIn(false);
+    await ArchitectWorkspaceStore.instance.clearActiveSession();
+    await getIt<SignOutUseCase>()();
     if (!mounted) return;
     setState(() => _selectedIndex = 0);
   }

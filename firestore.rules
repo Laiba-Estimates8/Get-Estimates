@@ -1074,6 +1074,22 @@ service cloud.firestore {
             'fcmTokens', 'fcmTokenLastUpdatedAt', 'purchasedAssetStrings',
             'savedDesignStrings'
           ])
+        ) ||
+        (
+          request.auth.uid == uid &&
+          request.resource.data.keys().hasOnly([
+            'uid', 'fullName', 'name', 'city', 'phoneE164', 'phoneNumber',
+            'phone', 'role', 'roles', 'selectedRole', 'selectedRoleAt',
+            'accountStatus', 'verificationStatus', 'createdAt', 'updatedAt'
+          ]) &&
+          request.resource.data.uid == request.auth.uid &&
+          request.resource.data.role in ['fabricator', 'architect'] &&
+          request.resource.data.selectedRole == request.resource.data.role &&
+          request.resource.data.roles is list &&
+          request.resource.data.roles.size() == 1 &&
+          request.resource.data.roles[0] == request.resource.data.role &&
+          request.resource.data.accountStatus == 'verification_required' &&
+          request.resource.data.verificationStatus == 'not_submitted'
         )
       );
       allow update: if isSignedIn() && (
@@ -1088,6 +1104,40 @@ service cloud.firestore {
             'fcmTokens', 'fcmTokenLastUpdatedAt', 'purchasedAssetStrings',
             'savedDesignStrings'
           ])
+        ) ||
+        (
+          request.auth.uid == uid &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'fullName', 'name', 'city', 'phoneE164', 'phoneNumber', 'phone',
+            'roles', 'selectedRole', 'selectedRoleAt', 'createdAt', 'updatedAt'
+          ]) &&
+          request.resource.data.selectedRole in ['fabricator', 'architect'] &&
+          request.resource.data.roles is list &&
+          resource.data.roles is list &&
+          request.resource.data.roles.toSet().hasAll(resource.data.roles) &&
+          request.resource.data.roles
+            .toSet()
+            .difference(resource.data.roles.toSet())
+            .hasOnly(['fabricator', 'architect']) &&
+          request.resource.data.roles
+            .toSet()
+            .difference(resource.data.roles.toSet())
+            .size() <= 1 &&
+          request.resource.data.roles.hasAny([
+            request.resource.data.selectedRole
+          ])
+        ) ||
+        (
+          request.auth.uid == uid &&
+          !('roles' in resource.data) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'fullName', 'name', 'city', 'phoneE164', 'phoneNumber', 'phone',
+            'roles', 'selectedRole', 'selectedRoleAt', 'createdAt', 'updatedAt'
+          ]) &&
+          request.resource.data.selectedRole in ['fabricator', 'architect'] &&
+          request.resource.data.roles is list &&
+          request.resource.data.roles.size() == 1 &&
+          request.resource.data.roles[0] == request.resource.data.selectedRole
         ) ||
         (
           request.auth.uid == uid &&

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -96,7 +97,21 @@ class ArchitectServiceItem {
 }
 
 class ArchitectWorkspaceStore extends ChangeNotifier {
-  ArchitectWorkspaceStore._();
+  ArchitectWorkspaceStore._() {
+    try {
+      FirebaseAuth.instance.authStateChanges().listen((user) {
+        if (user == null) {
+          unawaited(clearActiveSession());
+        } else if (_activeUid != null && _activeUid != user.uid) {
+          _resetActiveState();
+          notifyListeners();
+        }
+      });
+    } catch (_) {
+      // Pure widget tests may construct the compatibility store without
+      // initializing Firebase. Runtime sessions always install this listener.
+    }
+  }
 
   static final instance = ArchitectWorkspaceStore._();
 
@@ -116,6 +131,9 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
   static const _drawingsRateKey = 'architectDrawingsRate';
   static const _profilePhotoUrlKey = 'architectProfilePhotoUrl';
   static const _additionalServicesKey = 'architectAdditionalServices';
+  static const _cachePrefix = 'architectWorkspace.v2';
+  static const _activeUidKey = 'architectWorkspace.v2.activeUid';
+  static const _migrationKey = 'architectWorkspace.v2.legacyCleared';
 
   final List<ArchitectPortfolioItem> portfolio = [];
   final List<ArchitectProjectItem> projects = [];
@@ -135,43 +153,66 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
   String profilePhotoUrl = '';
   bool isSyncing = false;
   DateTime? lastSyncedAt;
+  String? _activeUid;
+
+  String _key(String base, String uid) => '$_cachePrefix.$uid.$base';
 
   Future<void> load() async {
     final preferences = await SharedPreferences.getInstance();
+    await _clearLegacyCache(preferences);
+    final uid = FirebaseAuth.instance.currentUser?.uid.trim() ?? '';
+    if (uid.isEmpty) {
+      _resetActiveState();
+      await preferences.remove(_activeUidKey);
+      notifyListeners();
+      return;
+    }
+    if (_activeUid != uid) _resetActiveState();
+    _activeUid = uid;
+    await preferences.setString(_activeUidKey, uid);
     _decodeList(
-      preferences.getString(_portfolioKey),
+      preferences.getString(_key(_portfolioKey, uid)),
       portfolio,
       ArchitectPortfolioItem.fromJson,
     );
     _decodeList(
-      preferences.getString(_projectsKey),
+      preferences.getString(_key(_projectsKey, uid)),
       projects,
       ArchitectProjectItem.fromJson,
     );
     designs
       ..clear()
-      ..addAll(preferences.getStringList(_designsKey) ?? const []);
+      ..addAll(preferences.getStringList(_key(_designsKey, uid)) ?? const []);
     _decodeList(
-      preferences.getString(_additionalServicesKey),
+      preferences.getString(_key(_additionalServicesKey, uid)),
       additionalServices,
       ArchitectServiceItem.fromJson,
     );
-    profileComplete = preferences.getBool(_profileKey) ?? false;
-    professionalInfoAdded = preferences.getBool(_professionalInfoKey) ?? false;
-    serviceRatesAdded = preferences.getBool(_serviceRatesKey) ?? false;
-    profileName = preferences.getString(_profileNameKey) ?? profileName;
-    studioName = preferences.getString(_studioNameKey) ?? studioName;
-    profileRole = preferences.getString(_profileRoleKey) ?? profileRole;
+    profileComplete = preferences.getBool(_key(_profileKey, uid)) ?? false;
+    professionalInfoAdded =
+        preferences.getBool(_key(_professionalInfoKey, uid)) ?? false;
+    serviceRatesAdded =
+        preferences.getBool(_key(_serviceRatesKey, uid)) ?? false;
+    profileName =
+        preferences.getString(_key(_profileNameKey, uid)) ?? profileName;
+    studioName = preferences.getString(_key(_studioNameKey, uid)) ?? studioName;
+    profileRole =
+        preferences.getString(_key(_profileRoleKey, uid)) ?? profileRole;
     profileLocation =
-        preferences.getString(_profileLocationKey) ?? profileLocation;
-    profileBio = preferences.getString(_profileBioKey) ?? profileBio;
+        preferences.getString(_key(_profileLocationKey, uid)) ??
+        profileLocation;
+    profileBio = preferences.getString(_key(_profileBioKey, uid)) ?? profileBio;
     profileSpecialties =
-        preferences.getString(_profileSpecialtiesKey) ?? profileSpecialties;
+        preferences.getString(_key(_profileSpecialtiesKey, uid)) ??
+        profileSpecialties;
     completePackageRate =
-        preferences.getString(_completeRateKey) ?? completePackageRate;
-    drawingsRate = preferences.getString(_drawingsRateKey) ?? drawingsRate;
+        preferences.getString(_key(_completeRateKey, uid)) ??
+        completePackageRate;
+    drawingsRate =
+        preferences.getString(_key(_drawingsRateKey, uid)) ?? drawingsRate;
     profilePhotoUrl =
-        preferences.getString(_profilePhotoUrlKey) ?? profilePhotoUrl;
+        preferences.getString(_key(_profilePhotoUrlKey, uid)) ??
+        profilePhotoUrl;
     await _loadRemote();
     lastSyncedAt = DateTime.now();
     notifyListeners();
@@ -611,32 +652,52 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
   }
 
   Future<void> _persist() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid.trim() ?? '';
+    if (uid.isEmpty || (_activeUid != null && _activeUid != uid)) return;
+    _activeUid = uid;
     final preferences = await SharedPreferences.getInstance();
+    await _clearLegacyCache(preferences);
+    await preferences.setString(_activeUidKey, uid);
     await preferences.setString(
-      _portfolioKey,
+      _key(_portfolioKey, uid),
       jsonEncode(portfolio.map((item) => item.toJson()).toList()),
     );
     await preferences.setString(
-      _projectsKey,
+      _key(_projectsKey, uid),
       jsonEncode(projects.map((item) => item.toJson()).toList()),
     );
-    await preferences.setStringList(_designsKey, designs);
+    await preferences.setStringList(_key(_designsKey, uid), designs);
     await preferences.setString(
-      _additionalServicesKey,
+      _key(_additionalServicesKey, uid),
       jsonEncode(additionalServices.map((item) => item.toJson()).toList()),
     );
-    await preferences.setBool(_profileKey, profileComplete);
-    await preferences.setBool(_professionalInfoKey, professionalInfoAdded);
-    await preferences.setBool(_serviceRatesKey, serviceRatesAdded);
-    await preferences.setString(_profileNameKey, profileName);
-    await preferences.setString(_studioNameKey, studioName);
-    await preferences.setString(_profileRoleKey, profileRole);
-    await preferences.setString(_profileLocationKey, profileLocation);
-    await preferences.setString(_profileBioKey, profileBio);
-    await preferences.setString(_profileSpecialtiesKey, profileSpecialties);
-    await preferences.setString(_completeRateKey, completePackageRate);
-    await preferences.setString(_drawingsRateKey, drawingsRate);
-    await preferences.setString(_profilePhotoUrlKey, profilePhotoUrl);
+    await preferences.setBool(_key(_profileKey, uid), profileComplete);
+    await preferences.setBool(
+      _key(_professionalInfoKey, uid),
+      professionalInfoAdded,
+    );
+    await preferences.setBool(_key(_serviceRatesKey, uid), serviceRatesAdded);
+    await preferences.setString(_key(_profileNameKey, uid), profileName);
+    await preferences.setString(_key(_studioNameKey, uid), studioName);
+    await preferences.setString(_key(_profileRoleKey, uid), profileRole);
+    await preferences.setString(
+      _key(_profileLocationKey, uid),
+      profileLocation,
+    );
+    await preferences.setString(_key(_profileBioKey, uid), profileBio);
+    await preferences.setString(
+      _key(_profileSpecialtiesKey, uid),
+      profileSpecialties,
+    );
+    await preferences.setString(
+      _key(_completeRateKey, uid),
+      completePackageRate,
+    );
+    await preferences.setString(_key(_drawingsRateKey, uid), drawingsRate);
+    await preferences.setString(
+      _key(_profilePhotoUrlKey, uid),
+      profilePhotoUrl,
+    );
     await _persistRemote();
     lastSyncedAt = DateTime.now();
     notifyListeners();
@@ -645,6 +706,7 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
   Future<void> _loadRemote() async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
+    if (_activeUid != user.uid) return;
     try {
       final snapshot = await FirebaseFirestore.instance
           .collection('users')
@@ -710,6 +772,7 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
   Future<void> _persistRemote() async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
+    if (_activeUid != user.uid) return;
     try {
       final workspace = <String, Object?>{
         'profileComplete': profileComplete,
@@ -733,7 +796,6 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
         'updatedAt': FieldValue.serverTimestamp(),
       };
       await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
-        'role': 'architect',
         'roles': FieldValue.arrayUnion(const ['architect']),
         'architectWorkspace': workspace,
         'updatedAt': FieldValue.serverTimestamp(),
@@ -764,6 +826,60 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
     } catch (_) {
       // Local state remains the offline fallback and can be synced later.
     }
+  }
+
+  Future<void> clearActiveSession() async {
+    _resetActiveState();
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.remove(_activeUidKey);
+    notifyListeners();
+  }
+
+  void _resetActiveState() {
+    _activeUid = null;
+    portfolio.clear();
+    projects.clear();
+    designs.clear();
+    additionalServices.clear();
+    profileComplete = false;
+    professionalInfoAdded = false;
+    serviceRatesAdded = false;
+    profileName = '';
+    studioName = '';
+    profileRole = 'Designer';
+    profileLocation = '';
+    profileBio = '';
+    profileSpecialties = '';
+    completePackageRate = '';
+    drawingsRate = '';
+    profilePhotoUrl = '';
+    isSyncing = false;
+    lastSyncedAt = null;
+  }
+
+  Future<void> _clearLegacyCache(SharedPreferences preferences) async {
+    if (preferences.getBool(_migrationKey) == true) return;
+    for (final key in <String>[
+      _portfolioKey,
+      _projectsKey,
+      _designsKey,
+      _profileKey,
+      _professionalInfoKey,
+      _serviceRatesKey,
+      _profileNameKey,
+      _studioNameKey,
+      _profileRoleKey,
+      _profileLocationKey,
+      _profileBioKey,
+      _profileSpecialtiesKey,
+      _completeRateKey,
+      _drawingsRateKey,
+      _profilePhotoUrlKey,
+      _additionalServicesKey,
+    ]) {
+      await preferences.remove(key);
+    }
+    await preferences.setBool(_migrationKey, true);
   }
 
   Future<void> _persistDesignDraft(

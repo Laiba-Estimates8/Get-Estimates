@@ -16,11 +16,10 @@ class DesignerAccessRepositoryImpl implements DesignerAccessRepository {
   }) async {
     final currentUserId = _remote.currentUserId;
     if (currentUserId == null) {
-      await _local.clear();
       return const ProfessionalAccessSnapshot.guest();
     }
     if (!forceRefresh) {
-      final cached = await _local.load();
+      final cached = await _local.load(currentUserId);
       if (cached?.uid == currentUserId) return cached!.toEntity();
     }
     try {
@@ -28,7 +27,7 @@ class DesignerAccessRepositoryImpl implements DesignerAccessRepository {
       await _local.save(remote);
       return remote.toEntity();
     } catch (_) {
-      final cached = await _local.load();
+      final cached = await _local.load(currentUserId);
       if (cached?.uid == currentUserId) return cached!.toEntity();
       rethrow;
     }

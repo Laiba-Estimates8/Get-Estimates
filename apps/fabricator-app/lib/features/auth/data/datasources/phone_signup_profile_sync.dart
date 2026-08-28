@@ -30,23 +30,6 @@ Future<void> mergeFabricatorUserDocAfterOtpSignIn({
     'traceId': traceId,
   });
   final existing = await ref.get();
-  // A new Architect has no KYC document yet. Do not read that collection
-  // during the initial OTP identity sync: the user document can be created
-  // immediately, while the Architect verification form creates its own
-  // record afterward. This also keeps the login path compatible with older
-  // deployed rules that do not yet grant an owner read on that collection.
-  final verificationDocument = selectedRole == 'architect'
-      ? null
-      : await FirebaseFirestore.instance
-            .collection('fabricators_verification')
-            .doc(user.uid)
-            .get();
-  final fabricatorDocument = selectedRole == 'architect'
-      ? null
-      : await FirebaseFirestore.instance
-            .collection('fabricators')
-            .doc(user.uid)
-            .get();
   FabricatorLogger.info(
     existing.exists ? 'firestore_query_success' : 'firestore_query_empty',
     {
@@ -97,37 +80,8 @@ Future<void> mergeFabricatorUserDocAfterOtpSignIn({
       prev,
       addRoles: <String>[selectedRole],
     );
-    // The role selected immediately before authentication is the active
-    // workspace for this session. Keeping an older primary role here causes
-    // the strict architect/fabricator route guards to send the user back to
-    // role selection after OTP completion.
-    payload['role'] = selectedRole;
-    if (selectedRole == 'architect') {
-      final architectStatus =
-          (verificationDocument?.data()?['status'] ??
-                  verificationDocument?.data()?['verificationStatus'] ??
-                  prev['verificationStatus'] ??
-                  'not_submitted')
-              .toString()
-              .trim()
-              .toLowerCase();
-      payload['accountStatus'] = architectStatus == 'approved'
-          ? 'approved'
-          : architectStatus == 'pending'
-          ? 'verification_pending'
-          : architectStatus == 'rejected'
-          ? 'verification_rejected'
-          : 'verification_required';
-      payload['verificationStatus'] = architectStatus;
-    } else {
-      final canonicalStatuses = buildFabricatorUserStatusFields(
-        userData: prev,
-        fabricatorData: fabricatorDocument?.data(),
-        verificationData: verificationDocument?.data(),
-      );
-      payload['accountStatus'] = canonicalStatuses['accountStatus'];
-      payload['verificationStatus'] = canonicalStatuses['verificationStatus'];
-    }
+    // Verification collections remain authoritative. Authentication only
+    // records identity and adds the requested professional membership.
     if (prev['createdAt'] == null && prev['signupDate'] == null) {
       payload['createdAt'] = FieldValue.serverTimestamp();
     }

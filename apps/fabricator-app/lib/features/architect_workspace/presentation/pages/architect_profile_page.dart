@@ -48,6 +48,7 @@ class _ArchitectProfilePageState extends State<ArchitectProfilePage> {
   void _onAuthStateChanged(User? user) {
     if (!mounted) return;
     if (user == null) {
+      unawaited(_workspace.clearActiveSession());
       setState(() {
         _accessSnapshot = null;
         _verificationStatus = null;
