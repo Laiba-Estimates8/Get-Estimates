@@ -57,6 +57,7 @@ class _TasksScreenState extends State<TasksScreen>
   final _searchCtrl = TextEditingController();
   String _search = '';
   DateTime? _selectedDate;
+  int _siteVisitWorkspaceTab = 0;
 
   List<_TaskTab> get _tabs => _isFSE
       ? const [
@@ -185,11 +186,36 @@ class _TasksScreenState extends State<TasksScreen>
           ),
           if (_canCreateSiteVisit)
             Expanded(
-              child: SiteVisitFormSheet(
-                tasksService: _service,
-                attendanceService: _attendanceService,
-                auth: FirebaseAuth.instance,
-                inline: true,
+              child: Column(
+                children: [
+                  _SiteVisitWorkspaceTabs(
+                    selectedIndex: _siteVisitWorkspaceTab,
+                    onChanged: (index) =>
+                        setState(() => _siteVisitWorkspaceTab = index),
+                  ),
+                  Expanded(
+                    child: _siteVisitWorkspaceTab == 0
+                        ? SiteVisitFormSheet(
+                            tasksService: _service,
+                            attendanceService: _attendanceService,
+                            auth: FirebaseAuth.instance,
+                            inline: true,
+                          )
+                        : _TaskList(
+                            stream: _service.getTasksStream(),
+                            statusFilter: null,
+                            typeFilter: TaskType.siteVisit,
+                            search: '',
+                            selectedDate: null,
+                            assignedToKeys: _assignedKeys,
+                            isSalesManager: false,
+                            isFSE: true,
+                            service: _service,
+                            followUpsOnly: true,
+                            onTap: (task) => _openDetailSheet(context, task),
+                          ),
+                  ),
+                ],
               ),
             )
           else ...[
@@ -408,6 +434,79 @@ class _TasksScreenState extends State<TasksScreen>
     if (picked == null) return;
     setState(
       () => _selectedDate = DateTime(picked.year, picked.month, picked.day),
+    );
+  }
+}
+
+class _SiteVisitWorkspaceTabs extends StatelessWidget {
+  const _SiteVisitWorkspaceTabs({
+    required this.selectedIndex,
+    required this.onChanged,
+  });
+
+  final int selectedIndex;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    const items = [
+      (label: 'Site Visit', icon: Icons.add_location_alt_outlined),
+      (label: 'Follow Up', icon: Icons.event_repeat_outlined),
+    ];
+    return Container(
+      margin: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+      padding: const EdgeInsets.all(5),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+        boxShadow: AppShadow.card,
+      ),
+      child: Row(
+        children: List.generate(items.length, (index) {
+          final item = items[index];
+          final selected = selectedIndex == index;
+          return Expanded(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => onChanged(index),
+              child: AnimatedContainer(
+                duration: AppDuration.normal,
+                curve: Curves.easeOutCubic,
+                padding: const EdgeInsets.symmetric(vertical: 11),
+                decoration: BoxDecoration(
+                  gradient: selected
+                      ? const LinearGradient(
+                          colors: [Color(0xFF155A46), AppColors.primary],
+                        )
+                      : null,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      item.icon,
+                      size: 17,
+                      color: selected ? Colors.white : AppColors.textSecondary,
+                    ),
+                    const SizedBox(width: 7),
+                    Text(
+                      item.label,
+                      style: AppText.bodySmall.copyWith(
+                        color: selected
+                            ? Colors.white
+                            : AppColors.textSecondary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }),
+      ),
     );
   }
 }
@@ -704,6 +803,7 @@ class _TaskList extends StatelessWidget {
     required this.isFSE,
     required this.service,
     required this.onTap,
+    this.followUpsOnly = false,
   });
 
   final Stream<QuerySnapshot> stream;
@@ -716,6 +816,7 @@ class _TaskList extends StatelessWidget {
   final bool isFSE;
   final TasksService service;
   final void Function(TaskModel) onTap;
+  final bool followUpsOnly;
 
   @override
   Widget build(BuildContext context) {
@@ -755,6 +856,14 @@ class _TaskList extends StatelessWidget {
         if (typeFilter != null) {
           tasks = tasks.where((t) => t.taskType == typeFilter).toList();
         }
+        if (followUpsOnly) {
+          tasks = tasks.where((t) => t.needsAnotherVisit == true).toList()
+            ..sort((a, b) {
+              final aDate = a.nextVisitDate ?? a.createdAt;
+              final bDate = b.nextVisitDate ?? b.createdAt;
+              return aDate.compareTo(bDate);
+            });
+        }
         if (search.isNotEmpty) {
           tasks = tasks
               .where(
@@ -776,6 +885,9 @@ class _TaskList extends StatelessWidget {
         }
 
         if (tasks.isEmpty) {
+          if (followUpsOnly) {
+            return const _FollowUpEmptyState();
+          }
           return _EmptyState(
             statusFilter: statusFilter,
             typeFilter: typeFilter,
@@ -793,6 +905,45 @@ class _TaskList extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+class _FollowUpEmptyState extends StatelessWidget {
+  const _FollowUpEmptyState();
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 470),
+        margin: const EdgeInsets.all(24),
+        padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 30),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: const Color(0xFFD6E8DF)),
+          boxShadow: AppShadow.card,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.event_available_outlined,
+              size: 46,
+              color: AppColors.primary,
+            ),
+            const SizedBox(height: 14),
+            Text('No follow-ups scheduled', style: AppText.h2),
+            const SizedBox(height: 7),
+            Text(
+              'Visits marked “Need another visit” will appear here automatically.',
+              style: AppText.bodySmall.copyWith(height: 1.5),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -854,6 +1005,14 @@ class _TaskCard extends StatelessWidget {
                   value: task.leadId.isEmpty ? '—' : task.leadId,
                 ),
 
+                if (task.taskType == TaskType.siteVisit &&
+                    task.clientName?.trim().isNotEmpty == true)
+                  _InfoRow(
+                    icon: Icons.person_outline,
+                    label: 'Customer',
+                    value: task.clientName!,
+                  ),
+
                 // Assigned FSE
                 _InfoRow(
                   icon: Icons.engineering_outlined,
@@ -884,6 +1043,14 @@ class _TaskCard extends StatelessWidget {
                         icon: Icons.attach_file,
                         label: 'Attached',
                         color: AppColors.info,
+                      ),
+                    if (task.needsAnotherVisit == true)
+                      _Badge(
+                        icon: Icons.event_repeat_outlined,
+                        label: task.nextVisitDate == null
+                            ? 'Follow-up needed'
+                            : 'Follow-up ${DateFormat('dd MMM yyyy').format(task.nextVisitDate!)}',
+                        color: const Color(0xFFB66A00),
                       ),
                   ],
                 ),
