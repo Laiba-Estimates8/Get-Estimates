@@ -1460,17 +1460,19 @@ class _SiteVisitReviewHistory extends StatelessWidget {
 
 class _ContactLeadCard extends StatelessWidget {
   const _ContactLeadCard({
-    required this.lead,
+    required this.contactNumber,
+    required this.whatsappNumber,
     required this.loading,
     required this.onPressed,
   });
-  final LeadModel? lead;
+  final String contactNumber;
+  final String whatsappNumber;
   final bool loading;
   final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
-    final hasPhone = lead?.phone.trim().isNotEmpty == true;
+    final hasPhone = contactNumber.isNotEmpty || whatsappNumber.isNotEmpty;
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       decoration: BoxDecoration(
@@ -1512,7 +1514,7 @@ class _ContactLeadCard extends StatelessWidget {
             ],
           );
           final action = FilledButton.icon(
-            onPressed: loading || lead == null ? null : onPressed,
+            onPressed: loading || !hasPhone ? null : onPressed,
             icon: const Icon(Icons.forum_outlined, size: 17),
             label: const Text('Contact Lead'),
           );
@@ -1715,12 +1717,29 @@ class _TaskDetailSheetState extends State<_TaskDetailSheet> {
 
   Future<void> _openContactLead() async {
     if (_loadingLead) return;
-    if (_lead == null) await _loadLead();
+    if (_lead == null &&
+        widget.task.clientPhone?.trim().isEmpty != false &&
+        widget.task.clientWhatsapp?.trim().isEmpty != false &&
+        widget.task.leadId.trim().isNotEmpty) {
+      await _loadLead();
+    }
     if (!mounted) return;
     final lead = _lead;
-    if (lead == null) {
+    final contactNumber =
+        (widget.task.clientPhone?.trim().isNotEmpty == true
+                ? widget.task.clientPhone
+                : lead?.phone)
+            ?.trim() ??
+        '';
+    final whatsappNumber =
+        (widget.task.clientWhatsapp?.trim().isNotEmpty == true
+                ? widget.task.clientWhatsapp
+                : contactNumber)
+            ?.trim() ??
+        '';
+    if (contactNumber.isEmpty && whatsappNumber.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Linked lead could not be found.')),
+        const SnackBar(content: Text('No contact number is available.')),
       );
       return;
     }
@@ -1728,23 +1747,27 @@ class _TaskDetailSheetState extends State<_TaskDetailSheet> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(
-          lead.customerName.isEmpty ? 'Contact Lead' : lead.customerName,
+          widget.task.clientName?.trim().isNotEmpty == true
+              ? widget.task.clientName!
+              : lead?.customerName.isNotEmpty == true
+              ? lead!.customerName
+              : 'Contact Lead',
         ),
         content: Text(
-          '${lead.fullAddress}\n\nPhone: ${lead.phone.isEmpty ? 'Not available' : lead.phone}',
+          '${widget.task.siteAddress?.trim().isNotEmpty == true ? widget.task.siteAddress : lead?.fullAddress ?? 'Address not available'}\n\nContact: ${contactNumber.isEmpty ? 'Not available' : contactNumber}\nWhatsApp: ${whatsappNumber.isEmpty ? 'Not available' : whatsappNumber}',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
             child: const Text('Close'),
           ),
-          if (lead.phone.trim().isNotEmpty)
+          if (contactNumber.isNotEmpty)
             OutlinedButton.icon(
               onPressed: () => Navigator.pop(context, 'call'),
               icon: const Icon(Icons.call_outlined),
               label: const Text('Call'),
             ),
-          if (lead.phone.trim().isNotEmpty)
+          if (whatsappNumber.isNotEmpty)
             FilledButton.icon(
               onPressed: () => Navigator.pop(context, 'whatsapp'),
               icon: const Icon(Icons.chat_outlined),
@@ -1754,7 +1777,8 @@ class _TaskDetailSheetState extends State<_TaskDetailSheet> {
       ),
     );
     if (channel == null) return;
-    final phone = lead.phone.replaceAll(RegExp(r'[^0-9+]'), '');
+    final selectedNumber = channel == 'call' ? contactNumber : whatsappNumber;
+    final phone = selectedNumber.replaceAll(RegExp(r'[^0-9+]'), '');
     final normalized = phone.startsWith('0')
         ? '92${phone.substring(1)}'
         : phone;
@@ -1923,7 +1947,20 @@ class _TaskDetailSheetState extends State<_TaskDetailSheet> {
           if (task.taskType == TaskType.siteVisit) const SizedBox(height: 16),
           if (task.taskType == TaskType.siteVisit)
             _ContactLeadCard(
-              lead: _lead,
+              contactNumber:
+                  (task.clientPhone?.trim().isNotEmpty == true
+                          ? task.clientPhone
+                          : _lead?.phone)
+                      ?.trim() ??
+                  '',
+              whatsappNumber:
+                  (task.clientWhatsapp?.trim().isNotEmpty == true
+                          ? task.clientWhatsapp
+                          : task.clientPhone?.trim().isNotEmpty == true
+                          ? task.clientPhone
+                          : _lead?.phone)
+                      ?.trim() ??
+                  '',
               loading: _loadingLead,
               onPressed: _openContactLead,
             ),
@@ -2066,11 +2103,18 @@ class _TaskDetailSheetState extends State<_TaskDetailSheet> {
               icon: Icons.square_foot_outlined,
             ),
             _DetailRow(
-              label: 'Phone',
+              label: 'Contact Number',
               value: task.clientPhone?.trim().isEmpty ?? true
                   ? '—'
                   : task.clientPhone!,
               icon: Icons.phone_outlined,
+            ),
+            _DetailRow(
+              label: 'WhatsApp Number',
+              value: task.clientWhatsapp?.trim().isEmpty ?? true
+                  ? '—'
+                  : task.clientWhatsapp!,
+              icon: Icons.chat_outlined,
             ),
             _DetailRow(
               label: 'Site Address',

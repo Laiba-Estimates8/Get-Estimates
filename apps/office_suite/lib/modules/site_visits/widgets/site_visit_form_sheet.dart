@@ -30,6 +30,8 @@ class _SiteVisitFormSheetState extends State<SiteVisitFormSheet> {
   final _formKey = GlobalKey<FormState>();
   final _leadId = TextEditingController();
   final _clientName = TextEditingController();
+  final _contactNumber = TextEditingController();
+  final _whatsappNumber = TextEditingController();
   final _plotSize = TextEditingController();
   final _siteAddress = TextEditingController();
   final _notes = TextEditingController();
@@ -109,6 +111,8 @@ class _SiteVisitFormSheetState extends State<SiteVisitFormSheet> {
     for (final controller in [
       _leadId,
       _clientName,
+      _contactNumber,
+      _whatsappNumber,
       _plotSize,
       _siteAddress,
       _notes,
@@ -187,6 +191,8 @@ class _SiteVisitFormSheetState extends State<SiteVisitFormSheet> {
           createdByRole: 'FSE',
           geoVerified: _latitude != null,
           clientName: _clientName.text.trim(),
+          clientPhone: _contactNumber.text.trim(),
+          clientWhatsapp: _whatsappNumber.text.trim(),
           plotSize: _plotSize.text.trim(),
           siteAddress: _siteAddress.text.trim(),
           siteLatitude: _latitude,
@@ -326,6 +332,38 @@ class _SiteVisitFormSheetState extends State<SiteVisitFormSheet> {
                           onChanged: (value) => setState(() {
                             _assignedMagUserId = value;
                           }),
+                        ),
+                        const SizedBox(height: 14),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextFormField(
+                                controller: _contactNumber,
+                                keyboardType: TextInputType.phone,
+                                decoration: _decoration(
+                                  'Contact number',
+                                  Icons.phone_outlined,
+                                ),
+                                validator: (v) => v == null || v.trim().isEmpty
+                                    ? 'Contact number is required'
+                                    : null,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: TextFormField(
+                                controller: _whatsappNumber,
+                                keyboardType: TextInputType.phone,
+                                decoration: _decoration(
+                                  'WhatsApp number',
+                                  Icons.chat_outlined,
+                                ),
+                                validator: (v) => v == null || v.trim().isEmpty
+                                    ? 'WhatsApp number is required'
+                                    : null,
+                              ),
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 14),
                         Row(
