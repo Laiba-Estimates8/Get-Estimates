@@ -87,6 +87,7 @@ class TaskModel {
   final String? createdById;
   final String? clientName;
   final String? clientPhone;
+  final String? clientWhatsapp;
   final String? plotSize;
   final String? siteAddress;
   final double? siteLatitude;
@@ -142,6 +143,7 @@ class TaskModel {
     this.createdById,
     this.clientName,
     this.clientPhone,
+    this.clientWhatsapp,
     this.plotSize,
     this.siteAddress,
     this.siteLatitude,
@@ -198,6 +200,7 @@ class TaskModel {
       createdById: d['createdById'] as String?,
       clientName: d['clientName'] as String?,
       clientPhone: d['clientPhone'] as String?,
+      clientWhatsapp: d['clientWhatsapp'] as String?,
       plotSize: d['plotSize'] as String?,
       siteAddress: d['siteAddress'] as String?,
       siteLatitude: (d['siteLatitude'] as num?)?.toDouble(),
@@ -253,6 +256,7 @@ class TaskModel {
     'createdById': createdById,
     'clientName': clientName,
     'clientPhone': clientPhone,
+    'clientWhatsapp': clientWhatsapp,
     'plotSize': plotSize,
     'siteAddress': siteAddress,
     'siteLatitude': siteLatitude,
@@ -311,6 +315,7 @@ class TaskModel {
     String? createdById,
     String? clientName,
     String? clientPhone,
+    String? clientWhatsapp,
     String? plotSize,
     String? siteAddress,
     double? siteLatitude,
@@ -362,6 +367,7 @@ class TaskModel {
     createdById: createdById ?? this.createdById,
     clientName: clientName ?? this.clientName,
     clientPhone: clientPhone ?? this.clientPhone,
+    clientWhatsapp: clientWhatsapp ?? this.clientWhatsapp,
     plotSize: plotSize ?? this.plotSize,
     siteAddress: siteAddress ?? this.siteAddress,
     siteLatitude: siteLatitude ?? this.siteLatitude,
