@@ -1597,15 +1597,29 @@ class _MagFseFeedbackPanel extends StatelessWidget {
             children: [
               ...List.generate(5, (index) {
                 final value = index + 1;
-                return IconButton(
-                  tooltip: '$value star${value == 1 ? '' : 's'}',
-                  onPressed: submitting ? null : () => onRatingChanged(value),
-                  icon: Icon(
-                    value <= rating
-                        ? Icons.star_rounded
-                        : Icons.star_border_rounded,
-                    color: const Color(0xFFE0A11B),
-                    size: 30,
+                final selected = value <= rating;
+                return Semantics(
+                  button: true,
+                  selected: selected,
+                  label: '$value star${value == 1 ? '' : 's'}',
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: submitting ? null : () => onRatingChanged(value),
+                    child: SizedBox(
+                      width: 42,
+                      height: 42,
+                      child: Center(
+                        child: Text(
+                          selected ? '★' : '☆',
+                          style: const TextStyle(
+                            color: Color(0xFFE0A11B),
+                            fontSize: 34,
+                            height: 1,
+                            fontFamily: 'Arial',
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 );
               }),
@@ -1712,12 +1726,14 @@ class _FseFeedbackHistory extends StatelessWidget {
                         children: [
                           ...List.generate(
                             5,
-                            (index) => Icon(
-                              index < rating
-                                  ? Icons.star_rounded
-                                  : Icons.star_border_rounded,
-                              size: 19,
-                              color: const Color(0xFFE0A11B),
+                            (index) => Text(
+                              index < rating ? '★' : '☆',
+                              style: const TextStyle(
+                                color: Color(0xFFE0A11B),
+                                fontSize: 21,
+                                height: 1,
+                                fontFamily: 'Arial',
+                              ),
                             ),
                           ),
                           const SizedBox(width: 8),
