@@ -121,7 +121,9 @@ class FirestoreAuthRouteRepository implements AuthRouteRepository {
         // remains browsable and protected actions show the status sheet.
         return AppRouter.architectWorkspace;
       } catch (_) {
-        return AppRouter.architectVerification;
+        // A temporary status lookup failure must not turn a signed-in user
+        // into a verification redirect on restart.
+        return AppRouter.architectWorkspace;
       }
     }
     final accessState = await accessStateForCurrentUser(uid: uid);
