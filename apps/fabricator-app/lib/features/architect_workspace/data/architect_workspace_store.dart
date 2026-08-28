@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:app/features/architect_workspace/domain/architect_design_taxonomy.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
@@ -415,7 +416,8 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
   Future<void> saveDesignSet({
     required List<XFile> files,
     required String title,
-    required String category,
+    required String categoryId,
+    String? subcategoryId,
     required String description,
     required List<String> tags,
     required List<String> features,
@@ -423,6 +425,20 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) throw StateError('Sign in to upload architect designs.');
     if (files.isEmpty) throw ArgumentError('Select at least one image.');
+    final category = ArchitectDesignTaxonomy.categoryById(categoryId);
+    if (category == null) {
+      throw ArgumentError('Choose a valid design category.');
+    }
+    ArchitectDesignSubcategory? subcategory;
+    for (final candidate in category.subcategories) {
+      if (candidate.id == subcategoryId) {
+        subcategory = candidate;
+        break;
+      }
+    }
+    if (category.hasSubcategories && subcategory == null) {
+      throw ArgumentError('Choose a valid design subcategory.');
+    }
 
     final assetUrls = <String>[];
     final assetPaths = <String>[];
@@ -446,7 +462,9 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
           customMetadata: {
             'ownerUid': user.uid,
             'role': 'architect',
-            'category': category.trim(),
+            'category': category.label,
+            'categoryId': category.id,
+            if (subcategory != null) 'subCategoryId': subcategory.id,
           },
         ),
       );
@@ -479,8 +497,12 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
       'assetUrls': assetUrls,
       'assetPath': assetPaths.first,
       'assetPaths': assetPaths,
-      'category': category.trim(),
-      'categoryId': category.trim().toLowerCase().replaceAll(' ', '_'),
+      'category': category.label,
+      'categoryId': category.id,
+      'categoryLabel': category.label,
+      'subCategoryId': subcategory?.id ?? '',
+      'subCategory': subcategory?.label ?? '',
+      'subCategoryLabel': subcategory?.label ?? '',
       'tags': cleanTags,
       'features': cleanFeatures,
       'description': description.trim(),

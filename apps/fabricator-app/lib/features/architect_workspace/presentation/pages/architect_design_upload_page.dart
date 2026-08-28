@@ -1,4 +1,5 @@
 import 'package:app/features/architect_workspace/data/architect_workspace_store.dart';
+import 'package:app/features/architect_workspace/domain/architect_design_taxonomy.dart';
 import 'package:app/features/architect_workspace/presentation/widgets/architect_form_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -19,14 +20,7 @@ class ArchitectDesignUploadPage extends StatefulWidget {
 }
 
 class _ArchitectDesignUploadPageState extends State<ArchitectDesignUploadPage> {
-  static const _categories = <String>[
-    'Residential architecture',
-    'Interior design',
-    'Commercial architecture',
-    '3D visualization',
-    'Floor plans & elevations',
-    'Landscape design',
-  ];
+  static const _categories = ArchitectDesignTaxonomy.categories;
 
   final _title = TextEditingController();
   final _description = TextEditingController();
@@ -35,7 +29,8 @@ class _ArchitectDesignUploadPageState extends State<ArchitectDesignUploadPage> {
   final _store = ArchitectWorkspaceStore.instance;
 
   List<XFile> _files = const [];
-  String _category = _categories.first;
+  String _categoryId = _categories.first.id;
+  String? _subcategoryId;
   bool _saving = false;
 
   @override
@@ -77,7 +72,8 @@ class _ArchitectDesignUploadPageState extends State<ArchitectDesignUploadPage> {
       await _store.saveDesignSet(
         files: _files,
         title: title,
-        category: _category,
+        categoryId: _categoryId,
+        subcategoryId: _subcategoryId,
         description: description,
         tags: _tags.text.split(','),
         features: _features.text.split(','),
@@ -146,7 +142,7 @@ class _ArchitectDesignUploadPageState extends State<ArchitectDesignUploadPage> {
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
-                initialValue: _category,
+                initialValue: _categoryId,
                 decoration: architectInputDecoration(
                   context,
                   label: 'Category',
@@ -154,17 +150,51 @@ class _ArchitectDesignUploadPageState extends State<ArchitectDesignUploadPage> {
                 items: _categories
                     .map(
                       (category) => DropdownMenuItem(
-                        value: category,
-                        child: Text(category),
+                        value: category.id,
+                        child: Text(category.label),
                       ),
                     )
                     .toList(growable: false),
                 onChanged: _saving
                     ? null
                     : (value) {
-                        if (value != null) setState(() => _category = value);
+                        if (value != null) {
+                          setState(() {
+                            _categoryId = value;
+                            _subcategoryId = null;
+                          });
+                        }
                       },
               ),
+              if (ArchitectDesignTaxonomy.categoryById(
+                    _categoryId,
+                  )?.hasSubcategories ==
+                  true) ...[
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  initialValue: _subcategoryId,
+                  decoration: architectInputDecoration(
+                    context,
+                    label: 'Subcategory',
+                  ),
+                  hint: const Text('Choose a subcategory'),
+                  items: ArchitectDesignTaxonomy.categoryById(_categoryId)!
+                      .subcategories
+                      .map(
+                        (subcategory) => DropdownMenuItem(
+                          value: subcategory.id,
+                          child: Text(subcategory.label),
+                        ),
+                      )
+                      .toList(growable: false),
+                  onChanged: _saving
+                      ? null
+                      : (value) => setState(() => _subcategoryId = value),
+                  validator: (value) => value == null
+                      ? 'Choose a subcategory for this category.'
+                      : null,
+                ),
+              ],
               const SizedBox(height: 12),
               ArchitectFormField(
                 controller: _description,
