@@ -881,3 +881,21 @@ Why:
   original protected action
 - multi-role users must not lose an existing Homeowner or professional role
   when switching workspaces
+
+## 2026-08-29 - Authenticated stories read compatibility
+
+- `firestore_rules_version`: `2026.08.29.2`
+- no collection, index, or Storage policy change
+
+What changed:
+
+- changed `stories/{storyId}` reads to require Firebase Authentication only
+- retained owner and payload validation for story creation, and owner-only
+  update/delete access
+
+Why:
+
+- the shared stories feed is intentionally visible across signed-in homeowner
+  and fabricator clients
+- legacy homeowner accounts may not yet have `users/{uid}.role`, so the prior
+  profile-role gate denied valid `ownerType == fabricator` feed listeners

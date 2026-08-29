@@ -2268,11 +2268,14 @@ service cloud.firestore {
       );
     }
 
-    // User notifications. Each user can only read/update their own notifications.
-    // Homeowners can create notifications for themselves (e.g., estimate saved).
-    // Admin/support can read and write all notifications.
+    // Shared 24-hour stories are visible to every authenticated app user. Story
+    // feeds intentionally cross the homeowner/fabricator boundary, and some
+    // legacy homeowner accounts do not have a normalized `users/{uid}.role`
+    // field yet. Gating this list by that optional profile field made an
+    // otherwise valid `where('ownerType', ...)` listener fail with
+    // PERMISSION_DENIED. Ownership and role checks remain enforced for writes.
     match /stories/{storyId} {
-      allow read: if isSignedIn() && hasAnyRole(['homeowner', 'fabricator']);
+      allow read: if isSignedIn();
       allow create: if isSignedIn() &&
         request.resource.data.ownerId == request.auth.uid &&
         request.resource.data.ownerType is string &&

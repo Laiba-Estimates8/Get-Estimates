@@ -679,7 +679,9 @@ class _FabricatorInspirationGalleryPageState
                   ),
                 ),
               ),
-            if (!galleryState.loading && filteredItems.isNotEmpty)
+            if (_loadingMore &&
+                !galleryState.loading &&
+                filteredItems.isNotEmpty)
               Positioned(
                 left: 0,
                 right: 0,
@@ -710,14 +712,11 @@ class _FabricatorInspirationGalleryPageState
                               ),
                               const SizedBox(width: 8),
                             ],
-                            Text(
-                              _loadingMore
-                                  ? 'Loading more designs…'
-                                  : visibleItems.length >= filteredItems.length
-                                  ? 'All ${filteredItems.length} designs loaded'
-                                  : '${visibleItems.length} of ${filteredItems.length}',
-                              style: Theme.of(context).textTheme.labelMedium,
-                            ),
+                            if (_loadingMore)
+                              Text(
+                                'Loading more designs…',
+                                style: Theme.of(context).textTheme.labelMedium,
+                              ),
                           ],
                         ),
                       ),
