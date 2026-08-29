@@ -47,7 +47,14 @@ class FabricatorVerificationRecord {
   final List<FabricatorRegistrationDocument> registrationDocuments;
   final String source;
 
-  bool get isPending => verificationStatus == 'pending';
+  bool get isPending => const {
+    'pending',
+    'not_submitted',
+    'verification_required',
+    'verification_pending',
+    'submitted',
+    'verification_submitted',
+  }.contains(verificationStatus);
   bool get isApproved => verificationStatus == 'approved';
   bool get isRejected => verificationStatus == 'rejected';
 
