@@ -77,7 +77,10 @@ class _FabricatorProfileSettingsPageState
             .authenticatedUserChanges
             .listen((_) {
               if (!mounted) return;
-              setState(() => _accessStateFuture = _resolveAccessState());
+              final accessStateFuture = _resolveAccessState();
+              setState(() {
+                _accessStateFuture = accessStateFuture;
+              });
             });
       } catch (_) {
         // Lightweight widget tests may provide only the synchronous access

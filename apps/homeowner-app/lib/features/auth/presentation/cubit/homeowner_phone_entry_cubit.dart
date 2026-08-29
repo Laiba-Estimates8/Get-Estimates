@@ -1,8 +1,10 @@
 import 'package:app/features/auth/application/models/homeowner_auth_navigation_target.dart';
 import 'package:app/features/auth/application/models/homeowner_phone_entry_result.dart';
+import 'package:app/features/auth/application/support/homeowner_otp_error_messages.dart';
 import 'package:app/features/auth/application/use_cases/restore_pending_homeowner_auth_use_case.dart';
 import 'package:app/features/auth/application/use_cases/start_homeowner_phone_verification_use_case.dart';
 import 'package:app/features/auth/domain/models/homeowner_otp_auth_flow.dart';
+import 'package:app/features/auth/domain/models/homeowner_otp_failure.dart';
 import 'package:app/features/auth/domain/models/otp_auth_resolution.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -21,6 +23,7 @@ class HomeownerPhoneEntryState {
   const HomeownerPhoneEntryState({
     required this.status,
     this.message,
+    this.failureReason,
     this.navigation,
     this.resolution,
   });
@@ -30,6 +33,7 @@ class HomeownerPhoneEntryState {
 
   final HomeownerPhoneEntryStatus status;
   final String? message;
+  final HomeownerOtpFailureReason? failureReason;
   final HomeownerAuthNavigationTarget? navigation;
   final OtpAuthResolution? resolution;
 
@@ -39,6 +43,8 @@ class HomeownerPhoneEntryState {
     HomeownerPhoneEntryStatus? status,
     String? message,
     bool clearMessage = false,
+    HomeownerOtpFailureReason? failureReason,
+    bool clearFailureReason = false,
     HomeownerAuthNavigationTarget? navigation,
     bool clearNavigation = false,
     OtpAuthResolution? resolution,
@@ -47,6 +53,9 @@ class HomeownerPhoneEntryState {
     return HomeownerPhoneEntryState(
       status: status ?? this.status,
       message: clearMessage ? null : message ?? this.message,
+      failureReason: clearFailureReason
+          ? null
+          : failureReason ?? this.failureReason,
       navigation: clearNavigation ? null : navigation ?? this.navigation,
       resolution: clearResolution ? null : resolution ?? this.resolution,
     );
@@ -74,6 +83,7 @@ class HomeownerPhoneEntryCubit extends Cubit<HomeownerPhoneEntryState> {
       state.copyWith(
         status: HomeownerPhoneEntryStatus.loading,
         clearMessage: true,
+        clearFailureReason: true,
         clearNavigation: true,
         clearResolution: true,
       ),
@@ -90,10 +100,14 @@ class HomeownerPhoneEntryCubit extends Cubit<HomeownerPhoneEntryState> {
       );
       _emitResult(result);
     } catch (error) {
+      final failureReason = error is HomeownerOtpException
+          ? error.reason
+          : HomeownerOtpFailureReason.unknown;
       emit(
         state.copyWith(
           status: HomeownerPhoneEntryStatus.failure,
-          message: _friendlyMessage(error),
+          message: homeownerOtpFailureMessage(failureReason),
+          failureReason: failureReason,
           clearNavigation: true,
           clearResolution: true,
         ),
@@ -106,6 +120,7 @@ class HomeownerPhoneEntryCubit extends Cubit<HomeownerPhoneEntryState> {
       state.copyWith(
         status: HomeownerPhoneEntryStatus.loading,
         clearMessage: true,
+        clearFailureReason: true,
         clearNavigation: true,
         clearResolution: true,
       ),
@@ -136,6 +151,7 @@ class HomeownerPhoneEntryCubit extends Cubit<HomeownerPhoneEntryState> {
       state.copyWith(
         status: HomeownerPhoneEntryStatus.idle,
         clearMessage: true,
+        clearFailureReason: true,
         clearNavigation: true,
         clearResolution: true,
       ),
@@ -152,14 +168,10 @@ class HomeownerPhoneEntryCubit extends Cubit<HomeownerPhoneEntryState> {
       state.copyWith(
         status: status,
         message: result.message,
+        clearFailureReason: true,
         navigation: result.navigation,
         resolution: result.resolution,
       ),
     );
-  }
-
-  String _friendlyMessage(Object error) {
-    final raw = error.toString().replaceFirst('Exception: ', '').trim();
-    return raw.isNotEmpty ? raw : 'We could not send the OTP right now.';
   }
 }

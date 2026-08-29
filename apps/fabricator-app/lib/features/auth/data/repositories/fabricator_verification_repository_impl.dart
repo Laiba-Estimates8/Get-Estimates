@@ -432,20 +432,6 @@ class FabricatorVerificationRepositoryImpl
         .trim();
     final uid = user.uid;
     final userData = await _loadRuntimeUserDoc(uid);
-    final normalizedRole = (userData['role'] ?? '')
-        .toString()
-        .trim()
-        .toLowerCase();
-    final roleAllowed =
-        normalizedRole == 'fabricator' ||
-        normalizedRole == 'admin' ||
-        normalizedRole == 'super_admin' ||
-        normalizedRole == 'support';
-    if (!roleAllowed) {
-      throw StateError(
-        'This signed-in account is not a fabricator account. Please sign in with the phone number linked to your fabricator profile and try again.',
-      );
-    }
     final timestamp = DateTime.now().millisecondsSinceEpoch;
     final primaryStorageRootPath = 'fabricators/licenses/$uid';
     final primaryStoragePath = '$primaryStorageRootPath/$timestamp-$safeName';
@@ -634,21 +620,31 @@ class FabricatorVerificationRepositoryImpl
       reference: verificationReference,
       payload: verificationPayload,
     );
-    await _setFirestoreDocWithLogging(
-      label: 'user_profile',
-      reference: userReference,
-      payload: {
-        'roles': mergeStoredRolesForWrite(
-          existingUserData,
-          addRoles: const <String>['fabricator'],
-        ),
-        'accountStatus': 'verification_pending',
-        'verificationStatus': 'pending',
-        'workCategoryCode': workCategoryCode,
-        if ((existingUserData['role'] ?? '').toString().trim().isEmpty)
-          'role': 'fabricator',
-        'updatedAt': now,
-      },
-    );
+    try {
+      await _setFirestoreDocWithLogging(
+        label: 'user_professional_membership',
+        reference: userReference,
+        payload: {
+          'roles': mergeStoredRolesForWrite(
+            existingUserData,
+            addRoles: const <String>['fabricator'],
+          ),
+          'selectedRole': 'fabricator',
+          'selectedRoleAt': now,
+          'updatedAt': now,
+        },
+      );
+    } on FirebaseException catch (error) {
+      if (error.code != 'permission-denied') rethrow;
+      // The dedicated verification document is authoritative. Older deployed
+      // user rules may reject the compatibility membership mirror, but must
+      // not invalidate an otherwise successful owner-bound submission.
+      FabricatorLogger.warning('fabricator_membership_mirror_deferred', {
+        'feature': 'auth',
+        'route': 'fabricator_verification',
+        'uid': uid,
+        'reason': 'permission-denied',
+      });
+    }
   }
 }

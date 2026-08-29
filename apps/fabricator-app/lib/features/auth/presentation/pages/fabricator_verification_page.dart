@@ -45,6 +45,7 @@ class _FabricatorVerificationPageState
   String? _selectedWorkCategory;
   Timer? _draftSaveDebounce;
   String _lastPersistedDocumentsSignature = '';
+  bool _draftRestoreStarted = false;
 
   late final LoadAuthSignUpDraftUseCase _loadDraft =
       getIt<LoadAuthSignUpDraftUseCase>();
@@ -61,6 +62,13 @@ class _FabricatorVerificationPageState
   void initState() {
     super.initState();
     _attachDraftListeners();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_draftRestoreStarted) return;
+    _draftRestoreStarted = true;
     unawaited(_restoreDraft());
   }
 
