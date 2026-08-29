@@ -158,6 +158,7 @@ class _HomeOwnerInspirationGalleryPageState
   int _visibleItemLimit = _galleryPageSize;
   bool _loadingMore = false;
   String _paginationSignature = '';
+  String _lastGalleryWarmupSignature = '';
 
   @override
   void initState() {
@@ -1204,13 +1205,21 @@ class _HomeOwnerInspirationGalleryPageState
       'filterCount': _filters.length,
     });
 
-    // Prefetch thumbnails for the first visible rows (http, gs://, base64).
+    // Prefetch only the first visible rows (http, gs://, base64). The backing
+    // cache can contain thousands of records, so building a URI list for the
+    // complete catalog here defeats the gallery's incremental rendering and
+    // can keep duplicate warm-up work ahead of the image the user is viewing.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final uris = (_isArchitectureGalleryRoute ? mapped : pool)
+      final uris = (_isArchitectureGalleryRoute ? mapped : scoped)
+          .take(_galleryPageSize)
           .map((e) => e.imageUrl ?? '')
           .where((u) => u.trim().isNotEmpty)
           .toList(growable: false);
+      if (uris.isEmpty) return;
+      final warmupSignature = uris.join('|');
+      if (warmupSignature == _lastGalleryWarmupSignature) return;
+      _lastGalleryWarmupSignature = warmupSignature;
       HomeownerLogger.info('gallery_precache_start', <String, Object?>{
         'feature': _feature,
         'route': _route,
@@ -1232,8 +1241,8 @@ class _HomeOwnerInspirationGalleryPageState
                 },
               ),
             )
-            .catchError(
-              (Object e, StackTrace st) => HomeownerLogger.error(
+            .catchError((Object e, StackTrace st) {
+              HomeownerLogger.error(
                 'gallery_precache_error',
                 <String, Object?>{
                   'feature': _feature,
@@ -1244,8 +1253,11 @@ class _HomeOwnerInspirationGalleryPageState
                 },
                 error: e,
                 stackTrace: st,
-              ),
-            ),
+              );
+              if (mounted && _lastGalleryWarmupSignature == warmupSignature) {
+                _lastGalleryWarmupSignature = '';
+              }
+            }),
       );
     });
   }
