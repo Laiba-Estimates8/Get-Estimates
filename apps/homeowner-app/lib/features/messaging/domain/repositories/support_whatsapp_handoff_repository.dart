@@ -3,6 +3,13 @@ abstract class SupportWhatsAppHandoffRepository {
     required String homeownerId,
     required String userMessage,
     required String assistantMessage,
+    String responseKind = '',
+    String responseTitle = '',
+    List<String> responseItems = const <String>[],
+    List<Map<String, String>> responseActions = const <Map<String, String>>[],
+    String chatId = '',
+    String ticketId = '',
+    String responseMode = '',
   });
 
   Future<void> open({

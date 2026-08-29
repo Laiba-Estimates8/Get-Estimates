@@ -4,21 +4,21 @@ const SUPPORT_CHAT_ENDPOINT =
   "https://get-estimates-whatchimp-bot.laiba-getestimates-pk.workers.dev/api/chat";
 const SUPPORT_HANDOFF_ENDPOINT =
   import.meta.env?.VITE_SUPPORT_CHAT_INGRESS_URL ||
-  "/api/support-chat";
+  "https://supportchatingress-75jmi7fe7q-uc.a.run.app";
 
-function getSupportSessionId() {
+export function getSupportSessionId() {
   if (typeof window === "undefined") return "server";
 
   const storageKey = "ge_support_session_id";
   const existing = window.localStorage.getItem(storageKey);
   if (existing) return existing;
 
-  const created = `web_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+  const created = `GE-CHAT-WEB-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
   window.localStorage.setItem(storageKey, created);
   return created;
 }
 
-export async function sendSupportChatMessage({message, history = [], extraContext = "", userProfile = null}) {
+export async function sendSupportChatMessage({message, history = [], extraContext = "", userProfile = null, customerContext = null}) {
   const trimmed = message?.toString().trim() ?? "";
   if (!trimmed) return null;
 
@@ -33,14 +33,16 @@ export async function sendSupportChatMessage({message, history = [], extraContex
     },
     body: JSON.stringify({
       sessionId: getSupportSessionId(),
+      chatId: getSupportSessionId(),
       message: trimmed,
       userMessage: trimmed,
       pageUrl: typeof window !== "undefined" ? window.location.href : "",
       pageTitle: typeof document !== "undefined" ? document.title : "",
       extraContext: [extraContext, profileContext].filter(Boolean).join("\n"),
       userProfile,
+      customerContext,
       history: history
-        .slice(-6)
+        .slice(-12)
         .map((entry) => ({
           role: entry.role === "assistant" ? "assistant" : "user",
           content: entry.content?.toString().slice(0, 300) ?? "",
@@ -60,7 +62,7 @@ export async function sendSupportChatMessage({message, history = [], extraContex
   };
 }
 
-export async function createSupportHandoff({history = [], userProfile = null}) {
+export async function createSupportHandoff({history = [], userProfile = null, customerContext = null}) {
   const normalizedHistory = history
     .filter((entry) => entry?.content?.toString().trim())
     .map((entry) => ({
@@ -82,6 +84,7 @@ export async function createSupportHandoff({history = [], userProfile = null}) {
       clientSource: "website_chat_widget",
       handoff: true,
       userProfile,
+      customerContext,
       history: normalizedHistory,
     }),
   });
@@ -89,6 +92,27 @@ export async function createSupportHandoff({history = [], userProfile = null}) {
   if (!response.ok) {
     const payload = await response.json().catch(() => null);
     throw new Error(payload?.error || `Support handoff failed (${response.status}).`);
+  }
+  return response.json();
+}
+
+export async function submitSupportFeedback({ticketId, resolved, rating = null, comment = "", userProfile = null}) {
+  const response = await fetch(SUPPORT_HANDOFF_ENDPOINT, {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({
+      action: "feedback",
+      sessionId: getSupportSessionId(),
+      ticketId,
+      feedback: {resolved, rating, comment},
+      userProfile,
+      clientSource: "website_chat_widget",
+    }),
+  });
+
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null);
+    throw new Error(payload?.error || `Support feedback failed (${response.status}).`);
   }
   return response.json();
 }

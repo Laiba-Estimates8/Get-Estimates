@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:app/features/messaging/data/repositories/homeowner_messaging_center.dart';
 import 'package:app/features/messaging/domain/repositories/support_whatsapp_handoff_repository.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -11,11 +13,26 @@ class WhatsappSupportHandoffRepository
   static const _supportNumber = '923111780222';
   final FirebaseFirestore _firestore;
 
+  String _ticketIdFor(String homeownerId) {
+    final safe = homeownerId
+        .replaceAll(RegExp(r'[^A-Za-z0-9]'), '')
+        .toUpperCase();
+    final suffix = safe.length <= 8 ? safe : safe.substring(safe.length - 8);
+    return 'GE-TKT-HO-${suffix.isEmpty ? 'GUEST' : suffix}';
+  }
+
   @override
   Future<void> shareAiExchange({
     required String homeownerId,
     required String userMessage,
     required String assistantMessage,
+    String responseKind = '',
+    String responseTitle = '',
+    List<String> responseItems = const <String>[],
+    List<Map<String, String>> responseActions = const <Map<String, String>>[],
+    String chatId = '',
+    String ticketId = '',
+    String responseMode = '',
   }) async {
     final normalizedId = homeownerId.trim();
     if (normalizedId.isEmpty) return;
@@ -24,6 +41,19 @@ class WhatsappSupportHandoffRepository
     final threadRef = _firestore.collection('support_threads').doc(threadId);
     final userRef = threadRef.collection('messages').doc();
     final assistantRef = threadRef.collection('messages').doc();
+    final ratingMatch = RegExp(
+      r'(?:rate|rating)\s*(?:support\s*)?[:=-]?\s*([1-5])',
+      caseSensitive: false,
+    ).firstMatch(userMessage);
+    final supportRating = int.tryParse(ratingMatch?.group(1) ?? '');
+    final lowerMessage = userMessage.toLowerCase();
+    final confirmsResolved =
+        lowerMessage.contains('issue is resolved') ||
+        lowerMessage.contains('issue was solved') ||
+        lowerMessage.contains('support issue is resolved');
+    final confirmsOpen =
+        lowerMessage.contains('not resolved') ||
+        lowerMessage.contains('still need help');
     final batch = _firestore.batch();
     batch.set(userRef, {
       'senderId': normalizedId,
@@ -37,6 +67,13 @@ class WhatsappSupportHandoffRepository
       'senderType': 'assistant',
       'text': assistantMessage,
       'sourceChannel': 'homeowner_ai_assistant',
+      if (responseKind.isNotEmpty) 'responseKind': responseKind,
+      if (responseTitle.isNotEmpty) 'responseTitle': responseTitle,
+      if (responseItems.isNotEmpty) 'responseItems': responseItems,
+      if (responseActions.isNotEmpty) 'responseActions': responseActions,
+      if (chatId.isNotEmpty) 'chatId': chatId,
+      if (ticketId.isNotEmpty) 'ticketId': ticketId,
+      if (responseMode.isNotEmpty) 'responseMode': responseMode,
       'createdAt': FieldValue.serverTimestamp(),
     });
     batch.set(threadRef, {
@@ -46,8 +83,33 @@ class WhatsappSupportHandoffRepository
       'messageCount': FieldValue.increment(2),
       'latestUserMessageAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
+      'chatId': chatId.isEmpty ? threadId : chatId,
+      'supportTicketId': ticketId.isEmpty
+          ? _ticketIdFor(normalizedId)
+          : ticketId,
+      'customerContextJson': _buildCustomerContextJson(
+        userMessage: userMessage,
+        previousContext: null,
+      ),
+      ...?supportRating == null
+          ? null
+          : <String, Object?>{
+              'supportRating': supportRating,
+              'supportFeedbackAt': FieldValue.serverTimestamp(),
+            },
+      if (confirmsResolved) 'supportResolvedByCustomer': true,
+      if (confirmsOpen) 'supportResolvedByCustomer': false,
+      if (confirmsResolved) 'status': 'customer_confirmed_resolved',
+      if (confirmsOpen) 'status': 'open',
     }, SetOptions(merge: true));
     await batch.commit();
+  }
+
+  String _buildCustomerContextJson({
+    required String userMessage,
+    String? previousContext,
+  }) {
+    return '{"latestCustomerMessage":${jsonEncode(userMessage)},"previousContext":${jsonEncode(previousContext ?? '')}}';
   }
 
   @override
@@ -60,12 +122,15 @@ class WhatsappSupportHandoffRepository
         ? ''
         : homeownerSupportThreadDocId(normalizedId);
     final reference = threadId.isEmpty ? '' : threadId;
+    final ticketId = normalizedId.isEmpty ? '' : _ticketIdFor(normalizedId);
 
     if (normalizedId.isNotEmpty) {
       try {
         await homeownerEnsureSupportThread(normalizedId);
         await _firestore.collection('support_threads').doc(threadId).set({
           'handoffReference': reference,
+          'chatId': reference,
+          'supportTicketId': ticketId,
           'handoffStatus': 'awaiting_support',
           'sourceChannel': 'homeowner_app_whatsapp',
           'whatsappHandoffRequestedAt': FieldValue.serverTimestamp(),
@@ -83,7 +148,7 @@ class WhatsappSupportHandoffRepository
         : customerName.trim();
     final referenceLine = reference.isEmpty
         ? ''
-        : '\nSupport reference: $reference';
+        : '\nChat ID: $reference\nSupport ticket: $ticketId';
     final message =
         'Assalam-o-Alaikum, I need help from Get Estimates Support.\n\n'
         'My name is $displayName.$referenceLine\n\n'

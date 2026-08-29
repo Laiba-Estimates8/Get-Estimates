@@ -231,13 +231,21 @@ type ChatRequestBody = {
 };
 
 type SupportChatRequestBody = {
+  action?: string;
   sessionId?: string;
+  ticketId?: string;
   message?: string;
   pageUrl?: string;
   pageTitle?: string;
   history?: ChatMessage[];
   handoff?: boolean;
   clientSource?: string;
+  customerContext?: unknown;
+  feedback?: {
+    resolved?: boolean;
+    rating?: number;
+    comment?: string;
+  };
   userProfile?: {
     fullName?: string;
     whatsappNumber?: string;
@@ -277,6 +285,10 @@ function normalizeSupportSessionId(raw: unknown): string {
 
 function websiteHandoffReference(sessionId: string): string {
   return `GE-${createHash("sha256").update(sessionId).digest("hex").slice(0, 8).toUpperCase()}`;
+}
+
+function websiteSupportTicketId(sessionId: string): string {
+  return `GE-TKT-${createHash("sha256").update(`ticket:${sessionId}`).digest("hex").slice(0, 8).toUpperCase()}`;
 }
 
 function deriveSupportSubject(message: string): string {
@@ -442,6 +454,49 @@ export const supportChatIngress = onRequest(
     }
 
     const body = (req.body ?? {}) as SupportChatRequestBody;
+    const sessionId = normalizeSupportSessionId(body.sessionId);
+    const threadId = `website_support_${sessionId}`;
+    const threadRef = admin.firestore().collection("support_threads").doc(threadId);
+    const ticketId = websiteSupportTicketId(sessionId);
+
+    if (body.action === "feedback") {
+      const resolved = body.feedback?.resolved === true;
+      const rawRating = Number(body.feedback?.rating ?? 0);
+      const rating = Number.isInteger(rawRating) && rawRating >= 1 && rawRating <= 5 ? rawRating : null;
+      const comment = clipText(body.feedback?.comment, 1000).trim();
+      try {
+        const feedbackRef = threadRef.collection("messages").doc();
+        const batch = admin.firestore().batch();
+        batch.set(threadRef, {
+          supportTicketId: ticketId,
+          supportResolvedByCustomer: resolved,
+          supportRating: rating,
+          supportFeedbackComment: comment,
+          supportFeedbackAt: admin.firestore.FieldValue.serverTimestamp(),
+          status: resolved ? "customer_confirmed_resolved" : "open",
+          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        }, {merge: true});
+        batch.set(feedbackRef, {
+          senderId: "website_guest",
+          senderType: "customer",
+          messageType: "support_feedback",
+          text: resolved ? `Issue resolved${rating ? ` - ${rating}/5` : ""}` : "Issue not resolved",
+          resolved,
+          rating,
+          comment,
+          ticketId,
+          sourceChannel: "website_chatbot_feedback",
+          createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        });
+        await batch.commit();
+        res.status(200).json({ok: true, threadId, ticketId, resolved, rating});
+      } catch (err) {
+        logger.error("supportChatIngress feedback failed", err);
+        res.status(500).json({error: "Support feedback could not be saved."});
+      }
+      return;
+    }
+
     const history = normalizeChatHistory(body.history, body.handoff === true ? 100 : 8);
     const message = clipText(body.message, 4000).trim() ||
       [...history].reverse().find((entry) => entry.role === "user")?.content || "";
@@ -450,8 +505,6 @@ export const supportChatIngress = onRequest(
       return;
     }
 
-    const sessionId = normalizeSupportSessionId(body.sessionId);
-    const threadId = `website_support_${sessionId}`;
     const pageUrl = clipText(body.pageUrl, 500);
     const pageTitle = clipText(body.pageTitle, 180);
     const isHandoff = body.handoff === true;
@@ -459,7 +512,7 @@ export const supportChatIngress = onRequest(
     const fullName = clipText(body.userProfile?.fullName, 120).trim();
     const whatsappNumber = clipText(body.userProfile?.whatsappNumber, 40).trim();
     const clientSource = clipText(body.clientSource, 40).trim() || "website";
-    const threadRef = admin.firestore().collection("support_threads").doc(threadId);
+    const customerContext = body.customerContext && typeof body.customerContext === "object" ? body.customerContext : {};
 
     try {
       const existing = await threadRef.get();
@@ -490,8 +543,13 @@ export const supportChatIngress = onRequest(
           pageUrl,
           pageTitle,
           handoffReference,
+          chatId: sessionId,
+          supportTicketId: ticketId,
           customerName: fullName,
           customerWhatsapp: whatsappNumber,
+          customerProfileJson: JSON.stringify({fullName, whatsappNumber}).slice(0, 4000),
+          customerContext,
+          customerContextJson: JSON.stringify(customerContext).slice(0, 12000),
           clientSource,
           messageCount: isHandoff ? history.length : admin.firestore.FieldValue.increment(1),
           latestUserMessageAt: admin.firestore.FieldValue.serverTimestamp(),
@@ -538,7 +596,7 @@ export const supportChatIngress = onRequest(
       }
 
       await batch.commit();
-      res.status(200).json({ok: true, threadId, handoffReference});
+      res.status(200).json({ok: true, threadId, handoffReference, chatId: sessionId, ticketId});
     } catch (err) {
       logger.error("supportChatIngress failed", err);
       res.status(500).json({error: "Support queue sync failed."});

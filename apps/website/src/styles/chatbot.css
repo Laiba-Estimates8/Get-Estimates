@@ -2003,3 +2003,59 @@
     animation: none;
   }
 }
+.gechat__response-card {
+  width: min(100%, 330px);
+  margin-top: 8px;
+  padding: 12px;
+  border: 1px solid rgba(23, 77, 58, 0.2);
+  border-radius: 14px;
+  background: #f4faf7;
+  color: #173f32;
+  box-shadow: 0 8px 22px rgba(14, 48, 37, 0.08);
+}
+
+.gechat__response-card--support_connection,
+.gechat__response-card--support_feedback {
+  border-color: rgba(229, 167, 47, 0.5);
+  background: #fff8e8;
+}
+
+.gechat__response-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.gechat__response-card-head strong { font-size: 13px; }
+.gechat__response-card-head span,
+.gechat__response-card small { color: #567067; font-size: 10px; }
+.gechat__response-card p { margin: 5px 0 0; color: #52645e; font-size: 11px; line-height: 1.45; }
+.gechat__response-card ul { margin: 8px 0; padding-left: 18px; font-size: 11px; line-height: 1.5; }
+
+.gechat__response-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.gechat__response-actions button {
+  min-height: 32px;
+  padding: 6px 10px;
+  border: 1px solid rgba(23, 77, 58, 0.25);
+  border-radius: 999px;
+  background: #fff;
+  color: #174d3a;
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.gechat__response-actions button:hover,
+.gechat__response-actions button:focus-visible {
+  border-color: #174d3a;
+  background: #174d3a;
+  color: #fff;
+}

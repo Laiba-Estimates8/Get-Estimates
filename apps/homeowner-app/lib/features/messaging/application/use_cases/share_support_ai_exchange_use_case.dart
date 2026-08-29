@@ -11,11 +11,25 @@ class ShareSupportAiExchangeUseCase {
     required String homeownerId,
     required String userMessage,
     required String assistantMessage,
+    String responseKind = '',
+    String responseTitle = '',
+    List<String> responseItems = const <String>[],
+    List<Map<String, String>> responseActions = const <Map<String, String>>[],
+    String chatId = '',
+    String ticketId = '',
+    String responseMode = '',
   }) {
     return _repository.shareAiExchange(
       homeownerId: homeownerId,
       userMessage: userMessage,
       assistantMessage: assistantMessage,
+      responseKind: responseKind,
+      responseTitle: responseTitle,
+      responseItems: responseItems,
+      responseActions: responseActions,
+      chatId: chatId,
+      ticketId: ticketId,
+      responseMode: responseMode,
     );
   }
 }
