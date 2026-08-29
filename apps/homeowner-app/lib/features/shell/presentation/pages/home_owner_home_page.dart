@@ -3638,6 +3638,8 @@ class _EstimatorCard extends StatefulWidget {
 
 class _EstimatorCardState extends State<_EstimatorCard>
     with WidgetsBindingObserver {
+  static const int _carouselPrefetchCount = 8;
+
   late PageController _pageController;
   Timer? _timer;
   int _currentIndex = 0;
@@ -3648,6 +3650,32 @@ class _EstimatorCardState extends State<_EstimatorCard>
   bool _carouselHasMore = false;
   String _carouselCursor = '';
   int _carouselTotalCount = 0;
+  String _lastCarouselWarmupSignature = '';
+
+  void _warmUpcomingCarouselImages({int? fromIndex}) {
+    if (!mounted || _slides.isEmpty) return;
+    final startIndex = ((fromIndex ?? _currentIndex) + 1).clamp(
+      0,
+      _slides.length,
+    );
+    final urls = _slides
+        .skip(startIndex)
+        .where((url) => url.trim().isNotEmpty)
+        .take(_carouselPrefetchCount)
+        .toList(growable: false);
+    if (urls.isEmpty) return;
+    final signature = '$startIndex|${urls.join('|')}';
+    if (signature == _lastCarouselWarmupSignature) return;
+    _lastCarouselWarmupSignature = signature;
+    unawaited(
+      warmInspirationGalleryUris(
+        context,
+        urls,
+        limit: _carouselPrefetchCount,
+        logicalTileSize: 220,
+      ),
+    );
+  }
 
   void _onHomeListScrollActivity() {
     if (!mounted) return;
@@ -3711,16 +3739,7 @@ class _EstimatorCardState extends State<_EstimatorCard>
         _carouselTotalCount = page.totalCount;
       });
       _configureAutoSlide();
-      if (mounted) {
-        unawaited(
-          warmInspirationGalleryUris(
-            context,
-            urls,
-            limit: 3,
-            logicalTileSize: 220,
-          ),
-        );
-      }
+      _warmUpcomingCarouselImages(fromIndex: 0);
     } catch (e, st) {
       HomeownerLogger.error(
         'shell_home_carousel_load_error',
@@ -3764,14 +3783,7 @@ class _EstimatorCardState extends State<_EstimatorCard>
         _carouselTotalCount = page.totalCount;
         _carouselBatchLoading = false;
       });
-      unawaited(
-        warmInspirationGalleryUris(
-          context,
-          additions.map((item) => item.imageUrl),
-          limit: 3,
-          logicalTileSize: 220,
-        ),
-      );
+      _warmUpcomingCarouselImages();
       _configureAutoSlide();
     } catch (_) {
       if (mounted) setState(() => _carouselBatchLoading = false);
@@ -3867,6 +3879,7 @@ class _EstimatorCardState extends State<_EstimatorCard>
                             if (index >= _carouselItems.length - 3) {
                               unawaited(_loadNextCarouselBatch());
                             }
+                            _warmUpcomingCarouselImages(fromIndex: index);
                             _configureAutoSlide();
                           },
                           itemCount: _carouselTotalCount,
@@ -3889,30 +3902,6 @@ class _EstimatorCardState extends State<_EstimatorCard>
                               ),
                             );
                           },
-                        ),
-                        Positioned(
-                          top: data.sy(10),
-                          right: data.sx(10),
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.62),
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 9,
-                                vertical: 5,
-                              ),
-                              child: Text(
-                                '${_currentIndex + 1} / $_carouselTotalCount',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ),
                         ),
                       ],
                     ),
