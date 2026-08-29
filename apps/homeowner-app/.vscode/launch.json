@@ -2,37 +2,22 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Homeowner Debug Emulator Test Number",
+      "name": "Homeowner Debug",
       "request": "launch",
       "type": "dart",
       "flutterMode": "debug",
       "toolArgs": [
-        "--dart-define=PHONE_AUTH_DEBUG_BYPASS=true"
+        "--dart-define=FIREBASE_APP_CHECK_DEBUG_TOKEN=${env:FIREBASE_APP_CHECK_DEBUG_TOKEN}"
       ]
     },
     {
-      "name": "Homeowner Debug Emulator Real Number",
+      "name": "Homeowner Profile",
       "request": "launch",
       "type": "dart",
-      "flutterMode": "debug"
+      "flutterMode": "profile"
     },
     {
-      "name": "Homeowner Debug Real Device Test Number",
-      "request": "launch",
-      "type": "dart",
-      "flutterMode": "debug",
-      "toolArgs": [
-        "--dart-define=PHONE_AUTH_DEBUG_BYPASS=true"
-      ]
-    },
-    {
-      "name": "Homeowner Debug Real Device Real Number",
-      "request": "launch",
-      "type": "dart",
-      "flutterMode": "debug"
-    },
-    {
-      "name": "Homeowner Release Real Device Real Number",
+      "name": "Homeowner Release",
       "request": "launch",
       "type": "dart",
       "flutterMode": "release"

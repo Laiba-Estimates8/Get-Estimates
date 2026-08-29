@@ -4,6 +4,7 @@ import 'package:app/core/result/result.dart';
 import 'package:app/features/inspiration_gallery/data/datasources/inspiration_gallery_local_datasource.dart';
 import 'package:app/features/inspiration_gallery/data/datasources/inspiration_gallery_remote_datasource.dart';
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_gallery_item.dart';
+import 'package:app/features/inspiration_gallery/domain/entities/inspiration_carousel_page.dart';
 import 'package:app/features/inspiration_gallery/domain/repositories/inspiration_gallery_repository.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -123,6 +124,41 @@ class InspirationGalleryRepositoryImpl implements InspirationGalleryRepository {
       },
       failure: ResultFailure.new,
     );
+  }
+
+  @override
+  Future<Result<InspirationCarouselPage>> loadCarouselPage({
+    String cursor = '',
+    int pageSize = 10,
+  }) async {
+    try {
+      final page = await _remote.loadCarouselPage(
+        cursor: cursor,
+        pageSize: pageSize,
+      );
+      return Success(
+        InspirationCarouselPage(
+          items: page.items.map((item) => item.toEntity()).toList(),
+          totalCount: page.totalCount,
+          nextCursor: page.nextCursor,
+          hasMore: page.hasMore,
+        ),
+      );
+    } catch (error) {
+      if (cursor.isNotEmpty) return ResultFailure(_mapFailure(error));
+      final fallback = await loadGallery();
+      return fallback.when(
+        success: (items) => Success(
+          InspirationCarouselPage(
+            items: items.take(pageSize).toList(growable: false),
+            totalCount: items.length,
+            nextCursor: '',
+            hasMore: false,
+          ),
+        ),
+        failure: ResultFailure.new,
+      );
+    }
   }
 
   Failure _mapFailure(Object error) {

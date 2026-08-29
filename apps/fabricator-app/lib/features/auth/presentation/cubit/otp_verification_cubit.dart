@@ -88,7 +88,9 @@ class OtpVerificationState {
     AuthNavigationResult? navigation,
     bool clearNavigation = false,
     String? verificationId,
+    bool clearVerificationId = false,
     String? sessionId,
+    bool clearSessionId = false,
     String? phoneNumber,
     String? flow,
     String? fullNameOverride,
@@ -110,8 +112,10 @@ class OtpVerificationState {
       errorMessage: clearError ? null : errorMessage ?? this.errorMessage,
       infoMessage: clearInfo ? null : infoMessage ?? this.infoMessage,
       navigation: clearNavigation ? null : navigation ?? this.navigation,
-      verificationId: verificationId ?? this.verificationId,
-      sessionId: sessionId ?? this.sessionId,
+      verificationId: clearVerificationId
+          ? null
+          : verificationId ?? this.verificationId,
+      sessionId: clearSessionId ? null : sessionId ?? this.sessionId,
       phoneNumber: phoneNumber ?? this.phoneNumber,
       flow: flow ?? this.flow,
       fullNameOverride: fullNameOverride ?? this.fullNameOverride,
@@ -326,6 +330,25 @@ class OtpVerificationCubit extends Cubit<OtpVerificationState> {
     emit(
       state.copyWith(
         status: OtpVerificationStatus.idle,
+        clearError: true,
+        clearInfo: true,
+        clearNavigation: true,
+        clearFailureReason: true,
+      ),
+    );
+  }
+
+  void abandonSession() {
+    _resendTimer?.cancel();
+    emit(
+      state.copyWith(
+        status: OtpVerificationStatus.idle,
+        otpCode: '',
+        secondsRemaining: 0,
+        phoneNumber: '',
+        cooldownSeconds: 60,
+        clearVerificationId: true,
+        clearSessionId: true,
         clearError: true,
         clearInfo: true,
         clearNavigation: true,

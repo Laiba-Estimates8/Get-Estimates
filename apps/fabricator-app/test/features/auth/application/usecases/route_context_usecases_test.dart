@@ -40,6 +40,7 @@ void main() {
         'channel': 'whatsapp',
         'cooldownSeconds': 60,
         'phoneFallbackUnlocked': false,
+        'restoredPending': true,
       });
 
       expect(context.verificationId, 'verification-id');
@@ -50,6 +51,7 @@ void main() {
       expect(context.channel, 'whatsapp');
       expect(context.cooldownSeconds, 60);
       expect(context.phoneFallbackUnlocked, isFalse);
+      expect(context.restoredPending, isTrue);
     });
 
     test('falls back to default otp flow values', () {
@@ -63,6 +65,7 @@ void main() {
       expect(context.channel, 'whatsapp');
       expect(context.cooldownSeconds, 60);
       expect(context.phoneFallbackUnlocked, isFalse);
+      expect(context.restoredPending, isFalse);
     });
   });
 }

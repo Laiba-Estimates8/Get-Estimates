@@ -12,6 +12,30 @@ Record a new entry whenever one or more of these change:
 - Storage policy
 - hosting-backed backend contract that changes app/backend behavior
 
+## 2026-08-29 - Paginated Inspiration Feed
+
+- `schema_version`: `2026.08.29.1`
+- `firestore_rules_version`: `2026.08.29.1`
+- `firestore_indexes_version`: `2026.08.29.1`
+- Storage policy unchanged
+
+What changed:
+
+- added the server-owned `inspiration_feed` projection with lightweight card
+  metadata, thumbnail dimensions, stable ordering, and gallery-over-product
+  deduplication
+- added source write triggers, an idempotent admin backfill, and the
+  `listInspirationFeed` callable with complete filtering, opaque cursors, and
+  exact surface totals
+- kept direct feed access closed; released clients continue using the existing
+  public source collections
+
+Why:
+
+- home carousels can load ten cards at a time without hydrating the full catalog
+- both gallery experiences can limit mounted image cards and avoid fast-fling
+  request backlogs
+
 ## 2026-08-27 - Designer Canonical Identity Mirror
 
 - `schema_version`: `2026.08.27.1`
@@ -857,3 +881,45 @@ Why:
   original protected action
 - multi-role users must not lose an existing Homeowner or professional role
   when switching workspaces
+
+## 2026-08-29 - Authenticated stories read compatibility
+
+- `firestore_rules_version`: `2026.08.29.2`
+- no collection, index, or Storage policy change
+
+What changed:
+
+- changed `stories/{storyId}` reads to require Firebase Authentication only
+- retained owner and payload validation for story creation, and owner-only
+  update/delete access
+
+Why:
+
+- the shared stories feed is intentionally visible across signed-in homeowner
+  and fabricator clients
+- legacy homeowner accounts may not yet have `users/{uid}.role`, so the prior
+  profile-role gate denied valid `ownerType == fabricator` feed listeners
+
+## 2026-08-29 - Role-scoped review OTP numbers
+
+- `schema_version`: `2026.08.29.2`
+- no Firestore rule, index, Storage policy, or collection-shape change
+
+What changed:
+
+- defined three exact review-login phone identities for the shared WhatsApp OTP
+  callable contract:
+  - Homeowner: `+923000000000`
+  - Fabricator: `+923000000001`
+  - Designer/Architect: `+923000000002`
+- defined `123456` as the fixed review OTP for those identities
+- kept each phone restricted to its matching normalized `requestedRole`
+- kept Firebase App Check, short-lived hashed OTP sessions, one-time
+  consumption, attempt limits, and normal account resolution in place
+- review-number requests return before the Meta WhatsApp delivery call
+
+Why:
+
+- internal and store-review testing needs deterministic credentials without
+  sending a real WhatsApp message
+- Fabricator and Designer review identities must not share a role mapping

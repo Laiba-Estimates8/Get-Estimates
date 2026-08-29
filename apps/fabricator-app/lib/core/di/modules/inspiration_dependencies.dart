@@ -6,6 +6,7 @@ import 'package:app/features/inspiration_gallery/application/usecases/build_insp
 import 'package:app/features/inspiration_gallery/application/usecases/load_inspiration_gallery_usecase.dart';
 import 'package:app/features/inspiration_gallery/application/usecases/refresh_inspiration_gallery_usecase.dart';
 import 'package:app/features/inspiration_gallery/application/usecases/load_inspiration_preview_slides_usecase.dart';
+import 'package:app/features/inspiration_gallery/application/usecases/load_inspiration_carousel_page_usecase.dart';
 import 'package:app/features/inspiration_gallery/application/usecases/toggle_inspiration_wishlist_usecase.dart';
 import 'package:app/features/inspiration_gallery/application/usecases/watch_inspiration_wishlist_usecase.dart';
 import 'package:app/features/inspiration_gallery/application/usecases/watch_inspiration_gallery_usecase.dart';
@@ -68,6 +69,13 @@ void registerInspirationDependencies(GetIt getIt) {
   if (!getIt.isRegistered<LoadInspirationPreviewSlidesUseCase>()) {
     getIt.registerLazySingleton<LoadInspirationPreviewSlidesUseCase>(
       () => LoadInspirationPreviewSlidesUseCase(
+        getIt<InspirationGalleryRepository>(),
+      ),
+    );
+  }
+  if (!getIt.isRegistered<LoadInspirationCarouselPageUseCase>()) {
+    getIt.registerLazySingleton<LoadInspirationCarouselPageUseCase>(
+      () => LoadInspirationCarouselPageUseCase(
         getIt<InspirationGalleryRepository>(),
       ),
     );

@@ -24,7 +24,10 @@ class RestorePendingPhoneAuthUseCase {
             message: 'Continue with the OTP we sent to your WhatsApp number.',
             navigation: AuthNavigationResult(
               routeName: AppRouter.loginSignupFiveOtpVerification,
-              arguments: pending!.toRouteArguments(),
+              arguments: <String, dynamic>{
+                ...pending!.toRouteArguments(),
+                'restoredPending': true,
+              },
             ),
           ),
         );

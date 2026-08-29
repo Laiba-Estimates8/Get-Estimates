@@ -2,45 +2,26 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Homeowner Debug Emulator Test Number",
+      "name": "Homeowner Debug",
       "request": "launch",
       "type": "dart",
       "cwd": "apps/homeowner-app",
       "program": "lib/main.dart",
       "flutterMode": "debug",
       "toolArgs": [
-        "--dart-define=PHONE_AUTH_DEBUG_BYPASS=true"
+        "--dart-define=FIREBASE_APP_CHECK_DEBUG_TOKEN=15F6C1E0-1C8F-40ED-A039-8B78A2DF19A9"
       ]
     },
     {
-      "name": "Homeowner Debug Emulator Real Number",
+      "name": "Homeowner Profile",
       "request": "launch",
       "type": "dart",
       "cwd": "apps/homeowner-app",
       "program": "lib/main.dart",
-      "flutterMode": "debug"
+      "flutterMode": "profile"
     },
     {
-      "name": "Homeowner Debug Real Device Test Number",
-      "request": "launch",
-      "type": "dart",
-      "cwd": "apps/homeowner-app",
-      "program": "lib/main.dart",
-      "flutterMode": "debug",
-      "toolArgs": [
-        "--dart-define=PHONE_AUTH_DEBUG_BYPASS=true"
-      ]
-    },
-    {
-      "name": "Homeowner Debug Real Device Real Number",
-      "request": "launch",
-      "type": "dart",
-      "cwd": "apps/homeowner-app",
-      "program": "lib/main.dart",
-      "flutterMode": "debug"
-    },
-    {
-      "name": "Homeowner Release Real Device Real Number",
+      "name": "Homeowner Release",
       "request": "launch",
       "type": "dart",
       "cwd": "apps/homeowner-app",
@@ -48,40 +29,26 @@
       "flutterMode": "release"
     },
     {
-      "name": "Fabricator Debug Emulator WhatsApp Test",
+      "name": "Fabricator Debug",
       "request": "launch",
       "type": "dart",
       "cwd": "apps/fabricator-app",
       "program": "lib/main.dart",
       "flutterMode": "debug",
       "toolArgs": [
-        "--dart-define=FIREBASE_APP_CHECK_DEBUG_TOKEN=${env:FIREBASE_APP_CHECK_DEBUG_TOKEN}"
+        "--dart-define=FIREBASE_APP_CHECK_DEBUG_TOKEN=48F4513A-964F-48CD-8206-5A9582E6B088"
       ]
     },
     {
-      "name": "Fabricator Debug Emulator WhatsApp Real Number",
+      "name": "Fabricator Profile",
       "request": "launch",
       "type": "dart",
       "cwd": "apps/fabricator-app",
       "program": "lib/main.dart",
-      "flutterMode": "debug",
-      "toolArgs": [
-        "--dart-define=FIREBASE_APP_CHECK_DEBUG_TOKEN=AB7BDD56-59F8-4BA4-93DB-65DE05DE3D33"
-      ]
+      "flutterMode": "profile"
     },
     {
-      "name": "Fabricator Debug Physical Device WhatsApp Real Number",
-      "request": "launch",
-      "type": "dart",
-      "cwd": "apps/fabricator-app",
-      "program": "lib/main.dart",
-      "flutterMode": "debug",
-      "toolArgs": [
-        "--dart-define=FIREBASE_APP_CHECK_DEBUG_TOKEN=${env:FIREBASE_APP_CHECK_DEBUG_TOKEN}"
-      ]
-    },
-    {
-      "name": "Fabricator Release Android Store WhatsApp",
+      "name": "Fabricator Release",
       "request": "launch",
       "type": "dart",
       "cwd": "apps/fabricator-app",

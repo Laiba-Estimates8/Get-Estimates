@@ -289,10 +289,21 @@ class FirestoreAuthRouteRepository implements AuthRouteRepository {
       return;
     }
 
-    await _firestore.collection('users').doc(uid).set({
-      'accountStatus': canonicalStatuses['accountStatus'],
-      'verificationStatus': canonicalStatuses['verificationStatus'],
-      'updatedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+    try {
+      await _firestore.collection('users').doc(uid).set({
+        'accountStatus': canonicalStatuses['accountStatus'],
+        'verificationStatus': canonicalStatuses['verificationStatus'],
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    } on FirebaseException catch (error) {
+      // Verification documents are authoritative. A stale or temporarily
+      // unavailable compatibility mirror must not block startup routing.
+      FabricatorLogger.warning('canonical_user_status_mirror_deferred', {
+        'feature': 'auth',
+        'route': 'auth_gate',
+        'uid': uid,
+        'errorCode': error.code,
+      });
+    }
   }
 }

@@ -7,6 +7,7 @@ import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/auth/application/usecases/resolve_otp_verification_route_context_usecase.dart';
 import 'package:app/features/auth/application/support/otp_auth_error_messages.dart';
 import 'package:app/features/auth/domain/entities/otp_auth_failure.dart';
+import 'package:app/features/auth/domain/usecases/clear_pending_phone_verification_usecase.dart';
 import 'package:app/features/auth/domain/usecases/load_auth_sign_up_draft_usecase.dart';
 import 'package:app/features/auth/presentation/cubit/otp_verification_cubit.dart';
 import 'package:app/shared/widgets/phone_verification_status_dialog.dart';
@@ -33,6 +34,9 @@ class _LoginSignupPageFiveOtpVerificationState
       getIt<ResolveOtpVerificationRouteContextUseCase>();
   late final OtpVerificationCubit _otpVerificationCubit =
       getIt<OtpVerificationCubit>();
+  late final ClearPendingPhoneVerificationUseCase
+  _clearPendingPhoneVerification =
+      getIt<ClearPendingPhoneVerificationUseCase>();
   final PhoneVerificationDialogController _verificationDialog =
       PhoneVerificationDialogController();
   static const _designWidth = 375.0;
@@ -52,6 +56,7 @@ class _LoginSignupPageFiveOtpVerificationState
   String _channel = 'whatsapp';
   int _cooldownSeconds = 60;
   bool _phoneFallbackUnlocked = false;
+  String _deliveryNotice = '';
 
   @override
   void initState() {
@@ -73,6 +78,9 @@ class _LoginSignupPageFiveOtpVerificationState
     _channel = 'whatsapp';
     _cooldownSeconds = routeContext.cooldownSeconds;
     _phoneFallbackUnlocked = false;
+    _deliveryNotice = routeContext.restoredPending
+        ? 'Enter the code previously sent to ${_maskedPhoneNumber(_phoneNumber)}.'
+        : 'WhatsApp code sent to ${_maskedPhoneNumber(_phoneNumber)}.';
     _otpVerificationCubit.initialize(
       verificationId: _verificationId,
       sessionId: _sessionId,
@@ -156,6 +164,31 @@ class _LoginSignupPageFiveOtpVerificationState
     await _otpVerificationCubit.resendOtp();
   }
 
+  Future<void> _editPhoneNumber() async {
+    try {
+      await _clearPendingPhoneVerification();
+    } catch (_) {
+      // The abandoned session must not remain active in memory if cache cleanup fails.
+    }
+    _otpVerificationCubit.abandonSession();
+    _otpController.clear();
+    if (!mounted) return;
+    if (context.canPop()) {
+      context.pop();
+      return;
+    }
+    context.goNamed(
+      AppRouter.loginSignupFourPhoneNumber,
+      extra: {'flow': _flow},
+    );
+  }
+
+  String _maskedPhoneNumber(String phoneNumber) {
+    final digits = phoneNumber.replaceAll(RegExp(r'\D'), '');
+    if (digits.length < 4) return 'your WhatsApp number';
+    return '+92 ••• ••• ${digits.substring(digits.length - 4)}';
+  }
+
   Future<void> _showVerificationSuccess({required String message}) async {
     if (!mounted) return;
     await _verificationDialog.showSuccess(context, message: message);
@@ -196,7 +229,11 @@ class _LoginSignupPageFiveOtpVerificationState
             case OtpVerificationStatus.success:
               final navigation = state.navigation;
               if (navigation != null) {
-                context.read<OtpVerificationCubit>().clearTransientState();
+                await _showVerificationSuccess(
+                  message: 'Your WhatsApp number was verified successfully.',
+                );
+                if (!context.mounted) return;
+                _otpVerificationCubit.clearTransientState();
                 context.goNamed(
                   navigation.routeName,
                   extra: navigation.arguments,
@@ -213,9 +250,12 @@ class _LoginSignupPageFiveOtpVerificationState
               _phoneFallbackUnlocked = false;
               final infoMessage = state.infoMessage;
               if (infoMessage != null) {
-                await _showVerificationSuccess(message: infoMessage);
-                if (!context.mounted) return;
-                context.read<OtpVerificationCubit>().clearTransientState();
+                await _verificationDialog.dismiss();
+                if (!mounted) return;
+                setState(() {
+                  _deliveryNotice = 'A new WhatsApp code was sent.';
+                });
+                _otpVerificationCubit.clearTransientState();
               }
               break;
             case OtpVerificationStatus.failure:
@@ -231,7 +271,7 @@ class _LoginSignupPageFiveOtpVerificationState
                   reason: state.failureReason,
                 );
                 if (!context.mounted) return;
-                context.read<OtpVerificationCubit>().clearTransientState();
+                _otpVerificationCubit.clearTransientState();
               }
               break;
             case OtpVerificationStatus.idle:
@@ -339,17 +379,7 @@ class _LoginSignupPageFiveOtpVerificationState
                                         color: Colors.white,
                                         size: data.sr(13).clamp(11.0, 13.0),
                                       ),
-                                      onPressed: () {
-                                        if (context.canPop()) {
-                                          context.pop();
-                                        } else {
-                                          context.goNamed(
-                                            AppRouter
-                                                .loginSignupFourPhoneNumber,
-                                            extra: {'flow': _flow},
-                                          );
-                                        }
-                                      },
+                                      onPressed: _editPhoneNumber,
                                     ),
                                   ),
                                 ),
@@ -374,6 +404,46 @@ class _LoginSignupPageFiveOtpVerificationState
                                     height: 1.3,
                                   ),
                                 ),
+                                if (_deliveryNotice.isNotEmpty) ...[
+                                  SizedBox(height: data.sy(14)),
+                                  Container(
+                                    width: double.infinity,
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: data.sx(12),
+                                      vertical: data.sy(9),
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: const Color(
+                                        0xFF1D8B5C,
+                                      ).withValues(alpha: 0.16),
+                                      borderRadius: BorderRadius.circular(
+                                        data.sr(12),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          Icons.check_circle_rounded,
+                                          color: const Color(0xFF8FE2BC),
+                                          size: data.sr(17),
+                                        ),
+                                        SizedBox(width: data.sx(8)),
+                                        Expanded(
+                                          child: Text(
+                                            _deliveryNotice,
+                                            style: TextStyle(
+                                              color: Colors.white,
+                                              fontWeight: FontWeight.w600,
+                                              fontSize: data
+                                                  .sp(11.5)
+                                                  .clamp(10.5, 12.0),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
                                 SizedBox(height: data.sy(24)),
                                 GestureDetector(
                                   onTap: () => _otpFocusNode.requestFocus(),

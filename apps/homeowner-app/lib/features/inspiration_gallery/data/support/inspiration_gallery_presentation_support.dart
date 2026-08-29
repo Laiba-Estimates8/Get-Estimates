@@ -8,6 +8,7 @@ import 'package:app/features/inspiration_gallery/data/datasources/inspiration_ga
 import 'package:app/features/inspiration_gallery/data/repositories/inspiration_gallery_session_repository.dart';
 import 'package:app/features/inspiration_gallery/presentation/support/homeowner_inspiration_gallery_feature_access.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
 import 'package:flutter/material.dart';
 
@@ -51,6 +52,76 @@ class HomeownerInspirationCarouselItem {
   final List<String> displayTags;
   final String description;
   final String productId;
+}
+
+class HomeownerInspirationCarouselPage {
+  const HomeownerInspirationCarouselPage({
+    required this.items,
+    required this.totalCount,
+    required this.nextCursor,
+    required this.hasMore,
+  });
+
+  final List<HomeownerInspirationCarouselItem> items;
+  final int totalCount;
+  final String nextCursor;
+  final bool hasMore;
+}
+
+Future<HomeownerInspirationCarouselPage> fetchHomeownerInspirationCarouselPage({
+  String cursor = '',
+  int pageSize = 10,
+}) async {
+  try {
+    final result = await FirebaseFunctions.instance
+        .httpsCallable('listInspirationFeed')
+        .call(<String, Object?>{
+          'surface': 'homeowner_carousel',
+          'pageSize': pageSize,
+          if (cursor.isNotEmpty) 'cursor': cursor,
+        });
+    final data = Map<String, dynamic>.from(result.data as Map);
+    final rawItems = (data['items'] as List? ?? const <Object>[]);
+    final items = rawItems
+        .map((raw) {
+          final row = Map<String, dynamic>.from(raw as Map);
+          return HomeownerInspirationCarouselItem(
+            id: (row['id'] ?? '').toString(),
+            title: (row['title'] ?? '').toString(),
+            imageUrl: (row['thumbnailUrl'] ?? '').toString().trim(),
+            fallbackImageUrl: (row['fallbackImageUrl'] ?? '').toString().trim(),
+            galleryImageUrls: (row['galleryImageUrls'] as List? ?? const [])
+                .map((value) => value.toString())
+                .toList(growable: false),
+            displayTags: (row['displayTags'] as List? ?? const [])
+                .map((value) => value.toString())
+                .toList(growable: false),
+            description: (row['description'] ?? '').toString(),
+            productId: (row['productId'] ?? '').toString(),
+          );
+        })
+        .where((item) => item.imageUrl.isNotEmpty)
+        .toList(growable: false);
+    return HomeownerInspirationCarouselPage(
+      items: items,
+      totalCount: (data['totalCount'] as num?)?.toInt() ?? items.length,
+      nextCursor: (data['nextCursor'] ?? '').toString(),
+      hasMore: data['hasMore'] == true,
+    );
+  } catch (_) {
+    final all = await fetchHomeownerInspirationCarouselItems();
+    final offset = int.tryParse(cursor) ?? 0;
+    final end = (offset + pageSize).clamp(0, all.length);
+    final items = offset >= all.length
+        ? const <HomeownerInspirationCarouselItem>[]
+        : all.sublist(offset, end);
+    return HomeownerInspirationCarouselPage(
+      items: items,
+      totalCount: all.length,
+      nextCursor: end.toString(),
+      hasMore: end < all.length,
+    );
+  }
 }
 
 Future<ActiveInspirationDocumentSet> fetchActiveInspirationDocumentSet({
@@ -247,7 +318,7 @@ void warmHomeownerInspirationRepositoryImages() {
     FirestoreImagePrecache.warmUris(
       null,
       InspirationRepository.all.map((product) => product.imageUrl),
-      limit: 20,
+      limit: 3,
     ),
   );
 }

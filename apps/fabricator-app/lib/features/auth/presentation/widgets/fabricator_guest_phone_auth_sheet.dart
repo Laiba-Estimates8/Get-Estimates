@@ -129,6 +129,7 @@ class _FabricatorGuestPhoneAuthSheetState
   String _otpChannel = 'whatsapp';
   int _otpCooldownSeconds = 60;
   bool _phoneFallbackUnlocked = false;
+  String _otpDeliveryNotice = '';
   String _profileError = '';
 
   bool get _isArchitect =>
@@ -196,6 +197,10 @@ class _FabricatorGuestPhoneAuthSheetState
     _otpChannel = pending?.channel ?? 'whatsapp';
     _otpCooldownSeconds = pending?.cooldownSeconds ?? 60;
     _phoneFallbackUnlocked = pending?.phoneFallbackUnlocked ?? false;
+    if (pending != null) {
+      _otpDeliveryNotice =
+          'Enter the code previously sent to ${_maskedPhoneNumber(_phoneNumber)}.';
+    }
     _step = widget.profileOnly
         ? FabricatorGuestAuthSheetStep.profile
         : _verificationId != null && _verificationId!.isNotEmpty ||
@@ -284,13 +289,14 @@ class _FabricatorGuestPhoneAuthSheetState
           phoneFallbackUnlocked: _phoneFallbackUnlocked,
         );
         if (!mounted) return;
+        await _verificationDialog.dismiss();
+        if (!mounted) return;
         setState(() {
           _step = FabricatorGuestAuthSheetStep.otp;
+          _otpDeliveryNotice = state.status == PhoneEntryStatus.codeSent
+              ? 'WhatsApp code sent to ${_maskedPhoneNumber(_phoneNumber)}.'
+              : 'Enter the code previously sent to ${_maskedPhoneNumber(_phoneNumber)}.';
         });
-        await _verificationDialog.showSuccess(
-          context,
-          message: state.message ?? 'We sent an OTP to your WhatsApp number.',
-        );
         return;
       case PhoneEntryStatus.verified:
         await _handleVerifiedNavigation(
@@ -331,10 +337,11 @@ class _FabricatorGuestPhoneAuthSheetState
         _otpChannel = 'whatsapp';
         _otpCooldownSeconds = state.cooldownSeconds;
         _phoneFallbackUnlocked = false;
-        await _verificationDialog.showSuccess(
-          context,
-          message: state.infoMessage ?? _otpSuccessMessage(state.channel),
-        );
+        await _verificationDialog.dismiss();
+        if (!mounted) return;
+        setState(() {
+          _otpDeliveryNotice = 'A new WhatsApp code was sent.';
+        });
         _otpCubit.clearTransientState();
         return;
       case OtpVerificationStatus.success:
@@ -358,10 +365,6 @@ class _FabricatorGuestPhoneAuthSheetState
       case OtpVerificationStatus.submitting:
         return;
     }
-  }
-
-  String _otpSuccessMessage(String channel) {
-    return 'A new OTP has been sent to your WhatsApp number.';
   }
 
   String _otpInstructionText() {
@@ -511,6 +514,7 @@ class _FabricatorGuestPhoneAuthSheetState
         if (!mounted) return;
         await _verificationDialog.showSuccess(
           context,
+          title: 'Profile completed',
           message: 'Your Designer profile is ready.',
         );
         await Future<void>.delayed(_kSuccessDelay);
@@ -542,6 +546,7 @@ class _FabricatorGuestPhoneAuthSheetState
       setState(() => _submittingProfile = false);
       await _verificationDialog.showSuccess(
         context,
+        title: 'Profile completed',
         message:
             'Your fabricator account is ready. Complete verification to unlock protected actions.',
       );
@@ -572,6 +577,16 @@ class _FabricatorGuestPhoneAuthSheetState
     if (_step == FabricatorGuestAuthSheetStep.profile) {
       return;
     }
+    await _phoneCubit.editPhoneNumber();
+    _otpCubit.abandonSession();
+    _verificationId = null;
+    _sessionId = null;
+    _otpChannel = 'whatsapp';
+    _otpCooldownSeconds = 60;
+    _phoneFallbackUnlocked = false;
+    _otpController.clear();
+    _otpDeliveryNotice = '';
+    if (!mounted) return;
     setState(() {
       _step = FabricatorGuestAuthSheetStep.phone;
     });
@@ -640,6 +655,12 @@ class _FabricatorGuestPhoneAuthSheetState
     }
     final limited = digits.length > 10 ? digits.substring(0, 10) : digits;
     return '${limited.substring(0, 3)}-${limited.substring(3, 7)}-${limited.substring(7)}';
+  }
+
+  String _maskedPhoneNumber(String phoneNumber) {
+    final digits = phoneNumber.replaceAll(RegExp(r'\D'), '');
+    if (digits.length < 4) return 'your WhatsApp number';
+    return '+92 ••• ••• ${digits.substring(digits.length - 4)}';
   }
 
   Widget _buildTermsRow({bool compact = false}) {
@@ -1033,6 +1054,43 @@ class _FabricatorGuestPhoneAuthSheetState
                                     crossAxisAlignment:
                                         CrossAxisAlignment.stretch,
                                     children: [
+                                      if (_otpDeliveryNotice.isNotEmpty) ...[
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                            vertical: 10,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: const Color(
+                                              0xFF1D8B5C,
+                                            ).withValues(alpha: 0.10),
+                                            borderRadius: BorderRadius.circular(
+                                              12,
+                                            ),
+                                          ),
+                                          child: Row(
+                                            children: [
+                                              const Icon(
+                                                Icons.check_circle_rounded,
+                                                color: Color(0xFF1D8B5C),
+                                                size: 18,
+                                              ),
+                                              const SizedBox(width: 8),
+                                              Expanded(
+                                                child: Text(
+                                                  _otpDeliveryNotice,
+                                                  style: const TextStyle(
+                                                    color: Color(0xFF256B50),
+                                                    fontWeight: FontWeight.w600,
+                                                    fontSize: 12.5,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        const SizedBox(height: 14),
+                                      ],
                                       GestureDetector(
                                         onTap: () {
                                           unawaited(_focusOtpField());

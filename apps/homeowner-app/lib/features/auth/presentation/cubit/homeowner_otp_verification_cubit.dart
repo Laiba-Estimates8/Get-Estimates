@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:app/features/auth/application/models/homeowner_auth_navigation_target.dart';
 import 'package:app/features/auth/application/models/homeowner_otp_result.dart';
+import 'package:app/features/auth/application/support/homeowner_otp_error_messages.dart';
 import 'package:app/features/auth/application/use_cases/resend_homeowner_otp_use_case.dart';
 import 'package:app/features/auth/application/use_cases/submit_homeowner_otp_verification_use_case.dart';
 import 'package:app/features/auth/domain/models/homeowner_otp_auth_flow.dart';
+import 'package:app/features/auth/domain/models/homeowner_otp_failure.dart';
 import 'package:app/features/auth/domain/models/otp_auth_resolution.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -27,6 +29,7 @@ class HomeownerOtpVerificationState {
     required this.phoneFallbackUnlocked,
     this.message,
     this.errorMessage,
+    this.failureReason,
     this.navigation,
     this.resolution,
   });
@@ -45,6 +48,7 @@ class HomeownerOtpVerificationState {
   final bool phoneFallbackUnlocked;
   final String? message;
   final String? errorMessage;
+  final HomeownerOtpFailureReason? failureReason;
   final HomeownerAuthNavigationTarget? navigation;
   final OtpAuthResolution? resolution;
 
@@ -61,6 +65,8 @@ class HomeownerOtpVerificationState {
     bool clearMessage = false,
     String? errorMessage,
     bool clearError = false,
+    HomeownerOtpFailureReason? failureReason,
+    bool clearFailureReason = false,
     HomeownerAuthNavigationTarget? navigation,
     bool clearNavigation = false,
     OtpAuthResolution? resolution,
@@ -74,6 +80,9 @@ class HomeownerOtpVerificationState {
           phoneFallbackUnlocked ?? this.phoneFallbackUnlocked,
       message: clearMessage ? null : message ?? this.message,
       errorMessage: clearError ? null : errorMessage ?? this.errorMessage,
+      failureReason: clearFailureReason
+          ? null
+          : failureReason ?? this.failureReason,
       navigation: clearNavigation ? null : navigation ?? this.navigation,
       resolution: clearResolution ? null : resolution ?? this.resolution,
     );
@@ -102,6 +111,7 @@ class HomeownerOtpVerificationCubit
         secondsRemaining: cooldownSeconds,
         clearMessage: true,
         clearError: true,
+        clearFailureReason: true,
         clearNavigation: true,
         clearResolution: true,
       ),
@@ -125,6 +135,7 @@ class HomeownerOtpVerificationCubit
         status: HomeownerOtpVerificationStatus.submitting,
         clearMessage: true,
         clearError: true,
+        clearFailureReason: true,
         clearNavigation: true,
         clearResolution: true,
       ),
@@ -149,10 +160,14 @@ class HomeownerOtpVerificationCubit
         ),
       );
     } catch (error) {
+      final failureReason = error is HomeownerOtpException
+          ? error.reason
+          : HomeownerOtpFailureReason.unknown;
       emit(
         state.copyWith(
           status: HomeownerOtpVerificationStatus.failure,
-          errorMessage: error.toString().replaceFirst('Exception: ', '').trim(),
+          errorMessage: homeownerOtpFailureMessage(failureReason),
+          failureReason: failureReason,
           clearNavigation: true,
           clearResolution: true,
         ),
@@ -174,6 +189,7 @@ class HomeownerOtpVerificationCubit
         status: HomeownerOtpVerificationStatus.resendInProgress,
         clearMessage: true,
         clearError: true,
+        clearFailureReason: true,
         clearNavigation: true,
         clearResolution: true,
       ),
@@ -190,10 +206,14 @@ class HomeownerOtpVerificationCubit
       );
       _emitResendResult(result);
     } catch (error) {
+      final failureReason = error is HomeownerOtpException
+          ? error.reason
+          : HomeownerOtpFailureReason.unknown;
       emit(
         state.copyWith(
           status: HomeownerOtpVerificationStatus.failure,
-          errorMessage: error.toString().replaceFirst('Exception: ', '').trim(),
+          errorMessage: homeownerOtpFailureMessage(failureReason),
+          failureReason: failureReason,
           clearNavigation: true,
           clearResolution: true,
         ),
@@ -207,6 +227,7 @@ class HomeownerOtpVerificationCubit
         status: HomeownerOtpVerificationStatus.idle,
         clearMessage: true,
         clearError: true,
+        clearFailureReason: true,
         clearNavigation: true,
         clearResolution: true,
       ),
@@ -228,6 +249,7 @@ class HomeownerOtpVerificationCubit
         message: result.message,
         navigation: result.navigation,
         resolution: result.resolution,
+        clearFailureReason: true,
         secondsRemaining: cooldown,
         channel: nextChannel,
         phoneFallbackUnlocked: nextFallback,
