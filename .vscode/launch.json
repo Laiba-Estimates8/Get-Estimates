@@ -9,7 +9,7 @@
       "program": "lib/main.dart",
       "flutterMode": "debug",
       "toolArgs": [
-        "--dart-define=FIREBASE_APP_CHECK_DEBUG_TOKEN=DE38A6FC-4187-4C81-A248-97C81EBF4A9D"
+        "--dart-define=FIREBASE_APP_CHECK_DEBUG_TOKEN=15F6C1E0-1C8F-40ED-A039-8B78A2DF19A9"
       ]
     },
     {
@@ -36,7 +36,7 @@
       "program": "lib/main.dart",
       "flutterMode": "debug",
       "toolArgs": [
-        "--dart-define=FIREBASE_APP_CHECK_DEBUG_TOKEN=B2B86496-B5EF-4C9D-B2F1-92D162F5CC9C"
+        "--dart-define=FIREBASE_APP_CHECK_DEBUG_TOKEN=48F4513A-964F-48CD-8206-5A9582E6B088"
       ]
     },
     {
