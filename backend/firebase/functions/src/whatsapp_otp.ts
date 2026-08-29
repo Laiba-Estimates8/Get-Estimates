@@ -31,6 +31,7 @@ const TESTING_TRUE = "true";
 const DEFAULT_WHATSAPP_OTP_TEMPLATE = "top_authentication";
 const DEFAULT_HOMEOWNER_REVIEW_TEST_PHONE_E164 = "+923000000000";
 const DEFAULT_FABRICATOR_REVIEW_TEST_PHONE_E164 = "+923000000001";
+const DEFAULT_ARCHITECT_REVIEW_TEST_PHONE_E164 = "+923000000002";
 const DEFAULT_REVIEW_TEST_OTP = "123456";
 
 type HybridOtpChannel = "whatsapp" | "phone";
@@ -254,21 +255,22 @@ function resolveReviewTestOtp(): string {
 function resolveReviewTestPhoneNumbers(
   requestedRole: PublicRequestedRole,
 ): Set<string> {
-  const configured =
-    requestedRole === "homeOwner"
-      ? trimOrEmpty(process.env.OTP_REVIEW_TEST_NUMBERS)
-      : trimOrEmpty(process.env.OTP_REVIEW_TEST_FABRICATOR_NUMBERS);
+  const configured = requestedRole === "homeOwner"
+    ? trimOrEmpty(process.env.OTP_REVIEW_TEST_NUMBERS)
+    : requestedRole === "fabricator"
+      ? trimOrEmpty(process.env.OTP_REVIEW_TEST_FABRICATOR_NUMBERS)
+      : trimOrEmpty(process.env.OTP_REVIEW_TEST_ARCHITECT_NUMBERS);
   const numbers = configured
     .split(",")
     .map((value) => value.trim())
     .filter(Boolean)
     .map((value) => normalizeGenericPhoneE164(value));
   if (!numbers.length) {
-    numbers.push(
-      requestedRole === "homeOwner"
-        ? DEFAULT_HOMEOWNER_REVIEW_TEST_PHONE_E164
-        : DEFAULT_FABRICATOR_REVIEW_TEST_PHONE_E164,
-    );
+    numbers.push(requestedRole === "homeOwner"
+      ? DEFAULT_HOMEOWNER_REVIEW_TEST_PHONE_E164
+      : requestedRole === "fabricator"
+        ? DEFAULT_FABRICATOR_REVIEW_TEST_PHONE_E164
+        : DEFAULT_ARCHITECT_REVIEW_TEST_PHONE_E164);
   }
   return new Set(numbers);
 }

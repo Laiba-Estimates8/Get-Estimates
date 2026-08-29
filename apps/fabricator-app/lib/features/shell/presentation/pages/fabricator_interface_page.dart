@@ -1642,6 +1642,8 @@ class _InspirationGalleryCard extends StatefulWidget {
 
 class _InspirationGalleryCardState extends State<_InspirationGalleryCard>
     with WidgetsBindingObserver {
+  static const int _carouselPrefetchCount = 8;
+
   late PageController _pageController;
   Timer? _timer;
   int _currentIndex = 0;
@@ -1652,6 +1654,33 @@ class _InspirationGalleryCardState extends State<_InspirationGalleryCard>
   bool _carouselHasMore = false;
   String _carouselCursor = '';
   int _carouselTotalCount = 0;
+  String _lastCarouselWarmupSignature = '';
+
+  void _warmUpcomingCarouselImages({int? fromIndex}) {
+    if (!mounted || _slides.isEmpty) return;
+    final startIndex = ((fromIndex ?? _currentIndex) + 1).clamp(
+      0,
+      _slides.length,
+    );
+    final urls = _slides
+        .skip(startIndex)
+        .map((item) => item.imageUrl)
+        .where((url) => url.trim().isNotEmpty)
+        .take(_carouselPrefetchCount)
+        .toList(growable: false);
+    if (urls.isEmpty) return;
+    final signature = '$startIndex|${urls.join('|')}';
+    if (signature == _lastCarouselWarmupSignature) return;
+    _lastCarouselWarmupSignature = signature;
+    unawaited(
+      FirestoreImagePrecache.warmUris(
+        context,
+        urls,
+        limit: _carouselPrefetchCount,
+        logicalTileSize: 220,
+      ),
+    );
+  }
 
   @override
   void initState() {
@@ -1748,14 +1777,7 @@ class _InspirationGalleryCardState extends State<_InspirationGalleryCard>
         _carouselTotalCount = page?.totalCount ?? items.length;
       });
       _configureAutoSlide();
-      unawaited(
-        FirestoreImagePrecache.warmUris(
-          context,
-          items.map((item) => item.imageUrl),
-          limit: 3,
-          logicalTileSize: 220,
-        ),
-      );
+      _warmUpcomingCarouselImages(fromIndex: 0);
     } catch (e, st) {
       FabricatorLogger.error(
         'shell_home_carousel_load_failed',
@@ -1798,14 +1820,7 @@ class _InspirationGalleryCardState extends State<_InspirationGalleryCard>
           _carouselTotalCount = page.totalCount;
           _carouselBatchLoading = false;
         });
-        unawaited(
-          FirestoreImagePrecache.warmUris(
-            context,
-            additions.map((item) => item.imageUrl),
-            limit: 3,
-            logicalTileSize: 220,
-          ),
-        );
+        _warmUpcomingCarouselImages();
       },
       failure: (_) => setState(() => _carouselBatchLoading = false),
     );
@@ -1853,6 +1868,7 @@ class _InspirationGalleryCardState extends State<_InspirationGalleryCard>
                             if (index >= _slides.length - 3) {
                               unawaited(_loadNextCarouselBatch());
                             }
+                            _warmUpcomingCarouselImages(fromIndex: index);
                             _configureAutoSlide();
                           },
                           itemBuilder: (context, index) {
@@ -1891,30 +1907,6 @@ class _InspirationGalleryCardState extends State<_InspirationGalleryCard>
                               ),
                             );
                           },
-                        ),
-                        Positioned(
-                          top: data.sy(10),
-                          right: data.sx(10),
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.62),
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 9,
-                                vertical: 5,
-                              ),
-                              child: Text(
-                                '${_currentIndex + 1} / $_carouselTotalCount',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ),
                         ),
                       ],
                     ),

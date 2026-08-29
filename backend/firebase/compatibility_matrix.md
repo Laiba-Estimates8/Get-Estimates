@@ -4,8 +4,8 @@
 
 | Contract Area | Version | Notes |
 | --- | --- | --- |
-| `schema_version` | `2026.08.29.1` | Adds the server-owned, deduplicated inspiration feed and paginated callable contract |
-| `firestore_rules_version` | `2026.08.29.1` | Keeps the derived inspiration feed server-only |
+| `schema_version` | `2026.08.29.2` | Adds role-scoped Homeowner, Fabricator, and Designer review OTP identities without changing normal delivery |
+| `firestore_rules_version` | `2026.08.29.2` | Keeps the derived inspiration feed server-only and allows authenticated story-feed reads |
 | `firestore_indexes_version` | `2026.08.29.1` | Adds the inspiration feed status/update ordering index |
 | `storage_policy_version` | `2026.07.15.1` | Adds owner-managed image/video story uploads with content-type and size limits |
 
@@ -13,8 +13,8 @@
 
 | App | Current Backend Posture | Mirror Files | Minimum Notes |
 | --- | --- | --- | --- |
-| `homeowner-app` | consumer and publisher of shared stories plus shared identity, bids, support, notifications, gallery, saved estimates | none | paginated home carousel requires inspiration feed contract `2026.08.29.1`; legacy cached catalog remains a temporary fallback |
-| `fabricator-app` | consumer and publisher of shared stories plus shared identity, bids, support, notifications, gallery, fabricator verification, saved estimates | none | paginated home carousel requires inspiration feed contract `2026.08.29.1`; legacy cached catalog remains a temporary fallback |
+| `homeowner-app` | consumer and publisher of shared stories plus shared identity, bids, support, notifications, gallery, saved estimates | none | paginated home carousel requires inspiration feed contract `2026.08.29.1`; review login uses the role-scoped OTP contract `2026.08.29.2` |
+| `fabricator-app` | consumer and publisher of shared stories plus shared identity, bids, support, notifications, gallery, fabricator verification, saved estimates | none | paginated home carousel requires inspiration feed contract `2026.08.29.1`; Fabricator and Designer review logins use distinct role-scoped identities from contract `2026.08.29.2` |
 | `office_suite` | consumer of shared identity plus office operations collections | none | monthly reports use `users.email`; browser extension `2.0.35` writes documented late-arrival fine fields; root-only backend governance |
 | `admin-panel` | elevated operator for catalog, support, moderation, social planner, and oversight flows | none currently | root backend review required for any shared rule or index change |
 | `website` | consumer of shared public catalog, support entry, newsletter/contact flows, and auth bootstrap | none currently | root backend review required for any shared rule or index change |

@@ -899,3 +899,27 @@ Why:
   and fabricator clients
 - legacy homeowner accounts may not yet have `users/{uid}.role`, so the prior
   profile-role gate denied valid `ownerType == fabricator` feed listeners
+
+## 2026-08-29 - Role-scoped review OTP numbers
+
+- `schema_version`: `2026.08.29.2`
+- no Firestore rule, index, Storage policy, or collection-shape change
+
+What changed:
+
+- defined three exact review-login phone identities for the shared WhatsApp OTP
+  callable contract:
+  - Homeowner: `+923000000000`
+  - Fabricator: `+923000000001`
+  - Designer/Architect: `+923000000002`
+- defined `123456` as the fixed review OTP for those identities
+- kept each phone restricted to its matching normalized `requestedRole`
+- kept Firebase App Check, short-lived hashed OTP sessions, one-time
+  consumption, attempt limits, and normal account resolution in place
+- review-number requests return before the Meta WhatsApp delivery call
+
+Why:
+
+- internal and store-review testing needs deterministic credentials without
+  sending a real WhatsApp message
+- Fabricator and Designer review identities must not share a role mapping
