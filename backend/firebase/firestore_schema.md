@@ -73,11 +73,18 @@ Important fields:
 | Path | Business Area | Apps | Status | Rule Ownership | Indexed | Identity / Ownership |
 | --- | --- | --- | --- | --- | --- | --- |
 | `inspiration_gallery/{itemId}` | Shared gallery and inspiration catalog | homeowner, fabricator, admin-panel, website | stable | direct | yes | Gallery item id; public read, elevated write |
+| `inspiration_feed/{canonicalId}` | Lightweight deduplicated inspiration cards and pagination metadata | homeowner, fabricator | additive v1 | server-only callable | yes | `gallery_<id>` preferred over `product_<id>` for linked records |
 
 Important fields:
 
 - visibility and target-app metadata
 - category and status
+- `inspiration_feed` is maintained by source write triggers and read through
+  `listInspirationFeed`. It contains thumbnails and card metadata only; original
+  image URLs are fallback/detail metadata and must not be eagerly decoded.
+- `listInspirationFeed` accepts `surface`, `pageSize` (maximum 10), opaque
+  `cursor`, `query`, `categoryId`, `subCategoryId`, and `tags`, and returns
+  `items`, `totalCount`, `nextCursor`, and `hasMore`.
 - `categoryTags`: admin-selected website display chips
 - `searchKeywords`: search-only discovery phrases that must not render as chips
 - `tags`: legacy routing and compatibility metadata during migration
@@ -160,6 +167,7 @@ Required indexes:
 
 - `inspiration_gallery(category, createdAt desc)`
 - `inspiration_gallery(status, updatedAt desc)`
+- `inspiration_feed(status, updatedAt desc)`
 
 ## Bids, Projects, Responses, And Vendor Chat
 

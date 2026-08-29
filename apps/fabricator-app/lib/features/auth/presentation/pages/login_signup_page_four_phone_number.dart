@@ -163,6 +163,18 @@ class _LoginSignupPageFourPhoneNumberState
               break;
             case PhoneEntryStatus.codeSent:
             case PhoneEntryStatus.restoredPending:
+              final message = state.message;
+              final navigation = state.navigation;
+              if (message != null && navigation != null) {
+                await _verificationDialog.dismiss();
+                if (!context.mounted) return;
+                context.read<PhoneEntryCubit>().clearTransientState();
+                context.goNamed(
+                  navigation.routeName,
+                  extra: navigation.arguments,
+                );
+              }
+              break;
             case PhoneEntryStatus.verified:
               final message = state.message;
               final navigation = state.navigation;

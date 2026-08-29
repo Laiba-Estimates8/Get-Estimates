@@ -4,7 +4,11 @@ This folder tracks day-wise changes for `apps/homeowner-app`.
 
 ## Latest Entries
 
+<<<<<<< HEAD
 - [2026-08-29](./2026-08-29.md) - Shared signed-in AI conversations with Support and routed the existing Contact Support action to WhatsApp without changing homeowner UI.
+=======
+- [2026-08-29](./2026-08-29.md) - Simplified Homeowner launch profiles to Debug, Profile, and Release.
+>>>>>>> eb9bd531a82fe11ad77d80f902d032635184a3ec
 - [2026-08-27](./2026-08-27.md) - Registered the Homeowner debug app with Firebase App Check and verified protected OTP access for every public role.
 - [2026-08-18](./2026-08-18.md) - Restored Homeowner production-readiness validation for release `1.5.2 (38)` and aligned Main Gates with the shared category contract.
 - [2026-08-17](./2026-08-17.md) - Removed the active-product read cap from Homeowner Inspiration Gallery loading.

@@ -160,7 +160,8 @@ class HomeownerDashboardSupport {
     int? maximumResults = 12,
   }) {
     late StreamSubscription<QuerySnapshot<Map<String, dynamic>>> fabricatorsSub;
-    late StreamSubscription<QuerySnapshot<Map<String, dynamic>>> storiesSub;
+    StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? storiesSub;
+    StreamSubscription<User?>? authSub;
 
     return Stream<List<HomeownerVerifiedFabricatorRecord>>.multi((controller) {
       var fabricatorDocs =
@@ -199,34 +200,66 @@ class HomeownerDashboardSupport {
             },
           );
 
-      storiesSub = _firestore
-          .collection('stories')
-          .where('ownerType', isEqualTo: 'fabricator')
-          .limit(100)
-          .snapshots()
-          .listen(
-            (snapshot) {
-              final now = DateTime.now();
-              activeStoryOwnerIds = snapshot.docs
-                  .where((doc) {
-                    final expiresAt = _dateTimeFromAny(doc.data()['expiresAt']);
-                    if (expiresAt == null) return true;
-                    return expiresAt.isAfter(now);
-                  })
-                  .map((doc) => (doc.data()['ownerId'] ?? '').toString().trim())
-                  .where((ownerId) => ownerId.isNotEmpty)
-                  .toSet();
-              emit();
-            },
-            onError: (_) {
+      Future<void> stopStories() async {
+        final subscription = storiesSub;
+        storiesSub = null;
+        await subscription?.cancel();
+      }
+
+      void startStories() {
+        if (storiesSub != null || controller.isClosed) return;
+        storiesSub = _firestore
+            .collection('stories')
+            .where('ownerType', isEqualTo: 'fabricator')
+            .limit(100)
+            .snapshots()
+            .listen(
+              (snapshot) {
+                final now = DateTime.now();
+                activeStoryOwnerIds = snapshot.docs
+                    .where((doc) {
+                      final expiresAt = _dateTimeFromAny(
+                        doc.data()['expiresAt'],
+                      );
+                      if (expiresAt == null) return true;
+                      return expiresAt.isAfter(now);
+                    })
+                    .map(
+                      (doc) => (doc.data()['ownerId'] ?? '').toString().trim(),
+                    )
+                    .where((ownerId) => ownerId.isNotEmpty)
+                    .toSet();
+                emit();
+              },
+              onError: (_) {
+                activeStoryOwnerIds = const <String>{};
+                emit();
+              },
+            );
+      }
+
+      // Story reads are authenticated by the shared Firestore rules. Guests
+      // can still browse the public fabricator directory, but starting this
+      // listener for a guest only produces repeated PERMISSION_DENIED logs.
+      // Follow auth transitions so a guest-to-signed-in flow starts the
+      // protected listener only after Firebase has established credentials.
+      authSub = FirebaseAuth.instance.authStateChanges().listen((user) {
+        if (user == null) {
+          unawaited(
+            stopStories().then((_) {
               activeStoryOwnerIds = const <String>{};
               emit();
-            },
+            }),
           );
+          return;
+        }
+        startStories();
+      });
 
       controller.onCancel = () async {
         await fabricatorsSub.cancel();
-        await storiesSub.cancel();
+        await authSub?.cancel();
+        await storiesSub?.cancel();
       };
     });
   }

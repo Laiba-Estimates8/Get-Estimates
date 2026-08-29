@@ -1,6 +1,4 @@
 import 'package:go_router/go_router.dart';
-import 'dart:async' show unawaited;
-
 import 'package:app/core/router/app_router.dart';
 import 'package:app/core/images/firestore_preview_aspect_ratio.dart';
 import 'package:app/core/theme/app_colors.dart';
@@ -30,6 +28,7 @@ class FabricatorInspirationGalleryPage extends StatefulWidget {
 
 class _FabricatorInspirationGalleryPageState
     extends State<FabricatorInspirationGalleryPage> {
+  static const int _galleryPageSize = 8;
   static const _darkGalleryBackground = Color(0xFF000000);
   static const _darkGallerySurface = Color(0xFF3C3C3C);
 
@@ -56,6 +55,37 @@ class _FabricatorInspirationGalleryPageState
   ];
 
   final TextEditingController _searchController = TextEditingController();
+  final ScrollController _gridScrollController = ScrollController();
+  int _visibleItemLimit = _galleryPageSize;
+  bool _loadingMore = false;
+  String _paginationSignature = '';
+  int _filteredTotal = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _gridScrollController.addListener(_onGridScroll);
+  }
+
+  void _onGridScroll() {
+    if (!_gridScrollController.hasClients || _loadingMore) return;
+    if (_gridScrollController.position.extentAfter > 600) return;
+    _loadNextVisibleBatch();
+  }
+
+  Future<void> _loadNextVisibleBatch() async {
+    if (_loadingMore || _visibleItemLimit >= _filteredTotal) return;
+    setState(() => _loadingMore = true);
+    await Future<void>.delayed(const Duration(milliseconds: 120));
+    if (!mounted) return;
+    setState(() {
+      _visibleItemLimit = (_visibleItemLimit + _galleryPageSize).clamp(
+        0,
+        _filteredTotal,
+      );
+      _loadingMore = false;
+    });
+  }
 
   InspirationGalleryCubit get _galleryCubit =>
       context.read<InspirationGalleryCubit>();
@@ -405,6 +435,9 @@ class _FabricatorInspirationGalleryPageState
 
   @override
   void dispose() {
+    _gridScrollController
+      ..removeListener(_onGridScroll)
+      ..dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -413,6 +446,29 @@ class _FabricatorInspirationGalleryPageState
   Widget build(BuildContext context) {
     final galleryState = context.watch<InspirationGalleryCubit>().state;
     final filteredItems = galleryState.visibleItems;
+    final nextPaginationSignature = <Object>[
+      galleryState.filters.searchQuery,
+      galleryState.filters.activeFilter,
+      galleryState.filters.categoryId,
+      galleryState.filters.subCategoryId,
+      galleryState.filters.selectedTags.toList()..sort(),
+      filteredItems.length,
+    ].join('|');
+    final paginationChanged = nextPaginationSignature != _paginationSignature;
+    final visibleItems = filteredItems
+        .take(paginationChanged ? _galleryPageSize : _visibleItemLimit)
+        .toList(growable: false);
+    _filteredTotal = filteredItems.length;
+    if (paginationChanged) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _paginationSignature == nextPaginationSignature) return;
+        setState(() {
+          _paginationSignature = nextPaginationSignature;
+          _visibleItemLimit = _galleryPageSize;
+          _loadingMore = false;
+        });
+      });
+    }
     final galleryShowsEmptyPlaceholder =
         !galleryState.loading &&
         filteredItems.isEmpty &&
@@ -566,6 +622,7 @@ class _FabricatorInspirationGalleryPageState
                             ),
                           )
                         : MasonryGridView.builder(
+                            controller: _gridScrollController,
                             physics: const ClampingScrollPhysics(),
                             padding: navBottomPad.add(
                               EdgeInsets.only(
@@ -579,9 +636,10 @@ class _FabricatorInspirationGalleryPageState
                                 ),
                             mainAxisSpacing: data.sy(12),
                             crossAxisSpacing: data.sx(12),
-                            itemCount: filteredItems.length,
+                            cacheExtent: MediaQuery.sizeOf(context).height,
+                            itemCount: visibleItems.length,
                             itemBuilder: (context, index) {
-                              final item = filteredItems[index];
+                              final item = visibleItems[index];
                               final screenWidth = MediaQuery.sizeOf(
                                 context,
                               ).width;
@@ -617,6 +675,51 @@ class _FabricatorInspirationGalleryPageState
                     child: CircularProgressIndicator(
                       color: Color(0xFF4E8F70),
                       strokeWidth: 2.5,
+                    ),
+                  ),
+                ),
+              ),
+            if (_loadingMore &&
+                !galleryState.loading &&
+                filteredItems.isNotEmpty)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: data.fabricatorBottomNavOuterHeight + data.sy(8),
+                child: IgnorePointer(
+                  child: Center(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.surface.withValues(alpha: 0.94),
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 7,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (_loadingMore) ...[
+                              const SizedBox.square(
+                                dimension: 14,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                            ],
+                            if (_loadingMore)
+                              Text(
+                                'Loading more designs…',
+                                style: Theme.of(context).textTheme.labelMedium,
+                              ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -787,13 +890,11 @@ class _GalleryCard extends StatefulWidget {
 
 class _GalleryCardState extends State<_GalleryCard> {
   late double _aspectRatio;
-  int _resolutionGeneration = 0;
 
   @override
   void initState() {
     super.initState();
     _aspectRatio = _safeInitialAspectRatio(widget.item.initialAspectRatio);
-    unawaited(_resolveIntrinsicAspectRatio());
   }
 
   @override
@@ -806,7 +907,6 @@ class _GalleryCardState extends State<_GalleryCard> {
       return;
     }
     _aspectRatio = _safeInitialAspectRatio(widget.item.initialAspectRatio);
-    unawaited(_resolveIntrinsicAspectRatio());
   }
 
   static double _safeInitialAspectRatio(double ratio) {
@@ -826,19 +926,6 @@ class _GalleryCardState extends State<_GalleryCard> {
     final fallbackUri = widget.item.fallbackImageUrl.trim();
     if (fallbackUri.isNotEmpty) return fallbackUri;
     return thumbnailUri;
-  }
-
-  Future<void> _resolveIntrinsicAspectRatio() async {
-    final uri = _preferredImageUri;
-    if (uri.isEmpty) return;
-    final generation = ++_resolutionGeneration;
-    final ratio = await resolveFirestorePreviewAspectRatio(
-      uri,
-      fallbackUri: widget.item.fallbackImageUrl,
-    );
-    if (!mounted || generation != _resolutionGeneration) return;
-    if ((ratio - _aspectRatio).abs() < 0.001) return;
-    setState(() => _aspectRatio = ratio);
   }
 
   @override
@@ -878,6 +965,7 @@ class _GalleryCardState extends State<_GalleryCard> {
                         height: constraints.maxHeight,
                         memCacheWidth: memPx,
                         memCacheHeight: memCacheHeight,
+                        fallbackUri: widget.item.fallbackImageUrl,
                         fadeInDuration: Duration.zero,
                         placeholder: ColoredBox(
                           color: isDark

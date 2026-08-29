@@ -1,21 +1,26 @@
 import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
+import 'package:app/features/auth/data/mappers/homeowner_otp_exception_mapper.dart';
 import 'package:app/features/auth/domain/models/hybrid_otp_result.dart';
 import 'package:app/features/auth/domain/models/homeowner_otp_auth_flow.dart';
+import 'package:app/features/auth/domain/models/homeowner_otp_failure.dart';
 import 'package:app/features/auth/domain/models/otp_auth_resolution.dart';
 import 'package:app/features/auth/domain/repositories/homeowner_auth_repository.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 class HomeownerAuthRepositoryImpl implements HomeownerAuthRepository {
-  HomeownerAuthRepositoryImpl({FirebaseAuth? auth})
-    : _auth = auth ?? FirebaseAuth.instance;
+  HomeownerAuthRepositoryImpl({FirebaseAuth? auth, FirebaseAppCheck? appCheck})
+    : _auth = auth ?? FirebaseAuth.instance,
+      _appCheck = appCheck ?? FirebaseAppCheck.instance;
 
   static const String _feature = 'auth';
   static const String _route = 'homeowner_auth_repository';
   final FirebaseAuth _auth;
+  final FirebaseAppCheck _appCheck;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
   @override
@@ -72,14 +77,16 @@ class HomeownerAuthRepositoryImpl implements HomeownerAuthRepository {
       'requestHybridOtp',
     );
     try {
-      final response = await callable
-          .call<Map<String, dynamic>>(<String, dynamic>{
-            'phoneE164': phoneNumber.trim(),
-            'flow': flow.trim(),
-            'requestedRole': requestedRole.trim(),
-            'displayName': (displayName ?? '').trim(),
-            'preferredChannel': preferredChannel.trim(),
-          });
+      final response = await _callOtpCallable(
+        endpoint: 'requestHybridOtp',
+        call: () => callable.call<Map<String, dynamic>>(<String, dynamic>{
+          'phoneE164': phoneNumber.trim(),
+          'flow': flow.trim(),
+          'requestedRole': requestedRole.trim(),
+          'displayName': (displayName ?? '').trim(),
+          'preferredChannel': preferredChannel.trim(),
+        }),
+      );
       final data = Map<String, dynamic>.from(response.data);
       final result = HybridOtpRequestResult(
         channel: (data['channel'] as String? ?? 'whatsapp').trim(),
@@ -104,30 +111,11 @@ class HomeownerAuthRepositoryImpl implements HomeownerAuthRepository {
         },
       );
       return result;
-    } on FirebaseFunctionsException catch (error, stackTrace) {
-      HomeownerLogger.httpResponseError(
-        feature: _feature,
-        route: _route,
-        endpoint: 'requestHybridOtp',
-        uid: currentUser?.uid,
-        traceId: traceId,
-        durationMs: stopwatch.elapsedMilliseconds,
-        error: error,
-        errorCode: _errorCodeOf(error),
-        stackTrace: stackTrace,
-        fields: {
-          'flow': flow.trim(),
-          'requestedRole': requestedRole.trim(),
-          'preferredChannel': preferredChannel.trim(),
-          'phone': HomeownerLogger.redactPhone(phoneNumber),
-        },
-      );
-      throw Exception(
-        error.message?.trim().isNotEmpty == true
-            ? error.message!.trim()
-            : 'We could not send the OTP right now.',
-      );
     } catch (error, stackTrace) {
+      final mapped = mapHomeownerOtpException(
+        error,
+        endpoint: 'requestHybridOtp',
+      );
       HomeownerLogger.httpResponseError(
         feature: _feature,
         route: _route,
@@ -135,8 +123,8 @@ class HomeownerAuthRepositoryImpl implements HomeownerAuthRepository {
         uid: currentUser?.uid,
         traceId: traceId,
         durationMs: stopwatch.elapsedMilliseconds,
-        error: error,
-        errorCode: _errorCodeOf(error),
+        error: mapped,
+        errorCode: mapped.code,
         stackTrace: stackTrace,
         fields: {
           'flow': flow.trim(),
@@ -145,7 +133,7 @@ class HomeownerAuthRepositoryImpl implements HomeownerAuthRepository {
           'phone': HomeownerLogger.redactPhone(phoneNumber),
         },
       );
-      rethrow;
+      throw mapped;
     }
   }
 
@@ -179,8 +167,9 @@ class HomeownerAuthRepositoryImpl implements HomeownerAuthRepository {
       'verifyHybridOtp',
     );
     try {
-      final response = await callable.call<Map<String, dynamic>>(
-        <String, dynamic>{
+      final response = await _callOtpCallable(
+        endpoint: 'verifyHybridOtp',
+        call: () => callable.call<Map<String, dynamic>>(<String, dynamic>{
           'sessionId': sessionId.trim(),
           'otp': otp.trim(),
           'phoneE164': phoneNumber.trim(),
@@ -191,7 +180,7 @@ class HomeownerAuthRepositoryImpl implements HomeownerAuthRepository {
             'fullName': fullName.trim(),
             'city': city.trim(),
           },
-        },
+        }),
       );
       final data = Map<String, dynamic>.from(response.data);
       final customToken = (data['customToken'] as String?)?.trim();
@@ -228,6 +217,10 @@ class HomeownerAuthRepositoryImpl implements HomeownerAuthRepository {
       );
       return result;
     } catch (error, stackTrace) {
+      final mapped = mapHomeownerOtpException(
+        error,
+        endpoint: 'verifyHybridOtp',
+      );
       HomeownerLogger.httpResponseError(
         feature: _feature,
         route: _route,
@@ -235,8 +228,8 @@ class HomeownerAuthRepositoryImpl implements HomeownerAuthRepository {
         uid: currentUser?.uid,
         traceId: traceId,
         durationMs: stopwatch.elapsedMilliseconds,
-        error: error,
-        errorCode: _errorCodeOf(error),
+        error: mapped,
+        errorCode: mapped.code,
         stackTrace: stackTrace,
         fields: {
           'flow': flow.value,
@@ -244,7 +237,34 @@ class HomeownerAuthRepositoryImpl implements HomeownerAuthRepository {
           'phone': HomeownerLogger.redactPhone(phoneNumber),
         },
       );
-      rethrow;
+      throw mapped;
+    }
+  }
+
+  Future<HttpsCallableResult<Map<String, dynamic>>> _callOtpCallable({
+    required String endpoint,
+    required Future<HttpsCallableResult<Map<String, dynamic>>> Function() call,
+  }) async {
+    try {
+      return await call();
+    } catch (error) {
+      final mapped = mapHomeownerOtpException(error, endpoint: endpoint);
+      if (mapped.reason != HomeownerOtpFailureReason.appCheckRejected) {
+        throw mapped;
+      }
+
+      // App Check installations can rotate tokens after reinstall or emulator
+      // reset. Refresh once, then retry exactly once to avoid request loops.
+      try {
+        await _appCheck.getToken(true);
+      } catch (_) {
+        // The retried callable remains the source of the user-facing result.
+      }
+      try {
+        return await call();
+      } catch (retryError) {
+        throw mapHomeownerOtpException(retryError, endpoint: endpoint);
+      }
     }
   }
 
@@ -377,10 +397,7 @@ class HomeownerAuthRepositoryImpl implements HomeownerAuthRepository {
           await resolvedUser.updateDisplayName(fullName);
         }
         await _firestore.collection('users').doc(resolvedUser.uid).set({
-          if (fullName.isNotEmpty) ...{
-            'fullName': fullName,
-            'name': fullName,
-          },
+          if (fullName.isNotEmpty) ...{'fullName': fullName, 'name': fullName},
           if (city.isNotEmpty) 'city': city,
           'phoneE164': request.phoneE164,
           'phoneNumber': request.phoneE164,

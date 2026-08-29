@@ -6,18 +6,13 @@ import 'dart:ui' as ui;
 import 'package:app/core/di/injector.dart';
 import 'package:app/core/logging/fabricator_logger.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
-import 'package:app/core/navigation/route_args_scope.dart';
 import 'package:app/core/router/app_router.dart';
 import 'package:app/core/router/route_payloads.dart';
 import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/features/auth/domain/entities/fabricator_auth_access_state.dart';
 import 'package:app/features/auth/domain/entities/fabricator_auth_intent.dart';
 import 'package:app/features/auth/presentation/widgets/fabricator_auth_gate.dart';
-import 'package:app/features/auth/presentation/widgets/fabricator_approval_pending_sheet.dart';
-import 'package:app/features/auth/presentation/widgets/fabricator_approval_rejected_sheet.dart';
-import 'package:app/features/auth/presentation/widgets/fabricator_verification_required_sheet.dart';
-import 'package:app/features/inspiration_gallery/application/usecases/load_inspiration_gallery_usecase.dart';
+import 'package:app/features/inspiration_gallery/application/usecases/load_inspiration_carousel_page_usecase.dart';
 import 'package:app/features/inspiration_gallery/application/usecases/build_inspiration_product_details_route_args_usecase.dart';
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_gallery_item.dart';
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_gallery_filters.dart';
@@ -1647,14 +1642,45 @@ class _InspirationGalleryCard extends StatefulWidget {
 
 class _InspirationGalleryCardState extends State<_InspirationGalleryCard>
     with WidgetsBindingObserver {
-  static const _virtualItemCount = 1000000;
-  final Random _random = Random();
+  static const int _carouselPrefetchCount = 8;
+
   late PageController _pageController;
   Timer? _timer;
   int _currentIndex = 0;
   List<InspirationGalleryItem> _slides = const [];
   bool _loadedFromGallery = false;
   bool _galleryLoading = true;
+  bool _carouselBatchLoading = false;
+  bool _carouselHasMore = false;
+  String _carouselCursor = '';
+  int _carouselTotalCount = 0;
+  String _lastCarouselWarmupSignature = '';
+
+  void _warmUpcomingCarouselImages({int? fromIndex}) {
+    if (!mounted || _slides.isEmpty) return;
+    final startIndex = ((fromIndex ?? _currentIndex) + 1).clamp(
+      0,
+      _slides.length,
+    );
+    final urls = _slides
+        .skip(startIndex)
+        .map((item) => item.imageUrl)
+        .where((url) => url.trim().isNotEmpty)
+        .take(_carouselPrefetchCount)
+        .toList(growable: false);
+    if (urls.isEmpty) return;
+    final signature = '$startIndex|${urls.join('|')}';
+    if (signature == _lastCarouselWarmupSignature) return;
+    _lastCarouselWarmupSignature = signature;
+    unawaited(
+      FirestoreImagePrecache.warmUris(
+        context,
+        urls,
+        limit: _carouselPrefetchCount,
+        logicalTileSize: 220,
+      ),
+    );
+  }
 
   @override
   void initState() {
@@ -1709,6 +1735,10 @@ class _InspirationGalleryCardState extends State<_InspirationGalleryCard>
     _timer = Timer.periodic(const Duration(seconds: 8), (_) {
       if (!mounted || !_pageController.hasClients) return;
       final nextPage = _currentIndex + 1;
+      if (nextPage >= _slides.length) {
+        unawaited(_loadNextCarouselBatch());
+        return;
+      }
       _pageController.animateToPage(
         nextPage,
         duration: const Duration(milliseconds: 1200),
@@ -1719,17 +1749,13 @@ class _InspirationGalleryCardState extends State<_InspirationGalleryCard>
 
   Future<void> _loadRandomGallerySlides() async {
     try {
-      final result = await getIt<LoadInspirationGalleryUseCase>().call(
-        forceRefresh: false,
-      );
-      final items = result.when(
-        success: (items) => items
-            .where((item) => item.imageUrl.trim().isNotEmpty)
-            .take(24)
-            .toList(growable: true),
-        failure: (_) => <InspirationGalleryItem>[],
-      );
-      items.shuffle(_random);
+      final result = await getIt<LoadInspirationCarouselPageUseCase>().call();
+      final page = result.when(success: (page) => page, failure: (_) => null);
+      final items =
+          page?.items
+              .where((item) => item.imageUrl.trim().isNotEmpty)
+              .toList(growable: false) ??
+          <InspirationGalleryItem>[];
 
       if (!mounted) return;
       if (items.isEmpty) {
@@ -1741,29 +1767,17 @@ class _InspirationGalleryCardState extends State<_InspirationGalleryCard>
         return;
       }
 
-      final midpoint = _virtualItemCount ~/ 2;
-      final newInitial = midpoint - (midpoint % items.length);
-
       setState(() {
         _slides = items;
         _loadedFromGallery = true;
-        _currentIndex = newInitial;
+        _currentIndex = 0;
         _galleryLoading = false;
-      });
-
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || !_pageController.hasClients) return;
-        _pageController.jumpToPage(newInitial);
+        _carouselCursor = page?.nextCursor ?? '';
+        _carouselHasMore = page?.hasMore ?? false;
+        _carouselTotalCount = page?.totalCount ?? items.length;
       });
       _configureAutoSlide();
-      unawaited(
-        FirestoreImagePrecache.warmUris(
-          context,
-          items.map((item) => item.imageUrl),
-          limit: 12,
-          logicalTileSize: 220,
-        ),
-      );
+      _warmUpcomingCarouselImages(fromIndex: 0);
     } catch (e, st) {
       FabricatorLogger.error(
         'shell_home_carousel_load_failed',
@@ -1784,6 +1798,33 @@ class _InspirationGalleryCardState extends State<_InspirationGalleryCard>
         _galleryLoading = false;
       });
     }
+  }
+
+  Future<void> _loadNextCarouselBatch() async {
+    if (_carouselBatchLoading || !_carouselHasMore) return;
+    setState(() => _carouselBatchLoading = true);
+    final result = await getIt<LoadInspirationCarouselPageUseCase>().call(
+      cursor: _carouselCursor,
+    );
+    if (!mounted) return;
+    result.when(
+      success: (page) {
+        final ids = _slides.map((item) => item.id).toSet();
+        final additions = page.items
+            .where((item) => ids.add(item.id))
+            .toList(growable: false);
+        setState(() {
+          _slides = [..._slides, ...additions];
+          _carouselCursor = page.nextCursor;
+          _carouselHasMore = page.hasMore;
+          _carouselTotalCount = page.totalCount;
+          _carouselBatchLoading = false;
+        });
+        _warmUpcomingCarouselImages();
+      },
+      failure: (_) => setState(() => _carouselBatchLoading = false),
+    );
+    _configureAutoSlide();
   }
 
   @override
@@ -1816,47 +1857,58 @@ class _InspirationGalleryCardState extends State<_InspirationGalleryCard>
                 ? _buildCarouselLoadingPreview(data, carouselH)
                 : ClipRRect(
                     borderRadius: BorderRadius.circular(data.sr(20)),
-                    child: PageView.builder(
-                      controller: _pageController,
-                      physics: const ClampingScrollPhysics(),
-                      itemCount: _virtualItemCount,
-                      onPageChanged: (index) {
-                        _currentIndex = index;
-                        _configureAutoSlide();
-                      },
-                      itemBuilder: (context, index) {
-                        if (_slides.isEmpty) {
-                          return const SizedBox.shrink();
-                        }
-                        final item = _slides[index % _slides.length];
-                        void openItem() {
-                          context.pushNamed(
-                            AppRouter.fabricatorInspirationProductDetails,
-                            extra:
-                                getIt<
-                                  BuildInspirationProductDetailsRouteArgsUseCase
-                                >()(
-                                  item: item,
-                                  routePayload:
-                                      const InspirationGalleryRoutePayload(),
-                                  routeContext:
-                                      const InspirationGalleryRouteContext(),
-                                ),
-                          );
-                        }
+                    child: Stack(
+                      children: [
+                        PageView.builder(
+                          controller: _pageController,
+                          physics: const ClampingScrollPhysics(),
+                          itemCount: _carouselTotalCount,
+                          onPageChanged: (index) {
+                            setState(() => _currentIndex = index);
+                            if (index >= _slides.length - 3) {
+                              unawaited(_loadNextCarouselBatch());
+                            }
+                            _warmUpcomingCarouselImages(fromIndex: index);
+                            _configureAutoSlide();
+                          },
+                          itemBuilder: (context, index) {
+                            if (index >= _slides.length) {
+                              return _buildCarouselLoadingPreview(
+                                data,
+                                carouselH,
+                              );
+                            }
+                            final item = _slides[index];
+                            void openItem() {
+                              context.pushNamed(
+                                AppRouter.fabricatorInspirationProductDetails,
+                                extra:
+                                    getIt<
+                                      BuildInspirationProductDetailsRouteArgsUseCase
+                                    >()(
+                                      item: item,
+                                      routePayload:
+                                          const InspirationGalleryRoutePayload(),
+                                      routeContext:
+                                          const InspirationGalleryRouteContext(),
+                                    ),
+                              );
+                            }
 
-                        return GestureDetector(
-                          onTap: openItem,
-                          onDoubleTap: openItem,
-                          child: _CarouselCardItem(
-                            data: data,
-                            imageAsset: item.imageUrl,
-                            isNetwork: _loadedFromGallery,
-                            cardWidth: cardWidth,
-                            cardHeight: carouselH,
-                          ),
-                        );
-                      },
+                            return GestureDetector(
+                              onTap: openItem,
+                              onDoubleTap: openItem,
+                              child: _CarouselCardItem(
+                                data: data,
+                                imageAsset: item.imageUrl,
+                                isNetwork: _loadedFromGallery,
+                                cardWidth: cardWidth,
+                                cardHeight: carouselH,
+                              ),
+                            );
+                          },
+                        ),
+                      ],
                     ),
                   ),
           ),
@@ -2003,6 +2055,10 @@ class _CarouselCardItem extends StatelessWidget {
                     child: FirestoreImage(
                       uri: imageAsset,
                       fit: BoxFit.cover,
+                      width: cardWidth,
+                      height: cardHeight,
+                      memCacheWidth: wPx,
+                      memCacheHeight: hPx,
                       fadeInDuration: Duration.zero,
                       progressPlaceholder: _loadPlaceholder,
                       placeholder: _loadPlaceholder,
