@@ -371,6 +371,7 @@ void registerAuthDependencies(GetIt getIt) {
         getIt<LoadAuthSignUpDraftUseCase>(),
         getIt<StartPhoneVerificationUseCase>(),
         getIt<RestorePendingPhoneAuthUseCase>(),
+        getIt<ClearPendingPhoneVerificationUseCase>(),
       ),
     );
   }

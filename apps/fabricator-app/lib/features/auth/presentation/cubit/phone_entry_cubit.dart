@@ -3,6 +3,7 @@ import 'package:app/features/auth/application/support/otp_auth_error_messages.da
 import 'package:app/features/auth/application/usecases/restore_pending_phone_auth_usecase.dart';
 import 'package:app/features/auth/application/usecases/start_phone_verification_usecase.dart';
 import 'package:app/features/auth/domain/entities/otp_auth_failure.dart';
+import 'package:app/features/auth/domain/usecases/clear_pending_phone_verification_usecase.dart';
 import 'package:app/features/auth/domain/usecases/load_auth_sign_up_draft_usecase.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -101,11 +102,13 @@ class PhoneEntryCubit extends Cubit<PhoneEntryState> {
     this._loadDraft,
     this._startPhoneVerification,
     this._restorePendingPhoneAuth,
+    this._clearPendingPhoneVerification,
   ) : super(const PhoneEntryState.initial());
 
   final LoadAuthSignUpDraftUseCase _loadDraft;
   final StartPhoneVerificationUseCase _startPhoneVerification;
   final RestorePendingPhoneAuthUseCase _restorePendingPhoneAuth;
+  final ClearPendingPhoneVerificationUseCase _clearPendingPhoneVerification;
 
   void initialize({
     String flowKind = 'phone-signup',
@@ -140,6 +143,24 @@ class PhoneEntryCubit extends Cubit<PhoneEntryState> {
 
   void setAgreed(bool agreed) {
     emit(state.copyWith(agreed: agreed));
+  }
+
+  Future<void> editPhoneNumber() async {
+    try {
+      await _clearPendingPhoneVerification();
+    } catch (_) {
+      // Active state must still be invalidated when local cleanup fails.
+    }
+    if (isClosed) return;
+    emit(
+      state.copyWith(
+        status: PhoneEntryStatus.idle,
+        clearRequestedChannel: true,
+        clearMessage: true,
+        clearNavigation: true,
+        clearFailureReason: true,
+      ),
+    );
   }
 
   Future<void> sendOtp() async {
