@@ -2,6 +2,7 @@ import 'dart:async' show StreamSubscription, Timer, unawaited;
 
 import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/features/auth/application/support/homeowner_otp_error_messages.dart';
 import 'package:app/features/auth/application/use_cases/complete_homeowner_guest_profile_use_case.dart';
 import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
 import 'package:app/features/auth/application/use_cases/resend_homeowner_otp_use_case.dart';
@@ -11,6 +12,7 @@ import 'package:app/features/auth/application/use_cases/submit_homeowner_otp_ver
 import 'package:app/features/auth/data/datasources/homeowner_auth_local_data_source.dart';
 import 'package:app/features/auth/data/repositories/homeowner_auth_repository_impl.dart';
 import 'package:app/features/auth/domain/models/homeowner_otp_auth_flow.dart';
+import 'package:app/features/auth/domain/models/homeowner_otp_failure.dart';
 import 'package:app/features/auth/domain/models/otp_auth_resolution.dart';
 import 'package:app/features/auth/presentation/cubit/homeowner_guest_profile_completion_cubit.dart';
 import 'package:app/features/auth/presentation/cubit/homeowner_otp_verification_cubit.dart';
@@ -401,7 +403,10 @@ class _HomeownerGuestPhoneAuthSheetState
         _phoneEntryCubit.clearTransientState();
         return;
       case HomeownerPhoneEntryStatus.failure:
-        await _showVerificationFailure(error: Exception(state.message));
+        await _showVerificationFailure(
+          failureReason: state.failureReason,
+          message: state.message,
+        );
         _phoneEntryCubit.clearTransientState();
         return;
       case HomeownerPhoneEntryStatus.idle:
@@ -451,6 +456,12 @@ class _HomeownerGuestPhoneAuthSheetState
         _otpCubit.clearTransientState();
         return;
       case HomeownerOtpVerificationStatus.failure:
+        if (state.failureReason == HomeownerOtpFailureReason.appCheckRejected) {
+          await _showVerificationFailure(
+            failureReason: state.failureReason,
+            message: state.errorMessage,
+          );
+        }
         await _focusOtpField(clearFirst: true);
         _otpCubit.clearTransientState();
         return;
@@ -675,12 +686,20 @@ class _HomeownerGuestPhoneAuthSheetState
     );
   }
 
-  Future<void> _showVerificationFailure({Object? error}) async {
+  Future<void> _showVerificationFailure({
+    HomeownerOtpFailureReason? failureReason,
+    String? message,
+    Object? error,
+  }) async {
     if (!mounted) return;
     await _verificationDialog.showFailure(
       context,
-      title: 'Verification failed',
-      message: error == null
+      title: homeownerOtpFailureTitle(failureReason),
+      message: failureReason != null
+          ? homeownerOtpFailureMessage(failureReason)
+          : message?.trim().isNotEmpty == true
+          ? message!.trim()
+          : error == null
           ? 'We could not verify this app installation. Please try again.'
           : friendlyPhoneAuthVerificationMessage(error),
       onRetry: () async {
