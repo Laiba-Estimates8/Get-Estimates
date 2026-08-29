@@ -2,45 +2,51 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Homeowner Debug Emulator Test Number",
+      "name": "Homeowner Debug Emulator WhatsApp Test Number",
       "request": "launch",
       "type": "dart",
       "cwd": "apps/homeowner-app",
       "program": "lib/main.dart",
       "flutterMode": "debug",
       "toolArgs": [
-        "--dart-define=PHONE_AUTH_DEBUG_BYPASS=true"
+        "--dart-define=FIREBASE_APP_CHECK_DEBUG_TOKEN=${env:FIREBASE_APP_CHECK_DEBUG_TOKEN}"
       ]
     },
     {
-      "name": "Homeowner Debug Emulator Real Number",
-      "request": "launch",
-      "type": "dart",
-      "cwd": "apps/homeowner-app",
-      "program": "lib/main.dart",
-      "flutterMode": "debug"
-    },
-    {
-      "name": "Homeowner Debug Real Device Test Number",
+      "name": "Homeowner Debug Emulator WhatsApp Real Number",
       "request": "launch",
       "type": "dart",
       "cwd": "apps/homeowner-app",
       "program": "lib/main.dart",
       "flutterMode": "debug",
       "toolArgs": [
-        "--dart-define=PHONE_AUTH_DEBUG_BYPASS=true"
+        "--dart-define=FIREBASE_APP_CHECK_DEBUG_TOKEN=${env:FIREBASE_APP_CHECK_DEBUG_TOKEN}"
       ]
     },
     {
-      "name": "Homeowner Debug Real Device Real Number",
+      "name": "Homeowner Debug Physical Device WhatsApp Test Number",
       "request": "launch",
       "type": "dart",
       "cwd": "apps/homeowner-app",
       "program": "lib/main.dart",
-      "flutterMode": "debug"
+      "flutterMode": "debug",
+      "toolArgs": [
+        "--dart-define=FIREBASE_APP_CHECK_DEBUG_TOKEN=${env:FIREBASE_APP_CHECK_DEBUG_TOKEN}"
+      ]
     },
     {
-      "name": "Homeowner Release Real Device Real Number",
+      "name": "Homeowner Debug Physical Device WhatsApp Real Number",
+      "request": "launch",
+      "type": "dart",
+      "cwd": "apps/homeowner-app",
+      "program": "lib/main.dart",
+      "flutterMode": "debug",
+      "toolArgs": [
+        "--dart-define=FIREBASE_APP_CHECK_DEBUG_TOKEN=${env:FIREBASE_APP_CHECK_DEBUG_TOKEN}"
+      ]
+    },
+    {
+      "name": "Homeowner Release Physical Device WhatsApp Real Number",
       "request": "launch",
       "type": "dart",
       "cwd": "apps/homeowner-app",
@@ -48,14 +54,14 @@
       "flutterMode": "release"
     },
     {
-      "name": "Fabricator Debug Emulator WhatsApp Test",
+      "name": "Fabricator Debug Emulator WhatsApp Test Number",
       "request": "launch",
       "type": "dart",
       "cwd": "apps/fabricator-app",
       "program": "lib/main.dart",
       "flutterMode": "debug",
       "toolArgs": [
-        "--dart-define=FIREBASE_APP_CHECK_DEBUG_TOKEN=AB7BDD56-59F8-4BA4-93DB-65DE05DE3D33"
+        "--dart-define=FIREBASE_APP_CHECK_DEBUG_TOKEN=${env:FIREBASE_APP_CHECK_DEBUG_TOKEN}"
       ]
     },
     {
@@ -66,7 +72,18 @@
       "program": "lib/main.dart",
       "flutterMode": "debug",
       "toolArgs": [
-        "--dart-define=FIREBASE_APP_CHECK_DEBUG_TOKEN=AB7BDD56-59F8-4BA4-93DB-65DE05DE3D33"
+        "--dart-define=FIREBASE_APP_CHECK_DEBUG_TOKEN=${env:FIREBASE_APP_CHECK_DEBUG_TOKEN}"
+      ]
+    },
+    {
+      "name": "Fabricator Debug Physical Device WhatsApp Test Number",
+      "request": "launch",
+      "type": "dart",
+      "cwd": "apps/fabricator-app",
+      "program": "lib/main.dart",
+      "flutterMode": "debug",
+      "toolArgs": [
+        "--dart-define=FIREBASE_APP_CHECK_DEBUG_TOKEN=${env:FIREBASE_APP_CHECK_DEBUG_TOKEN}"
       ]
     },
     {
@@ -81,7 +98,7 @@
       ]
     },
     {
-      "name": "Fabricator Release Android Store WhatsApp",
+      "name": "Fabricator Release Physical Device WhatsApp Real Number",
       "request": "launch",
       "type": "dart",
       "cwd": "apps/fabricator-app",
