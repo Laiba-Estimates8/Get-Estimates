@@ -421,10 +421,6 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
     DesignWishlist.instance.savedDesignsListenable.addListener(
       _onWishlistChanged,
     );
-    // Warm the gallery cache while the user is on the home screen so that
-    // opening the inspiration gallery feels instant. Only refreshes if the
-    // local cache is stale or empty; no-ops otherwise.
-    unawaited(HomeownerInspirationGalleryFeatureAccess.refreshGalleryItems());
   }
 
   void _onWishlistChanged() {
@@ -3642,16 +3638,16 @@ class _EstimatorCard extends StatefulWidget {
 
 class _EstimatorCardState extends State<_EstimatorCard>
     with WidgetsBindingObserver {
-  static const _virtualItemCount = 1000000;
-
-  final Random _random = Random();
   late PageController _pageController;
   Timer? _timer;
   int _currentIndex = 0;
   List<String> _slides = const [];
   List<HomeownerInspirationCarouselItem> _carouselItems = const [];
-  bool _loadedFromGallery = false;
   bool _galleryLoading = true;
+  bool _carouselBatchLoading = false;
+  bool _carouselHasMore = false;
+  String _carouselCursor = '';
+  int _carouselTotalCount = 0;
 
   void _onHomeListScrollActivity() {
     if (!mounted) return;
@@ -3688,9 +3684,9 @@ class _EstimatorCardState extends State<_EstimatorCard>
 
   Future<void> _loadRandomGallerySlides() async {
     try {
-      final items = await fetchHomeownerInspirationCarouselItems();
-      final shuffledItems = items.toList(growable: true)..shuffle(_random);
-      final urls = shuffledItems
+      final page = await fetchHomeownerInspirationCarouselPage();
+      final items = page.items;
+      final urls = items
           .map((item) => item.imageUrl)
           .where((url) => url.isNotEmpty)
           .toList(growable: false);
@@ -3700,28 +3696,19 @@ class _EstimatorCardState extends State<_EstimatorCard>
         setState(() {
           _slides = const [];
           _carouselItems = const [];
-          _loadedFromGallery = false;
           _galleryLoading = false;
         });
         return;
       }
 
-      final midpoint = _virtualItemCount ~/ 2;
-      final newInitial = midpoint - (midpoint % urls.length);
-
       setState(() {
         _slides = urls;
-        _carouselItems = shuffledItems;
-        _loadedFromGallery = true;
-        _currentIndex = newInitial;
+        _carouselItems = items;
+        _currentIndex = 0;
         _galleryLoading = false;
-      });
-
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || !_pageController.hasClients) {
-          return;
-        }
-        _pageController.jumpToPage(newInitial);
+        _carouselCursor = page.nextCursor;
+        _carouselHasMore = page.hasMore;
+        _carouselTotalCount = page.totalCount;
       });
       _configureAutoSlide();
       if (mounted) {
@@ -3729,7 +3716,7 @@ class _EstimatorCardState extends State<_EstimatorCard>
           warmInspirationGalleryUris(
             context,
             urls,
-            limit: 12,
+            limit: 3,
             logicalTileSize: 220,
           ),
         );
@@ -3751,10 +3738,43 @@ class _EstimatorCardState extends State<_EstimatorCard>
         setState(() {
           _slides = const [];
           _carouselItems = const [];
-          _loadedFromGallery = false;
           _galleryLoading = false;
         });
       }
+    }
+  }
+
+  Future<void> _loadNextCarouselBatch() async {
+    if (_carouselBatchLoading || !_carouselHasMore) return;
+    setState(() => _carouselBatchLoading = true);
+    try {
+      final page = await fetchHomeownerInspirationCarouselPage(
+        cursor: _carouselCursor,
+      );
+      if (!mounted) return;
+      final existingIds = _carouselItems.map((item) => item.id).toSet();
+      final additions = page.items
+          .where((item) => existingIds.add(item.id))
+          .toList(growable: false);
+      setState(() {
+        _carouselItems = [..._carouselItems, ...additions];
+        _slides = _carouselItems.map((item) => item.imageUrl).toList();
+        _carouselCursor = page.nextCursor;
+        _carouselHasMore = page.hasMore;
+        _carouselTotalCount = page.totalCount;
+        _carouselBatchLoading = false;
+      });
+      unawaited(
+        warmInspirationGalleryUris(
+          context,
+          additions.map((item) => item.imageUrl),
+          limit: 3,
+          logicalTileSize: 220,
+        ),
+      );
+      _configureAutoSlide();
+    } catch (_) {
+      if (mounted) setState(() => _carouselBatchLoading = false);
     }
   }
 
@@ -3789,6 +3809,10 @@ class _EstimatorCardState extends State<_EstimatorCard>
     _timer = Timer.periodic(const Duration(seconds: 8), (_) {
       if (_pageController.hasClients) {
         final nextPage = _currentIndex + 1;
+        if (nextPage >= _carouselItems.length) {
+          unawaited(_loadNextCarouselBatch());
+          return;
+        }
         _pageController.animateToPage(
           nextPage,
           duration: const Duration(milliseconds: 1200),
@@ -3839,26 +3863,56 @@ class _EstimatorCardState extends State<_EstimatorCard>
                           // Same physics as the main list so vertical scroll isn’t fighting this page view.
                           physics: const ClampingScrollPhysics(),
                           onPageChanged: (index) {
-                            _currentIndex = index;
+                            setState(() => _currentIndex = index);
+                            if (index >= _carouselItems.length - 3) {
+                              unawaited(_loadNextCarouselBatch());
+                            }
                             _configureAutoSlide();
                           },
-                          itemCount: _virtualItemCount,
+                          itemCount: _carouselTotalCount,
                           // One card per page; keep builder light for scroll and timer updates.
                           itemBuilder: (context, index) {
-                            final carouselItem =
-                                _loadedFromGallery && _carouselItems.isNotEmpty
-                                ? _carouselItems[index % _carouselItems.length]
-                                : null;
+                            if (index >= _carouselItems.length) {
+                              return _buildCarouselLoadingPreview(
+                                data,
+                                carouselH,
+                              );
+                            }
+                            final carouselItem = _carouselItems[index];
                             return RepaintBoundary(
                               child: _buildCarouselCard(
                                 data,
-                                _slides[index % _slides.length],
+                                carouselItem.imageUrl,
                                 carouselItem: carouselItem,
                                 cardWidth: cardW,
                                 cardHeight: carouselH,
                               ),
                             );
                           },
+                        ),
+                        Positioned(
+                          top: data.sy(10),
+                          right: data.sx(10),
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.62),
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 9,
+                                vertical: 5,
+                              ),
+                              child: Text(
+                                '${_currentIndex + 1} / $_carouselTotalCount',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
                       ],
                     ),
@@ -4924,6 +4978,8 @@ class _CarouselCardItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dpr = MediaQuery.devicePixelRatioOf(context);
+    final wPx = (cardWidth * dpr).round().clamp(400, 2048);
+    final hPx = (cardHeight * dpr).round().clamp(300, 2048);
 
     // Hairline border (DPR-based) to avoid a harsh line when scrolling past the tiles.
     return GestureDetector(
@@ -4965,6 +5021,10 @@ class _CarouselCardItem extends StatelessWidget {
                     child: FirestoreImage(
                       uri: imageAsset,
                       fit: BoxFit.cover,
+                      width: cardWidth,
+                      height: cardHeight,
+                      memCacheWidth: wPx,
+                      memCacheHeight: hPx,
                       fadeInDuration: Duration.zero,
                       progressPlaceholder: _loadPlaceholder,
                       placeholder: _loadPlaceholder,

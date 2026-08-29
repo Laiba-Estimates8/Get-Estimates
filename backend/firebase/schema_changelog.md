@@ -12,6 +12,30 @@ Record a new entry whenever one or more of these change:
 - Storage policy
 - hosting-backed backend contract that changes app/backend behavior
 
+## 2026-08-29 - Paginated Inspiration Feed
+
+- `schema_version`: `2026.08.29.1`
+- `firestore_rules_version`: `2026.08.29.1`
+- `firestore_indexes_version`: `2026.08.29.1`
+- Storage policy unchanged
+
+What changed:
+
+- added the server-owned `inspiration_feed` projection with lightweight card
+  metadata, thumbnail dimensions, stable ordering, and gallery-over-product
+  deduplication
+- added source write triggers, an idempotent admin backfill, and the
+  `listInspirationFeed` callable with complete filtering, opaque cursors, and
+  exact surface totals
+- kept direct feed access closed; released clients continue using the existing
+  public source collections
+
+Why:
+
+- home carousels can load ten cards at a time without hydrating the full catalog
+- both gallery experiences can limit mounted image cards and avoid fast-fling
+  request backlogs
+
 ## 2026-08-27 - Designer Canonical Identity Mirror
 
 - `schema_version`: `2026.08.27.1`

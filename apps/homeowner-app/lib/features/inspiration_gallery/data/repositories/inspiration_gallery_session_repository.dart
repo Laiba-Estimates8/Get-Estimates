@@ -350,7 +350,7 @@ class InspirationRepository {
         FirestoreImagePrecache.warmUris(
           null,
           out.map((p) => p.imageUrl),
-          limit: 20,
+          limit: 3,
         ),
       );
     }

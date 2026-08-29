@@ -2,6 +2,21 @@ import 'dart:async';
 
 import 'package:app/features/inspiration_gallery/data/models/inspiration_gallery_item_model.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
+
+class InspirationFeedPageModel {
+  const InspirationFeedPageModel({
+    required this.items,
+    required this.totalCount,
+    required this.nextCursor,
+    required this.hasMore,
+  });
+
+  final List<InspirationGalleryItemModel> items;
+  final int totalCount;
+  final String nextCursor;
+  final bool hasMore;
+}
 
 class InspirationGalleryRemoteDataSource {
   InspirationGalleryRemoteDataSource(this._firestore);
@@ -35,6 +50,37 @@ class InspirationGalleryRemoteDataSource {
     } finally {
       if (identical(_loadInFlight, load)) _loadInFlight = null;
     }
+  }
+
+  Future<InspirationFeedPageModel> loadCarouselPage({
+    String cursor = '',
+    int pageSize = 10,
+  }) async {
+    final result = await FirebaseFunctions.instance
+        .httpsCallable('listInspirationFeed')
+        .call(<String, Object?>{
+          'surface': 'fabricator_carousel',
+          'pageSize': pageSize,
+          if (cursor.isNotEmpty) 'cursor': cursor,
+        });
+    final data = Map<String, dynamic>.from(result.data as Map);
+    final items = (data['items'] as List? ?? const <Object>[])
+        .map((raw) {
+          final row = Map<String, dynamic>.from(raw as Map);
+          return mapInspirationGalleryDocument(
+            row,
+            documentId: (row['id'] ?? '').toString(),
+            isProductDocument: row['sourceKind'] == 'product',
+          );
+        })
+        .whereType<InspirationGalleryItemModel>()
+        .toList(growable: false);
+    return InspirationFeedPageModel(
+      items: items,
+      totalCount: (data['totalCount'] as num?)?.toInt() ?? items.length,
+      nextCursor: (data['nextCursor'] ?? '').toString(),
+      hasMore: data['hasMore'] == true,
+    );
   }
 
   Future<List<InspirationGalleryItemModel>> _loadGalleryFromFirestore() async {
