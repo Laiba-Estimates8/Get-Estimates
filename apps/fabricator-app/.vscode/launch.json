@@ -2,7 +2,7 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Fabricator Debug Emulator WhatsApp Test Number",
+      "name": "Fabricator Debug",
       "request": "launch",
       "type": "dart",
       "flutterMode": "debug",
@@ -11,34 +11,13 @@
       ]
     },
     {
-      "name": "Fabricator Debug Emulator WhatsApp Real Number",
+      "name": "Fabricator Profile",
       "request": "launch",
       "type": "dart",
-      "flutterMode": "debug",
-      "toolArgs": [
-        "--dart-define=FIREBASE_APP_CHECK_DEBUG_TOKEN=${env:FIREBASE_APP_CHECK_DEBUG_TOKEN}"
-      ]
+      "flutterMode": "profile"
     },
     {
-      "name": "Fabricator Debug Physical Device WhatsApp Test Number",
-      "request": "launch",
-      "type": "dart",
-      "flutterMode": "debug",
-      "toolArgs": [
-        "--dart-define=FIREBASE_APP_CHECK_DEBUG_TOKEN=${env:FIREBASE_APP_CHECK_DEBUG_TOKEN}"
-      ]
-    },
-    {
-      "name": "Fabricator Debug Physical Device WhatsApp Real Number",
-      "request": "launch",
-      "type": "dart",
-      "flutterMode": "debug",
-      "toolArgs": [
-        "--dart-define=FIREBASE_APP_CHECK_DEBUG_TOKEN=${env:FIREBASE_APP_CHECK_DEBUG_TOKEN}"
-      ]
-    },
-    {
-      "name": "Fabricator Release Physical Device WhatsApp Real Number",
+      "name": "Fabricator Release",
       "request": "launch",
       "type": "dart",
       "flutterMode": "release"
