@@ -34,13 +34,63 @@ class AiChatCubit extends Cubit<AiChatState> {
     : super(
         AiChatState(
           messages: <AiChatMessage>[
-            AiChatMessage(role: 'assistant', content: welcome),
+            AiChatMessage(
+              role: 'assistant',
+              content: welcome,
+              responseKind: 'guidance',
+              title: 'How can I help?',
+              items: const <String>[
+                'Material and design suggestions',
+                'Estimate preparation',
+                'Support Team connection',
+              ],
+              actions: const <AiChatAction>[
+                AiChatAction(
+                  id: 'materials',
+                  label: 'Material suggestions',
+                  type: 'quick_reply',
+                  value: 'Suggest suitable materials for my project',
+                ),
+                AiChatAction(
+                  id: 'support',
+                  label: 'Talk to Support',
+                  type: 'quick_reply',
+                  value: 'Talk to Support Team',
+                ),
+              ],
+            ),
           ],
         ),
       );
 
   final SendAiChatMessageUseCase _sendMessage;
   final AiChatRepository _repository;
+
+  Future<void> restoreHistory(String userId) async {
+    final normalized = userId.trim();
+    if (normalized.isEmpty) return;
+    try {
+      final restored = await _repository.loadHistory(userId: normalized);
+      if (restored.isNotEmpty && !isClosed) {
+        emit(state.copyWith(messages: restored, error: ''));
+      }
+    } catch (_) {
+      // A cached/new session remains available when remote history cannot load.
+    }
+  }
+
+  void attachSupportIdentity({
+    required String chatId,
+    required String ticketId,
+  }) {
+    if (state.messages.isEmpty) return;
+    final updated = List<AiChatMessage>.from(state.messages);
+    updated[updated.length - 1] = updated.last.copyWith(
+      chatId: chatId,
+      ticketId: ticketId,
+    );
+    emit(state.copyWith(messages: updated));
+  }
 
   Future<void> submitMessage(String text) async {
     final trimmed = text.trim();
@@ -57,10 +107,7 @@ class AiChatCubit extends Cubit<AiChatState> {
       final reply = await _sendMessage(history: history, userMessage: trimmed);
       emit(
         state.copyWith(
-          messages: [
-            ...nextMessages,
-            AiChatMessage(role: 'assistant', content: reply),
-          ],
+          messages: [...nextMessages, reply],
           loading: false,
           error: '',
         ),

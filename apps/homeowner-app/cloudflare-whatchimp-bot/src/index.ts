@@ -32,6 +32,21 @@ interface ChatDecision {
   reason: string;
 }
 
+interface ChatUiAction {
+  id: string;
+  label: string;
+  type: "quick_reply" | "connect_support" | "feedback" | "rating";
+  value: string;
+}
+
+interface ChatUiCard {
+  kind: "guidance" | "material_suggestions" | "support_connection" | "support_feedback";
+  title: string;
+  subtitle?: string;
+  items: string[];
+  actions: ChatUiAction[];
+}
+
 type CustomerLanguage = "english" | "urdu" | "roman_urdu";
 
 // ---------------------------------------------------------------------------
@@ -263,10 +278,10 @@ function appendGalleryImages(reply: string, items: GalleryItem[], language: Cust
 }
 
 const PRICE_HANDOFF_REPLY =
-  "For exact prices, cost estimates, or custom quotations, our Support Team handles all requests through our official Get Estimates app & web portal flow.\n\nHere is how to get your confirmed estimate:\n\n📱 1. Go to our Get Estimates App or website portal\n🔑 2. Sign Up or Sign In to your account\n📝 3. Submit your project details (Category, Dimensions, Material preference, City & Design/Drawing reference)\n📏 4. Site Visit & Measurement verification by our team\n📞 5. Receive your verified fabricator quotation & detailed price breakdown directly from our Support Team!\n\nWould you like me to connect you with our Support Team right now?";
+  "Assalam-o-Alaikum. I’m connecting you with the Get Estimates Support Team for a confirmed quotation. Your chat reference will be shared automatically, so the support agent can review this conversation and ask only for any remaining project details.";
 
 const SUPPORT_HANDOFF_REPLY =
-  "I want to make sure you get the right help! For exact quotations and design support, please connect with our Support Team:\n\n📱 1. Open / Download the Get Estimates App or visit our website portal\n🔑 2. Sign Up or Sign In to your account\n📝 3. Submit your project details & requirements\n📞 4. Our Support Team will review your specifications and provide your confirmed quotation.";
+  "Assalam-o-Alaikum. I’m connecting you with the Get Estimates Support Team now. Your chat reference and conversation context will be shared automatically; the support agent will collect any remaining information directly from you.";
 
 const INTERIOR_HANDOFF_REPLY =
   "Interior designing projects require a detailed consultation with our design team. Please talk to our Support Team — they will review your space, style preferences, and budget to create a personalised plan for you.";
@@ -309,6 +324,22 @@ const PRICE_FIGURE_PATTERNS = [
   /\d[\d,.]*\s*(?:rupees|rupay|pkr|rs\.?)(?:\b|\/)/i,
   /[$€£]\s*\d/i,
 ];
+
+const SUPPORT_RESOLVED_PATTERNS = [
+  /\b(my\s+)?(support\s+)?(issue|problem|request)\s+(is|was|has been)\s+(resolved|solved|fixed)\b/i,
+  /\b(team|support)\s+(resolved|solved|fixed)\b/i,
+  /\b(masla|issue)\s+(hal|solve|resolved)\b/i,
+  /(مسئلہ|مسلا).*(حل|ٹھیک)/i,
+];
+
+const SUPPORT_NOT_RESOLVED_PATTERNS = [
+  /\b(my\s+)?(support\s+)?(issue|problem|request)\s+(is|was)\s+not\s+(resolved|solved|fixed)\b/i,
+  /\bnot\s+(resolved|solved|fixed)\b/i,
+  /\b(masla|issue)\s+(hal\s+nahi|solve\s+nahi)\b/i,
+  /(مسئلہ|مسلا).*(حل نہیں|ٹھیک نہیں)/i,
+];
+
+const SUPPORT_RATING_PATTERN = /\b(?:rate|rating)\s*(?:support\s*)?[:=-]?\s*([1-5])\b/i;
 
 /** Human/support handoff requests. */
 const HUMAN_PATTERNS = [
@@ -540,11 +571,11 @@ function localizedReplies(language: CustomerLanguage) {
   if (language === "urdu") {
     return {
       priceHandoff:
-        "قیمت، لاگت اور کنفرم کوٹیشن کے لیے ہماری سپورٹ ٹیم آفیشل ایپ اور پورٹل کے ذریعے پورا عمل مکمل کرتی ہے۔ کنفرم کوٹیشن حاصل کرنے کا طریقہ یہ ہے:\n\n📱 1۔ ہماری Get Estimates ایپ کھولیں یا ویب سائٹ پورٹل پر جائیں\n🔑 2۔ اپنا اکاؤنٹ سائن اپ (Sign Up) یا سائن ان (Sign In) کریں\n📝 3۔ پروجیکٹ کی تفصیلات جمع کروائیں (کیٹیگری، پیمائش، مٹیریل، شہر اور ڈیزائن ڈرائنگ)\n📏 4۔ ہماری ٹیم کی جانب سے سائٹ وزٹ اور پیمائش کی تصدیق\n📞 5۔ سپورٹ ٹیم اور تصدیق شدہ فیبریکیٹرز سے کنفرم کوٹیشن اور مکمل بریک ڈاؤن حاصل کریں!\n\nکیا آپ چاہتے ہیں کہ میں آپ کو ابھی سپورٹ ٹیم سے جوڑ دوں؟",
+        "السلام علیکم۔ کنفرم قیمت کے لیے میں آپ کو Get Estimates سپورٹ ٹیم سے جوڑ رہا ہوں۔ آپ کا چیٹ ریفرنس اور گفتگو خودکار طور پر شیئر ہوگی، اور سپورٹ ایجنٹ صرف باقی ضروری معلومات آپ سے لے گا۔",
       supportHandoff:
         "برائے مہربانی کوٹیشن اور رہنمائی کے لیے ہمارے آفیشل عمل پر عمل کریں:\n\n📱 1۔ Get Estimates ایپ کھولیں یا ویب سائٹ پورٹل پر جائیں\n🔑 2۔ اکاؤنٹ سائن اپ / سائن ان کریں\n📝 3۔ پروجیکٹ تفصیلات جمع کروائیں\n📞 4۔ ہماری سپورٹ ٹیم جائزہ لے کر کنفرم رقم بتائے گی۔",
       humanHandoff:
-        "جی ضرور۔ براہِ کرم سپورٹ ٹیم سے بات کریں، وہ آپ کی درخواست خود دیکھ کر رہنمائی کریں گے۔",
+        "السلام علیکم۔ میں آپ کو Get Estimates سپورٹ ٹیم سے جوڑ رہا ہوں۔ آپ کا چیٹ ریفرنس اور گفتگو خودکار طور پر شیئر ہوگی، اور سپورٹ ایجنٹ باقی ضروری معلومات آپ سے لے گا۔",
       interiorHandoff:
         "انٹیریئر ڈیزائننگ کے پروجیکٹس کے لیے ہماری ڈیزائن ٹیم سے تفصیلی مشاورت ضروری ہے۔ براہِ کرم ہماری سپورٹ ٹیم سے بات کریں — وہ آپ کی جگہ، ڈیزائن پسند اور بجٹ دیکھ کر آپ کے لیے ذاتی منصوبہ بنائیں گے۔",
       commercialHandoff:
@@ -590,11 +621,11 @@ function localizedReplies(language: CustomerLanguage) {
   if (language === "roman_urdu") {
     return {
       priceHandoff:
-        "Exact prices, cost estimates aur custom quotes ke liye hamari Support Team official app/portal flow ke zariye complete process karti hai. Confirmed estimate hasil karne ka tareeqah ye hai:\n\n📱 1. Hamari Get Estimates App open karein ya website portal par jayein\n🔑 2. Apna account Sign Up ya Sign In karein\n📝 3. Project details submit karein (Category, Dimensions, Material, City & Design/Drawing reference)\n📏 4. Hamari team ki taraf se Site Visit & Measurement\n📞 5. Support Team aur verified fabricators se confirmed quotation & detailed breakdown hasil karein!\n\nKya aap chahte hain ke main aapko abhi Support Team se connect kar doon?",
+        "Assalam-o-Alaikum. Confirmed price ke liye main aapko Get Estimates Support Team se connect kar raha hoon. Aapka chat reference aur conversation automatically share hogi; support agent sirf baqi zaroori information aapse le ga.",
       supportHandoff:
         "Sahi help aur verified quote ke liye hamare official app/portal flow ko follow karein:\n\n📱 1. Get Estimates App open karein ya website portal par jayein\n🔑 2. Account Sign Up / Sign In karein\n📝 3. Project details submit karein\n📞 4. Hamari Support Team review karke confirmed quote share karegi.",
       humanHandoff:
-        "Bilkul. Please Support Team se baat karein, woh aapki request personally review karke guide karenge.",
+        "Assalam-o-Alaikum. Main aapko Get Estimates Support Team se connect kar raha hoon. Aapka chat reference aur conversation automatically share hogi; support agent baqi zaroori information aapse le ga.",
       interiorHandoff:
         "Interior designing ke liye detailed consultation zaroori hai. Please hamari Support Team se baat karein — woh aapki space, design pasand aur budget dekh ke aapke liye personalized plan banayenge.",
       commercialHandoff:
@@ -641,7 +672,7 @@ function localizedReplies(language: CustomerLanguage) {
     priceHandoff: PRICE_HANDOFF_REPLY,
     supportHandoff: SUPPORT_HANDOFF_REPLY,
     humanHandoff:
-      "Sure. Please talk to our Support Team so they can review your request and guide you personally.",
+      SUPPORT_HANDOFF_REPLY,
     interiorHandoff: INTERIOR_HANDOFF_REPLY,
     commercialHandoff:
       "Your project requires a detailed review. I'll connect you with our Support Team for an accurate quotation and design consultation.",
@@ -695,6 +726,92 @@ function jsonResponse(body: unknown, init: ResponseInit = {}) {
 
 function normalizeText(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
+}
+
+function stableIdentifier(value: string): string {
+  let hash = 2166136261;
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= value.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0).toString(36).toUpperCase().padStart(7, "0").slice(0, 7);
+}
+
+function buildChatId(rawSessionId: string): string {
+  const normalized = rawSessionId.trim();
+  if (/^GE-CHAT-[A-Z0-9-]+$/i.test(normalized)) return normalized.toUpperCase();
+  return `GE-CHAT-${stableIdentifier(normalized || "anonymous-chat")}`;
+}
+
+function buildTicketId(chatId: string): string {
+  return `GE-TKT-${stableIdentifier(chatId)}`;
+}
+
+function buildChatUiCard(decision: ChatDecision): ChatUiCard {
+  if (decision.reason === "support_resolved") {
+    return {
+      kind: "support_feedback",
+      title: "How was your support experience?",
+      subtitle: "Your feedback is linked to the same support ticket.",
+      items: ["Was your issue solved by our team?", "Choose a rating from 1 to 5."],
+      actions: [
+        {id: "rating_5", label: "5 - Excellent", type: "rating", value: "Rate support 5"},
+        {id: "rating_4", label: "4 - Good", type: "rating", value: "Rate support 4"},
+        {id: "not_resolved", label: "Not solved", type: "feedback", value: "My support issue is not resolved"},
+      ],
+    };
+  }
+
+  if (decision.reason === "support_rating_received") {
+    return {
+      kind: "support_feedback",
+      title: "Feedback received",
+      items: ["Thank you. Your rating has been linked to this chat."],
+      actions: [],
+    };
+  }
+
+  if (decision.handoff) {
+    return {
+      kind: "support_connection",
+      title: "Connect with Support Team",
+      subtitle: "The support agent will ask for any remaining information.",
+      items: ["Chat and customer context shared", "Support ticket created from this chat ID"],
+      actions: [
+        {id: "connect_support", label: "Continue on WhatsApp", type: "connect_support", value: "connect_support"},
+        {id: "resolved", label: "My issue was solved", type: "feedback", value: "My support issue is resolved"},
+      ],
+    };
+  }
+
+  if (decision.reason.includes("material")) {
+    return {
+      kind: "material_suggestions",
+      title: "Recommended material options",
+      subtitle: "The AI can compare these before a confirmed quotation.",
+      items: [
+        "MS Steel - strong and economical for most gates and fabrication",
+        "GI Steel - better outdoor rust resistance",
+        "Aluminum - lightweight, rust-free and low-maintenance",
+        "SS 304 / SS 316 - premium corrosion resistance",
+      ],
+      actions: [
+        {id: "compare_ms_gi", label: "Compare MS vs GI", type: "quick_reply", value: "Compare MS Steel and GI Steel for my project"},
+        {id: "best_material", label: "Choose for my project", type: "quick_reply", value: "Help me choose the best material for my project"},
+      ],
+    };
+  }
+
+  return {
+    kind: "guidance",
+    title: decision.mode,
+    items: [],
+    actions: [
+      {id: "materials", label: "Material suggestions", type: "quick_reply", value: "Suggest suitable materials for my project"},
+      {id: "estimate_factors", label: "Estimate factors", type: "quick_reply", value: "What affects the estimate for my project?"},
+      {id: "support", label: "Talk to Support", type: "quick_reply", value: "Talk to Support Team"},
+    ],
+  };
 }
 
 function allowedOrigin(origin: string, env: Env): boolean {
@@ -1246,6 +1363,34 @@ async function decideReply(
       reply: "Please send your project question or tell me whether you need help with a design, material, measurement, process, or confirmed quotation.",
       handoff: false,
       reason: "empty_message",
+    };
+  }
+
+  if (includesPattern(trimmed, SUPPORT_NOT_RESOLVED_PATTERNS)) {
+    return {
+      mode: "Support Team",
+      reply: "I’m sorry the issue is still open. I’m reconnecting you with the Support Team on the same ticket so an agent can review what remains and continue from the existing conversation.",
+      handoff: true,
+      reason: "support_not_resolved",
+    };
+  }
+
+  const supportRating = trimmed.match(SUPPORT_RATING_PATTERN)?.[1];
+  if (supportRating) {
+    return {
+      mode: "AI Assistant",
+      reply: `Thank you for rating the Get Estimates Support Team ${supportRating} out of 5. Your feedback has been recorded against this chat.`,
+      handoff: false,
+      reason: "support_rating_received",
+    };
+  }
+
+  if (includesPattern(trimmed, SUPPORT_RESOLVED_PATTERNS)) {
+    return {
+      mode: "AI Assistant",
+      reply: "I’m glad the Support Team helped. Was your issue fully solved, and how would you rate the support from 1 to 5?",
+      handoff: false,
+      reason: "support_resolved",
     };
   }
 
@@ -1929,6 +2074,12 @@ async function handleWhatChimpWebhook(request: Request, env: Env) {
   const payload = JSON.parse(rawBody) as unknown;
   const incoming = extractWebhookMessage(payload);
   const decision = await decideReply(incoming.text, env);
+  const chatId = buildChatId(incoming.subscriberId || incoming.phone || "whatchimp");
+  const ticketId = decision.handoff ? buildTicketId(chatId) : "";
+  const ui = buildChatUiCard(decision);
+  if (ticketId) {
+    decision.reply = `${decision.reply}\n\nChat ID: ${chatId}\nSupport ticket: ${ticketId}`;
+  }
   const firstContact = await isFirstWhatChimpContact(incoming);
   // Do not prepend a welcome to the customer's first real question. It makes
   // pricing and support responses look unrelated. A welcome is useful only
@@ -1949,6 +2100,8 @@ async function handleWhatChimpWebhook(request: Request, env: Env) {
       mode: decision.mode,
       handoff: decision.handoff,
       reason: decision.reason,
+      chatId,
+      ticketId,
       firstContact,
       assignment,
       delivery,
@@ -1961,6 +2114,9 @@ async function handleWhatChimpWebhook(request: Request, env: Env) {
     handoff: decision.handoff,
     reason: decision.reason,
     reply: decision.reply,
+    chatId,
+    ticketId: ticketId || null,
+    ui,
     firstContact,
     assignment,
     delivery,
@@ -1977,6 +2133,9 @@ async function handleChatApi(request: Request, env: Env) {
     message?: unknown;
     history?: ChatMessage[];
     extraContext?: unknown;
+    sessionId?: unknown;
+    chatId?: unknown;
+    customerContext?: unknown;
   };
   const message = normalizeText(payload.userMessage) || normalizeText(payload.message);
   const extraContext = normalizeText(payload.extraContext);
@@ -1987,6 +2146,9 @@ async function handleChatApi(request: Request, env: Env) {
     payload.history = payload.history.slice(-8);
   }
   const decision = await decideReply(message, env, extraContext);
+  const chatId = buildChatId(normalizeText(payload.chatId) || normalizeText(payload.sessionId));
+  const ticketId = decision.handoff ? buildTicketId(chatId) : "";
+  const ui = buildChatUiCard(decision);
   const firstContact =
     !Array.isArray(payload.history) || payload.history.length === 0;
   if (firstContact && (isGreeting(message) || !message)) {
@@ -2000,6 +2162,14 @@ async function handleChatApi(request: Request, env: Env) {
     handoff: decision.handoff,
     reason: decision.reason,
     firstContact,
+    chatId,
+    ticketId: ticketId || null,
+    ui,
+    context: {
+      lastIntent: decision.reason,
+      lastMessage: message.slice(0, 500),
+      knownCustomerContext: payload.customerContext ?? null,
+    },
   });
 }
 

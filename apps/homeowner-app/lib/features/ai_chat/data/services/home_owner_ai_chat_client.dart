@@ -18,10 +18,38 @@ class HomeOwnerAiChatReply {
   const HomeOwnerAiChatReply({
     required this.text,
     this.designSuggestions = const <HomeOwnerAiDesignSuggestion>[],
+    this.responseKind = '',
+    this.title = '',
+    this.items = const <String>[],
+    this.actions = const <HomeOwnerAiChatAction>[],
+    this.chatId = '',
+    this.ticketId = '',
+    this.mode = '',
   });
 
   final String text;
   final List<HomeOwnerAiDesignSuggestion> designSuggestions;
+  final String responseKind;
+  final String title;
+  final List<String> items;
+  final List<HomeOwnerAiChatAction> actions;
+  final String chatId;
+  final String ticketId;
+  final String mode;
+}
+
+class HomeOwnerAiChatAction {
+  const HomeOwnerAiChatAction({
+    required this.id,
+    required this.label,
+    required this.type,
+    required this.value,
+  });
+
+  final String id;
+  final String label;
+  final String type;
+  final String value;
 }
 
 class HomeOwnerAiChatClient {
@@ -29,6 +57,8 @@ class HomeOwnerAiChatClient {
     : _http = httpClient ?? http.Client();
 
   final http.Client _http;
+  final String _chatId =
+      'GE-CHAT-HO-${DateTime.now().millisecondsSinceEpoch.toRadixString(36).toUpperCase()}';
 
   Future<HomeOwnerAiChatReply> sendRichMessage({
     required List<HomeOwnerAiChatMessage> history,
@@ -56,6 +86,8 @@ class HomeOwnerAiChatClient {
                   .map((m) => {'role': m.role, 'content': m.content})
                   .toList(),
               'userMessage': userMessage,
+              'chatId': _chatId,
+              'sessionId': _chatId,
             }),
           )
           .timeout(
@@ -99,7 +131,39 @@ class HomeOwnerAiChatClient {
             'Sorry, I could not generate a response right now. Please try again.',
       );
     }
-    return HomeOwnerAiChatReply(text: content);
+    final ui = data['ui'] is Map
+        ? Map<String, dynamic>.from(data['ui'] as Map)
+        : const <String, dynamic>{};
+    final rawActions = ui['actions'];
+    return HomeOwnerAiChatReply(
+      text: content,
+      responseKind: (ui['kind'] ?? '').toString(),
+      title: (ui['title'] ?? '').toString(),
+      items:
+          (ui['items'] as List?)
+              ?.map((item) => item.toString())
+              .where((item) => item.trim().isNotEmpty)
+              .toList(growable: false) ??
+          const <String>[],
+      actions: rawActions is List
+          ? rawActions
+                .whereType<Map>()
+                .map((raw) {
+                  final action = Map<String, dynamic>.from(raw);
+                  return HomeOwnerAiChatAction(
+                    id: (action['id'] ?? '').toString(),
+                    label: (action['label'] ?? '').toString(),
+                    type: (action['type'] ?? '').toString(),
+                    value: (action['value'] ?? '').toString(),
+                  );
+                })
+                .where((action) => action.label.isNotEmpty)
+                .toList(growable: false)
+          : const <HomeOwnerAiChatAction>[],
+      chatId: (data['chatId'] ?? _chatId).toString(),
+      ticketId: (data['ticketId'] ?? '').toString(),
+      mode: (data['mode'] ?? '').toString(),
+    );
   }
 
   Future<String> sendMessage({

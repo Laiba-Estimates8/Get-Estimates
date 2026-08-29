@@ -6,7 +6,7 @@ class SendAiChatMessageUseCase {
 
   final AiChatRepository _repository;
 
-  Future<String> call({
+  Future<AiChatMessage> call({
     required List<AiChatMessage> history,
     required String userMessage,
   }) {

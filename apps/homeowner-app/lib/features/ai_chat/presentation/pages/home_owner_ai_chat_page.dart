@@ -1,11 +1,15 @@
+import 'dart:async';
+
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/ai_chat/application/usecases/send_ai_chat_message_usecase.dart';
 import 'package:app/features/ai_chat/data/repositories/ai_chat_repository_impl.dart';
 import 'package:app/features/ai_chat/data/services/home_owner_ai_chat_client.dart';
+import 'package:app/features/ai_chat/domain/entities/ai_chat_message.dart';
 import 'package:app/features/ai_chat/domain/repositories/ai_chat_repository.dart';
 import 'package:app/features/ai_chat/presentation/cubit/ai_chat_cubit.dart';
 import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
 import 'package:app/features/messaging/application/use_cases/share_support_ai_exchange_use_case.dart';
+import 'package:app/features/messaging/application/use_cases/open_support_whatsapp_handoff_use_case.dart';
 import 'package:app/features/shell/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
@@ -36,6 +40,7 @@ class _HomeOwnerAiChatPageState extends State<HomeOwnerAiChatPage> {
   late final AiChatRepository _repository;
   late final AiChatCubit _cubit;
   final _shareSupportExchange = ShareSupportAiExchangeUseCase();
+  final _openSupportHandoff = OpenSupportWhatsAppHandoffUseCase();
 
   @override
   void initState() {
@@ -46,6 +51,9 @@ class _HomeOwnerAiChatPageState extends State<HomeOwnerAiChatPage> {
       _repository,
       welcome: _welcomeMessage,
     );
+    final homeownerId =
+        HomeownerAuthSessionUseCase.instance.authenticatedUser?.uid ?? '';
+    unawaited(_cubit.restoreHistory(homeownerId));
   }
 
   @override
@@ -66,15 +74,44 @@ class _HomeOwnerAiChatPageState extends State<HomeOwnerAiChatPage> {
     await _cubit.submitMessage(text);
     final homeownerId =
         HomeownerAuthSessionUseCase.instance.authenticatedUser?.uid ?? '';
-    final assistantMessage = _cubit.state.messages.isEmpty
-        ? ''
-        : _cubit.state.messages.last.content.trim();
+    if (homeownerId.isNotEmpty) {
+      final safe = homeownerId
+          .replaceAll(RegExp(r'[^A-Za-z0-9]'), '')
+          .toUpperCase();
+      final suffix = safe.length <= 8 ? safe : safe.substring(safe.length - 8);
+      _cubit.attachSupportIdentity(
+        chatId: 'homeowner_support_$homeownerId',
+        ticketId: 'GE-TKT-HO-${suffix.isEmpty ? 'GUEST' : suffix}',
+      );
+    }
+    final assistant = _cubit.state.messages.isEmpty
+        ? null
+        : _cubit.state.messages.last;
+    final assistantMessage = assistant?.content.trim() ?? '';
     if (homeownerId.isNotEmpty && assistantMessage.isNotEmpty) {
       try {
         await _shareSupportExchange(
           homeownerId: homeownerId,
           userMessage: text,
           assistantMessage: assistantMessage,
+          responseKind: assistant?.responseKind ?? '',
+          responseTitle: assistant?.title ?? '',
+          responseItems: assistant?.items ?? const <String>[],
+          responseActions:
+              assistant?.actions
+                  .map(
+                    (action) => <String, String>{
+                      'id': action.id,
+                      'label': action.label,
+                      'type': action.type,
+                      'value': action.value,
+                    },
+                  )
+                  .toList(growable: false) ??
+              const <Map<String, String>>[],
+          chatId: assistant?.chatId ?? '',
+          ticketId: assistant?.ticketId ?? '',
+          responseMode: assistant?.mode ?? '',
         );
       } catch (_) {
         // Chat remains usable if transcript sync is temporarily unavailable.
@@ -83,6 +120,18 @@ class _HomeOwnerAiChatPageState extends State<HomeOwnerAiChatPage> {
     if (mounted) {
       _scrollToBottom();
     }
+  }
+
+  Future<void> _handleAction(AiChatAction action) async {
+    if (action.type == 'connect_support') {
+      final user = HomeownerAuthSessionUseCase.instance.authenticatedUser;
+      await _openSupportHandoff(
+        homeownerId: user?.uid,
+        customerName: user?.displayName ?? 'Get Estimates homeowner',
+      );
+      return;
+    }
+    await _submitMessage(action.value.isEmpty ? action.label : action.value);
   }
 
   void _scrollToBottom() {
@@ -244,17 +293,145 @@ class _HomeOwnerAiChatPageState extends State<HomeOwnerAiChatPage> {
                                             ),
                                           ],
                                   ),
-                                  child: Text(
-                                    message.content,
-                                    style: TextStyle(
-                                      color: isUser
-                                          ? Colors.white
-                                          : (isDark
-                                                ? AppColors.darkText
-                                                : const Color(0xFF111827)),
-                                      fontSize: data.sp(14).clamp(13.0, 14.0),
-                                      height: 1.45,
-                                    ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        message.content,
+                                        style: TextStyle(
+                                          color: isUser
+                                              ? Colors.white
+                                              : (isDark
+                                                    ? AppColors.darkText
+                                                    : const Color(0xFF111827)),
+                                          fontSize: data
+                                              .sp(14)
+                                              .clamp(13.0, 14.0),
+                                          height: 1.45,
+                                        ),
+                                      ),
+                                      if (!isUser &&
+                                          (message.title.isNotEmpty ||
+                                              message.items.isNotEmpty ||
+                                              message.actions.isNotEmpty)) ...[
+                                        SizedBox(height: data.sy(10)),
+                                        Container(
+                                          width: double.infinity,
+                                          padding: EdgeInsets.all(data.sr(10)),
+                                          decoration: BoxDecoration(
+                                            color:
+                                                message.responseKind.contains(
+                                                  'support',
+                                                )
+                                                ? const Color(0xFFFFF7E3)
+                                                : const Color(0xFFEAF5EF),
+                                            borderRadius: BorderRadius.circular(
+                                              data.sr(12),
+                                            ),
+                                            border: Border.all(
+                                              color:
+                                                  message.responseKind.contains(
+                                                    'support',
+                                                  )
+                                                  ? const Color(0xFFE5A72F)
+                                                  : const Color(0xFF80B59D),
+                                            ),
+                                          ),
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              if (message.title.isNotEmpty)
+                                                Text(
+                                                  message.title,
+                                                  style: const TextStyle(
+                                                    color: Color(0xFF174D3A),
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                                ),
+                                              for (final item in message.items)
+                                                Padding(
+                                                  padding: EdgeInsets.only(
+                                                    top: data.sy(5),
+                                                  ),
+                                                  child: Text(
+                                                    '• $item',
+                                                    style: TextStyle(
+                                                      color: const Color(
+                                                        0xFF425B51,
+                                                      ),
+                                                      fontSize: data
+                                                          .sp(12)
+                                                          .clamp(11.0, 12.0),
+                                                      height: 1.35,
+                                                    ),
+                                                  ),
+                                                ),
+                                              if (message.chatId.isNotEmpty)
+                                                Padding(
+                                                  padding: EdgeInsets.only(
+                                                    top: data.sy(6),
+                                                  ),
+                                                  child: Text(
+                                                    'Chat ID: ${message.chatId}${message.ticketId.isEmpty ? '' : '\nTicket: ${message.ticketId}'}',
+                                                    style: TextStyle(
+                                                      color: const Color(
+                                                        0xFF607069,
+                                                      ),
+                                                      fontSize: data
+                                                          .sp(10)
+                                                          .clamp(9.0, 10.0),
+                                                    ),
+                                                  ),
+                                                ),
+                                              if (message
+                                                  .actions
+                                                  .isNotEmpty) ...[
+                                                SizedBox(height: data.sy(8)),
+                                                Wrap(
+                                                  spacing: data.sx(6),
+                                                  runSpacing: data.sy(6),
+                                                  children: message.actions
+                                                      .map((action) {
+                                                        return OutlinedButton(
+                                                          onPressed:
+                                                              state.loading
+                                                              ? null
+                                                              : () =>
+                                                                    _handleAction(
+                                                                      action,
+                                                                    ),
+                                                          style: OutlinedButton.styleFrom(
+                                                            visualDensity:
+                                                                VisualDensity
+                                                                    .compact,
+                                                            foregroundColor:
+                                                                const Color(
+                                                                  0xFF174D3A,
+                                                                ),
+                                                            side:
+                                                                const BorderSide(
+                                                                  color: Color(
+                                                                    0xFF80B59D,
+                                                                  ),
+                                                                ),
+                                                            shape:
+                                                                const StadiumBorder(),
+                                                          ),
+                                                          child: Text(
+                                                            action.label,
+                                                          ),
+                                                        );
+                                                      })
+                                                      .toList(growable: false),
+                                                ),
+                                              ],
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ],
                                   ),
                                 ),
                               ),
