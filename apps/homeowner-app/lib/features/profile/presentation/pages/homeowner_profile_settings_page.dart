@@ -4,11 +4,11 @@ import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/theme/app_theme_controller.dart';
 import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
-import 'package:app/features/auth/presentation/navigation/homeowner_auth_gate.dart';
 import 'package:app/features/auth/presentation/widgets/homeowner_guest_phone_auth_sheet.dart';
 import 'package:app/features/profile/data/repositories/homeowner_profile_repository.dart';
 import 'package:app/features/profile/domain/entities/homeowner_profile_data.dart';
 import 'package:app/features/profile/presentation/cubit/homeowner_profile_cubit.dart';
+import 'package:app/features/messaging/application/use_cases/open_support_whatsapp_handoff_use_case.dart';
 import 'package:app/features/shell/presentation/widgets/home_owner_dashboard_shell_host.dart';
 import 'package:app/shared/models/homeowner_auth_access.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
@@ -65,6 +65,7 @@ class _HomeownerProfileView extends StatelessWidget {
   const _HomeownerProfileView({required this.isGuestProfile});
 
   final bool isGuestProfile;
+  static final _openSupportWhatsApp = OpenSupportWhatsAppHandoffUseCase();
 
   void _logAction(
     String action,
@@ -150,25 +151,24 @@ class _HomeownerProfileView extends StatelessWidget {
     AppRouter.go(context, AppRouter.homeOwnerInterface);
   }
 
-  Future<void> _openContactSupport(BuildContext context) async {
-    if (!isGuestProfile) {
-      AppRouter.push(context, AppRouter.homeOwnerLiveChat);
-      return;
+  Future<void> _openContactSupport(
+    BuildContext context,
+    HomeownerProfileData profile,
+  ) async {
+    try {
+      await _openSupportWhatsApp(
+        homeownerId:
+            HomeownerAuthSessionUseCase.instance.authenticatedUser?.uid,
+        customerName: profile.name,
+      );
+    } catch (_) {
+      if (!context.mounted) return;
+      await AppMessagePopup.show(
+        context,
+        message: 'WhatsApp could not be opened. Please try again.',
+        isError: true,
+      );
     }
-    final result = await HomeownerAuthGate.requireAuth(
-      context,
-      intent: const HomeownerAuthIntent(
-        routeName: AppRouter.homeOwnerLiveChat,
-        fallbackRouteName: AppRouter.homeOwnerProfile,
-      ),
-      title: 'Log in to contact support',
-      message: 'Enter your phone number to open support chat.',
-    );
-    if (!context.mounted ||
-        result == HomeownerAuthRequirementResult.dismissed) {
-      return;
-    }
-    AppRouter.push(context, AppRouter.homeOwnerLiveChat);
   }
 
   HomeownerProfileData _resolvedProfile(HomeownerProfileData? profile) {
@@ -532,7 +532,8 @@ class _HomeownerProfileView extends StatelessWidget {
                                 'profile_open_support_chat',
                                 AppRouter.homeOwnerLiveChat,
                               ),
-                              onTap: () => _openContactSupport(context),
+                              onTap: () =>
+                                  _openContactSupport(context, profile),
                             ),
                           ],
                         ),

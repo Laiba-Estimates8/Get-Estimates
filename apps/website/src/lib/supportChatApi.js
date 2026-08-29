@@ -2,6 +2,9 @@
 const SUPPORT_CHAT_ENDPOINT =
   import.meta.env?.VITE_CHAT_API_URL ||
   "https://get-estimates-whatchimp-bot.laiba-getestimates-pk.workers.dev/api/chat";
+const SUPPORT_HANDOFF_ENDPOINT =
+  import.meta.env?.VITE_SUPPORT_CHAT_INGRESS_URL ||
+  "/api/support-chat";
 
 function getSupportSessionId() {
   if (typeof window === "undefined") return "server";
@@ -55,4 +58,37 @@ export async function sendSupportChatMessage({message, history = [], extraContex
     ...payload,
     content: payload?.reply || payload?.content || "",
   };
+}
+
+export async function createSupportHandoff({history = [], userProfile = null}) {
+  const normalizedHistory = history
+    .filter((entry) => entry?.content?.toString().trim())
+    .map((entry) => ({
+      role: entry.role === "assistant" ? "assistant" : "user",
+      content: entry.content.toString().slice(0, 2000),
+    }));
+  const latestUserMessage = [...normalizedHistory]
+    .reverse()
+    .find((entry) => entry.role === "user")?.content || "Website visitor requested WhatsApp support.";
+
+  const response = await fetch(SUPPORT_HANDOFF_ENDPOINT, {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({
+      sessionId: getSupportSessionId(),
+      message: latestUserMessage,
+      pageUrl: typeof window !== "undefined" ? window.location.href : "",
+      pageTitle: typeof document !== "undefined" ? document.title : "",
+      clientSource: "website_chat_widget",
+      handoff: true,
+      userProfile,
+      history: normalizedHistory,
+    }),
+  });
+
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null);
+    throw new Error(payload?.error || `Support handoff failed (${response.status}).`);
+  }
+  return response.json();
 }

@@ -226,6 +226,12 @@ type SupportChatRequestBody = {
   pageUrl?: string;
   pageTitle?: string;
   history?: ChatMessage[];
+  handoff?: boolean;
+  clientSource?: string;
+  userProfile?: {
+    fullName?: string;
+    whatsappNumber?: string;
+  };
 };
 
 const CHAT_SYSTEM_PROMPT = `You are the friendly 24/7 virtual assistant for Get Estimates (brand: Murad Furnihome), an online furniture and interior-design store that gives clear cost estimates and white-glove delivery.
@@ -240,10 +246,10 @@ function clipText(value: unknown, maxLength: number): string {
   return String(value ?? "").slice(0, maxLength);
 }
 
-function normalizeChatHistory(rawHistory: unknown): ChatMessage[] {
+function normalizeChatHistory(rawHistory: unknown, limit = 8): ChatMessage[] {
   if (!Array.isArray(rawHistory)) return [];
   return rawHistory
-    .slice(-8)
+    .slice(-limit)
     .map((entry) => {
       const record = entry as Partial<ChatMessage>;
       const role = record.role === "assistant" ? "assistant" : "user";
@@ -257,6 +263,10 @@ function normalizeSupportSessionId(raw: unknown): string {
   const value = String(raw ?? "").trim().toLowerCase();
   const sanitized = value.replace(/[^a-z0-9_-]+/g, "_").slice(0, 80);
   return sanitized || `web_${Date.now()}`;
+}
+
+function websiteHandoffReference(sessionId: string): string {
+  return `GE-${createHash("sha256").update(sessionId).digest("hex").slice(0, 8).toUpperCase()}`;
 }
 
 function deriveSupportSubject(message: string): string {
@@ -422,9 +432,11 @@ export const supportChatIngress = onRequest(
     }
 
     const body = (req.body ?? {}) as SupportChatRequestBody;
-    const message = clipText(body.message, 4000).trim();
-    if (!message) {
-      res.status(400).json({error: "Missing message."});
+    const history = normalizeChatHistory(body.history, body.handoff === true ? 100 : 8);
+    const message = clipText(body.message, 4000).trim() ||
+      [...history].reverse().find((entry) => entry.role === "user")?.content || "";
+    if (!message && !body.handoff) {
+      res.status(400).json({error: "Missing message or chat history."});
       return;
     }
 
@@ -432,9 +444,12 @@ export const supportChatIngress = onRequest(
     const threadId = `website_support_${sessionId}`;
     const pageUrl = clipText(body.pageUrl, 500);
     const pageTitle = clipText(body.pageTitle, 180);
-    const history = normalizeChatHistory(body.history);
+    const isHandoff = body.handoff === true;
+    const handoffReference = websiteHandoffReference(sessionId);
+    const fullName = clipText(body.userProfile?.fullName, 120).trim();
+    const whatsappNumber = clipText(body.userProfile?.whatsappNumber, 40).trim();
+    const clientSource = clipText(body.clientSource, 40).trim() || "website";
     const threadRef = admin.firestore().collection("support_threads").doc(threadId);
-    const messageRef = threadRef.collection("messages").doc();
 
     try {
       const existing = await threadRef.get();
@@ -464,8 +479,17 @@ export const supportChatIngress = onRequest(
           sessionId,
           pageUrl,
           pageTitle,
-          messageCount: admin.firestore.FieldValue.increment(1),
+          handoffReference,
+          customerName: fullName,
+          customerWhatsapp: whatsappNumber,
+          clientSource,
+          messageCount: isHandoff ? history.length : admin.firestore.FieldValue.increment(1),
           latestUserMessageAt: admin.firestore.FieldValue.serverTimestamp(),
+          ...(isHandoff ? {
+            handoffStatus: "awaiting_support",
+            whatsappHandoffRequestedAt: admin.firestore.FieldValue.serverTimestamp(),
+            transcriptSharedAt: admin.firestore.FieldValue.serverTimestamp(),
+          } : {}),
           updatedAt: admin.firestore.FieldValue.serverTimestamp(),
           createdAt: existing.exists ?
             (existing.data()?.createdAt ?? admin.firestore.FieldValue.serverTimestamp()) :
@@ -474,19 +498,37 @@ export const supportChatIngress = onRequest(
         {merge: true},
       );
 
-      batch.set(messageRef, {
-        senderId: "website_guest",
-        senderType: "customer",
-        text: message,
-        sourceChannel: "chatbot",
-        pageUrl,
-        pageTitle,
-        historySnapshot: history,
-        createdAt: admin.firestore.FieldValue.serverTimestamp(),
-      });
+      if (isHandoff) {
+        history.forEach((entry, index) => {
+          const historyRef = threadRef.collection("messages")
+            .doc(`website_transcript_${String(index + 1).padStart(3, "0")}`);
+          batch.set(historyRef, {
+            senderId: entry.role === "assistant" ? "support_ai" : "website_guest",
+            senderType: entry.role === "assistant" ? "assistant" : "customer",
+            text: entry.content,
+            sourceChannel: "website_chatbot_transcript",
+            transcriptOrder: index + 1,
+            pageUrl,
+            pageTitle,
+            createdAt: admin.firestore.FieldValue.serverTimestamp(),
+          }, {merge: true});
+        });
+      } else {
+        const messageRef = threadRef.collection("messages").doc();
+        batch.set(messageRef, {
+          senderId: "website_guest",
+          senderType: "customer",
+          text: message,
+          sourceChannel: isHandoff ? "website_whatsapp_handoff" : "chatbot",
+          pageUrl,
+          pageTitle,
+          historySnapshot: history,
+          createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        });
+      }
 
       await batch.commit();
-      res.status(200).json({ok: true, threadId});
+      res.status(200).json({ok: true, threadId, handoffReference});
     } catch (err) {
       logger.error("supportChatIngress failed", err);
       res.status(500).json({error: "Support queue sync failed."});

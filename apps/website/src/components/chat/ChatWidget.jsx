@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { sendSupportChatMessage } from "../../lib/supportChatApi";
+import { createSupportHandoff, sendSupportChatMessage } from "../../lib/supportChatApi";
 import "../../styles/chatbot.css";
 
 const INITIAL_MESSAGES = [
@@ -32,8 +32,10 @@ function readStoredChannel() {
   }
 }
 
-function buildWhatsAppUrl(profile) {
-  const message = `Assalam-o-Alaikum, I need help from Get Estimates.\n\nName: ${profile.fullName}\nWhatsApp: ${profile.whatsappNumber}\n\nPlease describe the issue you’re facing with your project:`;
+function buildWhatsAppUrl(profile, handoffReference = "", projectSummary = "") {
+  const referenceLine = handoffReference ? `\nSupport reference: ${handoffReference}` : "";
+  const summaryLine = projectSummary ? `\nProject summary: ${projectSummary}` : "";
+  const message = `Assalam-o-Alaikum, I need help from Get Estimates Support.\n\nMy name is ${profile?.fullName || "a website visitor"}.${summaryLine}${referenceLine}\n\nI have already discussed my requirements with the Get Estimates AI Assistant. Please review the shared conversation and guide me with the next step.`;
   const encodedMessage = encodeURIComponent(message);
   return WHATSAPP_NUMBER
     ? `https://wa.me/${WHATSAPP_NUMBER}?text=${encodedMessage}`
@@ -144,9 +146,24 @@ export function ChatWidget() {
     setError("");
   }
 
-  function continueToWhatsApp() {
+  async function continueToWhatsApp(event) {
+    event?.preventDefault?.();
     window.localStorage.setItem(CHANNEL_STORAGE_KEY, "whatsapp");
-    window.open(buildWhatsAppUrl(profile), "_blank", "noopener,noreferrer");
+    const whatsappWindow = window.open("about:blank", "_blank");
+    const projectSummary = [...messages]
+      .reverse()
+      .find((message) => message.role === "user")?.content?.replace(/\s+/g, " ").slice(0, 180) || "I would like help with my project.";
+
+    try {
+      const handoff = await createSupportHandoff({history: messages, userProfile: profile});
+      const url = buildWhatsAppUrl(profile, handoff?.handoffReference, projectSummary);
+      if (whatsappWindow) whatsappWindow.location.href = url;
+      else window.location.href = url;
+    } catch {
+      const url = buildWhatsAppUrl(profile, "", projectSummary);
+      if (whatsappWindow) whatsappWindow.location.href = url;
+      else window.location.href = url;
+    }
   }
 
   return (
@@ -265,7 +282,7 @@ export function ChatWidget() {
                   }}>
                     Continue with this chat
                   </button>
-                  <a className="gechat__handoff-button gechat__handoff-button--whatsapp" href={buildWhatsAppUrl(profile)} target="_blank" rel="noreferrer" onClick={() => window.localStorage.setItem(CHANNEL_STORAGE_KEY, "whatsapp")}>
+                  <a className="gechat__handoff-button gechat__handoff-button--whatsapp" href={buildWhatsAppUrl(profile)} target="_blank" rel="noreferrer" onClick={continueToWhatsApp}>
                     Continue on WhatsApp
                   </a>
                 </div>
