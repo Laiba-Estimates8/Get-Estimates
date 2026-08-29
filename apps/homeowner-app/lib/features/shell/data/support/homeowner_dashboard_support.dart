@@ -161,6 +161,7 @@ class HomeownerDashboardSupport {
   }) {
     late StreamSubscription<QuerySnapshot<Map<String, dynamic>>> fabricatorsSub;
     StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? storiesSub;
+    StreamSubscription<User?>? authSub;
 
     return Stream<List<HomeownerVerifiedFabricatorRecord>>.multi((controller) {
       var fabricatorDocs =
@@ -199,12 +200,14 @@ class HomeownerDashboardSupport {
             },
           );
 
-      // Story reads are authenticated by the shared Firestore rules. Guests
-      // can still browse the public fabricator directory, but starting this
-      // listener for a guest only produces a repeated PERMISSION_DENIED log
-      // and never contributes active-story data. Wait for the signed-in shell
-      // to recreate this stream before subscribing to the protected feed.
-      if (FirebaseAuth.instance.currentUser != null) {
+      Future<void> stopStories() async {
+        final subscription = storiesSub;
+        storiesSub = null;
+        await subscription?.cancel();
+      }
+
+      void startStories() {
+        if (storiesSub != null || controller.isClosed) return;
         storiesSub = _firestore
             .collection('stories')
             .where('ownerType', isEqualTo: 'fabricator')
@@ -235,8 +238,27 @@ class HomeownerDashboardSupport {
             );
       }
 
+      // Story reads are authenticated by the shared Firestore rules. Guests
+      // can still browse the public fabricator directory, but starting this
+      // listener for a guest only produces repeated PERMISSION_DENIED logs.
+      // Follow auth transitions so a guest-to-signed-in flow starts the
+      // protected listener only after Firebase has established credentials.
+      authSub = FirebaseAuth.instance.authStateChanges().listen((user) {
+        if (user == null) {
+          unawaited(
+            stopStories().then((_) {
+              activeStoryOwnerIds = const <String>{};
+              emit();
+            }),
+          );
+          return;
+        }
+        startStories();
+      });
+
       controller.onCancel = () async {
         await fabricatorsSub.cancel();
+        await authSub?.cancel();
         await storiesSub?.cancel();
       };
     });
