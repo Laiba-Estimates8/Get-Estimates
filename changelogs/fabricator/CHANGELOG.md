@@ -4,6 +4,7 @@ This folder tracks day-wise changes for `apps/fabricator-app`.
 
 ## Latest Entries
 
+- [2026-08-29](./2026-08-29.md) - Standardized five Fabricator and Designer emulator, physical-device, test-number, real-number, and release launch profiles for WhatsApp OTP.
 - [2026-08-29](./2026-08-29.md) - Distinguished WhatsApp code delivery from completed verification and made Fabricator/Designer number editing abandon stale OTP sessions.
 - [2026-08-28](./2026-08-28.md) - Added shared nine-category Architect design uploads with conditional subcategories and typed draft metadata.
 - [2026-08-27](./2026-08-27.md) - Connected Fabricator and Architect OTP requests to Firebase App Check while preserving production enforcement.
