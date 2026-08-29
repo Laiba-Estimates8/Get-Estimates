@@ -20,6 +20,7 @@ class ResolveOtpVerificationRouteContextUseCase {
           ? cooldownSeconds
           : 60,
       phoneFallbackUnlocked: false,
+      restoredPending: RouteArgs.boolValue(args, 'restoredPending') ?? false,
     );
   }
 }

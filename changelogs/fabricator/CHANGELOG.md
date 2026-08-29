@@ -4,6 +4,7 @@ This folder tracks day-wise changes for `apps/fabricator-app`.
 
 ## Latest Entries
 
+- [2026-08-29](./2026-08-29.md) - Distinguished WhatsApp code delivery from completed verification and made Fabricator/Designer number editing abandon stale OTP sessions.
 - [2026-08-28](./2026-08-28.md) - Added shared nine-category Architect design uploads with conditional subcategories and typed draft metadata.
 - [2026-08-27](./2026-08-27.md) - Connected Fabricator and Architect OTP requests to Firebase App Check while preserving production enforcement.
 - [2026-08-26](./2026-08-26.md) - Routed Fabricator and Designer role choices directly to their guest dashboards while retaining action-gated login.

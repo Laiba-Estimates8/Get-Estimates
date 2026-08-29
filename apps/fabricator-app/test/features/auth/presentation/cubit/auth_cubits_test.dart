@@ -10,8 +10,9 @@ import 'package:app/features/auth/application/usecases/submit_sign_in_usecase.da
 import 'package:app/features/auth/application/usecases/validate_verification_license_usecase.dart';
 import 'package:app/features/auth/domain/entities/auth_sign_up_draft.dart';
 import 'package:app/features/auth/domain/entities/fabricator_verification_submission.dart';
-import 'package:app/features/auth/domain/usecases/load_auth_sign_up_draft_usecase.dart';
 import 'package:app/features/auth/domain/usecases/clear_fabricator_verification_draft_usecase.dart';
+import 'package:app/features/auth/domain/usecases/clear_pending_phone_verification_usecase.dart';
+import 'package:app/features/auth/domain/usecases/load_auth_sign_up_draft_usecase.dart';
 import 'package:app/features/auth/domain/usecases/submit_fabricator_verification_usecase.dart';
 import 'package:app/features/auth/presentation/cubit/auth_sign_in_cubit.dart';
 import 'package:app/features/auth/presentation/cubit/fabricator_verification_cubit.dart';
@@ -30,6 +31,9 @@ class _MockStartPhoneVerificationUseCase extends Mock
 
 class _MockRestorePendingPhoneAuthUseCase extends Mock
     implements RestorePendingPhoneAuthUseCase {}
+
+class _MockClearPendingPhoneVerificationUseCase extends Mock
+    implements ClearPendingPhoneVerificationUseCase {}
 
 class _MockSubmitOtpVerificationUseCase extends Mock
     implements SubmitOtpVerificationUseCase {}
@@ -91,6 +95,7 @@ void main() {
       final loadDraft = _MockLoadAuthSignUpDraftUseCase();
       final startPhoneVerification = _MockStartPhoneVerificationUseCase();
       final restorePending = _MockRestorePendingPhoneAuthUseCase();
+      final clearPending = _MockClearPendingPhoneVerificationUseCase();
       when(() => loadDraft()).thenReturn(
         const AuthSignUpDraft(fullName: 'Ali Fabricator', password: 'secret'),
       );
@@ -115,6 +120,7 @@ void main() {
         loadDraft,
         startPhoneVerification,
         restorePending,
+        clearPending,
       );
       cubit
         ..initialize(flowKind: 'phone-signup')
@@ -130,6 +136,42 @@ void main() {
       );
       await cubit.close();
     });
+
+    test(
+      'editing the phone clears pending OTP state without sending',
+      () async {
+        final loadDraft = _MockLoadAuthSignUpDraftUseCase();
+        final startPhoneVerification = _MockStartPhoneVerificationUseCase();
+        final restorePending = _MockRestorePendingPhoneAuthUseCase();
+        final clearPending = _MockClearPendingPhoneVerificationUseCase();
+        when(() => loadDraft()).thenReturn(const AuthSignUpDraft());
+        when(() => clearPending()).thenAnswer((_) async {});
+
+        final cubit = PhoneEntryCubit(
+          loadDraft,
+          startPhoneVerification,
+          restorePending,
+          clearPending,
+        );
+        cubit
+          ..initialize(initialPhoneNumber: '3001112233')
+          ..setAgreed(true);
+
+        await cubit.editPhoneNumber();
+
+        verify(() => clearPending()).called(1);
+        verifyNever(
+          () => startPhoneVerification(
+            phoneNumber: any(named: 'phoneNumber'),
+            flow: any(named: 'flow'),
+            draft: any(named: 'draft'),
+          ),
+        );
+        expect(cubit.state.status, PhoneEntryStatus.idle);
+        expect(cubit.state.phoneDigits, '3001112233');
+        await cubit.close();
+      },
+    );
   });
 
   group('OtpVerificationCubit', () {
@@ -148,8 +190,9 @@ void main() {
           flow: any(named: 'flow'),
           channel: any(named: 'channel'),
           sessionId: any(named: 'sessionId'),
-          allowGuestProfileCompletion:
-              any(named: 'allowGuestProfileCompletion'),
+          allowGuestProfileCompletion: any(
+            named: 'allowGuestProfileCompletion',
+          ),
         ),
       ).thenAnswer(
         (_) async => const ResultFailure<AuthNavigationResult>(
@@ -170,6 +213,29 @@ void main() {
 
       expect(cubit.state.status, OtpVerificationStatus.failure);
       expect(cubit.state.errorMessage, 'Incorrect OTP.');
+      await cubit.close();
+    });
+
+    test('abandoning OTP clears the active session and code', () async {
+      final loadDraft = _MockLoadAuthSignUpDraftUseCase();
+      final submitOtp = _MockSubmitOtpVerificationUseCase();
+      final resendOtp = _MockResendPhoneOtpUseCase();
+      final cubit = OtpVerificationCubit(loadDraft, submitOtp, resendOtp)
+        ..initialize(
+          verificationId: 'verification-id',
+          sessionId: 'session-id',
+          phoneNumber: '+923001112233',
+        )
+        ..updateOtpCode('123456');
+
+      cubit.abandonSession();
+
+      expect(cubit.state.status, OtpVerificationStatus.idle);
+      expect(cubit.state.otpCode, isEmpty);
+      expect(cubit.state.verificationId, isNull);
+      expect(cubit.state.sessionId, isNull);
+      expect(cubit.state.phoneNumber, isEmpty);
+      expect(cubit.state.secondsRemaining, 0);
       await cubit.close();
     });
   });

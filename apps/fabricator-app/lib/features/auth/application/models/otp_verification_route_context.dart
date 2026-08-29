@@ -8,6 +8,7 @@ class OtpVerificationRouteContext {
     this.channel = 'whatsapp',
     this.cooldownSeconds = 60,
     this.phoneFallbackUnlocked = false,
+    this.restoredPending = false,
   });
 
   final String? verificationId;
@@ -18,4 +19,5 @@ class OtpVerificationRouteContext {
   final String channel;
   final int cooldownSeconds;
   final bool phoneFallbackUnlocked;
+  final bool restoredPending;
 }
