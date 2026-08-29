@@ -1181,6 +1181,13 @@ service cloud.firestore {
         isMagCatalogStaff();
     }
 
+    // Server-maintained, deduplicated card feed. Mobile clients access it via
+    // listInspirationFeed so pagination, totals, and surface eligibility stay
+    // consistent across apps.
+    match /inspiration_feed/{itemId} {
+      allow read, write: if false;
+    }
+
     // Product catalog (gallery-linked SKUs, material PKR/sq ft for estimates). Public read so
     // homeowner/fabricator apps can load pricing; writes stay admin-only.
     match /products/{productId} {

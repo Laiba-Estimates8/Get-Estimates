@@ -52,6 +52,12 @@ import {
 } from "./fabricator_subscription";
 import {resolveOtpAuthResult} from "./otp_auth";
 import {onThumbnailCreated} from "./thumbnail_url_stamp";
+import {
+  backfillInspirationFeed,
+  listInspirationFeed,
+  syncInspirationFeedFromGallery,
+  syncInspirationFeedFromProduct,
+} from "./inspiration_feed";
 import {requestHybridOtp, verifyHybridOtp} from "./whatsapp_otp";
 import {
   cleanupDeletedStoryMedia,
@@ -82,6 +88,10 @@ export {
   getFabricatorSupportThread,
   listFabricatorOpenBidProjects,
   onThumbnailCreated,
+  backfillInspirationFeed,
+  listInspirationFeed,
+  syncInspirationFeedFromGallery,
+  syncInspirationFeedFromProduct,
   notifyOnStoryReaction,
   notifyOnStoryReply,
   persistHomeownerSupportAiReply,

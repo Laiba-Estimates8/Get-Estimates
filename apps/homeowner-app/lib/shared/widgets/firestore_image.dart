@@ -352,6 +352,26 @@ class FirestoreImage extends StatelessWidget {
         placeholder: (_, url) =>
             progressPlaceholder ?? _defaultNetworkLoading(),
         errorWidget: (_, url, err) {
+          final fallback = fallbackUri?.trim() ?? '';
+          if (fallback.startsWith('http') && fallback != u) {
+            return CachedNetworkImage(
+              imageUrl: fallback,
+              fit: fit,
+              width: width,
+              height: height,
+              memCacheWidth: memW,
+              memCacheHeight: memH,
+              fadeInDuration: fadeInDuration,
+              fadeOutDuration: Duration.zero,
+              errorWidget: (_, _, _) =>
+                  placeholder ??
+                  _defaultImagePlaceholder(
+                    width: width,
+                    height: height,
+                    fit: fit,
+                  ),
+            );
+          }
           return placeholder ??
               _defaultImagePlaceholder(width: width, height: height, fit: fit);
         },

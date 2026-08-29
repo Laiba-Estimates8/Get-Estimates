@@ -78,6 +78,7 @@ class HomeOwnerInspirationGalleryPage extends StatefulWidget {
 
 class _HomeOwnerInspirationGalleryPageState
     extends State<HomeOwnerInspirationGalleryPage> {
+  static const int _galleryPageSize = 8;
   static const String _feature = 'gallery';
   static const String _route = 'homeowner_inspiration_gallery';
 
@@ -154,12 +155,37 @@ class _HomeOwnerInspirationGalleryPageState
       _filterSelectedTags.length;
 
   late final ScrollController _gridScrollController;
+  int _visibleItemLimit = _galleryPageSize;
+  bool _loadingMore = false;
+  String _paginationSignature = '';
 
   @override
   void initState() {
     super.initState();
-    _gridScrollController = ScrollController();
+    _gridScrollController = ScrollController()..addListener(_onGridScroll);
   }
+
+  void _onGridScroll() {
+    if (!_gridScrollController.hasClients || _loadingMore) return;
+    if (_gridScrollController.position.extentAfter > 600) return;
+    _loadNextVisibleBatch();
+  }
+
+  Future<void> _loadNextVisibleBatch() async {
+    if (_loadingMore || _visibleItemLimit >= _currentFilteredTotal) return;
+    setState(() => _loadingMore = true);
+    await Future<void>.delayed(const Duration(milliseconds: 120));
+    if (!mounted) return;
+    setState(() {
+      _visibleItemLimit = (_visibleItemLimit + _galleryPageSize).clamp(
+        0,
+        _currentFilteredTotal,
+      );
+      _loadingMore = false;
+    });
+  }
+
+  int _currentFilteredTotal = 0;
 
   @override
   void didChangeDependencies() {
@@ -898,11 +924,12 @@ class _HomeOwnerInspirationGalleryPageState
             imageUrl: item.heroImageUrl,
             fallbackImageUrl: item.fallbackImageUrl,
             galleryImageUrls: item.galleryImageUrls,
-            arModelUrl: (item.sourcePayload['arModelUrl'] ??
-                    item.sourcePayload['ar_model_url'] ??
-                    '')
-                .toString()
-                .trim(),
+            arModelUrl:
+                (item.sourcePayload['arModelUrl'] ??
+                        item.sourcePayload['ar_model_url'] ??
+                        '')
+                    .toString()
+                    .trim(),
             architectureImageKinds: item.architectureImageKinds,
             architectureLayoutLocked: item.architectureLayoutLocked,
             sourcePayload: item.sourcePayload,
@@ -1189,10 +1216,10 @@ class _HomeOwnerInspirationGalleryPageState
         'route': _route,
         'traceId': HomeownerLogger.ensureTraceId('gallery'),
         'imageCount': uris.length,
-        'limit': 12,
+        'limit': 3,
       });
       unawaited(
-        warmInspirationGalleryUris(context, uris, limit: 12)
+        warmInspirationGalleryUris(context, uris, limit: 3)
             .then(
               (_) => HomeownerLogger.info(
                 'gallery_precache_success',
@@ -1386,9 +1413,9 @@ class _HomeOwnerInspirationGalleryPageState
 
   Future<void> _refreshGalleryItems() => _loadGalleryItems(forceRefresh: true);
 
-
   @override
   void dispose() {
+    _gridScrollController.removeListener(_onGridScroll);
     _gridScrollController.dispose();
     _gallerySubscription?.cancel();
     _searchController.dispose();
@@ -1996,22 +2023,49 @@ class _HomeOwnerInspirationGalleryPageState
             return true;
           }).toList();
 
-    final filteredItems = advancedItems
-        .where((item) {
-          final filter = _activeFilter;
-          final matchesFilter =
-              filter == 'All' ||
-              _filterChipMatchesTag(item.tag, filter) ||
-              item.allTags.any((t) => _filterChipMatchesTag(t, filter));
-          final matchesSearch =
-              query.isEmpty ||
-              item.title.toLowerCase().contains(query) ||
-              item.category.toLowerCase().contains(query) ||
-              item.subCategory.toLowerCase().contains(query) ||
-              item.tag.toLowerCase().contains(query) ||
-              item.allTags.any((t) => t.toLowerCase().contains(query));
-          return matchesFilter && matchesSearch;
-        }).toList();
+    final filteredItems = advancedItems.where((item) {
+      final filter = _activeFilter;
+      final matchesFilter =
+          filter == 'All' ||
+          _filterChipMatchesTag(item.tag, filter) ||
+          item.allTags.any((t) => _filterChipMatchesTag(t, filter));
+      final matchesSearch =
+          query.isEmpty ||
+          item.title.toLowerCase().contains(query) ||
+          item.category.toLowerCase().contains(query) ||
+          item.subCategory.toLowerCase().contains(query) ||
+          item.tag.toLowerCase().contains(query) ||
+          item.allTags.any((t) => t.toLowerCase().contains(query));
+      return matchesFilter && matchesSearch;
+    }).toList();
+
+    final nextPaginationSignature = <Object>[
+      query,
+      _activeFilter,
+      _filterCategoryId,
+      _filterSubCategoryId,
+      _filterSelectedTags.toList()..sort(),
+      flowKind ?? '',
+      filteredItems.length,
+    ].join('|');
+    final paginationChanged = nextPaginationSignature != _paginationSignature;
+    final effectiveVisibleLimit = paginationChanged
+        ? _galleryPageSize
+        : _visibleItemLimit;
+    final visibleItems = filteredItems
+        .take(effectiveVisibleLimit)
+        .toList(growable: false);
+    _currentFilteredTotal = filteredItems.length;
+    if (paginationChanged) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _paginationSignature == nextPaginationSignature) return;
+        setState(() {
+          _paginationSignature = nextPaginationSignature;
+          _visibleItemLimit = _galleryPageSize;
+          _loadingMore = false;
+        });
+      });
+    }
 
     final galleryShowsEmptyPlaceholder =
         !_loading && !_refreshing && filteredItems.isEmpty && _error.isEmpty;
@@ -2298,51 +2352,110 @@ class _HomeOwnerInspirationGalleryPageState
                                           (crossAxisSpacing *
                                               (gridColumns - 1))) /
                                       gridColumns;
-                                  return RefreshIndicator(
-                                    onRefresh: _refreshGalleryItems,
-                                    child: MasonryGridView.builder(
-                                      controller: _gridScrollController,
-                                      physics:
-                                          const AlwaysScrollableScrollPhysics(
-                                            parent: ClampingScrollPhysics(),
+                                  return Stack(
+                                    children: [
+                                      RefreshIndicator(
+                                        onRefresh: _refreshGalleryItems,
+                                        child: MasonryGridView.builder(
+                                          controller: _gridScrollController,
+                                          physics:
+                                              const AlwaysScrollableScrollPhysics(
+                                                parent: ClampingScrollPhysics(),
+                                              ),
+                                          cacheExtent: constraints.maxHeight,
+                                          padding: scrollNavPad.add(
+                                            EdgeInsets.only(
+                                              bottom: data.sy(54),
+                                              left: horizontalGridPadding,
+                                              right: horizontalGridPadding,
+                                            ),
                                           ),
-                                      cacheExtent: tileWidth * 8,
-                                      padding: scrollNavPad.add(
-                                        EdgeInsets.only(
-                                          bottom: data.sy(8),
-                                          left: horizontalGridPadding,
-                                          right: horizontalGridPadding,
+                                          gridDelegate:
+                                              SliverSimpleGridDelegateWithFixedCrossAxisCount(
+                                                crossAxisCount: gridColumns,
+                                              ),
+                                          mainAxisSpacing: data.sy(12),
+                                          crossAxisSpacing: crossAxisSpacing,
+                                          itemCount: visibleItems.length,
+                                          itemBuilder: (context, index) {
+                                            final item = visibleItems[index];
+                                            return RepaintBoundary(
+                                              child: _GalleryCard(
+                                                key: ValueKey(item.id),
+                                                data: data,
+                                                item: item,
+                                                tileWidth: tileWidth,
+                                                isLiked: _boardDesignMode
+                                                    ? _boardSavedDesignIds
+                                                          .contains(item.id)
+                                                    : DesignWishlist.instance
+                                                          .isSaved(item.id),
+                                                onTap: () =>
+                                                    _onTapGalleryItem(item),
+                                                onToggleLike: () =>
+                                                    _onToggleLike(item),
+                                              ),
+                                            );
+                                          },
                                         ),
                                       ),
-                                      gridDelegate:
-                                          SliverSimpleGridDelegateWithFixedCrossAxisCount(
-                                            crossAxisCount: gridColumns,
+                                      Positioned(
+                                        left: 0,
+                                        right: 0,
+                                        bottom:
+                                            scrollNavPad.bottom + data.sy(8),
+                                        child: IgnorePointer(
+                                          child: Center(
+                                            child: DecoratedBox(
+                                              decoration: BoxDecoration(
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .surface
+                                                    .withValues(alpha: 0.94),
+                                                borderRadius:
+                                                    BorderRadius.circular(18),
+                                              ),
+                                              child: Padding(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 12,
+                                                      vertical: 7,
+                                                    ),
+                                                child: Row(
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
+                                                  children: [
+                                                    if (_loadingMore) ...[
+                                                      const SizedBox.square(
+                                                        dimension: 14,
+                                                        child:
+                                                            CircularProgressIndicator(
+                                                              strokeWidth: 2,
+                                                            ),
+                                                      ),
+                                                      const SizedBox(width: 8),
+                                                    ],
+                                                    Text(
+                                                      _loadingMore
+                                                          ? 'Loading more designs…'
+                                                          : visibleItems
+                                                                    .length >=
+                                                                filteredItems
+                                                                    .length
+                                                          ? 'All ${filteredItems.length} designs loaded'
+                                                          : '${visibleItems.length} of ${filteredItems.length}',
+                                                      style: Theme.of(
+                                                        context,
+                                                      ).textTheme.labelMedium,
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ),
                                           ),
-                                      mainAxisSpacing: data.sy(12),
-                                      crossAxisSpacing: crossAxisSpacing,
-                                      itemCount: filteredItems.length,
-                                      itemBuilder: (context, index) {
-                                        final item = filteredItems[index];
-                                        return RepaintBoundary(
-                                          child: _GalleryCard(
-                                            key: ValueKey(item.id),
-                                            data: data,
-                                            item: item,
-                                            tileWidth: tileWidth,
-                                            isLiked: _boardDesignMode
-                                                ? _boardSavedDesignIds.contains(
-                                                    item.id,
-                                                  )
-                                                : DesignWishlist.instance
-                                                      .isSaved(item.id),
-                                            onTap: () =>
-                                                _onTapGalleryItem(item),
-                                            onToggleLike: () =>
-                                                _onToggleLike(item),
-                                          ),
-                                        );
-                                      },
-                                    ),
+                                        ),
+                                      ),
+                                    ],
                                   );
                                 },
                               ),
@@ -2549,13 +2662,11 @@ class _GalleryCard extends StatefulWidget {
 
 class _GalleryCardState extends State<_GalleryCard> {
   late double _aspectRatio;
-  int _resolutionGeneration = 0;
 
   @override
   void initState() {
     super.initState();
     _aspectRatio = _safeInitialAspectRatio(widget.item.initialAspectRatio);
-    unawaited(_resolveIntrinsicAspectRatio());
   }
 
   @override
@@ -2568,7 +2679,6 @@ class _GalleryCardState extends State<_GalleryCard> {
       return;
     }
     _aspectRatio = _safeInitialAspectRatio(widget.item.initialAspectRatio);
-    unawaited(_resolveIntrinsicAspectRatio());
   }
 
   static double _safeInitialAspectRatio(double ratio) {
@@ -2588,19 +2698,6 @@ class _GalleryCardState extends State<_GalleryCard> {
     final fallback = (widget.item.fallbackImageUrl ?? '').trim();
     if (fallback.isNotEmpty) return fallback;
     return (widget.item.imageUrl ?? '').trim();
-  }
-
-  Future<void> _resolveIntrinsicAspectRatio() async {
-    final uri = _preferredImageUri;
-    if (uri.isEmpty) return;
-    final generation = ++_resolutionGeneration;
-    final ratio = await resolveInspirationPreviewAspectRatio(
-      uri,
-      fallbackUri: widget.item.fallbackImageUrl ?? '',
-    );
-    if (!mounted || generation != _resolutionGeneration) return;
-    if ((ratio - _aspectRatio).abs() < 0.001) return;
-    setState(() => _aspectRatio = ratio);
   }
 
   @override

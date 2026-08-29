@@ -100,6 +100,9 @@ export const onThumbnailCreated = functionsV1
       updates.push(
         doc.ref.update({
           thumbnailUrl: resizedUrl,
+          previewWidth: 400,
+          previewHeight: 400,
+          aspectRatio: 1,
           updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         }),
       );
@@ -116,6 +119,9 @@ export const onThumbnailCreated = functionsV1
       updates.push(
         productDoc.ref.update({
           thumbnailUrl: resizedUrl,
+          previewWidth: 400,
+          previewHeight: 400,
+          aspectRatio: 1,
           updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         }),
       );

@@ -3,7 +3,7 @@ import 'package:app/core/services/firebase_initializer.dart';
 import 'package:app/features/inspiration_gallery/presentation/support/homeowner_inspiration_gallery_feature_access.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
-Future<void> warmInspirationGalleryForSignedInUser({int limit = 32}) async {
+Future<void> warmInspirationGalleryForSignedInUser({int limit = 3}) async {
   try {
     await FirebaseInitializer.firebaseReady.timeout(
       const Duration(seconds: 5),
@@ -11,10 +11,12 @@ Future<void> warmInspirationGalleryForSignedInUser({int limit = 32}) async {
     );
     if (FirebaseAuth.instance.currentUser == null) return;
 
-    var items = await HomeownerInspirationGalleryFeatureAccess.getCachedGalleryItems();
+    var items =
+        await HomeownerInspirationGalleryFeatureAccess.getCachedGalleryItems();
     if (items.isEmpty) {
       await HomeownerInspirationGalleryFeatureAccess.refreshGalleryItems();
-      items = await HomeownerInspirationGalleryFeatureAccess.getCachedGalleryItems();
+      items =
+          await HomeownerInspirationGalleryFeatureAccess.getCachedGalleryItems();
     }
     final uris = <String>[];
     for (final item in items) {

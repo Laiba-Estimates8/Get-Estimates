@@ -1,5 +1,6 @@
 import 'package:app/core/result/result.dart';
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_gallery_item.dart';
+import 'package:app/features/inspiration_gallery/domain/entities/inspiration_carousel_page.dart';
 
 abstract class InspirationGalleryRepository {
   Stream<List<InspirationGalleryItem>> watchGalleryItems();
@@ -13,4 +14,9 @@ abstract class InspirationGalleryRepository {
   Future<bool> isCacheStale();
 
   Future<Result<List<String>>> loadPreviewSlides({int limit = 12});
+
+  Future<Result<InspirationCarouselPage>> loadCarouselPage({
+    String cursor = '',
+    int pageSize = 10,
+  });
 }
