@@ -2399,62 +2399,60 @@ class _HomeOwnerInspirationGalleryPageState
                                           },
                                         ),
                                       ),
-                                      Positioned(
-                                        left: 0,
-                                        right: 0,
-                                        bottom:
-                                            scrollNavPad.bottom + data.sy(8),
-                                        child: IgnorePointer(
-                                          child: Center(
-                                            child: DecoratedBox(
-                                              decoration: BoxDecoration(
-                                                color: Theme.of(context)
-                                                    .colorScheme
-                                                    .surface
-                                                    .withValues(alpha: 0.94),
-                                                borderRadius:
-                                                    BorderRadius.circular(18),
-                                              ),
-                                              child: Padding(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                      horizontal: 12,
-                                                      vertical: 7,
-                                                    ),
-                                                child: Row(
-                                                  mainAxisSize:
-                                                      MainAxisSize.min,
-                                                  children: [
-                                                    if (_loadingMore) ...[
-                                                      const SizedBox.square(
-                                                        dimension: 14,
-                                                        child:
-                                                            CircularProgressIndicator(
-                                                              strokeWidth: 2,
-                                                            ),
+                                      if (_loadingMore)
+                                        Positioned(
+                                          left: 0,
+                                          right: 0,
+                                          bottom:
+                                              scrollNavPad.bottom + data.sy(8),
+                                          child: IgnorePointer(
+                                            child: Center(
+                                              child: DecoratedBox(
+                                                decoration: BoxDecoration(
+                                                  color: Theme.of(context)
+                                                      .colorScheme
+                                                      .surface
+                                                      .withValues(alpha: 0.94),
+                                                  borderRadius:
+                                                      BorderRadius.circular(18),
+                                                ),
+                                                child: Padding(
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                        horizontal: 12,
+                                                        vertical: 7,
                                                       ),
-                                                      const SizedBox(width: 8),
+                                                  child: Row(
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    children: [
+                                                      if (_loadingMore) ...[
+                                                        const SizedBox.square(
+                                                          dimension: 14,
+                                                          child:
+                                                              CircularProgressIndicator(
+                                                                strokeWidth: 2,
+                                                              ),
+                                                        ),
+                                                        const SizedBox(
+                                                          width: 8,
+                                                        ),
+                                                      ],
+                                                      if (_loadingMore)
+                                                        Text(
+                                                          'Loading more designs…',
+                                                          style:
+                                                              Theme.of(context)
+                                                                  .textTheme
+                                                                  .labelMedium,
+                                                        ),
                                                     ],
-                                                    Text(
-                                                      _loadingMore
-                                                          ? 'Loading more designs…'
-                                                          : visibleItems
-                                                                    .length >=
-                                                                filteredItems
-                                                                    .length
-                                                          ? 'All ${filteredItems.length} designs loaded'
-                                                          : '${visibleItems.length} of ${filteredItems.length}',
-                                                      style: Theme.of(
-                                                        context,
-                                                      ).textTheme.labelMedium,
-                                                    ),
-                                                  ],
+                                                  ),
                                                 ),
                                               ),
                                             ),
                                           ),
                                         ),
-                                      ),
                                     ],
                                   );
                                 },
