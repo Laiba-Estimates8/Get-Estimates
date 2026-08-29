@@ -15,4 +15,6 @@ abstract class FabricatorVerificationRepository {
     ReviewerContext reviewerContext, {
     String? reason,
   });
+
+  Future<void> deleteFabricator(String uid);
 }
