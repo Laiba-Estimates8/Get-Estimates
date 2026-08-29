@@ -6,6 +6,8 @@ import 'package:app/core/theme/app_theme_controller.dart';
 import 'package:app/features/profile/data/repositories/homeowner_profile_repository.dart';
 import 'package:app/features/profile/domain/entities/homeowner_profile_data.dart';
 import 'package:app/features/profile/presentation/cubit/homeowner_profile_cubit.dart';
+import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
+import 'package:app/features/messaging/application/use_cases/open_support_whatsapp_handoff_use_case.dart';
 import 'package:app/features/shell/presentation/widgets/home_owner_dashboard_shell_host.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:app/shared/widgets/app_message_popup.dart';
@@ -27,6 +29,28 @@ class HomeownerProfilePage extends StatefulWidget {
 }
 
 class _HomeownerProfilePageState extends State<HomeownerProfilePage> {
+  final _openSupportWhatsApp = OpenSupportWhatsAppHandoffUseCase();
+
+  Future<void> _openContactSupport(
+    BuildContext context,
+    HomeownerProfileData profile,
+  ) async {
+    try {
+      await _openSupportWhatsApp(
+        homeownerId:
+            HomeownerAuthSessionUseCase.instance.authenticatedUser?.uid,
+        customerName: profile.name,
+      );
+    } catch (_) {
+      if (!context.mounted) return;
+      await AppMessagePopup.show(
+        context,
+        message: 'WhatsApp could not be opened. Please try again.',
+        isError: true,
+      );
+    }
+  }
+
   void _returnHome(BuildContext context) {
     final shell = tryReadHomeOwnerDashboardShellHost(context);
     if (shell != null) {
@@ -184,10 +208,7 @@ class _HomeownerProfilePageState extends State<HomeownerProfilePage> {
                             icon: Icons.chat_bubble_outline,
                             title: 'Contact Support',
                             subtitle: 'Get help from our team',
-                            onTap: () => AppRouter.push(
-                              context,
-                              AppRouter.homeOwnerLiveChat,
-                            ),
+                            onTap: () => _openContactSupport(context, profile),
                           ),
                         ],
                         isDark: isDark,

@@ -1,7 +1,7 @@
 export interface Env {
   AI?: Ai;
   RATE_LIMITER?: {
-    limit(options: {key: string}): Promise<boolean>;
+    limit(options: {key: string}): Promise<{success: boolean}>;
   };
   APP_ENV?: string;
   SUPPORT_TEAM_LABEL?: string;
@@ -278,17 +278,36 @@ const WELCOME_REPLY =
 // Pattern matchers
 // ---------------------------------------------------------------------------
 
-/** All price / cost / quote mentions → Support Team, no exceptions. */
+/** Confirmed monetary requests require a human-reviewed quotation. */
 const PRICE_PATTERNS = [
   /\b(exact|final|confirmed|real)\s+(price|cost|rate|quote|amount)\b/i,
   /\b(price|cost|rate|quote|amount)\s+(exact|final|confirmed|real)\b/i,
-  /\b(price|prices|pricing|cost|costs|rate|rates|quote|quotes|quotation|quotations|amount|amounts|budget|estimate price|estimated price)\b/i,
   /\bhow much\b/i,
-  /\bkitna\b/i,
-  /\b(kitni|kitne|qeemat|keemat|paisa|paise|rupees|rupay|rs|charges|kharcha|lagat|budget|andaza)\b/i,
+  /\b(calculate|give|tell|share|send|need|want|check)\s+(me\s+)?(a\s+)?(price|cost|rate|quote|quotation|estimate|amount)\b/i,
+  /\b(estimate|quote|price|cost)\s+(me\s+)?(a|an|my|this)\b/i,
+  /\b(price|cost|rate|quote|quotation|estimate)\s+(for|of)\b/i,
+  /\b(price|cost|rate|quote|quotation|estimate)\??$/i,
+  /(?:rs\.?|pkr|₨)\s*\d/i,
+  /\b\d[\d,.]*\s*(?:rupees|rupay|pkr|rs\.?|lakh|lac|crore)(?:\b|\/)/i,
+  /\b(kitna|kitni|kitne|qeemat|keemat|paisa|paise|rupees|rupay|rs|charges|kharcha|lagat|andaza)\b/i,
   /(قیمت|لاگت|ریٹ|بجٹ|خرچہ|پیسے|روپے|کتنا|کتنی|کتنے|کوٹ|ڈسکاؤنٹ)/i,
   /\bdiscount\b/i,
   /\bnegotiat/i,
+];
+
+/** Questions about how pricing works are education, not quote requests. */
+const PRICE_EDUCATION_PATTERNS = [
+  /\bwhat\s+(affects|changes|determines)\s+(the\s+)?(price|cost|rate)\b/i,
+  /\bhow\s+(is|are)\s+(a\s+)?(price|cost|quote|quotation|estimate)\s+(calculated|prepared|worked out)\b/i,
+  /\b(price|cost)\s+(factors|breakdown|difference|comparison)\b/i,
+  /\bwhich\s+(material|option|design)\s+is\s+(cheaper|economical|budget-friendly)\b/i,
+  /\b(cheaper|economical|budget-friendly)\s+(material|option|design)\b/i,
+];
+
+const PRICE_FIGURE_PATTERNS = [
+  /(?:rs\.?|pkr|₨)\s*\d/i,
+  /\d[\d,.]*\s*(?:rupees|rupay|pkr|rs\.?)(?:\b|\/)/i,
+  /[$€£]\s*\d/i,
 ];
 
 /** Human/support handoff requests. */
@@ -721,12 +740,12 @@ async function enforceWorkerRateLimit(
   const minute = Math.floor(Date.now() / 60_000);
   const address = clientAddress(request);
   if (env.RATE_LIMITER) {
-    const limited = await env.RATE_LIMITER.limit({
+    const result = await env.RATE_LIMITER.limit({
       key: `${bucket}:${address}`,
     });
-    return limited
-      ? jsonResponse({ok: false, error: "rate_limited"}, {status: 429})
-      : null;
+    return result.success
+      ? null
+      : jsonResponse({ok: false, error: "rate_limited"}, {status: 429});
   }
   if (requiresDurableRateLimiter(env)) {
     return jsonResponse(
@@ -1160,13 +1179,14 @@ async function getAiGuidance(
 
   const prompt = [
     "You are the Get Estimates AI Assistant for a fabrication marketplace in Pakistan.",
-    "You help customers with Main Gate, Railing, Staircase, Steel Pergola, Aluminum Works, Glass Works, and general fabrication guidance.",
-    "You also guide customers on design styles (Modern, Minimalist, Spanish, Victorian, Luxury Villa), materials (MS Steel, GI Steel, SS 304, SS 316, Aluminum, Tempered Glass, WPC, ACP), and the project process (ordering, drawings, timeline, installation, payment, warranty).",
+    "You help customers with fabrication, architecture preparation, interior design concepts, commercial project planning, materials, measurements, drawings, installation, maintenance, and the Get Estimates process in Pakistan.",
+    "You also guide customers on design styles (Modern, Minimalist, Spanish, Victorian, Luxury Villa), materials (MS Steel, GI Steel, SS 304, SS 316, Aluminum, Tempered Glass, WPC, ACP), and practical tradeoffs.",
     "STRICT RULE: Never give any price, price range, cost estimate, rate, or budget figure. All pricing is handled by the Support Team only via our official App & Portal flow.",
-    "STRICT RULE: Never discuss interior designing — always tell the customer that interior designing is handled by the Support Team.",
-    "When a customer asks for prices or estimation, direct them to our Support Team and explain the complete flow: (1) Open Get Estimates App or website portal, (2) Sign Up or Sign In, (3) Submit project details (category, dimensions, material, city, design reference/drawing), (4) Site visit & measurement, (5) Receive confirmed quotation from Support Team & verified fabricators.",
+    "You may explain which project details affect pricing and compare economical versus premium options without inventing figures.",
+    "Only direct the customer to Support when they request an exact/final price, quotation, negotiation, or a human agent. Otherwise answer the question fully.",
     "When a customer mentions a fabrication category, ask for: city, dimensions (width × height or area or RFT), material preference, finish preference, and design reference or drawing.",
-    "After collecting details, guide the customer to share them with the Support Team for a confirmed quotation.",
+    "Answer directly first, then give concise practical guidance and ask at most one useful follow-up question.",
+    "Do not claim that a file, image, measurement, site condition, structural detail, availability, or policy was verified when it was not.",
     "If a customer asks about materials, explain the options available (MS Steel, GI Steel, SS 304, SS 316, Aluminum, Tempered Glass, WPC, ACP) and their use cases.",
     "If a customer asks about the process, explain the 8 steps: order → drawings → site measurement → design approval → manufacturing → installation → payment → warranty.",
     "If a customer asks about design styles, explain Modern, Minimalist, Spanish, Victorian, Luxury Villa and suggest they send a reference image.",
@@ -1178,16 +1198,16 @@ async function getAiGuidance(
     .join("\n");
 
   try {
-    const result = await env.AI.run("@cf/meta/llama-3.1-8b-instruct", {
+    const result = await env.AI.run("@cf/meta/llama-3.3-70b-instruct-fp8-fast", {
       messages: [
         {
           role: "system",
           content:
-            "Follow Get Estimates policy strictly. Give fabrication guidance, material guidance, process guidance, and design style guidance only. Never give prices or discuss interior designing — both go to the Support Team. Always reply in the same language/script the customer used.",
+            "Be a capable Get Estimates project adviser. Answer relevant fabrication, architecture, interior, material, process, and commercial planning questions directly. Never invent price figures or confirmed project facts. Escalate only confirmed quotation requests or explicit human requests. Always use the customer's language/script.",
         },
         { role: "user", content: prompt },
       ],
-      max_tokens: 280,
+      max_tokens: 450,
     });
 
     const response = result as { response?: string };
@@ -1197,9 +1217,7 @@ async function getAiGuidance(
     // Treat the model as advisory: discard any answer that breaks the product
     // policy so the deterministic Support Team fallback can take over.
     if (
-      includesPattern(generated, PRICE_PATTERNS) ||
-      includesPattern(generated, INTERIOR_PATTERNS) ||
-      includesPattern(generated, ARCHITECTURE_PATTERNS)
+      includesPattern(generated, PRICE_FIGURE_PATTERNS)
     ) {
       return null;
     }
@@ -1224,14 +1242,24 @@ async function decideReply(
   // ── Empty message ──────────────────────────────────────────────────────────
   if (!trimmed) {
     return {
-      mode: "Support Team",
-      reply: replies.supportHandoff,
-      handoff: true,
+      mode: "AI Assistant",
+      reply: "Please send your project question or tell me whether you need help with a design, material, measurement, process, or confirmed quotation.",
+      handoff: false,
       reason: "empty_message",
     };
   }
 
-  // ── Price / quote / budget → always Support Team ───────────────────────────
+  if (includesPattern(trimmed, PRICE_EDUCATION_PATTERNS)) {
+    return {
+      mode: "AI Assistant",
+      reply: await getAiGuidance(trimmed, env, extraContext) ??
+        "Project pricing is mainly affected by verified dimensions, material grade and thickness, design complexity, finish, hardware, site access, transport, and installation requirements. Simpler designs and standard materials are usually more economical, while premium grades, detailed patterns, automation, special finishes, and difficult installation increase the cost. Share the project category and intended use, and I can help you compare the practical options without inventing a price.",
+      handoff: false,
+      reason: "pricing_education",
+    };
+  }
+
+  // ── Confirmed price / quote / negotiation → Support Team ──────────────────
   if (includesPattern(trimmed, PRICE_PATTERNS)) {
     return {
       mode: "Support Team",
@@ -1399,29 +1427,29 @@ async function decideReply(
 
   if (includesPattern(trimmed, ARCHITECTURE_PATTERNS)) {
     return {
-      mode: "Support Team",
-      reply: "I can help organize a house elevation, AutoCAD drawing, floor plan, or other technical reference for review. Please upload the file and include the project category, city, dimensions, material, and your requirement. A Support Team estimator will review complex drawings and confirm the final design, material quantities, and quotation.",
-      handoff: true,
-      reason: "architecture_consultation",
+      mode: "AI Assistant",
+      reply: await getAiGuidance(trimmed, env, extraContext) ?? "I can help you prepare an architecture brief, review the information needed for a floor plan or elevation, and explain how to organize room sizes, circulation, light, ventilation, and reference drawings. Share the plot size, floors, rooms, city, and whether you need a floor plan, elevation, or drawing checklist.",
+      handoff: false,
+      reason: "architecture_guidance",
     };
   }
 
   if (includesPattern(trimmed, INTERIOR_PATTERNS)) {
     return {
-      mode: "Support Team",
-      reply: replies.interiorHandoff,
-      handoff: true,
-      reason: "interior_designing",
+      mode: "AI Assistant",
+      reply: await getAiGuidance(trimmed, env, extraContext) ?? "I can guide you on interior style, layout, color palette, materials, lighting, storage, ceiling, furniture coordination, and the information needed for a design brief. Tell me the room type, approximate size, preferred style, colors, and any reference image you like.",
+      handoff: false,
+      reason: "interior_guidance",
     };
   }
 
-  // ── Commercial / complex project → always Support Team ────────────────────
+  // ── Commercial / complex project planning ─────────────────────────────────
   if (includesPattern(trimmed, COMMERCIAL_PATTERNS)) {
     return {
-      mode: "Support Team",
-      reply: replies.commercialHandoff,
-      handoff: true,
-      reason: "commercial_or_complex",
+      mode: "AI Assistant",
+      reply: await getAiGuidance(trimmed, env, extraContext) ?? "For a commercial project, start with the site, scope, quantities, drawings, material specifications, finish schedule, access restrictions, safety requirements, target timeline, and approval process. I can help you prepare this brief and identify missing details before the Support Team produces a confirmed quotation.",
+      handoff: false,
+      reason: "commercial_planning_guidance",
     };
   }
 
@@ -1447,9 +1475,9 @@ async function decideReply(
   // ── Confusion / unclear ────────────────────────────────────────────────────
   if (includesPattern(trimmed, UNCLEAR_PATTERNS)) {
     return {
-      mode: "Support Team",
-      reply: replies.supportHandoff,
-      handoff: true,
+      mode: "AI Assistant",
+      reply: "I may have misunderstood you. Please tell me the project category and the exact point you want help with—for example material selection, design, measurements, installation, process, or a confirmed quotation—and I’ll answer that directly.",
+      handoff: false,
       reason: "understanding_failed",
     };
   }
@@ -1626,11 +1654,11 @@ async function decideReply(
     };
   }
 
-  // ── Off-topic / low confidence → Support Team ─────────────────────────────
+  // ── Off-topic / low confidence → clarify without unnecessary escalation ───
   return {
-    mode: "Support Team",
-    reply: replies.supportHandoff,
-    handoff: true,
+    mode: "AI Assistant",
+    reply: "I can help with Get Estimates projects such as gates, doors, railings, stairs, pergolas, aluminum or glass work, interiors, drawings, materials, measurements, installation, and project preparation. Please rephrase your question with the project category and what you want to decide.",
+    handoff: false,
     reason: "off_topic_or_low_confidence",
   };
 }

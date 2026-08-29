@@ -253,7 +253,8 @@ Subscription note:
 
 Important fields:
 
-- `support_threads`: `participants`, `requesterRole`, provider-scoped subject and identity, status, timestamps. Provider support thread ids use `fabricator_support_{uid}` or `architect_support_{uid}`.
+- `support_threads`: `participants`, `requesterRole`, provider-scoped subject and identity, status, timestamps. Provider support thread ids use `fabricator_support_{uid}` or `architect_support_{uid}`. Website and homeowner WhatsApp handoffs also store `handoffReference`, `handoffStatus`, `sourceChannel`, `whatsappHandoffRequestedAt`, and `transcriptSharedAt`; website visitor identity is stored in `customerName` and `customerWhatsapp`.
+- Website transcript messages use deterministic `website_transcript_NNN` ids so repeat handoff clicks refresh the same transcript instead of duplicating it. Homeowner AI messages remain in `homeowner_support_{uid}/messages`, allowing the support desk to read the conversation before replying on WhatsApp.
 - `saved_estimates`: `userId`, estimate payload, update timestamps
 - `notifications`: `targetUserId`, read state, type, destination context
 

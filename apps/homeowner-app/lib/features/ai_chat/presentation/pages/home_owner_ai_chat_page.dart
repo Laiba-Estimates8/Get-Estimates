@@ -4,6 +4,8 @@ import 'package:app/features/ai_chat/data/repositories/ai_chat_repository_impl.d
 import 'package:app/features/ai_chat/data/services/home_owner_ai_chat_client.dart';
 import 'package:app/features/ai_chat/domain/repositories/ai_chat_repository.dart';
 import 'package:app/features/ai_chat/presentation/cubit/ai_chat_cubit.dart';
+import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
+import 'package:app/features/messaging/application/use_cases/share_support_ai_exchange_use_case.dart';
 import 'package:app/features/shell/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
@@ -33,6 +35,7 @@ class _HomeOwnerAiChatPageState extends State<HomeOwnerAiChatPage> {
   final _scrollController = ScrollController();
   late final AiChatRepository _repository;
   late final AiChatCubit _cubit;
+  final _shareSupportExchange = ShareSupportAiExchangeUseCase();
 
   @override
   void initState() {
@@ -61,6 +64,22 @@ class _HomeOwnerAiChatPageState extends State<HomeOwnerAiChatPage> {
     }
     _scrollToBottom();
     await _cubit.submitMessage(text);
+    final homeownerId =
+        HomeownerAuthSessionUseCase.instance.authenticatedUser?.uid ?? '';
+    final assistantMessage = _cubit.state.messages.isEmpty
+        ? ''
+        : _cubit.state.messages.last.content.trim();
+    if (homeownerId.isNotEmpty && assistantMessage.isNotEmpty) {
+      try {
+        await _shareSupportExchange(
+          homeownerId: homeownerId,
+          userMessage: text,
+          assistantMessage: assistantMessage,
+        );
+      } catch (_) {
+        // Chat remains usable if transcript sync is temporarily unavailable.
+      }
+    }
     if (mounted) {
       _scrollToBottom();
     }
@@ -155,7 +174,8 @@ class _HomeOwnerAiChatPageState extends State<HomeOwnerAiChatPage> {
                                 SizedBox(width: data.sx(12)),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         'Get Estimates Assistant',
@@ -164,10 +184,9 @@ class _HomeOwnerAiChatPageState extends State<HomeOwnerAiChatPage> {
                                               ? AppColors.darkText
                                               : const Color(0xFF111827),
                                           fontWeight: FontWeight.w700,
-                                          fontSize: data.sp(18).clamp(
-                                            16.0,
-                                            18.0,
-                                          ),
+                                          fontSize: data
+                                              .sp(18)
+                                              .clamp(16.0, 18.0),
                                         ),
                                       ),
                                       SizedBox(height: data.sy(4)),
@@ -177,10 +196,9 @@ class _HomeOwnerAiChatPageState extends State<HomeOwnerAiChatPage> {
                                           color: isDark
                                               ? AppColors.darkMutedText
                                               : const Color(0xFF6B7280),
-                                          fontSize: data.sp(13).clamp(
-                                            12.0,
-                                            13.0,
-                                          ),
+                                          fontSize: data
+                                              .sp(13)
+                                              .clamp(12.0, 13.0),
                                           height: 1.45,
                                         ),
                                       ),
