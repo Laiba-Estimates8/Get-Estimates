@@ -44,14 +44,24 @@ class _HomeOwnerAiChatPageState extends State<HomeOwnerAiChatPage> {
   @override
   void initState() {
     super.initState();
-    _repository = AiChatRepositoryImpl(HomeOwnerAiChatClient());
+    final authenticatedUser =
+        HomeownerAuthSessionUseCase.instance.authenticatedUser;
+    _repository = AiChatRepositoryImpl(
+      HomeOwnerAiChatClient(
+        userProfile: authenticatedUser == null
+            ? null
+            : HomeOwnerAiChatUserProfile(
+                fullName: authenticatedUser.displayName ?? '',
+                whatsappNumber: authenticatedUser.phoneNumber ?? '',
+              ),
+      ),
+    );
     _cubit = AiChatCubit(
       SendAiChatMessageUseCase(_repository),
       _repository,
       welcome: homeOwnerAiChatWelcomeMessage,
     );
-    final homeownerId =
-        HomeownerAuthSessionUseCase.instance.authenticatedUser?.uid ?? '';
+    final homeownerId = authenticatedUser?.uid ?? '';
     unawaited(_cubit.restoreHistory(homeownerId));
   }
 
