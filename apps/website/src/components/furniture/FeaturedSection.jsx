@@ -45,8 +45,8 @@ export function FeaturedSection() {
                   alt={`${FEATURED.title} example ${index + 1}`}
                   width="1254"
                   height="1254"
-                  loading={index === 0 ? "eager" : "lazy"}
-                  fetchPriority={index === 0 ? "high" : "auto"}
+                  loading="lazy"
+                  fetchPriority="low"
                   decoding="async"
                   style={{ "--featured-slide-index": index }}
                 />

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="shortcut icon" href="/favicon.ico" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f6f2" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f1914" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Plan gates, doors, windows, wardrobes, ceilings and room projects with cost estimate tools, design inspiration and fabricator bids across Pakistan." />
+    <meta name="robots" content="index,follow,max-snippet:-1,max-image-preview:large,max-video-preview:-1" />
+    <meta name="googlebot" content="index,follow,max-snippet:-1,max-image-preview:large,max-video-preview:-1" />
+    <meta name="author" content="Get Estimates" />
+    <meta name="application-name" content="Get Estimates" />
+    <meta name="apple-mobile-web-app-title" content="Get Estimates" />
+    <meta name="format-detection" content="telephone=no" />
+    <link rel="canonical" href="https://getestimates.pk/" />
+    <link rel="alternate" hreflang="en-PK" href="https://getestimates.pk/" />
+    <link rel="alternate" hreflang="x-default" href="https://getestimates.pk/" />
+    <meta property="og:site_name" content="Get Estimates" />
+    <meta property="og:locale" content="en_PK" />
+    <meta property="og:title" content="Home Project Cost Estimates Pakistan | Get Estimates" />
+    <meta property="og:description" content="Plan gates, doors, windows, wardrobes, ceilings and room projects with cost estimate tools, design inspiration and fabricator bids across Pakistan." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://getestimates.pk/" />
+    <meta property="og:image" content="https://getestimates.pk/home-space-designer.jpg" />
+    <meta property="og:image:alt" content="Home Project Cost Estimates Pakistan | Get Estimates" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:site" content="@getestimates" />
+    <meta name="twitter:title" content="Home Project Cost Estimates Pakistan | Get Estimates" />
+    <meta name="twitter:description" content="Plan gates, doors, windows, wardrobes, ceilings and room projects with cost estimate tools, design inspiration and fabricator bids across Pakistan." />
+    <meta name="twitter:image" content="https://getestimates.pk/home-space-designer.jpg" />
+    <meta name="twitter:image:alt" content="Home Project Cost Estimates Pakistan | Get Estimates" />
+    <link rel="preload" as="image" href="/home-space-designer.jpg" fetchpriority="high" />
+    <link rel="preconnect" href="https://firestore.googleapis.com" />
+    <link rel="preconnect" href="https://firebasestorage.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <title>Home Project Cost Estimates Pakistan | Get Estimates</title>
+    <script type="module" crossorigin src="/assets/index-Qfsq07n9.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BOUzp6no.css">
+      <script type="application/ld+json" id="static-route-structured-data">[{"@context":"https://schema.org","@type":"WebPage","name":"Home Project Cost Estimates Pakistan | Get Estimates","description":"Plan gates, doors, windows, wardrobes, ceilings and room projects with cost estimate tools, design inspiration and fabricator bids across Pakistan.","url":"https://getestimates.pk/","image":"https://getestimates.pk/home-space-designer.jpg","primaryImageOfPage":"https://getestimates.pk/home-space-designer.jpg","isPartOf":{"@type":"WebSite","name":"Get Estimates","url":"https://getestimates.pk"},"publisher":{"@type":"Organization","name":"Get Estimates","url":"https://getestimates.pk","logo":"https://getestimates.pk/get-estimates-logo.png"}},{"@context":"https://schema.org","@type":"ItemList","name":"Get Estimates primary website links","itemListElement":[{"@type":"SiteNavigationElement","position":1,"name":"Home","url":"https://getestimates.pk/"},{"@type":"SiteNavigationElement","position":2,"name":"Inspiration Gallery","url":"https://getestimates.pk/inspiration-gallery/"},{"@type":"SiteNavigationElement","position":3,"name":"Blog","url":"https://getestimates.pk/blog"},{"@type":"SiteNavigationElement","position":4,"name":"FAQs","url":"https://getestimates.pk/faqs"},{"@type":"SiteNavigationElement","position":5,"name":"Privacy Policy","url":"https://getestimates.pk/privacy-policy/"},{"@type":"SiteNavigationElement","position":6,"name":"Terms and Conditions","url":"https://getestimates.pk/terms-conditions/"}]},{"@context":"https://schema.org","@type":"WebSite","name":"Get Estimates","alternateName":"GetEstimates.pk","url":"https://getestimates.pk","description":"Get Estimates helps homeowners in Pakistan plan home projects, calculate preliminary costs, compare design options, and connect with local fabricators for project bids."},{"@context":"https://schema.org","@type":["Organization","HomeAndConstructionBusiness"],"@id":"https://getestimates.pk/#organization","name":"Get Estimates","alternateName":"GetEstimates.pk","url":"https://getestimates.pk","logo":"https://getestimates.pk/get-estimates-logo.png","image":"https://getestimates.pk/home-space-designer.jpg","description":"Get Estimates helps homeowners in Pakistan plan home projects, calculate preliminary costs, compare design options, and connect with local fabricators for project bids.","email":"hello@getestimates.pk","address":{"@type":"PostalAddress","streetAddress":"124, Block L, Johar Town","addressLocality":"Lahore","addressRegion":"Punjab","addressCountry":"PK"},"areaServed":"Pakistan"}]</script>
+  </head>
+  <body>
+    <div id="root"></div>
+  <script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a33959b12f0fb672',t:'MTc4ODE1MTE1NQ=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>

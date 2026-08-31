@@ -1,4 +1,5 @@
 import { SEO_SITE } from "../data/seoMetadata";
+import { buildInspirationDetailPath } from "./inspirationRoutes";
 
 const SITE_URL = SEO_SITE.url;
 const DEFAULT_IMAGE = "/home-furnishing.jpg";
@@ -104,6 +105,7 @@ export function setSeo({
   });
 
   const scriptId = "page-structured-data";
+  document.getElementById("static-route-structured-data")?.remove();
   document.getElementById(scriptId)?.remove();
   if (structuredData) {
     const script = document.createElement("script");
@@ -336,7 +338,7 @@ export function getGalleryItemListStructuredData(items) {
     itemListElement: items.map((item, index) => ({
       "@type": "ListItem",
       position: index + 1,
-      url: absoluteUrl(`/inspiration-gallery/details/?id=${encodeURIComponent(item.documentId ?? item.id)}`),
+      url: absoluteUrl(buildInspirationDetailPath(item.documentId ?? item.id)),
       name: item.title,
       image: absoluteUrl(item.imageUrl),
     })),

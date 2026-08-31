@@ -1,0 +1,39 @@
+.planning-resource { min-height: 100vh; color: #173b2d; background: #f6f2e9; }
+.planning-resource main { overflow: hidden; }
+.planning-resource__hero { padding: 172px 24px 88px; color: #fff; background: radial-gradient(circle at 85% 20%, rgba(207,229,142,.34), transparent 34%), linear-gradient(135deg, #103c2c 0%, #1b563e 100%); }
+.planning-resource__hero-inner, .planning-resource__intro, .planning-resource__checklist, .planning-resource__compare, .planning-resource__method, .planning-resource__cta { width: min(1120px, 100%); margin: 0 auto; }
+.planning-resource__eyebrow, .planning-resource__section-label { margin: 0 0 14px; color: #cfe58e; font-size: .78rem; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; }
+.planning-resource__hero h1 { max-width: 850px; margin: 0; font-size: clamp(2.6rem, 6vw, 5.2rem); line-height: .98; letter-spacing: -.045em; }
+.planning-resource__lead { max-width: 730px; margin: 28px 0 0; color: rgba(255,255,255,.82); font-size: clamp(1rem, 2vw, 1.25rem); line-height: 1.65; }
+.planning-resource__actions { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 30px; }
+.planning-resource__actions--center { justify-content: center; }
+.planning-resource__button, .planning-resource__print, .planning-resource__text-link { min-height: 48px; padding: 13px 22px; border: 1px solid transparent; border-radius: 999px; font: inherit; font-weight: 800; text-decoration: none; cursor: pointer; }
+.planning-resource__button { color: #153b2c; background: #cfe58e; }
+.planning-resource__print { color: #fff; background: transparent; border-color: rgba(255,255,255,.42); }
+.planning-resource__text-link { color: #fff; border-color: rgba(255,255,255,.42); }
+.planning-resource__updated { margin: 24px 0 0; color: rgba(255,255,255,.58); font-size: .84rem; }
+.planning-resource__intro, .planning-resource__method { display: grid; grid-template-columns: .9fr 1.1fr; gap: 70px; padding: 88px 24px 52px; }
+.planning-resource__intro h2, .planning-resource__compare h2, .planning-resource__method h2, .planning-resource__cta h2 { margin: 0; font-size: clamp(2rem, 4vw, 3.4rem); line-height: 1.08; letter-spacing: -.035em; }
+.planning-resource__intro > p, .planning-resource__compare p, .planning-resource__method-copy p, .planning-resource__cta > p { margin: 0; color: #52665d; font-size: 1.05rem; line-height: 1.75; }
+.planning-resource__intro .planning-resource__section-label, .planning-resource__compare .planning-resource__section-label, .planning-resource__method .planning-resource__section-label, .planning-resource__cta .planning-resource__section-label { color: #4f741e; }
+.planning-resource__checklist { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; padding: 0 24px 88px; }
+.planning-resource__card { min-height: 310px; padding: 30px; border: 1px solid #d9dece; border-radius: 24px; background: rgba(255,255,255,.75); }
+.planning-resource__number { color: #789c3d; font-size: .82rem; font-weight: 900; letter-spacing: .12em; }
+.planning-resource__card h2 { margin: 42px 0 18px; font-size: 1.5rem; letter-spacing: -.02em; }
+.planning-resource__card ul { margin: 0; padding-left: 20px; color: #52665d; line-height: 1.65; }
+.planning-resource__card li + li { margin-top: 10px; }
+.planning-resource__compare { display: grid; grid-template-columns: .9fr 1.1fr; gap: 60px; padding: 72px 24px; border-top: 1px solid #d9dece; border-bottom: 1px solid #d9dece; }
+.planning-resource__compare-copy p:last-child { margin-top: 22px; }
+.planning-resource__table-wrap { overflow-x: auto; }
+.planning-resource table { width: 100%; border-collapse: collapse; background: #fff; }
+.planning-resource th, .planning-resource td { padding: 18px; border-bottom: 1px solid #e2e6db; text-align: left; }
+.planning-resource thead th { color: #fff; background: #1b563e; }
+.planning-resource tbody th { width: 34%; color: #2d583f; }
+.planning-resource__method { padding-bottom: 88px; }
+.planning-resource__method-copy { display: grid; gap: 18px; }
+.planning-resource__cta { padding: 78px 24px; border-radius: 32px 32px 0 0; color: #fff; background: #173b2d; text-align: center; }
+.planning-resource__cta > p { max-width: 680px; margin: 20px auto 0; color: rgba(255,255,255,.72); }
+.planning-resource__footer { display: flex; justify-content: space-between; gap: 20px; padding: 28px max(24px, calc((100vw - 1120px) / 2)); color: #dce7df; background: #0e2c21; }
+.planning-resource__footer a { color: #cfe58e; font-weight: 800; text-decoration: none; }
+@media (max-width: 820px) { .planning-resource__hero { padding-top: 140px; } .planning-resource__intro, .planning-resource__compare, .planning-resource__method { grid-template-columns: 1fr; gap: 28px; } .planning-resource__checklist { grid-template-columns: 1fr; } .planning-resource__card { min-height: auto; } }
+@media print { .est-furn-nav, .planning-resource__actions, .planning-resource__cta, .planning-resource__footer { display: none !important; } .planning-resource, .planning-resource__hero { color: #111; background: #fff; } .planning-resource__hero { padding: 36px 20px; } .planning-resource__hero h1 { font-size: 30pt; } .planning-resource__lead, .planning-resource__updated { color: #333; } .planning-resource__intro, .planning-resource__method, .planning-resource__compare { padding: 26px 20px; } .planning-resource__checklist { grid-template-columns: repeat(2, 1fr); padding: 0 20px 24px; } .planning-resource__card { break-inside: avoid; min-height: 0; background: #fff; } }

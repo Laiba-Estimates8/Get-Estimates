@@ -1,0 +1,149 @@
+{
+  "$schema": "./docs/codebase-memory-registry.schema.json",
+  "registryVersion": 1,
+  "generatedAt": "2026-08-31T11:15:02Z",
+  "source": {
+    "githubAccount": "Laiba-Estimates8",
+    "codebaseMemoryVersion": "0.10.8",
+    "access": "local-mcp"
+  },
+  "totals": {
+    "projects": 5,
+    "nodes": 76347,
+    "edges": 281560,
+    "partialFiles": 252,
+    "skippedFiles": 2
+  },
+  "projects": [
+    {
+      "id": "C-Users-laiba-OneDrive-Desktop-Get-Estimates",
+      "repository": "Safikhirki/Get-Estimates",
+      "githubUrl": "https://github.com/Safikhirki/Get-Estimates",
+      "visibility": "private",
+      "defaultBranch": "main",
+      "localRoot": "C:/Users/laiba/OneDrive/Desktop/Get-Estimates",
+      "status": "ready",
+      "graph": {
+        "nodes": 25071,
+        "edges": 101937,
+        "partialFiles": 22,
+        "skippedFiles": 0,
+        "commit": "85fb5317f14a1e283f62a4fd9af3baa6d8ee865b",
+        "indexedAt": "2026-08-31T10:03:35Z"
+      },
+      "artifact": {
+        "path": ".codebase-memory/graph.db.zst",
+        "bytes": 8130693,
+        "sha256": "1E415C7045B514778C48E39E9374FD79919DF5F504A930BA4A68DDDCD36B7F0E"
+      },
+      "firebase": {
+        "status": "deployed"
+      }
+    },
+    {
+      "id": "C-Users-laiba-OneDrive-Desktop-Codebase-Memory-Repositories-AIVA",
+      "repository": "Safikhirki/AIVA",
+      "githubUrl": "https://github.com/Safikhirki/AIVA",
+      "visibility": "private",
+      "defaultBranch": "main",
+      "localRoot": "C:/Users/laiba/OneDrive/Desktop/Codebase-Memory-Repositories/AIVA",
+      "status": "ready",
+      "graph": {
+        "nodes": 10002,
+        "edges": 43483,
+        "partialFiles": 6,
+        "skippedFiles": 0,
+        "commit": "e6bd9012a39230351872c770e5f00ff6e842cba7",
+        "indexedAt": "2026-08-31T10:18:30Z"
+      },
+      "artifact": {
+        "path": "C:/Users/laiba/OneDrive/Desktop/Codebase-Memory-Repositories/AIVA/.codebase-memory/graph.db.zst",
+        "bytes": 5838745,
+        "sha256": "BCFBFE4F9D692B7ECADE8053318A243181F6609F1BE28554FD45F62227838F09"
+      },
+      "firebase": {
+        "status": "prepared-not-deployed"
+      }
+    },
+    {
+      "id": "C-Users-laiba-OneDrive-Desktop-Codebase-Memory-Repositories-ERP_CCC",
+      "repository": "Safikhirki/ERP_CCC",
+      "githubUrl": "https://github.com/Safikhirki/ERP_CCC",
+      "visibility": "private",
+      "defaultBranch": "main",
+      "localRoot": "C:/Users/laiba/OneDrive/Desktop/Codebase-Memory-Repositories/ERP_CCC",
+      "status": "ready",
+      "graph": {
+        "nodes": 19343,
+        "edges": 53015,
+        "partialFiles": 111,
+        "skippedFiles": 2,
+        "commit": "33cc5afe099258a4b881b9a77b1fe689bb752375",
+        "indexedAt": "2026-08-31T10:48:15Z"
+      },
+      "artifact": {
+        "path": "C:/Users/laiba/OneDrive/Desktop/Codebase-Memory-Repositories/ERP_CCC/.codebase-memory/graph.db.zst",
+        "bytes": 5669250,
+        "sha256": "BAB445DC78F2EF358FAF588A437911E867D9CACB5A6F8385A019775D2B31A10E"
+      },
+      "firebase": {
+        "status": "prepared-not-deployed"
+      }
+    },
+    {
+      "id": "C-Users-laiba-OneDrive-Desktop-Homli-OS",
+      "repository": "Safikhirki/Homli-OS",
+      "githubUrl": "https://github.com/Safikhirki/Homli-OS",
+      "visibility": "private",
+      "defaultBranch": "main",
+      "localRoot": "C:/Users/laiba/OneDrive/Desktop/Homli-OS",
+      "status": "ready",
+      "graph": {
+        "nodes": 1681,
+        "edges": 4728,
+        "partialFiles": 20,
+        "skippedFiles": 0,
+        "commit": "35f97c61b71fa6118a87970b325bdee3ec659f7d",
+        "indexedAt": "2026-08-31T10:48:34Z"
+      },
+      "artifact": {
+        "path": "C:/Users/laiba/OneDrive/Desktop/Homli-OS/.codebase-memory/graph.db.zst",
+        "bytes": 1135496,
+        "sha256": "118405EE39F70AA2C348E17BE2BC022BB88081865319A8198D3A43F612035829"
+      },
+      "firebase": {
+        "status": "prepared-not-deployed"
+      }
+    },
+    {
+      "id": "C-Users-laiba-OneDrive-Desktop-Codebase-Memory-Repositories-get-estimates-packages",
+      "repository": "Safikhirki/get-estimates-packages",
+      "githubUrl": "https://github.com/Safikhirki/get-estimates-packages",
+      "visibility": "public",
+      "defaultBranch": "main",
+      "localRoot": "C:/Users/laiba/OneDrive/Desktop/Codebase-Memory-Repositories/get-estimates-packages",
+      "status": "ready",
+      "graph": {
+        "nodes": 20250,
+        "edges": 78397,
+        "partialFiles": 93,
+        "skippedFiles": 0,
+        "commit": "fadbc7bfc223f54297f9c30ff5493410d907ce11",
+        "indexedAt": "2026-08-31T11:15:02Z"
+      },
+      "artifact": {
+        "path": "C:/Users/laiba/OneDrive/Desktop/Codebase-Memory-Repositories/get-estimates-packages/.codebase-memory/graph.db.zst",
+        "bytes": 5782954,
+        "sha256": "59F4F34AA17074C520273A1C0DB6CA1D1CA71616D6466272584BB7725488874A"
+      },
+      "firebase": {
+        "status": "prepared-not-deployed"
+      }
+    }
+  ],
+  "firebase": {
+    "site": "https://get-estimates-code-graph.web.app",
+    "privateGraphUploadApproved": false,
+    "note": "Only the Get Estimates graph is currently deployed. Uploading the other private repository graphs requires explicit approval."
+  }
+}

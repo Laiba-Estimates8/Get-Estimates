@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { EstimatesLandingChrome } from "./estimates/EstimatesLandingChrome";
 import { BlogPage } from "./blog/BlogPage";
+import { HomeProjectPlanningChecklist } from "./resources/HomeProjectPlanningChecklist";
 import { InspirationGalleryPage } from "./inspiration/InspirationGalleryPage";
 import { InspirationProductDetailsPage } from "./inspiration/InspirationProductDetailsPage";
 import { Faqs } from "./legal/Faqs";
@@ -18,6 +19,8 @@ import {
   setSeo,
 } from "../lib/seo";
 import { trackPageView } from "../lib/metaTracking";
+import { trackGooglePageView } from "../lib/googleAnalytics";
+import { isInspirationDetailPath } from "../lib/inspirationRoutes";
 
 const KNOWN_ROUTES = new Set([
   "/",
@@ -25,6 +28,7 @@ const KNOWN_ROUTES = new Set([
   "/terms-conditions",
   "/faqs",
   "/blog",
+  "/resources/home-project-planning-checklist",
   "/inspiration-gallery",
   "/inspiration-gallery/details",
   "/qr-portal",
@@ -79,6 +83,7 @@ export function AppRouter() {
 
   useEffect(() => {
     trackPageView();
+    trackGooglePageView();
   }, [currentPath]);
 
   useEffect(() => {
@@ -119,6 +124,19 @@ export function AppRouter() {
             type: "FAQPage",
           }),
           getFaqStructuredData(HOME_FAQS),
+        ],
+      },
+      "/resources/home-project-planning-checklist": {
+        ...getStaticPageSeo("/resources/home-project-planning-checklist"),
+        structuredData: [
+          getBreadcrumbStructuredData([
+            { name: "Home", path: "/" },
+            { name: "Home Project Planning Checklist", path: "/resources/home-project-planning-checklist/" },
+          ]),
+          getWebPageStructuredData({
+            ...getStaticPageSeo("/resources/home-project-planning-checklist"),
+            type: "Article",
+          }),
         ],
       },
       "/qr-portal": {
@@ -192,6 +210,10 @@ export function AppRouter() {
   // Render appropriate component based on route
   const renderPage = () => {
     const fabricatorProfileSlug = getFabricatorProfileSlug(currentPath);
+
+    if (isInspirationDetailPath(currentPath)) {
+      return <InspirationProductDetailsPage />;
+    }
 
     switch (currentPath) {
     case '/privacy-policy':
@@ -269,11 +291,11 @@ export function AppRouter() {
     case '/blog':
       return <BlogPage />;
 
+    case '/resources/home-project-planning-checklist':
+      return <HomeProjectPlanningChecklist />;
+
     case '/inspiration-gallery':
       return <InspirationGalleryPage />;
-
-    case '/inspiration-gallery/details':
-      return <InspirationProductDetailsPage />;
 
     case '/qr-portal':
       return <QrPortalPage />;

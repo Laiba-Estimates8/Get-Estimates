@@ -35,6 +35,35 @@
     />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://getestimates.pk/" />
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-D97NGVLHKJ"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){window.dataLayer.push(arguments);}
+      window.gtag = window.gtag || gtag;
+      window.gtag("js", new Date());
+      window.gtag("config", "G-D97NGVLHKJ", { send_page_view: false });
+    </script>
+    <script>
+      (() => {
+        const currentUrl = new URL(window.location.href);
+        if (currentUrl.pathname.replace(/\/+$/, "") !== "/inspiration-gallery/details") return;
+
+        const itemId = currentUrl.searchParams.get("id")?.trim();
+        const canonicalPath = itemId
+          ? `/inspiration-gallery/details/${encodeURIComponent(itemId)}/`
+          : "/inspiration-gallery/details/";
+        const canonicalUrl = `${currentUrl.origin}${canonicalPath}`;
+        document.querySelector('link[rel="canonical"]').href = canonicalUrl;
+        document.querySelectorAll('link[rel="alternate"]').forEach((link) => {
+          link.href = canonicalUrl;
+        });
+        document.querySelector('meta[property="og:url"]').content = canonicalUrl;
+        if (!itemId) {
+          document.querySelector('meta[name="robots"]').content = "noindex,follow";
+          document.querySelector('meta[name="googlebot"]').content = "noindex,follow";
+        }
+      })();
+    </script>
     <meta property="og:image" content="https://getestimates.pk/home-space-designer.jpg" />
     <meta property="og:image:alt" content="Get Estimates home project planning and cost estimates in Pakistan" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -54,7 +83,15 @@
     <link
       href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap"
       rel="stylesheet"
+      media="print"
+      onload="this.media='all'"
     />
+    <noscript>
+      <link
+        href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap"
+        rel="stylesheet"
+      />
+    </noscript>
     <title>Home Project Cost Estimates Pakistan | Get Estimates</title>
   </head>
   <body>

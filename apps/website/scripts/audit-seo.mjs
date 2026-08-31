@@ -3,6 +3,7 @@ import path from "node:path";
 import { INDEXABLE_PAGE_SEO, SEO_SITE } from "../src/data/seoMetadata.js";
 
 const DIST_DIR = path.resolve("dist");
+const SEO_CACHE_PATH = path.resolve("node_modules", ".cache", "getestimates", "inspiration-seo-manifest.json");
 const errors = [];
 const warnings = [];
 const titleOwners = new Map();
@@ -81,6 +82,9 @@ for (const page of INDEXABLE_PAGE_SEO) {
       errors.push(`${page.path} has invalid JSON-LD: ${error.message}`);
     }
   });
+  if (structuredDataBlocks.length !== 1) {
+    errors.push(`${page.path} has ${structuredDataBlocks.length} static JSON-LD blocks; expected exactly 1`);
+  }
 
   if (page.image) {
     try {
@@ -98,12 +102,113 @@ INDEXABLE_PAGE_SEO.forEach((page) => {
   }
 });
 
+let detailRoutes = [];
+try {
+  const manifest = JSON.parse(await readFile(SEO_CACHE_PATH, "utf8"));
+  detailRoutes = Array.isArray(manifest.routes) ? manifest.routes : [];
+} catch (error) {
+  errors.push(`Missing or invalid live inspiration SEO manifest: ${error.message}`);
+}
+
+if (detailRoutes.length === 0) {
+  errors.push("No live inspiration detail routes were generated.");
+}
+
+const detailTitles = new Map();
+const detailDescriptions = new Map();
+for (const route of detailRoutes) {
+  if (!route.path?.startsWith("/inspiration-gallery/details/") || route.path === "/inspiration-gallery/details/") {
+    errors.push(`Invalid inspiration detail path: ${route.path}`);
+    continue;
+  }
+
+  recordUnique(detailTitles, route.title, route.path, "Inspiration detail title");
+  recordUnique(detailDescriptions, route.description, route.path, "Inspiration detail description");
+
+  if (/\*\*|<[^>]+>/.test(route.description)) {
+    errors.push(`${route.path} contains markup in its meta description`);
+  }
+  if (route.title.length < 25 || route.title.length > 65) {
+    warnings.push(`${route.path} title length is ${route.title.length} characters`);
+  }
+  if (route.description.length < 80 || route.description.length > 165) {
+    warnings.push(`${route.path} description length is ${route.description.length} characters`);
+  }
+
+  const htmlPath = snapshotPath(route.path);
+  try {
+    await access(htmlPath);
+  } catch {
+    errors.push(`Missing inspiration detail snapshot: ${htmlPath}`);
+    continue;
+  }
+
+  const html = await readFile(htmlPath, "utf8");
+  const expected = [
+    `<title>${route.title.replace(/&/g, "&amp;")}</title>`,
+    `content="${route.description.replace(/&/g, "&amp;")}"`,
+    `rel="canonical" href="${canonicalUrl(route.path)}"`,
+    `<meta name="robots" content="${route.indexable ? "index,follow" : "noindex,follow"}`,
+    '<script type="application/ld+json"',
+    `<h1>${route.name.replace(/&/g, "&amp;")}</h1>`,
+  ];
+  expected.forEach((fragment) => {
+    if (!html.includes(fragment)) {
+      errors.push(`${route.path} is missing expected detail SEO output: ${fragment}`);
+    }
+  });
+
+  const detailStructuredDataBlocks = [...html.matchAll(
+    /<script[^>]+type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g,
+  )];
+  if (detailStructuredDataBlocks.length !== 1) {
+    errors.push(
+      `${route.path} has ${detailStructuredDataBlocks.length} static JSON-LD blocks; expected exactly 1`,
+    );
+  }
+
+  const isInSitemap = sitemap.includes(`<loc>${canonicalUrl(route.path)}</loc>`);
+  if (route.indexable && !isInSitemap) {
+    errors.push(`Sitemap is missing inspiration detail route ${route.path}`);
+  }
+  if (!route.indexable && isInSitemap) {
+    errors.push(`Noindex inspiration detail route is present in the sitemap: ${route.path}`);
+  }
+}
+
+const sitemapLocations = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
+const uniqueSitemapLocations = new Set(sitemapLocations);
+const expectedSitemapCount = INDEXABLE_PAGE_SEO.length + detailRoutes.filter((route) => route.indexable).length;
+if (uniqueSitemapLocations.size !== sitemapLocations.length) {
+  errors.push(`Sitemap contains ${sitemapLocations.length - uniqueSitemapLocations.size} duplicate URL(s).`);
+}
+if (sitemapLocations.length !== expectedSitemapCount) {
+  errors.push(
+    `Sitemap contains ${sitemapLocations.length} URLs; expected ${expectedSitemapCount} indexable routes.`,
+  );
+}
+
+const gallerySource = await readFile(
+  path.resolve("src", "components", "inspiration", "InspirationGalleryPage.jsx"),
+  "utf8",
+);
+if (!gallerySource.includes("<a") || !gallerySource.includes("buildInspirationDetailPath")) {
+  errors.push("Gallery cards are not implemented as crawlable detail anchors.");
+}
+if (/className="inspiration-page__card-media"[\s\S]{0,200}alt=""/.test(gallerySource)) {
+  errors.push("Gallery design images still have empty alt text.");
+}
+
 if (errors.length > 0) {
   console.error(`SEO audit failed with ${errors.length} error(s):`);
   errors.forEach((error) => console.error(`- ${error}`));
   process.exitCode = 1;
 } else {
-  console.log(`SEO audit passed for ${INDEXABLE_PAGE_SEO.length} indexable routes.`);
+  console.log(
+    `SEO audit passed for ${INDEXABLE_PAGE_SEO.length} static routes and ` +
+      `${detailRoutes.filter((route) => route.indexable).length} indexable inspiration details ` +
+      `(${detailRoutes.length} detail snapshots checked).`,
+  );
 }
 
 if (warnings.length > 0) {

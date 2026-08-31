@@ -62,7 +62,7 @@ export function PrivacyPolicy() {
             <p>We may share your information with:</p>
             <ul className="legal-list">
               <li><strong>Service Providers:</strong> Third-party companies that help us operate our business</li>
-              <li><strong>Analytics and Advertising Partners:</strong> Platforms such as Meta that help us understand website behavior and improve relevant marketing</li>
+              <li><strong>Analytics and Advertising Partners:</strong> Platforms such as Google Analytics and Meta that help us understand website behavior and improve relevant marketing</li>
               <li><strong>Design Partners:</strong> Professional designers working on your project (with consent)</li>
               <li><strong>Delivery Partners:</strong> Companies handling furniture delivery and installation</li>
               <li><strong>Legal Requirements:</strong> When required by law or to protect our rights</li>
@@ -113,6 +113,11 @@ export function PrivacyPolicy() {
               We may use Meta Pixel to understand website behavior such as page views and direct contact-button clicks.
               We do not use a Meta access token in the website frontend, and we are not using Meta Conversions API in
               this website flow at this time.
+            </p>
+            <p>
+              We use Google Analytics 4 to measure page views, navigation patterns, device information, approximate
+              location and engagement with the website. Google Analytics may use cookies or similar technologies for
+              measurement. You can restrict this collection through your browser settings or supported Google controls.
             </p>
           </section>
 

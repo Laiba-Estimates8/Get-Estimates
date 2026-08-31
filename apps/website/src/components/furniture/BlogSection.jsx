@@ -90,6 +90,7 @@ export function BlogSection() {
                     <div className="est-furn-blog-card__cta-wrap">
                       <a href={post.href} className="est-furn-btn est-furn-btn--solid">
                         {post.cta}
+                        <span className="visually-hidden"> about {post.title}</span>
                         <svg viewBox="0 0 24 24">
                           <path
                             d="M8.22 6.22a.75.75 0 0 1 1.06 0L15 11.94V8.25a.75.75 0 0 1 1.5 0v5.5a.75.75 0 0 1-.75.75h-5.5a.75.75 0 0 1 0-1.5h3.69L8.22 7.28a.75.75 0 0 1 0-1.06Z"

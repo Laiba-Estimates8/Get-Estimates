@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://getestimates.pk/schemas/codebase-memory-registry.schema.json",
+  "title": "Get Estimates Codebase Memory Registry",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["registryVersion", "generatedAt", "source", "totals", "projects", "firebase"],
+  "properties": {
+    "$schema": {"type": "string"},
+    "registryVersion": {"type": "integer", "minimum": 1},
+    "generatedAt": {"type": "string", "format": "date-time"},
+    "source": {
+      "type": "object",
+      "required": ["githubAccount", "codebaseMemoryVersion", "access"],
+      "properties": {
+        "githubAccount": {"type": "string"},
+        "codebaseMemoryVersion": {"type": "string"},
+        "access": {"const": "local-mcp"}
+      }
+    },
+    "totals": {
+      "type": "object",
+      "required": ["projects", "nodes", "edges", "partialFiles", "skippedFiles"],
+      "properties": {
+        "projects": {"type": "integer", "minimum": 0},
+        "nodes": {"type": "integer", "minimum": 0},
+        "edges": {"type": "integer", "minimum": 0},
+        "partialFiles": {"type": "integer", "minimum": 0},
+        "skippedFiles": {"type": "integer", "minimum": 0}
+      }
+    },
+    "projects": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "repository", "githubUrl", "visibility", "defaultBranch", "localRoot", "status", "graph", "artifact", "firebase"],
+        "properties": {
+          "id": {"type": "string"},
+          "repository": {"type": "string"},
+          "githubUrl": {"type": "string", "format": "uri"},
+          "visibility": {"enum": ["public", "private"]},
+          "defaultBranch": {"type": "string"},
+          "localRoot": {"type": "string"},
+          "status": {"const": "ready"},
+          "graph": {
+            "type": "object",
+            "required": ["nodes", "edges", "partialFiles", "skippedFiles", "commit", "indexedAt"],
+            "properties": {
+              "nodes": {"type": "integer", "minimum": 0},
+              "edges": {"type": "integer", "minimum": 0},
+              "partialFiles": {"type": "integer", "minimum": 0},
+              "skippedFiles": {"type": "integer", "minimum": 0},
+              "commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+              "indexedAt": {"type": "string", "format": "date-time"}
+            }
+          },
+          "artifact": {
+            "type": "object",
+            "required": ["path", "bytes", "sha256"],
+            "properties": {
+              "path": {"type": "string"},
+              "bytes": {"type": "integer", "minimum": 1},
+              "sha256": {"type": "string", "pattern": "^[0-9A-F]{64}$"}
+            }
+          },
+          "firebase": {
+            "type": "object",
+            "required": ["status"],
+            "properties": {
+              "status": {"enum": ["deployed", "prepared-not-deployed"]}
+            }
+          }
+        }
+      }
+    },
+    "firebase": {
+      "type": "object",
+      "required": ["site", "privateGraphUploadApproved", "note"],
+      "properties": {
+        "site": {"type": "string", "format": "uri"},
+        "privateGraphUploadApproved": {"type": "boolean"},
+        "note": {"type": "string"}
+      }
+    }
+  }
+}

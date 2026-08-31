@@ -8,6 +8,16 @@ import {
   setSeo,
 } from "../../lib/seo";
 import { EstimatesNav } from "../estimates/EstimatesNav";
+import {
+  buildInspirationDetailPath,
+  getInspirationDetailId,
+} from "../../lib/inspirationRoutes";
+import {
+  buildInspirationDetailSeoDescription,
+  buildInspirationDetailSeoTitle,
+  isIndexableInspirationDescription,
+} from "../../lib/seoText";
+import { getInspirationDescriptionOverride } from "../../data/inspirationSeoOverrides";
 
 function isLockedFloorPlanImage(imageUrl = "") {
   const value = imageUrl.toString().trim().toLowerCase();
@@ -228,8 +238,20 @@ export function InspirationProductDetailsPage() {
   const [expanded, setExpanded] = useState(false);
   const [isPreviewOpen, setPreviewOpen] = useState(false);
   const url = useMemo(() => new URL(window.location.href), []);
-  const itemId = url.searchParams.get("id") ?? "";
+  const itemId = getInspirationDetailId(url.pathname, url.search);
   const previewRequested = url.searchParams.get("preview") === "1";
+
+  useEffect(() => {
+    const legacyItemId = url.searchParams.get("id")?.trim() ?? "";
+    if (!legacyItemId || url.pathname !== "/inspiration-gallery/details/") return;
+
+    const previewQuery = previewRequested ? "?preview=1" : "";
+    window.history.replaceState(
+      {},
+      "",
+      `${buildInspirationDetailPath(legacyItemId)}${previewQuery}`,
+    );
+  }, [previewRequested, url]);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -298,12 +320,15 @@ export function InspirationProductDetailsPage() {
     ].filter(Boolean))],
     [displayItem, product],
   );
-  const detailDescription =
+  const originalDetailDescription =
     product?.descriptionText ||
     product?.description ||
     displayItem?.descriptionText ||
     displayItem?.description ||
     "Thoughtfully selected inspiration for your next project.";
+  const detailDescription = isIndexableInspirationDescription(originalDetailDescription)
+    ? originalDetailDescription
+    : getInspirationDescriptionOverride(itemId) || originalDetailDescription;
   const detailDescriptionHtml =
     product?.descriptionHtml ||
     displayItem?.descriptionHtml ||
@@ -317,10 +342,14 @@ export function InspirationProductDetailsPage() {
 
   useEffect(() => {
     const title = displayItem?.title
-      ? `${displayItem.title} | Inspiration Design | Get Estimates`
+      ? buildInspirationDetailSeoTitle(displayItem.title, itemId)
       : "Inspiration Design Details | Get Estimates";
-    const description = detailDescription.slice(0, 155);
-    const path = `/inspiration-gallery/details/${itemId ? `?id=${encodeURIComponent(itemId)}` : ""}`;
+    const description = buildInspirationDetailSeoDescription(
+      detailDescription,
+      displayItem?.title,
+      itemId,
+    );
+    const path = buildInspirationDetailPath(itemId);
     const image = images[0] || "";
 
     setSeo({
@@ -329,7 +358,9 @@ export function InspirationProductDetailsPage() {
       path,
       image,
       type: "article",
-      robots: displayItem ? "index,follow" : "noindex,follow",
+      robots: displayItem && isIndexableInspirationDescription(detailDescription)
+        ? "index,follow"
+        : "noindex,follow",
       keywords: detailTags,
       structuredData: [
         getBreadcrumbStructuredData([

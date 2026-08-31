@@ -4,6 +4,8 @@ This folder tracks day-wise changes for `apps/website`.
 
 ## Latest Entries
 
+- [2026-08-31](./2026-08-31.md) - Completed crawler-safe inspiration detail pages, metadata, sitemap quality gates, and rendered SEO verification.
+
 - [2026-08-29](./2026-08-29.md) - Added complete transcript handoff, a support reference, and a friendlier WhatsApp continuation message.
 - [2026-08-27](./2026-08-27.md) - Added chatbot registration with chat and WhatsApp handoff choices.
 - [2026-08-10](./2026-08-10.md) - Added clear loading and error states when opening inspiration product details.

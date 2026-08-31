@@ -1,0 +1,1 @@
+Native Codebase Memory is served by the dedicated Firebase HTTPS function.

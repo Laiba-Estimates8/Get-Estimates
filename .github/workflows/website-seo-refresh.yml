@@ -1,0 +1,47 @@
+name: Website SEO snapshot refresh
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/website/**"
+      - "firebase.json"
+      - ".firebaserc"
+      - ".github/workflows/website-seo-refresh.yml"
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website-seo-production
+  cancel-in-progress: true
+
+jobs:
+  build-audit-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: apps/website/package-lock.json
+      - name: Install website dependencies
+        working-directory: apps/website
+        run: npm ci
+      - name: Lint and build SEO snapshots
+        working-directory: apps/website
+        run: |
+          npm run lint
+          npm run build
+      - name: Deploy website hosting only
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: "${{ secrets.GITHUB_TOKEN }}"
+          firebaseServiceAccount: "${{ secrets.FIREBASE_SERVICE_ACCOUNT_GET_ESTIMATES_PK }}"
+          channelId: live
+          projectId: get-estimates-pk
+          target: website
