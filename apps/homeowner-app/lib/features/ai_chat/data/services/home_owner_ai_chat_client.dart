@@ -14,6 +14,23 @@ class HomeOwnerAiChatMessage {
   final String content;
 }
 
+class HomeOwnerAiChatUserProfile {
+  const HomeOwnerAiChatUserProfile({
+    required this.fullName,
+    required this.whatsappNumber,
+  });
+
+  final String fullName;
+  final String whatsappNumber;
+
+  bool get isEmpty => fullName.trim().isEmpty && whatsappNumber.trim().isEmpty;
+
+  Map<String, String> toJson() => <String, String>{
+    'fullName': fullName.trim(),
+    'whatsappNumber': whatsappNumber.trim(),
+  };
+}
+
 class HomeOwnerAiChatReply {
   const HomeOwnerAiChatReply({
     required this.text,
@@ -25,6 +42,8 @@ class HomeOwnerAiChatReply {
     this.chatId = '',
     this.ticketId = '',
     this.mode = '',
+    this.reason = '',
+    this.context = const <String, dynamic>{},
   });
 
   final String text;
@@ -36,6 +55,8 @@ class HomeOwnerAiChatReply {
   final String chatId;
   final String ticketId;
   final String mode;
+  final String reason;
+  final Map<String, dynamic> context;
 }
 
 class HomeOwnerAiChatAction {
@@ -53,12 +74,22 @@ class HomeOwnerAiChatAction {
 }
 
 class HomeOwnerAiChatClient {
-  HomeOwnerAiChatClient({http.Client? httpClient})
-    : _http = httpClient ?? http.Client();
+  HomeOwnerAiChatClient({
+    http.Client? httpClient,
+    HomeOwnerAiChatUserProfile? userProfile,
+    String? sessionId,
+    Map<String, dynamic> initialCustomerContext = const <String, dynamic>{},
+  }) : _http = httpClient ?? http.Client(),
+       _userProfile = userProfile?.isEmpty == true ? null : userProfile,
+       _chatId = sessionId?.trim().isNotEmpty == true
+           ? sessionId!.trim()
+           : 'GE-CHAT-HO-${DateTime.now().millisecondsSinceEpoch.toRadixString(36).toUpperCase()}',
+       _customerContext = Map<String, dynamic>.from(initialCustomerContext);
 
   final http.Client _http;
-  final String _chatId =
-      'GE-CHAT-HO-${DateTime.now().millisecondsSinceEpoch.toRadixString(36).toUpperCase()}';
+  final HomeOwnerAiChatUserProfile? _userProfile;
+  final String _chatId;
+  Map<String, dynamic> _customerContext;
 
   Future<HomeOwnerAiChatReply> sendRichMessage({
     required List<HomeOwnerAiChatMessage> history,
@@ -71,9 +102,15 @@ class HomeOwnerAiChatClient {
     final trimmedHistory = history
         .where((m) => m.role == 'user' || m.role == 'assistant')
         .toList();
-    final recent = trimmedHistory.length > 8
-        ? trimmedHistory.sublist(trimmedHistory.length - 8)
+    // Keep the mobile request contract aligned with the website. The Worker
+    // remains authoritative and may apply a smaller server-side history cap.
+    final recent = trimmedHistory.length > 12
+        ? trimmedHistory.sublist(trimmedHistory.length - 12)
         : trimmedHistory;
+    final profile = _userProfile?.toJson();
+    final profileContext = profile == null
+        ? ''
+        : 'Registered customer: ${profile['fullName']}; WhatsApp: ${profile['whatsappNumber']}.';
 
     late final Map<String, dynamic> data;
     try {
@@ -82,12 +119,25 @@ class HomeOwnerAiChatClient {
             Uri.parse(HomeOwnerAiChatConfig.endpoint),
             headers: const {'Content-Type': 'application/json'},
             body: jsonEncode({
+              'message': userMessage,
               'history': recent
-                  .map((m) => {'role': m.role, 'content': m.content})
+                  .map(
+                    (m) => {
+                      'role': m.role,
+                      'content': m.content.length > 300
+                          ? m.content.substring(0, 300)
+                          : m.content,
+                    },
+                  )
                   .toList(),
               'userMessage': userMessage,
               'chatId': _chatId,
               'sessionId': _chatId,
+              'pageUrl': 'app://homeowner/ai-chat',
+              'pageTitle': 'Get Estimates Homeowner App',
+              'extraContext': profileContext,
+              'userProfile': profile,
+              'customerContext': _customerContext,
             }),
           )
           .timeout(
@@ -135,6 +185,16 @@ class HomeOwnerAiChatClient {
         ? Map<String, dynamic>.from(data['ui'] as Map)
         : const <String, dynamic>{};
     final rawActions = ui['actions'];
+    final responseContext = data['context'] is Map
+        ? Map<String, dynamic>.from(data['context'] as Map)
+        : const <String, dynamic>{};
+    final reason = (data['reason'] ?? '').toString();
+    _customerContext = <String, dynamic>{
+      ..._customerContext,
+      ...responseContext,
+      'lastCustomerMessage': userMessage,
+      if (reason.isNotEmpty) 'lastIntent': reason,
+    };
     return HomeOwnerAiChatReply(
       text: content,
       responseKind: (ui['kind'] ?? '').toString(),
@@ -163,6 +223,8 @@ class HomeOwnerAiChatClient {
       chatId: (data['chatId'] ?? _chatId).toString(),
       ticketId: (data['ticketId'] ?? '').toString(),
       mode: (data['mode'] ?? '').toString(),
+      reason: reason,
+      context: Map<String, dynamic>.unmodifiable(_customerContext),
     );
   }
 
