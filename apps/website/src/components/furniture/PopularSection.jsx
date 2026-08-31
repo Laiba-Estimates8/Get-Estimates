@@ -81,7 +81,7 @@ export function PopularSection() {
                     <img
                       className="est-cat__photo"
                       src={item.image}
-                      alt=""
+                      alt={`${item.name} design category`}
                       loading="lazy"
                       draggable="false"
                     />

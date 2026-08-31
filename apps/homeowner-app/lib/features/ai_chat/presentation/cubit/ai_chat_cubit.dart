@@ -4,6 +4,14 @@ import 'package:app/features/ai_chat/domain/repositories/ai_chat_repository.dart
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+const homeOwnerAiChatWelcomeMessage =
+    'Assalam-o-Alaikum, welcome to Get Estimates.\n\n'
+    'I’m your Design Concierge. What are you working on today — an estimate, '
+    'a design, measurements, or something else?\n\n'
+    'Tell me the issue you’re facing and I’ll guide you with the next best '
+    'step. If you need a human expert, I’ll connect you with our Support Team '
+    'on WhatsApp.';
+
 @immutable
 class AiChatState {
   const AiChatState({
@@ -50,6 +58,12 @@ class AiChatCubit extends Cubit<AiChatState> {
                   label: 'Material suggestions',
                   type: 'quick_reply',
                   value: 'Suggest suitable materials for my project',
+                ),
+                AiChatAction(
+                  id: 'estimate',
+                  label: 'Prepare an estimate',
+                  type: 'quick_reply',
+                  value: 'Help me prepare my estimate',
                 ),
                 AiChatAction(
                   id: 'support',

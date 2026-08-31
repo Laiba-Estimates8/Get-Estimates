@@ -16,6 +16,9 @@
         ],
         "qr-portal": [
           "get-estimates-qr-portal"
+        ],
+        "code-graph": [
+          "get-estimates-code-graph"
         ]
       }
     }

@@ -1,5 +1,6 @@
 import { fetchInspirationGallery } from "./inspirationGalleryApi";
 import { INSPIRATION_GALLERY as FALLBACK_GALLERY } from "../data/furnitureDemo";
+import { buildInspirationDetailPath } from "./inspirationRoutes";
 
 const DESIGN_REFERENCE_REGEX =
   /\b(design\w*|interior\w*|architecture|architect|house\s*maps?|home\s*maps?|maps?|room|living\s*room|bedroom|kitchen|bathroom|ceiling|space\s*designer|gallery|inspiration|decor|d[eé]cor|estimate\w*|guidance|planning|style|renovation|makeover|ghar|gahr|naksha|naqsha|kamra|chhat|andaza|andazah|rehnumai|mashwara)\b|[\u0600-\u06ff]*(ڈیزائن|انٹیریئر|آرکیٹیکچر|نقشہ|گھر|کمرہ|کچن|چھت|تخمینہ|اندازہ|رہنمائی|مشورہ)[\u0600-\u06ff]*/i;
@@ -69,7 +70,7 @@ export async function buildDesignReference(message) {
   if (!items.length) return null;
 
   const design = pickBestMatch(items, message);
-  const link = `/inspiration-gallery/details/?id=${design.id}`;
+  const link = buildInspirationDetailPath(design.id);
   const categoryLabel = design.categoryLabel || design.primaryTag || "Design";
 
   return {

@@ -6,11 +6,21 @@ import {
   SEO_SITE,
   STATIC_PAGE_SEO,
 } from "../src/data/seoMetadata.js";
+import { fetchCompleteInspirationSeoCatalog } from "../src/lib/inspirationGalleryApi.js";
+import { buildInspirationDetailPath } from "../src/lib/inspirationRoutes.js";
+import { getInspirationDescriptionOverride } from "../src/data/inspirationSeoOverrides.js";
+import {
+  buildInspirationDetailSeoDescription,
+  buildInspirationDetailSeoTitle,
+  isIndexableInspirationDescription,
+  plainSeoText,
+} from "../src/lib/seoText.js";
 
 const SITE_URL = SEO_SITE.url;
 const DIST_DIR = path.resolve("dist");
 const BASE_HTML_PATH = path.join(DIST_DIR, "index.html");
 const DEFAULT_IMAGE = "/home-furnishing.jpg";
+const SEO_CACHE_PATH = path.resolve("node_modules", ".cache", "getestimates", "inspiration-seo-manifest.json");
 
 function routeStructuredData(route) {
   const pageType = route.path === "/blog/"
@@ -63,6 +73,10 @@ function escapeAttr(value) {
     .replace(/"/g, "&quot;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
+}
+
+function escapeXml(value) {
+  return escapeAttr(value).replace(/'/g, "&apos;");
 }
 
 function webPageSchema({ type = "WebPage", path: routePath, title, description, image }) {
@@ -133,6 +147,8 @@ function buildSnapshotHtml(baseHtml, route) {
   const image = absoluteUrl(route.image || DEFAULT_IMAGE);
   const escapedTitle = escapeAttr(route.title);
   const escapedDescription = escapeAttr(route.description);
+  const robots = route.robots || "index,follow";
+  const robotsContent = `${robots},max-snippet:-1,max-image-preview:large,max-video-preview:-1`;
   let html = baseHtml;
 
   html = html.replace(/<title>[\s\S]*?<\/title>/, `<title>${escapedTitle}</title>`);
@@ -141,12 +157,12 @@ function buildSnapshotHtml(baseHtml, route) {
   html = replaceTag(
     html,
     /<meta\s+name="robots"\s+content="[^"]*"\s*\/>/,
-    '<meta name="robots" content="index,follow,max-snippet:-1,max-image-preview:large,max-video-preview:-1" />',
+    `<meta name="robots" content="${robotsContent}" />`,
   );
   html = replaceTag(
     html,
     /<meta\s+name="googlebot"\s+content="[^"]*"\s*\/>/,
-    '<meta name="googlebot" content="index,follow,max-snippet:-1,max-image-preview:large,max-video-preview:-1" />',
+    `<meta name="googlebot" content="${robotsContent}" />`,
   );
   html = replaceTag(html, /<link rel="canonical" href="[^"]*" \/>/, `<link rel="canonical" href="${canonical}" />`);
   html = replaceTag(
@@ -184,10 +200,111 @@ function buildSnapshotHtml(baseHtml, route) {
     `    <script type="application/ld+json" id="static-route-structured-data">${schema}</script>\n  </head>`,
   );
 
+  if (route.fallbackBodyHtml) {
+    html = html.replace('<div id="root"></div>', `<div id="root">${route.fallbackBodyHtml}</div>`);
+  }
+
   return html;
 }
 
-const baseHtml = await readFile(BASE_HTML_PATH, "utf8");
+function detailStructuredData(route) {
+  return [
+    webPageSchema({ ...route, type: "ItemPage" }),
+    breadcrumbSchema([
+      ["Home", "/"],
+      ["Inspiration Gallery", "/inspiration-gallery/"],
+      [route.name, route.path],
+    ]),
+    {
+      "@context": "https://schema.org",
+      "@type": "CreativeWork",
+      name: route.name,
+      description: route.description,
+      url: absoluteUrl(route.path),
+      image: absoluteUrl(route.image),
+      keywords: route.keywords.join(", "),
+      publisher: {
+        "@type": "Organization",
+        name: SEO_SITE.name,
+        url: SITE_URL,
+      },
+    },
+  ];
+}
+
+function buildDetailRoute(item) {
+  const itemId = (item.documentId ?? item.id)?.toString().trim();
+  const name = plainSeoText(item.title) || "Inspiration Design";
+  const originalDescription = item.descriptionText || item.description;
+  const sourceDescription = isIndexableInspirationDescription(originalDescription)
+    ? originalDescription
+    : getInspirationDescriptionOverride(itemId) || originalDescription;
+  const indexable = isIndexableInspirationDescription(sourceDescription);
+  const description = buildInspirationDetailSeoDescription(sourceDescription, name, itemId);
+  const pathValue = buildInspirationDetailPath(itemId);
+  const image = item.imageUrl || item.fallbackImageUrl || DEFAULT_IMAGE;
+  const updatedAt = item.updatedAtMs ? new Date(item.updatedAtMs) : new Date();
+  const lastmod = Number.isNaN(updatedAt.getTime())
+    ? new Date().toISOString().slice(0, 10)
+    : updatedAt.toISOString().slice(0, 10);
+  const route = {
+    path: pathValue,
+    title: buildInspirationDetailSeoTitle(name, itemId),
+    name,
+    description,
+    image,
+    type: "article",
+    keywords: [...new Set([...(item.tags ?? []), item.categoryLabel, item.subCategoryLabel].filter(Boolean))],
+    lastmod,
+    indexable,
+    robots: indexable ? "index,follow" : "noindex,follow",
+  };
+
+  route.structuredData = detailStructuredData(route);
+  route.fallbackBodyHtml = [
+    '<main class="inspiration-detail-seo-fallback">',
+    '  <nav aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/inspiration-gallery/">Inspiration Gallery</a></nav>',
+    `  <h1>${escapeAttr(name)}</h1>`,
+    `  <p>${escapeAttr(description)}</p>`,
+    `  <img src="${escapeAttr(image)}" alt="${escapeAttr(`${name} design inspiration`)}" />`,
+    "</main>",
+  ].join("\n");
+  return route;
+}
+
+async function loadDetailRoutes() {
+  const galleryResult = await fetchCompleteInspirationSeoCatalog();
+  if (galleryResult.source !== "firebase" || galleryResult.items.length === 0) {
+    throw new Error("Live inspiration gallery data is required to generate complete SEO snapshots.");
+  }
+
+  const routesByPath = new Map();
+  galleryResult.items.forEach((item) => {
+    const itemId = (item.documentId ?? item.id)?.toString().trim();
+    if (!itemId) return;
+    const route = buildDetailRoute(item);
+    routesByPath.set(route.path, route);
+  });
+  return [...routesByPath.values()];
+}
+
+function sitemapEntry(route) {
+  return `  <url>
+    <loc>${escapeXml(absoluteUrl(route.path))}</loc>
+    <lastmod>${escapeXml(route.lastmod)}</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+    <image:image>
+      <image:loc>${escapeXml(absoluteUrl(route.image))}</image:loc>
+      <image:title>${escapeXml(route.name)}</image:title>
+    </image:image>
+  </url>`;
+}
+
+const baseHtml = (await readFile(BASE_HTML_PATH, "utf8")).replace(
+  /\s*<script[^>]*id="static-route-structured-data"[^>]*>[\s\S]*?<\/script>/g,
+  "",
+);
 
 const homeRoute = {
   ...HOME_SEO,
@@ -232,4 +349,32 @@ await Promise.all(
   }),
 );
 
-console.log(`Generated ${routes.length} static SEO route snapshots.`);
+const detailRoutes = await loadDetailRoutes();
+await Promise.all(
+  detailRoutes.map(async (route) => {
+    const routeDir = path.join(DIST_DIR, route.path.replace(/^\//, ""));
+    await mkdir(routeDir, { recursive: true });
+    await writeFile(path.join(routeDir, "index.html"), buildSnapshotHtml(baseHtml, route));
+  }),
+);
+
+const sitemapPath = path.join(DIST_DIR, "sitemap.xml");
+const sitemap = await readFile(path.resolve("public", "sitemap.xml"), "utf8");
+await writeFile(
+  sitemapPath,
+  sitemap.replace(
+    "</urlset>",
+    `${detailRoutes.filter((route) => route.indexable).map(sitemapEntry).join("\n")}\n</urlset>`,
+  ),
+);
+
+await mkdir(path.dirname(SEO_CACHE_PATH), { recursive: true });
+await writeFile(
+  SEO_CACHE_PATH,
+  JSON.stringify({ generatedAt: new Date().toISOString(), routes: detailRoutes }, null, 2),
+);
+
+console.log(
+  `Generated ${routes.length} static route snapshots and ${detailRoutes.length} live inspiration detail snapshots ` +
+    `(${detailRoutes.filter((route) => route.indexable).length} indexable).`,
+);

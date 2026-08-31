@@ -13,6 +13,7 @@ import {
   setSeo,
 } from "../../lib/seo";
 import { EstimatesNav } from "../estimates/EstimatesNav";
+import { buildInspirationDetailPath } from "../../lib/inspirationRoutes";
 
 const GALLERY_SEARCH_EVENT = "get-estimates:gallery-search";
 // Keep the first row batches predictable, then append 18 more cards on scroll.
@@ -624,14 +625,16 @@ export function InspirationGalleryPage() {
   };
 
   const openDetails = (itemId, openPreview = false) => {
-    const previewQuery = openPreview ? "&preview=1" : "";
-    const nextHref = `/inspiration-gallery/details/?id=${encodeURIComponent(itemId)}${previewQuery}`;
-    window.history.pushState({}, "", nextHref);
+    const previewQuery = openPreview ? "?preview=1" : "";
+    window.history.pushState({}, "", `${buildInspirationDetailPath(itemId)}${previewQuery}`);
     window.dispatchEvent(new PopStateEvent("popstate"));
     window.scrollTo(0, 0);
   };
 
-  const scheduleOpenDetails = (itemId) => {
+  const scheduleOpenDetails = (event, itemId) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    event.stopPropagation();
     if (detailsOpenTimerRef.current) window.clearTimeout(detailsOpenTimerRef.current);
     detailsOpenTimerRef.current = window.setTimeout(() => {
       detailsOpenTimerRef.current = null;
@@ -984,11 +987,11 @@ export function InspirationGalleryPage() {
                         className={`inspiration-page__card${imageLoaded ? " inspiration-page__card--loaded" : " inspiration-page__card--loading"}`}
                         style={imageRatios[imageKey] ? { "--inspiration-card-ratio": imageRatios[imageKey] } : undefined}
                       >
-                        <button
-                          type="button"
+                        <a
+                          href={buildInspirationDetailPath(item.documentId ?? item.id)}
                           className="inspiration-page__card-hitarea"
-                          aria-label={`Open ${item.title}`}
-                          onClick={() => scheduleOpenDetails(item.documentId ?? item.id)}
+                          aria-label={`View ${item.title} design details`}
+                          onClick={(event) => scheduleOpenDetails(event, item.documentId ?? item.id)}
                           onDoubleClick={(event) =>
                             openDetailsPreview(event, item.documentId ?? item.id)
                           }
@@ -998,7 +1001,7 @@ export function InspirationGalleryPage() {
                           <img
                             className="inspiration-page__card-media"
                             src={item.imageUrl}
-                            alt=""
+                            alt={`${item.title} design inspiration`}
                             loading={index === 0 ? "eager" : "lazy"}
                             fetchPriority={index === 0 ? "high" : "auto"}
                             decoding="async"
@@ -1022,7 +1025,7 @@ export function InspirationGalleryPage() {
                             <span>{item.primaryTag || item.subCategoryLabel || item.categoryLabel || "Design"}</span>
                             <strong>{item.title}</strong>
                           </div>
-                        </button>
+                        </a>
                       </article>
                     );
                   })}

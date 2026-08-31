@@ -26,13 +26,11 @@ class HomeOwnerAiChatPage extends StatefulWidget {
 class _HomeOwnerAiChatPageState extends State<HomeOwnerAiChatPage> {
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
-  static const _welcomeMessage =
-      "Hi! I'm Get Estimates Assistant. Ask me about inspiration ideas, categories, estimates, materials, delivery, or how to use the app.";
   static const _suggestions = <String>[
-    'How do estimates work?',
-    'Show me wardrobe ideas',
-    'Which categories do you support?',
-    'Delivery and returns info',
+    'Design guidance',
+    'Interior designing',
+    'House maps',
+    'Talk to Support Team',
   ];
 
   final _controller = TextEditingController();
@@ -41,6 +39,7 @@ class _HomeOwnerAiChatPageState extends State<HomeOwnerAiChatPage> {
   late final AiChatCubit _cubit;
   final _shareSupportExchange = ShareSupportAiExchangeUseCase();
   final _openSupportHandoff = OpenSupportWhatsAppHandoffUseCase();
+  bool _openingSupport = false;
 
   @override
   void initState() {
@@ -49,7 +48,7 @@ class _HomeOwnerAiChatPageState extends State<HomeOwnerAiChatPage> {
     _cubit = AiChatCubit(
       SendAiChatMessageUseCase(_repository),
       _repository,
-      welcome: _welcomeMessage,
+      welcome: homeOwnerAiChatWelcomeMessage,
     );
     final homeownerId =
         HomeownerAuthSessionUseCase.instance.authenticatedUser?.uid ?? '';
@@ -124,14 +123,35 @@ class _HomeOwnerAiChatPageState extends State<HomeOwnerAiChatPage> {
 
   Future<void> _handleAction(AiChatAction action) async {
     if (action.type == 'connect_support') {
-      final user = HomeownerAuthSessionUseCase.instance.authenticatedUser;
+      await _openHumanSupport();
+      return;
+    }
+    await _submitMessage(action.value.isEmpty ? action.label : action.value);
+  }
+
+  Future<void> _openHumanSupport() async {
+    if (_openingSupport) return;
+    setState(() => _openingSupport = true);
+    final user = HomeownerAuthSessionUseCase.instance.authenticatedUser;
+    try {
       await _openSupportHandoff(
         homeownerId: user?.uid,
         customerName: user?.displayName ?? 'Get Estimates homeowner',
       );
-      return;
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'WhatsApp could not be opened. Please make sure it is installed and try again.',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _openingSupport = false);
+      }
     }
-    await _submitMessage(action.value.isEmpty ? action.label : action.value);
   }
 
   void _scrollToBottom() {
@@ -227,7 +247,7 @@ class _HomeOwnerAiChatPageState extends State<HomeOwnerAiChatPage> {
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        'Get Estimates Assistant',
+                                        'Design Concierge',
                                         style: TextStyle(
                                           color: isDark
                                               ? AppColors.darkText
@@ -240,7 +260,7 @@ class _HomeOwnerAiChatPageState extends State<HomeOwnerAiChatPage> {
                                       ),
                                       SizedBox(height: data.sy(4)),
                                       Text(
-                                        'Ask about estimates, materials, designs, delivery, or how to use the app.',
+                                        'AI guidance, human-confirmed prices',
                                         style: TextStyle(
                                           color: isDark
                                               ? AppColors.darkMutedText
@@ -368,13 +388,13 @@ class _HomeOwnerAiChatPageState extends State<HomeOwnerAiChatPage> {
                                                     ),
                                                   ),
                                                 ),
-                                              if (message.chatId.isNotEmpty)
+                                              if (message.ticketId.isNotEmpty)
                                                 Padding(
                                                   padding: EdgeInsets.only(
-                                                    top: data.sy(6),
+                                                    top: data.sy(7),
                                                   ),
                                                   child: Text(
-                                                    'Chat ID: ${message.chatId}${message.ticketId.isEmpty ? '' : '\nTicket: ${message.ticketId}'}',
+                                                    'Support ticket: ${message.ticketId}',
                                                     style: TextStyle(
                                                       color: const Color(
                                                         0xFF607069,
@@ -382,6 +402,8 @@ class _HomeOwnerAiChatPageState extends State<HomeOwnerAiChatPage> {
                                                       fontSize: data
                                                           .sp(10)
                                                           .clamp(9.0, 10.0),
+                                                      fontWeight:
+                                                          FontWeight.w600,
                                                     ),
                                                   ),
                                                 ),
@@ -474,7 +496,10 @@ class _HomeOwnerAiChatPageState extends State<HomeOwnerAiChatPage> {
                               children: [
                                 for (final suggestion in _suggestions)
                                   InkWell(
-                                    onTap: () => _submitMessage(suggestion),
+                                    onTap: () =>
+                                        suggestion == 'Talk to Support Team'
+                                        ? _openHumanSupport()
+                                        : _submitMessage(suggestion),
                                     borderRadius: BorderRadius.circular(
                                       data.sr(18),
                                     ),
@@ -507,6 +532,101 @@ class _HomeOwnerAiChatPageState extends State<HomeOwnerAiChatPage> {
                                   ),
                               ],
                             ),
+                          if (state.messages.length > 1 && !state.loading) ...[
+                            SizedBox(height: data.sy(4)),
+                            Material(
+                              color: Colors.transparent,
+                              child: InkWell(
+                                onTap: _openingSupport
+                                    ? null
+                                    : _openHumanSupport,
+                                borderRadius: BorderRadius.circular(
+                                  data.sr(16),
+                                ),
+                                child: Ink(
+                                  width: double.infinity,
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: data.sx(14),
+                                    vertical: data.sy(12),
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: isDark
+                                        ? const Color(0xFF173F32)
+                                        : const Color(0xFFEAF7F0),
+                                    borderRadius: BorderRadius.circular(
+                                      data.sr(16),
+                                    ),
+                                    border: Border.all(
+                                      color: const Color(0xFF25A862),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: data.sr(38),
+                                        height: data.sr(38),
+                                        decoration: const BoxDecoration(
+                                          color: Color(0xFF25A862),
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: _openingSupport
+                                            ? const Padding(
+                                                padding: EdgeInsets.all(10),
+                                                child:
+                                                    CircularProgressIndicator(
+                                                      strokeWidth: 2,
+                                                      color: Colors.white,
+                                                    ),
+                                              )
+                                            : const Icon(
+                                                Icons.support_agent_rounded,
+                                                color: Colors.white,
+                                              ),
+                                      ),
+                                      SizedBox(width: data.sx(12)),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              'Need a human expert?',
+                                              style: TextStyle(
+                                                color: isDark
+                                                    ? AppColors.darkText
+                                                    : const Color(0xFF174D3A),
+                                                fontSize: data
+                                                    .sp(14)
+                                                    .clamp(13.0, 14.0),
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                            SizedBox(height: data.sy(2)),
+                                            Text(
+                                              'Talk to our Support Team on WhatsApp',
+                                              style: TextStyle(
+                                                color: isDark
+                                                    ? AppColors.darkMutedText
+                                                    : const Color(0xFF527064),
+                                                fontSize: data
+                                                    .sp(12)
+                                                    .clamp(11.0, 12.0),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      Icon(
+                                        Icons.open_in_new_rounded,
+                                        color: const Color(0xFF25A862),
+                                        size: data.sr(18),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                           if (state.error.isNotEmpty)
                             Padding(
                               padding: EdgeInsets.only(top: data.sy(8)),
@@ -556,7 +676,7 @@ class _HomeOwnerAiChatPageState extends State<HomeOwnerAiChatPage> {
                                     border: InputBorder.none,
                                     isDense: true,
                                     hintText:
-                                        'Ask about estimates, products, delivery…',
+                                        'Please describe the issue you’re facing with your project...',
                                     hintStyle: TextStyle(
                                       color: isDark
                                           ? AppColors.darkMutedText

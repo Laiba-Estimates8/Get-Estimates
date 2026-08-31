@@ -1,4 +1,4 @@
-import { INSPIRATION_GALLERY as FALLBACK_GALLERY } from "../data/furnitureDemo";
+import { INSPIRATION_GALLERY as FALLBACK_GALLERY } from "../data/furnitureDemo.js";
 
 const GALLERY_REVALIDATE_INTERVAL_MS = 5 * 60 * 1000;
 const INITIAL_GALLERY_PAGE_SIZE = 120;
@@ -486,6 +486,35 @@ async function fetchCollectionDocuments(
   return docs;
 }
 
+async function fetchSeoProjectionDocuments(projectId, apiKey, collectionId) {
+  const endpoint =
+    `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents:runQuery?key=${apiKey}`;
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      structuredQuery: {
+        select: {
+          fields: [
+            "status",
+            "productId",
+            "description",
+            "descriptionText",
+            "descriptionHtml",
+          ].map((fieldPath) => ({ fieldPath })),
+        },
+        from: [{ collectionId }],
+      },
+    }),
+  });
+  if (!response.ok) {
+    throw new Error(`Firestore ${collectionId} SEO projection failed with ${response.status}`);
+  }
+
+  const payload = await response.json();
+  return payload.map((entry) => entry.document).filter(Boolean);
+}
+
 async function fetchActiveGalleryDocuments(projectId, apiKey, onFirstPage) {
   const docs = await fetchCollectionDocuments(projectId, apiKey, "inspiration_gallery", {
     onFirstPage: (pageDocs) => {
@@ -932,6 +961,65 @@ export async function fetchInspirationGallery() {
     });
 
   return galleryFetchInFlight;
+}
+
+export async function fetchCompleteInspirationGalleryForSeo() {
+  return loadInspirationGallery();
+}
+
+export async function fetchCompleteInspirationSeoCatalog() {
+  const { projectId, apiKey } = getInspirationGalleryConfig();
+  if (!projectId || !apiKey) {
+    throw new Error("Missing Firebase configuration for inspiration SEO catalog generation.");
+  }
+
+  const [galleryDocs, gallerySeoDocs, productSeoDocs] = await Promise.all([
+    fetchActiveGalleryDocuments(projectId, apiKey),
+    fetchSeoProjectionDocuments(projectId, apiKey, "inspiration_gallery"),
+    fetchSeoProjectionDocuments(projectId, apiKey, "products"),
+  ]);
+  const galleryDescriptionsById = new Map(
+    gallerySeoDocs.map((doc) => {
+      const fields = Object.fromEntries(
+        Object.entries(doc.fields ?? {}).map(([key, value]) => [key, firestoreValueToJs(value)]),
+      );
+      return [doc.name?.split("/").pop() ?? "", fields];
+    }),
+  );
+  const productsById = new Map(
+    productSeoDocs.map((doc) => {
+      const productId = doc.name?.split("/").pop() ?? "";
+      return [productId, mapProductDocument(doc, productId)];
+    }),
+  );
+  const items = sortGalleryDocs(galleryDocs)
+    .map(mapFirestoreDocument)
+    .filter(Boolean)
+    .filter((item) => Boolean(item.imageUrl))
+    .map((item) => {
+      const gallerySeo = galleryDescriptionsById.get(item.documentId ?? item.id) ?? {};
+      const product = item.productId ? productsById.get(item.productId) : null;
+      const description = firstNonEmpty([
+        gallerySeo.descriptionText?.toString().trim(),
+        gallerySeo.description?.toString().trim(),
+        gallerySeo.descriptionHtml?.toString().trim(),
+        product?.descriptionText,
+        item.descriptionText,
+        item.description,
+      ]);
+      return {
+        ...item,
+        productId: item.productId || gallerySeo.productId?.toString().trim() || "",
+        description,
+        descriptionText: description,
+        tags: [...new Set([...(item.tags ?? []), ...(product?.tags ?? [])])],
+      };
+    });
+
+  return {
+    items,
+    source: items.length > 0 ? "firebase" : "fallback",
+  };
 }
 
 export async function fetchInspirationProductDetails(itemId) {

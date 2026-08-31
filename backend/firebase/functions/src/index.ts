@@ -9,6 +9,7 @@ import {logger} from "firebase-functions";
 import {defineSecret} from "firebase-functions/params";
 import {onDocumentCreated} from "firebase-functions/v2/firestore";
 import {onRequest} from "firebase-functions/v2/https";
+export {codebaseMemoryProxy} from "./codebase_memory_proxy";
 
 admin.initializeApp();
 

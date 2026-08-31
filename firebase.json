@@ -50,7 +50,15 @@
           "function": "submitFabricatorPublicReview"
         },
         {
-          "source": "**",
+          "source": "/profile/fabricator/**",
+          "destination": "/index.html"
+        },
+        {
+          "source": "/inspiration-gallery/details",
+          "destination": "/index.html"
+        },
+        {
+          "source": "/inspiration-gallery/details/",
           "destination": "/index.html"
         }
       ],
@@ -65,7 +73,7 @@
           ]
         },
         {
-          "source": "index.html",
+          "source": "**",
           "headers": [
             {
               "key": "Cache-Control",
@@ -75,6 +83,15 @@
         },
         {
           "source": "/qr-portal/**",
+          "headers": [
+            {
+              "key": "X-Robots-Tag",
+              "value": "noindex, nofollow, noarchive"
+            }
+          ]
+        },
+        {
+          "source": "404.html",
           "headers": [
             {
               "key": "X-Robots-Tag",
@@ -279,6 +296,38 @@
               "value": "no-cache, no-store, must-revalidate"
             }
           ]
+        }
+      ]
+    },
+    {
+      "target": "code-graph",
+      "public": "tools/code-graph-hosting/native-public",
+      "trailingSlash": true,
+      "ignore": [
+        "firebase.json",
+        "**/.*"
+      ],
+      "headers": [
+        {
+          "source": "**",
+          "headers": [
+            { "key": "Strict-Transport-Security", "value": "max-age=31536000; includeSubDomains" },
+            { "key": "X-Content-Type-Options", "value": "nosniff" },
+            { "key": "Referrer-Policy", "value": "no-referrer" },
+            { "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" },
+            { "key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'" },
+            { "key": "Cache-Control", "value": "no-store" }
+          ]
+        }
+      ],
+      "rewrites": [
+        {
+          "source": "**",
+          "function": {
+            "functionId": "codebaseMemoryProxy",
+            "region": "us-central1",
+            "pinTag": true
+          }
         }
       ]
     }

@@ -777,7 +777,7 @@
   margin-bottom: 14px;
   background:
     linear-gradient(180deg, rgba(17,17,16,.04) 0%, rgba(17,17,16,.12) 100%),
-    url("/hero-living-room.png") center / cover no-repeat;
+    url("/subcategories/living-room.jpg") center / cover no-repeat;
 }
 
 .est-hero__phone-copy {
@@ -1100,6 +1100,9 @@
   .est-hero__icon::before { animation: none; }
 }
 @media(max-width:640px){
+  .estimates-page .est-hero__title {
+    animation: none;
+  }
   .est-hero__content { 
     padding-top:clamp(80px,15vh,120px); 
   }
@@ -1276,7 +1279,7 @@
   flex:1; margin-top:4px; border-radius:8px;
   background:
     linear-gradient(180deg, rgba(15,18,16,.04) 0%, rgba(15,18,16,.22) 100%),
-    url("/hero-living-room.png") center / cover no-repeat;
+    url("/subcategories/living-room.jpg") center / cover no-repeat;
   display:block;
   overflow:hidden;
 }
@@ -1757,7 +1760,7 @@
   overflow: hidden;
   background:
     linear-gradient(135deg, rgba(13,18,16,.94) 0%, rgba(20,30,25,.86) 100%),
-    var(--est-featured-image, url("/hero-living-room.png")) center / cover no-repeat;
+    var(--est-featured-image, url("/subcategories/living-room.jpg")) center / cover no-repeat;
   box-shadow: var(--sh-xl);
 }
 .est-furn-featured::before {
@@ -5729,6 +5732,8 @@
   border-radius: inherit;
   cursor: pointer;
   overflow: hidden;
+  color: inherit;
+  text-decoration: none;
 }
 .inspiration-page__card-hitarea::before {
   content: "";

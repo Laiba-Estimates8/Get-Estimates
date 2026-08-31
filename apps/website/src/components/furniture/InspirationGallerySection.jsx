@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { INSPIRATION_GALLERY } from "../../data/furnitureDemo";
 import { useScrollRevealProgress } from "../../hooks/useScrollRevealProgress";
 import { fetchInspirationGallery, subscribeInspirationGallery } from "../../lib/inspirationGalleryApi";
+import { buildInspirationDetailPath } from "../../lib/inspirationRoutes";
 
 const PREVIEW_LIMIT = 6;
 
@@ -111,7 +112,7 @@ export function InspirationGallerySection() {
                   {item.description || "Explore this look in the live inspiration gallery."}
                 </p>
                 <a
-                  href={`/inspiration-gallery/details/?id=${encodeURIComponent(item.documentId ?? item.id)}`}
+                  href={buildInspirationDetailPath(item.documentId ?? item.id)}
                   className="est-inspiration-card__link"
                 >
                   View details <span aria-hidden="true">-&gt;</span>

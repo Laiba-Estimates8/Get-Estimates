@@ -26,6 +26,17 @@ export const HOME_SEO = {
 };
 
 export const STATIC_PAGE_SEO = {
+  "/resources/home-project-planning-checklist/": {
+    path: "/resources/home-project-planning-checklist/",
+    title: "Home Project Planning Checklist Pakistan | Get Estimates",
+    description:
+      "Prepare measurements, site photos, materials, installation scope and quote-comparison questions with this free Pakistan home-project checklist.",
+    image: "/home-space-designer.jpg",
+    type: "article",
+    changefreq: "monthly",
+    priority: "0.85",
+    fallbackBodyHtml: `<main><article><h1>Home Project Planning Checklist for Pakistan</h1><p>Prepare clearer measurements, site photos, material assumptions, installation scope and quotation questions before requesting a preliminary home-project estimate.</p><h2>Six planning steps</h2><ol><li>Define the exact project and required functions.</li><li>Capture width, height, depth and obstructions.</li><li>Photograph the site, access and installation area.</li><li>Record material, grade, thickness and finish assumptions.</li><li>Confirm transport, installation, taxes, timeline and warranty.</li><li>Compare like-for-like scope and request professional site verification.</li></ol><p>This educational checklist is not an engineering specification, contract, market-price index or final quotation.</p><p><a href="/inspiration-gallery/">Explore project inspiration</a> or <a href="/">visit Get Estimates</a>.</p></article></main>`,
+  },
   "/blog/": {
     path: "/blog/",
     title: "Home Improvement Cost & Design Guides | Get Estimates",

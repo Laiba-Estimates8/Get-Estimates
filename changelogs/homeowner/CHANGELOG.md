@@ -4,6 +4,7 @@ This folder tracks day-wise changes for `apps/homeowner-app`.
 
 ## Latest Entries
 
+- [2026-08-31](./2026-08-31.md) - Added a persistent human-expert WhatsApp action that reuses the homeowner's existing support ticket and transcript.
 <<<<<<< HEAD
 - [2026-08-29](./2026-08-29.md) - Shared signed-in AI conversations with Support and routed the existing Contact Support action to WhatsApp without changing homeowner UI.
 =======

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex,nofollow,noarchive" />
+    <title>Get Estimates — Neural Code Map</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main id="app">
+      <section id="unlock" class="unlock-card">
+        <div class="brand-mark"><span></span><span></span><span></span></div>
+        <p class="eyebrow">GET ESTIMATES · ENGINEERING</p>
+        <h1>Neural Code Map</h1>
+        <p class="muted">This repository graph is encrypted. Open the complete protected link or paste its access key below.</p>
+        <form id="unlock-form">
+          <label for="key-input">Access key</label>
+          <div class="key-row">
+            <input id="key-input" type="password" autocomplete="off" spellcheck="false" placeholder="Paste access key" />
+            <button type="submit">Unlock graph</button>
+          </div>
+        </form>
+        <p id="unlock-status" class="status">Waiting for a protected link.</p>
+      </section>
+
+      <section id="workspace" class="workspace" hidden>
+        <header class="topbar">
+          <div>
+            <p class="eyebrow">GET ESTIMATES · CODEBASE MEMORY</p>
+            <h1>Neural Code Map</h1>
+          </div>
+          <div class="metrics">
+            <div><strong id="node-count">0</strong><span>VISIBLE NODES</span></div>
+            <div><strong id="edge-count">0</strong><span>RELATIONSHIPS</span></div>
+            <div><strong id="snapshot-time">—</strong><span>SNAPSHOT</span></div>
+          </div>
+        </header>
+
+        <div class="content">
+          <aside class="sidebar">
+            <label class="search-label" for="search">SEARCH THE GRAPH</label>
+            <input id="search" class="search" type="search" placeholder="Function, class, route or file…" />
+            <button id="fit" class="secondary-button">Fit entire graph</button>
+            <div class="section-title">NODE TYPES</div>
+            <div id="labels" class="labels"></div>
+            <div class="privacy-note">
+              <span class="lock-dot"></span>
+              <div><strong>Encrypted snapshot</strong><small>The key stays in your browser URL fragment and is never sent to Firebase.</small></div>
+            </div>
+          </aside>
+
+          <section class="graph-shell">
+            <canvas id="graph" aria-label="Interactive code relationship graph"></canvas>
+            <div class="graph-help">Drag to pan · Scroll to zoom · Select a node for details</div>
+            <div id="loading" class="loading"><div class="pulse"></div><span>Decrypting code graph…</span></div>
+          </section>
+
+          <aside id="details" class="details">
+            <p class="eyebrow">NODE INSPECTOR</p>
+            <div id="empty-detail" class="empty-detail">Select any glowing node to inspect its role in the repository.</div>
+            <div id="node-detail" hidden>
+              <span id="detail-label" class="detail-label"></span>
+              <h2 id="detail-name"></h2>
+              <dl>
+                <dt>FILE</dt><dd id="detail-file"></dd>
+                <dt>LOCATION</dt><dd id="detail-lines"></dd>
+                <dt>QUALIFIED NAME</dt><dd id="detail-qualified"></dd>
+                <dt>INBOUND CALLS</dt><dd id="detail-calls"></dd>
+              </dl>
+            </div>
+          </aside>
+        </div>
+      </section>
+    </main>
+    <script src="/app.js" defer></script>
+  </body>
+</html>
+

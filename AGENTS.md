@@ -13,6 +13,20 @@ Treat this file as the repo entry point for every agent session in `E:\Get-Estim
 7. If the change touches Firebase, Firestore, Storage, or Firebase project config inside `apps/`, step back out to the repo root and reconcile the shared Firebase files there too.
 8. Treat Firebase schema, Firestore rules, Firestore indexes, Storage rules, and shared backend contracts as root-authoritative concerns; shared rules, indexes, and storage policy must not be duplicated under app folders.
 
+## Codebase Memory Discovery
+
+The repository is indexed in Codebase Memory as `C-Users-laiba-OneDrive-Desktop-Get-Estimates`. MCP-capable agents must use the configured `codebase-memory-mcp` server for structural exploration before broad file-by-file scanning.
+
+Read `codebase-memory.registry.json` before any multi-repository task. It is the machine-readable authority for available GitHub project IDs, graph totals, local artifact paths, coverage counts, and Firebase deployment state.
+
+1. Call `list_projects` and select the exact Get Estimates project above.
+2. Call `index_status` before relying on graph results.
+3. Use `search_graph`, `trace_path`, `get_architecture`, and `get_code_snippet` for structure, callers, dependencies, and source context.
+4. Call `check_index_coverage` for every material path before making exhaustive or absence claims; use targeted source search for any reported coverage gap.
+5. Use `detect_changes` before finishing changes that may affect dependent symbols.
+
+The protected Firebase graph site is a browser visualization snapshot. AI tool access uses the local MCP server and its current local graph; never commit the private hosted-viewer access key.
+
 ## App Changelog Map
 
 - `apps/homeowner-app` -> `changelogs/homeowner/`
