@@ -23,7 +23,7 @@ export async function sendSupportChatMessage({message, history = [], extraContex
   if (!trimmed) return null;
 
   const profileContext = userProfile?.fullName && userProfile?.whatsappNumber
-    ? `Registered website visitor: ${userProfile.fullName}; WhatsApp: ${userProfile.whatsappNumber}.`
+    ? `Registered customer: ${userProfile.fullName}; WhatsApp: ${userProfile.whatsappNumber}.`
     : "";
 
   const response = await fetch(SUPPORT_CHAT_ENDPOINT, {
