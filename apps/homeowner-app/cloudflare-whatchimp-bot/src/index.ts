@@ -1007,7 +1007,8 @@ function hasKeyword(message: string, keywords: string[]): boolean {
 
 function isCategoryQuestion(message: string): boolean {
   const text = message.toLowerCase();
-  return text.includes("which categories") ||
+  return /\b(?:which|what)\s+(?:project\s+|fabrication\s+|product\s+)?categories\b/
+    .test(text) ||
     text.includes("what categories") ||
     text.includes("categories do you support") ||
     text.includes("what services do you offer") ||
