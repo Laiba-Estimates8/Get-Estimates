@@ -1135,6 +1135,49 @@ h1, h2, h3, h4, h5, h6 {
   color: #9ca3af;
 }
 
+.form-field__phone {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  border: 2px solid #e5e7eb;
+  border-radius: 12px;
+  color: var(--color-dark);
+  background: #fafafa;
+  transition: all 0.3s ease;
+  overflow: hidden;
+}
+
+.form-field__phone:focus-within {
+  border-color: var(--color-primary);
+  background: white;
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.1);
+}
+
+.form-field__phone-prefix {
+  flex: 0 0 auto;
+  padding: 14px 12px 14px 16px;
+  border-right: 1px solid #e5e7eb;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: normal;
+}
+
+.form-field__phone-input {
+  min-width: 0;
+  width: 100%;
+  padding: 14px 16px 14px 12px;
+  border: 0;
+  outline: 0;
+  color: var(--color-dark);
+  background: transparent;
+  font: inherit;
+  font-size: 16px;
+}
+
+.form-field__phone-input::placeholder {
+  color: #9ca3af;
+}
+
 .form-field__select {
   cursor: pointer;
   appearance: none;
@@ -2278,23 +2321,36 @@ h1, h2, h3, h4, h5, h6 {
   border-radius: 2px;
 }
 
-.est-furn-footer__text {
+.est-furn-footer__text,
+.est-furn-footer__links {
   font-size: 14px;
   line-height: 1.8;
   color: rgba(255, 255, 255, 0.7);
   margin: 0;
 }
 
-.est-furn-footer__text a {
+.est-furn-footer__links {
+  display: grid;
+  gap: 7px;
+  padding: 0;
+  list-style: none;
+}
+
+.est-furn-footer__links a {
+  display: inline-flex;
+  width: fit-content;
   color: rgba(255, 255, 255, 0.8);
   text-decoration: none;
-  transition: all 0.2s ease;
+  transition: color 0.2s ease, transform 0.2s ease;
   border-bottom: 1px solid transparent;
 }
 
-.est-furn-footer__text a:hover {
+.est-furn-footer__links a:hover,
+.est-furn-footer__links a:focus-visible {
   color: var(--color-primary);
   border-bottom-color: var(--color-primary);
+  transform: translateX(2px);
+  outline: none;
 }
 
 .est-furn-footer__rule {
@@ -3572,7 +3628,8 @@ h1, h2, h3, h4, h5, h6 {
     margin-bottom: 16px;
   }
   
-  .est-furn-footer__text {
+  .est-furn-footer__text,
+  .est-furn-footer__links {
     font-size: 13px;
   }
   

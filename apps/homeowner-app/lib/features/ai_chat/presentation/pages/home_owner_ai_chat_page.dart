@@ -15,6 +15,7 @@ import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 class HomeOwnerAiChatPage extends StatefulWidget {
   const HomeOwnerAiChatPage({super.key});
@@ -41,13 +42,20 @@ class _HomeOwnerAiChatPageState extends State<HomeOwnerAiChatPage> {
   final _openSupportHandoff = OpenSupportWhatsAppHandoffUseCase();
   bool _openingSupport = false;
 
+  String _sessionIdFor(String userId) {
+    final safe = userId.replaceAll(RegExp(r'[^A-Za-z0-9-]'), '').toUpperCase();
+    return safe.isEmpty ? '' : 'GE-CHAT-HO-$safe';
+  }
+
   @override
   void initState() {
     super.initState();
     final authenticatedUser =
         HomeownerAuthSessionUseCase.instance.authenticatedUser;
+    final chatSessionId = _sessionIdFor(authenticatedUser?.uid ?? '');
     _repository = AiChatRepositoryImpl(
       HomeOwnerAiChatClient(
+        sessionId: chatSessionId,
         userProfile: authenticatedUser == null
             ? null
             : HomeOwnerAiChatUserProfile(
@@ -60,6 +68,7 @@ class _HomeOwnerAiChatPageState extends State<HomeOwnerAiChatPage> {
       SendAiChatMessageUseCase(_repository),
       _repository,
       welcome: homeOwnerAiChatWelcomeMessage,
+      sessionId: chatSessionId,
     );
     final homeownerId = authenticatedUser?.uid ?? '';
     unawaited(_cubit.restoreHistory(homeownerId));
@@ -83,16 +92,6 @@ class _HomeOwnerAiChatPageState extends State<HomeOwnerAiChatPage> {
     await _cubit.submitMessage(text);
     final homeownerId =
         HomeownerAuthSessionUseCase.instance.authenticatedUser?.uid ?? '';
-    if (homeownerId.isNotEmpty) {
-      final safe = homeownerId
-          .replaceAll(RegExp(r'[^A-Za-z0-9]'), '')
-          .toUpperCase();
-      final suffix = safe.length <= 8 ? safe : safe.substring(safe.length - 8);
-      _cubit.attachSupportIdentity(
-        chatId: 'homeowner_support_$homeownerId',
-        ticketId: 'GE-TKT-HO-${suffix.isEmpty ? 'GUEST' : suffix}',
-      );
-    }
     final assistant = _cubit.state.messages.isEmpty
         ? null
         : _cubit.state.messages.last;
@@ -105,6 +104,7 @@ class _HomeOwnerAiChatPageState extends State<HomeOwnerAiChatPage> {
           assistantMessage: assistantMessage,
           responseKind: assistant?.responseKind ?? '',
           responseTitle: assistant?.title ?? '',
+          responseSubtitle: assistant?.subtitle ?? '',
           responseItems: assistant?.items ?? const <String>[],
           responseActions:
               assistant?.actions
@@ -143,10 +143,16 @@ class _HomeOwnerAiChatPageState extends State<HomeOwnerAiChatPage> {
     if (_openingSupport) return;
     setState(() => _openingSupport = true);
     final user = HomeownerAuthSessionUseCase.instance.authenticatedUser;
+    final activeReply = _cubit.state.messages.reversed.firstWhere(
+      (message) => message.role == 'assistant',
+      orElse: () => const AiChatMessage(role: 'assistant', content: ''),
+    );
     try {
       await _openSupportHandoff(
         homeownerId: user?.uid,
         customerName: user?.displayName ?? 'Get Estimates homeowner',
+        chatId: activeReply.chatId,
+        ticketId: activeReply.ticketId,
       );
     } catch (_) {
       if (!mounted) return;
@@ -257,7 +263,7 @@ class _HomeOwnerAiChatPageState extends State<HomeOwnerAiChatPage> {
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        'Design Concierge',
+                                        'Esti',
                                         style: TextStyle(
                                           color: isDark
                                               ? AppColors.darkText
@@ -298,7 +304,8 @@ class _HomeOwnerAiChatPageState extends State<HomeOwnerAiChatPage> {
                                     : Alignment.centerLeft,
                                 child: Container(
                                   constraints: BoxConstraints(
-                                    maxWidth: data.width * 0.78,
+                                    maxWidth:
+                                        data.width * (isUser ? 0.78 : 0.92),
                                   ),
                                   padding: EdgeInsets.symmetric(
                                     horizontal: data.sx(14),
@@ -327,140 +334,26 @@ class _HomeOwnerAiChatPageState extends State<HomeOwnerAiChatPage> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      Text(
-                                        message.content,
-                                        style: TextStyle(
-                                          color: isUser
-                                              ? Colors.white
-                                              : (isDark
-                                                    ? AppColors.darkText
-                                                    : const Color(0xFF111827)),
-                                          fontSize: data
-                                              .sp(14)
-                                              .clamp(13.0, 14.0),
-                                          height: 1.45,
-                                        ),
+                                      _ChatMessageText(
+                                        content: message.content,
+                                        color: isUser
+                                            ? Colors.white
+                                            : (isDark
+                                                  ? AppColors.darkText
+                                                  : const Color(0xFF111827)),
+                                        fontSize: data.sp(14).clamp(13.0, 14.0),
                                       ),
                                       if (!isUser &&
                                           (message.title.isNotEmpty ||
                                               message.items.isNotEmpty ||
                                               message.actions.isNotEmpty)) ...[
                                         SizedBox(height: data.sy(10)),
-                                        Container(
-                                          width: double.infinity,
-                                          padding: EdgeInsets.all(data.sr(10)),
-                                          decoration: BoxDecoration(
-                                            color:
-                                                message.responseKind.contains(
-                                                  'support',
-                                                )
-                                                ? const Color(0xFFFFF7E3)
-                                                : const Color(0xFFEAF5EF),
-                                            borderRadius: BorderRadius.circular(
-                                              data.sr(12),
-                                            ),
-                                            border: Border.all(
-                                              color:
-                                                  message.responseKind.contains(
-                                                    'support',
-                                                  )
-                                                  ? const Color(0xFFE5A72F)
-                                                  : const Color(0xFF80B59D),
-                                            ),
-                                          ),
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              if (message.title.isNotEmpty)
-                                                Text(
-                                                  message.title,
-                                                  style: const TextStyle(
-                                                    color: Color(0xFF174D3A),
-                                                    fontWeight: FontWeight.w700,
-                                                  ),
-                                                ),
-                                              for (final item in message.items)
-                                                Padding(
-                                                  padding: EdgeInsets.only(
-                                                    top: data.sy(5),
-                                                  ),
-                                                  child: Text(
-                                                    '• $item',
-                                                    style: TextStyle(
-                                                      color: const Color(
-                                                        0xFF425B51,
-                                                      ),
-                                                      fontSize: data
-                                                          .sp(12)
-                                                          .clamp(11.0, 12.0),
-                                                      height: 1.35,
-                                                    ),
-                                                  ),
-                                                ),
-                                              if (message.ticketId.isNotEmpty)
-                                                Padding(
-                                                  padding: EdgeInsets.only(
-                                                    top: data.sy(7),
-                                                  ),
-                                                  child: Text(
-                                                    'Support ticket: ${message.ticketId}',
-                                                    style: TextStyle(
-                                                      color: const Color(
-                                                        0xFF607069,
-                                                      ),
-                                                      fontSize: data
-                                                          .sp(10)
-                                                          .clamp(9.0, 10.0),
-                                                      fontWeight:
-                                                          FontWeight.w600,
-                                                    ),
-                                                  ),
-                                                ),
-                                              if (message
-                                                  .actions
-                                                  .isNotEmpty) ...[
-                                                SizedBox(height: data.sy(8)),
-                                                Wrap(
-                                                  spacing: data.sx(6),
-                                                  runSpacing: data.sy(6),
-                                                  children: message.actions
-                                                      .map((action) {
-                                                        return OutlinedButton(
-                                                          onPressed:
-                                                              state.loading
-                                                              ? null
-                                                              : () =>
-                                                                    _handleAction(
-                                                                      action,
-                                                                    ),
-                                                          style: OutlinedButton.styleFrom(
-                                                            visualDensity:
-                                                                VisualDensity
-                                                                    .compact,
-                                                            foregroundColor:
-                                                                const Color(
-                                                                  0xFF174D3A,
-                                                                ),
-                                                            side:
-                                                                const BorderSide(
-                                                                  color: Color(
-                                                                    0xFF80B59D,
-                                                                  ),
-                                                                ),
-                                                            shape:
-                                                                const StadiumBorder(),
-                                                          ),
-                                                          child: Text(
-                                                            action.label,
-                                                          ),
-                                                        );
-                                                      })
-                                                      .toList(growable: false),
-                                                ),
-                                              ],
-                                            ],
-                                          ),
+                                        _HomeOwnerResponseCard(
+                                          data: data,
+                                          message: message,
+                                          isDark: isDark,
+                                          loading: state.loading,
+                                          onAction: _handleAction,
                                         ),
                                       ],
                                     ],
@@ -521,22 +414,44 @@ class _HomeOwnerAiChatPageState extends State<HomeOwnerAiChatPage> {
                                       decoration: BoxDecoration(
                                         color: isDark
                                             ? AppColors.darkSurface
-                                            : Colors.white,
+                                            : const Color(0xDFFFFFFF),
                                         borderRadius: BorderRadius.circular(
                                           data.sr(18),
                                         ),
-                                      ),
-                                      child: Text(
-                                        suggestion,
-                                        style: TextStyle(
-                                          color: isDark
-                                              ? AppColors.darkText
-                                              : const Color(0xFF111827),
-                                          fontSize: data
-                                              .sp(13)
-                                              .clamp(12.0, 13.0),
-                                          fontWeight: FontWeight.w500,
+                                        border: Border.all(
+                                          color: const Color(0x29174D3A),
                                         ),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          if (suggestion ==
+                                              'Talk to Support Team') ...[
+                                            SvgPicture.asset(
+                                              'assets/images/whatsapp_otp.svg',
+                                              width: data.sr(16),
+                                              height: data.sr(16),
+                                              colorFilter:
+                                                  const ColorFilter.mode(
+                                                    Color(0xFF174D3A),
+                                                    BlendMode.srcIn,
+                                                  ),
+                                            ),
+                                            SizedBox(width: data.sx(6)),
+                                          ],
+                                          Text(
+                                            suggestion,
+                                            style: TextStyle(
+                                              color: isDark
+                                                  ? AppColors.darkText
+                                                  : const Color(0xFF174D3A),
+                                              fontSize: data
+                                                  .sp(13)
+                                                  .clamp(12.0, 13.0),
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
                                   ),
@@ -588,9 +503,18 @@ class _HomeOwnerAiChatPageState extends State<HomeOwnerAiChatPage> {
                                                       color: Colors.white,
                                                     ),
                                               )
-                                            : const Icon(
-                                                Icons.support_agent_rounded,
-                                                color: Colors.white,
+                                            : Padding(
+                                                padding: EdgeInsets.all(
+                                                  data.sr(8),
+                                                ),
+                                                child: SvgPicture.asset(
+                                                  'assets/images/whatsapp_otp.svg',
+                                                  colorFilter:
+                                                      const ColorFilter.mode(
+                                                        Colors.white,
+                                                        BlendMode.srcIn,
+                                                      ),
+                                                ),
                                               ),
                                       ),
                                       SizedBox(width: data.sx(12)),
@@ -627,7 +551,7 @@ class _HomeOwnerAiChatPageState extends State<HomeOwnerAiChatPage> {
                                         ),
                                       ),
                                       Icon(
-                                        Icons.open_in_new_rounded,
+                                        Icons.arrow_forward_rounded,
                                         color: const Color(0xFF25A862),
                                         size: data.sr(18),
                                       ),
@@ -757,6 +681,365 @@ class _HomeOwnerAiChatPageState extends State<HomeOwnerAiChatPage> {
           },
         );
       },
+    );
+  }
+}
+
+class _ChatMessageText extends StatelessWidget {
+  const _ChatMessageText({
+    required this.content,
+    required this.color,
+    required this.fontSize,
+  });
+
+  final String content;
+  final Color color;
+  final double fontSize;
+
+  @override
+  Widget build(BuildContext context) {
+    final spans = <InlineSpan>[];
+    final boldPattern = RegExp(r'\*\*([^*\n]+)\*\*');
+    var cursor = 0;
+    for (final match in boldPattern.allMatches(content)) {
+      if (match.start > cursor) {
+        spans.add(TextSpan(text: content.substring(cursor, match.start)));
+      }
+      spans.add(
+        TextSpan(
+          text: match.group(1),
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+      );
+      cursor = match.end;
+    }
+    if (cursor < content.length) {
+      spans.add(TextSpan(text: content.substring(cursor)));
+    }
+
+    return Text.rich(
+      TextSpan(
+        style: TextStyle(color: color, fontSize: fontSize, height: 1.45),
+        children: spans,
+      ),
+    );
+  }
+}
+
+class _HomeOwnerResponseCard extends StatefulWidget {
+  const _HomeOwnerResponseCard({
+    required this.data,
+    required this.message,
+    required this.isDark,
+    required this.loading,
+    required this.onAction,
+  });
+
+  final ResponsivePageData data;
+  final AiChatMessage message;
+  final bool isDark;
+  final bool loading;
+  final Future<void> Function(AiChatAction action) onAction;
+
+  @override
+  State<_HomeOwnerResponseCard> createState() => _HomeOwnerResponseCardState();
+}
+
+class _HomeOwnerResponseCardState extends State<_HomeOwnerResponseCard> {
+  int? _selectedRating;
+  bool _submittingRating = false;
+  bool _ratingSubmitted = false;
+
+  Future<void> _submitRating(List<AiChatAction> ratingActions) async {
+    final rating = _selectedRating;
+    if (rating == null || _submittingRating || _ratingSubmitted) return;
+    final action = ratingActions.firstWhere(
+      (candidate) => candidate.id == 'rating_$rating',
+      orElse: () => AiChatAction(
+        id: 'rating_$rating',
+        label: '$rating ${rating == 1 ? 'star' : 'stars'}',
+        type: 'rating',
+        value: 'Rate support $rating',
+      ),
+    );
+    setState(() => _submittingRating = true);
+    await widget.onAction(action);
+    if (!mounted) return;
+    setState(() {
+      _submittingRating = false;
+      _ratingSubmitted = true;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final data = widget.data;
+    final message = widget.message;
+    final isSupport = message.responseKind.contains('support');
+    final ratingActions = message.actions
+        .where((action) => action.type == 'rating')
+        .toList(growable: false);
+    final regularActions = message.actions
+        .where((action) => action.type != 'rating')
+        .toList(growable: false);
+    final titleColor = widget.isDark
+        ? AppColors.darkText
+        : const Color(0xFF174D3A);
+    final bodyColor = widget.isDark
+        ? AppColors.darkMutedText
+        : const Color(0xFF52645E);
+
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(data.sr(12)),
+      decoration: BoxDecoration(
+        color: widget.isDark
+            ? (isSupport ? const Color(0xFF3B3420) : const Color(0xFF173F32))
+            : (isSupport ? const Color(0xFFFFF8E8) : const Color(0xFFF3FAF7)),
+        borderRadius: BorderRadius.circular(data.sr(14)),
+        border: Border.all(
+          color: isSupport ? const Color(0x80E5A72F) : const Color(0x33704D3A),
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x140E3025),
+            blurRadius: 14,
+            offset: Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Text(
+                  message.title.isEmpty ? 'Next step' : message.title,
+                  style: TextStyle(
+                    color: titleColor,
+                    fontSize: data.sp(13).clamp(12.0, 13.0),
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              if (message.ticketId.isNotEmpty) ...[
+                SizedBox(width: data.sx(8)),
+                Text(
+                  message.ticketId,
+                  style: TextStyle(
+                    color: bodyColor,
+                    fontSize: data.sp(10).clamp(9.0, 10.0),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ],
+          ),
+          if (message.subtitle.isNotEmpty) ...[
+            SizedBox(height: data.sy(5)),
+            Text(
+              message.subtitle,
+              style: TextStyle(
+                color: bodyColor,
+                fontSize: data.sp(11).clamp(10.0, 11.0),
+                height: 1.45,
+              ),
+            ),
+          ],
+          for (final item in message.items)
+            Padding(
+              padding: EdgeInsets.only(top: data.sy(6)),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: EdgeInsets.only(top: data.sy(2)),
+                    child: Icon(
+                      Icons.circle,
+                      size: data.sr(5),
+                      color: const Color(0xFF4F776D),
+                    ),
+                  ),
+                  SizedBox(width: data.sx(7)),
+                  Expanded(
+                    child: Text(
+                      item,
+                      style: TextStyle(
+                        color: bodyColor,
+                        fontSize: data.sp(11).clamp(10.0, 11.0),
+                        height: 1.45,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (ratingActions.isNotEmpty) ...[
+            SizedBox(height: data.sy(10)),
+            Row(
+              children: [
+                for (var rating = 1; rating <= 5; rating++)
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        right: rating == 5 ? 0 : data.sx(6),
+                      ),
+                      child: Semantics(
+                        button: true,
+                        selected: _selectedRating == rating,
+                        label: '$rating out of 5 stars',
+                        child: InkWell(
+                          onTap:
+                              widget.loading ||
+                                  _submittingRating ||
+                                  _ratingSubmitted
+                              ? null
+                              : () => setState(() => _selectedRating = rating),
+                          borderRadius: BorderRadius.circular(data.sr(11)),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 180),
+                            height: data.sy(40).clamp(38.0, 42.0),
+                            decoration: BoxDecoration(
+                              color: rating <= (_selectedRating ?? 0)
+                                  ? const Color(0xFFD29E2D)
+                                  : (widget.isDark
+                                        ? AppColors.darkSurface
+                                        : const Color(0xFFFFFCF4)),
+                              borderRadius: BorderRadius.circular(data.sr(11)),
+                              border: Border.all(
+                                color: const Color(0xFFD29E2D),
+                              ),
+                            ),
+                            alignment: Alignment.center,
+                            child: Icon(
+                              Icons.star_rounded,
+                              color: rating <= (_selectedRating ?? 0)
+                                  ? Colors.white
+                                  : const Color(0xFFD29E2D),
+                              size: data.sr(23),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            SizedBox(height: data.sy(9)),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed:
+                    _selectedRating == null ||
+                        widget.loading ||
+                        _submittingRating ||
+                        _ratingSubmitted
+                    ? null
+                    : () => _submitRating(ratingActions),
+                style: ElevatedButton.styleFrom(
+                  minimumSize: Size(0, data.sy(40).clamp(38.0, 42.0)),
+                  backgroundColor: const Color(0xFF174D3A),
+                  disabledBackgroundColor: const Color(0x18174D3A),
+                  foregroundColor: Colors.white,
+                  disabledForegroundColor: const Color(0x7A174D3A),
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(data.sr(11)),
+                  ),
+                ),
+                child: Text(
+                  _submittingRating
+                      ? 'Submitting...'
+                      : _ratingSubmitted
+                      ? 'Rating submitted'
+                      : _selectedRating == null
+                      ? 'Select a rating'
+                      : 'Submit $_selectedRating star rating',
+                  style: TextStyle(
+                    fontSize: data.sp(12).clamp(11.0, 12.0),
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ),
+          ],
+          if (regularActions.isNotEmpty) ...[
+            SizedBox(height: data.sy(10)),
+            Wrap(
+              spacing: data.sx(6),
+              runSpacing: data.sy(6),
+              children: regularActions
+                  .map(
+                    (action) => _ResponseActionButton(
+                      data: data,
+                      action: action,
+                      enabled: !widget.loading,
+                      onPressed: () => widget.onAction(action),
+                    ),
+                  )
+                  .toList(growable: false),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ResponseActionButton extends StatelessWidget {
+  const _ResponseActionButton({
+    required this.data,
+    required this.action,
+    required this.enabled,
+    required this.onPressed,
+  });
+
+  final ResponsivePageData data;
+  final AiChatAction action;
+  final bool enabled;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final isWhatsApp = action.type == 'connect_support';
+    final style = OutlinedButton.styleFrom(
+      minimumSize: Size(0, data.sy(34).clamp(32.0, 36.0)),
+      padding: EdgeInsets.symmetric(
+        horizontal: data.sx(10),
+        vertical: data.sy(6),
+      ),
+      visualDensity: VisualDensity.compact,
+      foregroundColor: const Color(0xFF174D3A),
+      backgroundColor: Colors.white.withValues(alpha: 0.72),
+      side: const BorderSide(color: Color(0x40174D3A)),
+      shape: const StadiumBorder(),
+    );
+    final label = Text(
+      action.label,
+      style: TextStyle(
+        fontSize: data.sp(11).clamp(10.0, 11.0),
+        fontWeight: FontWeight.w700,
+      ),
+    );
+    if (!isWhatsApp) {
+      return OutlinedButton(
+        onPressed: enabled ? onPressed : null,
+        style: style,
+        child: label,
+      );
+    }
+    return OutlinedButton.icon(
+      onPressed: enabled ? onPressed : null,
+      style: style,
+      icon: SvgPicture.asset(
+        'assets/images/whatsapp_otp.svg',
+        width: data.sr(17),
+        height: data.sr(17),
+        colorFilter: const ColorFilter.mode(Color(0xFF174D3A), BlendMode.srcIn),
+      ),
+      label: label,
     );
   }
 }

@@ -36,6 +36,7 @@ class AiChatRepositoryImpl implements AiChatRepository {
             content: reply.text,
             responseKind: reply.responseKind,
             title: reply.title,
+            subtitle: reply.subtitle,
             items: reply.items,
             actions: reply.actions
                 .map(

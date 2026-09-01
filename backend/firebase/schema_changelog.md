@@ -923,3 +923,20 @@ Why:
 - internal and store-review testing needs deterministic credentials without
   sending a real WhatsApp message
 - Fabricator and Designer review identities must not share a role mapping
+
+## 2026-09-01 - Homeowner chat response subtitle persistence
+
+- `schema_version`: `2026.09.01.1`
+- no Firestore rule, index, Storage policy, or collection-path change
+
+What changed:
+
+- added optional `responseSubtitle` to assistant messages written under
+  `support_threads/{threadId}/messages/{messageId}`
+- kept the existing structured response title, items, actions, chat ID, and
+  support-ticket fields unchanged
+
+Why:
+
+- the Homeowner app now reconstructs the complete Worker-issued response card
+  from saved history instead of dropping the subtitle shown on the website

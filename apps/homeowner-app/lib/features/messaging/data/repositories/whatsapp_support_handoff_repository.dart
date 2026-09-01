@@ -21,6 +21,19 @@ class WhatsappSupportHandoffRepository
     return 'GE-TKT-HO-${suffix.isEmpty ? 'GUEST' : suffix}';
   }
 
+  String _workerTicketIdFor(String chatId) {
+    var hash = 2166136261;
+    for (final codeUnit in chatId.codeUnits) {
+      hash = ((hash ^ codeUnit) * 16777619) & 0xFFFFFFFF;
+    }
+    final stable = hash
+        .toRadixString(36)
+        .toUpperCase()
+        .padLeft(7, '0')
+        .substring(0, 7);
+    return 'GE-TKT-$stable';
+  }
+
   @override
   Future<void> shareAiExchange({
     required String homeownerId,
@@ -28,6 +41,7 @@ class WhatsappSupportHandoffRepository
     required String assistantMessage,
     String responseKind = '',
     String responseTitle = '',
+    String responseSubtitle = '',
     List<String> responseItems = const <String>[],
     List<Map<String, String>> responseActions = const <Map<String, String>>[],
     String chatId = '',
@@ -69,6 +83,7 @@ class WhatsappSupportHandoffRepository
       'sourceChannel': 'homeowner_ai_assistant',
       if (responseKind.isNotEmpty) 'responseKind': responseKind,
       if (responseTitle.isNotEmpty) 'responseTitle': responseTitle,
+      if (responseSubtitle.isNotEmpty) 'responseSubtitle': responseSubtitle,
       if (responseItems.isNotEmpty) 'responseItems': responseItems,
       if (responseActions.isNotEmpty) 'responseActions': responseActions,
       if (chatId.isNotEmpty) 'chatId': chatId,
@@ -116,13 +131,21 @@ class WhatsappSupportHandoffRepository
   Future<void> open({
     required String? homeownerId,
     required String customerName,
+    String chatId = '',
+    String ticketId = '',
   }) async {
     final normalizedId = homeownerId?.trim() ?? '';
     final threadId = normalizedId.isEmpty
         ? ''
         : homeownerSupportThreadDocId(normalizedId);
-    final reference = threadId.isEmpty ? '' : threadId;
-    final ticketId = normalizedId.isEmpty ? '' : _ticketIdFor(normalizedId);
+    final reference = chatId.trim().isNotEmpty
+        ? chatId.trim()
+        : (threadId.isEmpty ? '' : threadId);
+    final resolvedTicketId = ticketId.trim().isNotEmpty
+        ? ticketId.trim()
+        : (reference.toUpperCase().startsWith('GE-CHAT-')
+              ? _workerTicketIdFor(reference)
+              : (normalizedId.isEmpty ? '' : _ticketIdFor(normalizedId)));
 
     if (normalizedId.isNotEmpty) {
       try {
@@ -130,7 +153,7 @@ class WhatsappSupportHandoffRepository
         await _firestore.collection('support_threads').doc(threadId).set({
           'handoffReference': reference,
           'chatId': reference,
-          'supportTicketId': ticketId,
+          'supportTicketId': resolvedTicketId,
           'handoffStatus': 'awaiting_support',
           'sourceChannel': 'homeowner_app_whatsapp',
           'whatsappHandoffRequestedAt': FieldValue.serverTimestamp(),
@@ -148,7 +171,7 @@ class WhatsappSupportHandoffRepository
         : customerName.trim();
     final referenceLine = reference.isEmpty
         ? ''
-        : '\nChat ID: $reference\nSupport ticket: $ticketId';
+        : '\nChat ID: $reference\nSupport ticket: $resolvedTicketId';
     final message =
         'Assalam-o-Alaikum, I need help from Get Estimates Support.\n\n'
         'My name is $displayName.$referenceLine\n\n'

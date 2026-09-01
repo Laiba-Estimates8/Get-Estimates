@@ -4,6 +4,7 @@ This folder tracks day-wise changes for `apps/website`.
 
 ## Latest Entries
 
+- [2026-09-01](./2026-09-01.md) - Changed the chatbot to a support-first greeting, first-message registration flow, and fixed `+92` WhatsApp input.
 - [2026-08-31](./2026-08-31.md) - Completed production SEO work and documented the website chatbot contract used for Homeowner parity.
 - [2026-08-29](./2026-08-29.md) - Added complete transcript handoff, a support reference, and a friendlier WhatsApp continuation message.
 - [2026-08-27](./2026-08-27.md) - Added chatbot registration with chat and WhatsApp handoff choices.

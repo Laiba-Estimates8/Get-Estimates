@@ -4,6 +4,8 @@ This folder tracks day-wise changes for `apps/admin-panel`.
 
 ## Latest Entries
 
+- [2026-09-01](./2026-09-01.md) - Loaded the complete Drafts review queue with accurate fetched and displayed totals.
+
 - [2026-08-25](./2026-08-25.md) - Deployed the current admin panel build to Firebase Hosting.
 
 - [2026-08-22](./2026-08-22.md) - Simplified discount entry to positive percentage values.

@@ -8,6 +8,14 @@ const FABRICATOR_APPOINTMENT_MESSAGE =
 const VISIT_OFFICE_MESSAGE =
   "I would like to visit your office. Please share the available appointment timings.";
 
+function normalizePakistanSubscriberNumber(value) {
+  let digits = value.replace(/\D/g, "");
+  if (digits.startsWith("0092")) digits = digits.slice(4);
+  else if (digits.startsWith("92")) digits = digits.slice(2);
+  if (digits.startsWith("0")) digits = digits.slice(1);
+  return digits.slice(0, 10);
+}
+
 const CONTACT_METHODS = [
   {
     id: "email", 
@@ -107,7 +115,7 @@ export function ContactSection() {
     const { name, value } = e.target;
     setFormData(prev => ({
       ...prev,
-      [name]: value
+      [name]: name === "whatsapp" ? normalizePakistanSubscriberNumber(value) : value
     }));
   };
 
@@ -117,13 +125,18 @@ export function ContactSection() {
     setSubmitMessage({ type: "", text: "" });
 
     try {
+      const submissionData = {
+        ...formData,
+        whatsapp: `+92${formData.whatsapp}`,
+      };
+
       await sendContactEmail({
         contactEmail,
-        formData,
+        formData: submissionData,
       });
 
       try {
-        await submitContactLead(formData);
+        await submitContactLead(submissionData);
       } catch {
         // Keep email delivery as the primary success path.
       }
@@ -266,16 +279,24 @@ export function ContactSection() {
                   <label className="form-field__label" htmlFor="whatsapp">
                     WhatsApp number *
                   </label>
-                  <input
-                    type="tel"
-                    id="whatsapp"
-                    name="whatsapp"
-                    value={formData.whatsapp}
-                    onChange={handleInputChange}
-                    className="form-field__input"
-                    placeholder="+92 300 1234567"
-                    required
-                  />
+                  <div className="form-field__phone">
+                    <span className="form-field__phone-prefix" aria-hidden="true">+92</span>
+                    <input
+                      type="text"
+                      id="whatsapp"
+                      name="whatsapp"
+                      value={formData.whatsapp}
+                      onChange={handleInputChange}
+                      className="form-field__phone-input"
+                      placeholder="3001234567"
+                      inputMode="numeric"
+                      pattern="[0-9]{10}"
+                      maxLength={10}
+                      autoComplete="tel-national"
+                      aria-label="WhatsApp number after plus ninety-two"
+                      required
+                    />
+                  </div>
                 </div>
 
                 {/* Message */}

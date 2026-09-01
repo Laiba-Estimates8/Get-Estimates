@@ -37,6 +37,7 @@ class HomeOwnerAiChatReply {
     this.designSuggestions = const <HomeOwnerAiDesignSuggestion>[],
     this.responseKind = '',
     this.title = '',
+    this.subtitle = '',
     this.items = const <String>[],
     this.actions = const <HomeOwnerAiChatAction>[],
     this.chatId = '',
@@ -50,6 +51,7 @@ class HomeOwnerAiChatReply {
   final List<HomeOwnerAiDesignSuggestion> designSuggestions;
   final String responseKind;
   final String title;
+  final String subtitle;
   final List<String> items;
   final List<HomeOwnerAiChatAction> actions;
   final String chatId;
@@ -199,6 +201,7 @@ class HomeOwnerAiChatClient {
       text: content,
       responseKind: (ui['kind'] ?? '').toString(),
       title: (ui['title'] ?? '').toString(),
+      subtitle: (ui['subtitle'] ?? '').toString(),
       items:
           (ui['items'] as List?)
               ?.map((item) => item.toString())

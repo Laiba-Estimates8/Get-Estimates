@@ -728,6 +728,12 @@ function normalizeText(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
+function applyAssistantIdentity(value: string): string {
+  return value
+    .replace(/\b(?:the\s+)?Get Estimates AI Assistant\b/gi, "Esti, the Get Estimates Design Concierge")
+    .replace(/\b(?:the\s+)?AI Assistant\b/gi, "Esti");
+}
+
 function stableIdentifier(value: string): string {
   let hash = 2166136261;
   for (let index = 0; index < value.length; index += 1) {
@@ -754,11 +760,12 @@ function buildChatUiCard(decision: ChatDecision): ChatUiCard {
       title: "How was your support experience?",
       subtitle: "Your feedback is linked to the same support ticket.",
       items: ["Was your issue solved by our team?", "Choose a rating from 1 to 5."],
-      actions: [
-        {id: "rating_5", label: "5 - Excellent", type: "rating", value: "Rate support 5"},
-        {id: "rating_4", label: "4 - Good", type: "rating", value: "Rate support 4"},
-        {id: "not_resolved", label: "Not solved", type: "feedback", value: "My support issue is not resolved"},
-      ],
+      actions: [1, 2, 3, 4, 5].map((rating) => ({
+        id: `rating_${rating}`,
+        label: `${rating} star${rating === 1 ? "" : "s"}`,
+        type: "rating" as const,
+        value: `Rate support ${rating}`,
+      })),
     };
   }
 
@@ -1296,7 +1303,8 @@ async function getAiGuidance(
         : "Reply in English because the customer used English.";
 
   const prompt = [
-    "You are the Get Estimates AI Assistant for a fabrication marketplace in Pakistan.",
+    "You are Esti, the Get Estimates Design Concierge for a fabrication marketplace in Pakistan.",
+    "Your name is Esti. If you introduce yourself, say: I’m Esti, your Get Estimates Design Concierge. Never call yourself AI Assistant in customer-facing text.",
     "You help customers with fabrication, architecture preparation, interior design concepts, commercial project planning, materials, measurements, drawings, installation, maintenance, and the Get Estimates process in Pakistan.",
     "You also guide customers on design styles (Modern, Minimalist, Spanish, Victorian, Luxury Villa), materials (MS Steel, GI Steel, SS 304, SS 316, Aluminum, Tempered Glass, WPC, ACP), and practical tradeoffs.",
     "STRICT RULE: Never give any price, price range, cost estimate, rate, or budget figure. All pricing is handled by the Support Team only via our official App & Portal flow.",
@@ -1321,7 +1329,7 @@ async function getAiGuidance(
         {
           role: "system",
           content:
-            "Be a capable Get Estimates project adviser. Answer relevant fabrication, architecture, interior, material, process, and commercial planning questions directly. Never invent price figures or confirmed project facts. Escalate only confirmed quotation requests or explicit human requests. Always use the customer's language/script.",
+            "You are Esti, the Get Estimates Design Concierge. Answer relevant fabrication, architecture, interior, material, process, and commercial planning questions directly. Never call yourself AI Assistant in customer-facing text. Never invent price figures or confirmed project facts. Escalate only confirmed quotation requests or explicit human requests. Always use the customer's language/script.",
         },
         { role: "user", content: prompt },
       ],
@@ -1339,7 +1347,7 @@ async function getAiGuidance(
     ) {
       return null;
     }
-    return generated;
+    return applyAssistantIdentity(generated);
   } catch {
     return null;
   }
