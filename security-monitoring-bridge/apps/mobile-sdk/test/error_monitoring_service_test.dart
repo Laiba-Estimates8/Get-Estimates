@@ -87,11 +87,28 @@ void main() {
     });
 
     test('event severities match the backend ingestion contract', () async {
-      final receivedPayload = Completer<Map<String, dynamic>>();
+      final receivedErrors = <Map<String, dynamic>>[];
+      final receivedAllSeverities = Completer<void>();
+      const expectedTypes = {
+        'app_initialized',
+        'info_event',
+        'warning_event',
+        'error_event',
+        'critical_event',
+      };
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       server.listen((request) async {
         final body = await utf8.decoder.bind(request).join();
-        receivedPayload.complete(jsonDecode(body) as Map<String, dynamic>);
+        final payload = jsonDecode(body) as Map<String, dynamic>;
+        receivedErrors.addAll(
+          (payload['errors'] as List<dynamic>).cast<Map<String, dynamic>>(),
+        );
+        final receivedTypes =
+            receivedErrors.map((error) => error['errorType'] as String).toSet();
+        if (!receivedAllSeverities.isCompleted &&
+            receivedTypes.containsAll(expectedTypes)) {
+          receivedAllSeverities.complete();
+        }
         request.response.statusCode = HttpStatus.ok;
         request.response.write('{}');
         await request.response.close();
@@ -114,13 +131,16 @@ void main() {
       );
       await service.forceSync();
 
-      final payload = await receivedPayload.future;
-      final errors = (payload['errors'] as List<dynamic>)
-          .cast<Map<String, dynamic>>();
-      expect(
-        errors.map((error) => error['severity']),
-        orderedEquals(<String>['low', 'medium', 'high', 'critical']),
-      );
+      await receivedAllSeverities.future.timeout(const Duration(seconds: 5));
+      final severitiesByType = <String, dynamic>{
+        for (final error in receivedErrors)
+          error['errorType'] as String: error['severity'],
+      };
+      expect(severitiesByType['app_initialized'], 'low');
+      expect(severitiesByType['info_event'], 'low');
+      expect(severitiesByType['warning_event'], 'medium');
+      expect(severitiesByType['error_event'], 'high');
+      expect(severitiesByType['critical_event'], 'critical');
 
       await server.close(force: true);
     });
