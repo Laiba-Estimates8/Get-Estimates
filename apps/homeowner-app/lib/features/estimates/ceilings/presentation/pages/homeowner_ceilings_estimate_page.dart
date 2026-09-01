@@ -1054,6 +1054,8 @@ class _HomeOwnerCeilingsEstimatePageState
       if (!mounted) return;
       setState(() => _marketplacePosted = true);
       await AppSuccessFeedback.show(context, 'Posted in marketplace.');
+      if (!mounted) return;
+      AppRouter.go(context, AppRouter.homeOwnerProjects);
     } catch (e, stackTrace) {
       HomeownerLogger.repositoryWriteError(
         feature: 'estimates',
