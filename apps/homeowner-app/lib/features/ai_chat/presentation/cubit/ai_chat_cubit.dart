@@ -6,7 +6,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 const homeOwnerAiChatWelcomeMessage =
     'Assalam-o-Alaikum, welcome to Get Estimates.\n\n'
-    'I’m your Design Concierge. What are you working on today — an estimate, '
+    'I’m Esti, your Get Estimates Design Concierge. What are you working on '
+    'today — an estimate, '
     'a design, measurements, or something else?\n\n'
     'Tell me the issue you’re facing and I’ll guide you with the next best '
     'step. If you need a human expert, I’ll connect you with our Support Team '
@@ -38,44 +39,49 @@ class AiChatState {
 }
 
 class AiChatCubit extends Cubit<AiChatState> {
-  AiChatCubit(this._sendMessage, this._repository, {required String welcome})
-    : super(
-        AiChatState(
-          messages: <AiChatMessage>[
-            AiChatMessage(
-              role: 'assistant',
-              content: welcome,
-              responseKind: 'guidance',
-              title: 'How can I help?',
-              items: const <String>[
-                'Material and design suggestions',
-                'Estimate preparation',
-                'Support Team connection',
-              ],
-              actions: const <AiChatAction>[
-                AiChatAction(
-                  id: 'materials',
-                  label: 'Material suggestions',
-                  type: 'quick_reply',
-                  value: 'Suggest suitable materials for my project',
-                ),
-                AiChatAction(
-                  id: 'estimate',
-                  label: 'Prepare an estimate',
-                  type: 'quick_reply',
-                  value: 'Help me prepare my estimate',
-                ),
-                AiChatAction(
-                  id: 'support',
-                  label: 'Talk to Support',
-                  type: 'quick_reply',
-                  value: 'Talk to Support Team',
-                ),
-              ],
-            ),
-          ],
-        ),
-      );
+  AiChatCubit(
+    this._sendMessage,
+    this._repository, {
+    required String welcome,
+    String sessionId = '',
+  }) : super(
+         AiChatState(
+           messages: <AiChatMessage>[
+             AiChatMessage(
+               role: 'assistant',
+               content: welcome,
+               chatId: sessionId,
+               responseKind: 'guidance',
+               title: 'How can I help?',
+               items: const <String>[
+                 'Material and design suggestions',
+                 'Estimate preparation',
+                 'Support Team connection',
+               ],
+               actions: const <AiChatAction>[
+                 AiChatAction(
+                   id: 'materials',
+                   label: 'Material suggestions',
+                   type: 'quick_reply',
+                   value: 'Suggest suitable materials for my project',
+                 ),
+                 AiChatAction(
+                   id: 'estimate',
+                   label: 'Prepare an estimate',
+                   type: 'quick_reply',
+                   value: 'Help me prepare my estimate',
+                 ),
+                 AiChatAction(
+                   id: 'support',
+                   label: 'Talk to Support',
+                   type: 'quick_reply',
+                   value: 'Talk to Support Team',
+                 ),
+               ],
+             ),
+           ],
+         ),
+       );
 
   final SendAiChatMessageUseCase _sendMessage;
   final AiChatRepository _repository;
@@ -119,9 +125,19 @@ class AiChatCubit extends Cubit<AiChatState> {
           )
           .toList(growable: false);
       final reply = await _sendMessage(history: history, userMessage: trimmed);
+      final previousIdentity = nextMessages.reversed.firstWhere(
+        (message) => message.chatId.isNotEmpty || message.ticketId.isNotEmpty,
+        orElse: () => const AiChatMessage(role: 'assistant', content: ''),
+      );
+      final contextualReply = reply.copyWith(
+        chatId: reply.chatId.isEmpty ? previousIdentity.chatId : reply.chatId,
+        ticketId: reply.ticketId.isEmpty
+            ? previousIdentity.ticketId
+            : reply.ticketId,
+      );
       emit(
         state.copyWith(
-          messages: [...nextMessages, reply],
+          messages: [...nextMessages, contextualReply],
           loading: false,
           error: '',
         ),
@@ -129,14 +145,7 @@ class AiChatCubit extends Cubit<AiChatState> {
     } catch (error) {
       emit(
         state.copyWith(
-          messages: [
-            ...nextMessages,
-            const AiChatMessage(
-              role: 'assistant',
-              content:
-                  'Sorry, I am having trouble replying right now. Please try again in a moment.',
-            ),
-          ],
+          messages: nextMessages,
           loading: false,
           error: error.toString().replaceFirst('Bad state: ', ''),
         ),

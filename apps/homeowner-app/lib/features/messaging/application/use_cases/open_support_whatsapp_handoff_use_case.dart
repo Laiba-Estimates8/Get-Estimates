@@ -11,10 +11,14 @@ class OpenSupportWhatsAppHandoffUseCase {
   Future<void> call({
     required String? homeownerId,
     required String customerName,
+    String chatId = '',
+    String ticketId = '',
   }) {
     return _repository.open(
       homeownerId: homeownerId,
       customerName: customerName,
+      chatId: chatId,
+      ticketId: ticketId,
     );
   }
 }

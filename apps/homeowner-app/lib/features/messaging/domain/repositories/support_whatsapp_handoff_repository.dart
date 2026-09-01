@@ -5,6 +5,7 @@ abstract class SupportWhatsAppHandoffRepository {
     required String assistantMessage,
     String responseKind = '',
     String responseTitle = '',
+    String responseSubtitle = '',
     List<String> responseItems = const <String>[],
     List<Map<String, String>> responseActions = const <Map<String, String>>[],
     String chatId = '',
@@ -15,5 +16,7 @@ abstract class SupportWhatsAppHandoffRepository {
   Future<void> open({
     required String? homeownerId,
     required String customerName,
+    String chatId = '',
+    String ticketId = '',
   });
 }

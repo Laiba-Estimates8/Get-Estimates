@@ -18,6 +18,7 @@ class AiChatMessage {
     required this.content,
     this.responseKind = '',
     this.title = '',
+    this.subtitle = '',
     this.items = const <String>[],
     this.actions = const <AiChatAction>[],
     this.chatId = '',
@@ -29,6 +30,7 @@ class AiChatMessage {
   final String content;
   final String responseKind;
   final String title;
+  final String subtitle;
   final List<String> items;
   final List<AiChatAction> actions;
   final String chatId;
@@ -41,6 +43,7 @@ class AiChatMessage {
       content: content,
       responseKind: responseKind,
       title: title,
+      subtitle: subtitle,
       items: items,
       actions: actions,
       chatId: chatId ?? this.chatId,

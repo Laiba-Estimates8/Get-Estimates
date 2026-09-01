@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import {
   listProductDrafts,
-  countProductDrafts,
   updateProductDraft,
   moveProductDraftToTrash,
   publishProductDraft,
@@ -41,7 +40,6 @@ import {
   validateWindowDraftOptions,
 } from "../utils/windowDraftMetadata";
 
-const INITIAL_DRAFT_FETCH_ITEMS = 120;
 const INITIAL_DRAFT_RENDER_ITEMS = 36;
 const DRAFT_RENDER_BATCH_SIZE = 36;
 const DRAFT_CACHE_TTL_MS = 5 * 60 * 1000;
@@ -364,24 +362,11 @@ export default function DraftModule() {
     if (showLoading) setLoading(true);
     setError("");
     try {
-      const [draftCount, initialDrafts] = await Promise.all([
-        countProductDrafts(),
-        listProductDrafts(INITIAL_DRAFT_FETCH_ITEMS),
-      ]);
+      const drafts = await listProductDrafts();
       if (loadGeneration !== draftLoadGenerationRef.current) return;
-      setItems(initialDrafts);
-      setTotalDraftCount(draftCount);
+      setItems(drafts);
+      setTotalDraftCount(drafts.length);
       setLoading(false);
-
-      if (draftCount > initialDrafts.length) {
-        listProductDrafts(draftCount)
-          .then((drafts) => {
-            if (loadGeneration === draftLoadGenerationRef.current) setItems(drafts);
-          })
-          .catch(() => {
-            // Keep the usable first batch visible if background loading fails.
-          });
-      }
     } catch (err) {
       if (loadGeneration !== draftLoadGenerationRef.current) return;
       setError(toFriendlyError(err, "Failed to load drafts."));
@@ -1176,7 +1161,8 @@ export default function DraftModule() {
         </div>
         <div className="flex min-w-[170px] flex-col justify-end gap-2 text-xs text-[var(--admin-text-muted)] md:items-end">
           <span>
-            Showing {filteredDrafts.length} of {items.length} draft design{items.length === 1 ? "" : "s"}
+            Displaying {visibleDrafts.length} of {filteredDrafts.length} matching design{filteredDrafts.length === 1 ? "" : "s"}
+            {filteredDrafts.length !== items.length ? ` · ${items.length} loaded total` : ""}
           </span>
           {hasActiveFilters ? (
             <button
@@ -1390,7 +1376,16 @@ export default function DraftModule() {
             </div>
           ))}
           {visibleDraftCount < filteredDrafts.length ? (
-            <div ref={draftLoadMoreRef} className="col-span-full min-h-px" aria-hidden="true" />
+            <div ref={draftLoadMoreRef} className="col-span-full flex flex-wrap items-center justify-center gap-3 py-4 text-sm text-[var(--admin-text-muted)]">
+              <span>{visibleDrafts.length} of {filteredDrafts.length} designs displayed</span>
+              <button
+                type="button"
+                className="btn btn-ghost px-3 py-1.5 text-xs"
+                onClick={() => setVisibleDraftCount(filteredDrafts.length)}
+              >
+                Load all designs
+              </button>
+            </div>
           ) : null}
         </div>
       )}

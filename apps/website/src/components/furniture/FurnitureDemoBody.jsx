@@ -7,7 +7,8 @@ import { BlogSection } from "./BlogSection";
 import { FinalCtaSection } from "./FinalCtaSection";
 import { ContactSection } from "./ContactSection";
 import { FaqSection } from "./FaqSection";
-import { FOOTER, TESTIMONIALS } from "../../data/furnitureDemo";
+import { FooterLinkList } from "./FooterLinkList";
+import { FOOTER, FOOTER_LINKS, TESTIMONIALS } from "../../data/furnitureDemo";
 
 const REVIEW_AVATAR_BACKGROUNDS = ["#d8f3dc", "#ece1cb", "#dfe7f2", "#f4dfdf", "#e4ead8"];
 const REVIEW_AVATARS = ["👩", "🧑", "👨", "👱", "👩‍🦱"];
@@ -126,19 +127,19 @@ export function FurnitureDemoBody() {
           <div className="est-furn-footer__cols">
             <div className="est-furn-footer__col">
               <h3 className="est-furn-footer__h">Collections</h3>
-              <p className="est-furn-footer__text">{FOOTER.collections}</p>
+              <FooterLinkList label="Footer collections" links={FOOTER_LINKS.collections} />
             </div>
             <div className="est-furn-footer__col">
               <h3 className="est-furn-footer__h">Top selling</h3>
-              <p className="est-furn-footer__text">{FOOTER.topSelling}</p>
+              <FooterLinkList label="Top-selling inspiration" links={FOOTER_LINKS.topSelling} />
             </div>
             <div className="est-furn-footer__col">
               <h3 className="est-furn-footer__h">Quick links</h3>
-              <p className="est-furn-footer__text">{FOOTER.quickLinks}</p>
+              <FooterLinkList label="Footer quick links" links={FOOTER_LINKS.quickLinks} />
             </div>
             <div className="est-furn-footer__col">
               <h3 className="est-furn-footer__h">Support</h3>
-              <p className="est-furn-footer__text">{FOOTER.support}</p>
+              <FooterLinkList label="Footer support" links={FOOTER_LINKS.support} />
             </div>
           </div>
           

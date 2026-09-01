@@ -526,9 +526,42 @@ export const BLOG_POSTS = [
 export const FOOTER = {
   tagline:
     "Get Estimates helps homeowners explore designs, compare options, and connect with fabricators for clearer project pricing.",
-  collections: "Main Gates Room Doors Entrance Doors Railings Safety Grills Kitchen Cabinets Ceilings",
-  topSelling: "Living Room Bedroom Bathroom Home Office Dining Room Study Room Windows Marble Finishes",
-  quickLinks: "Home About Inspiration Gallery Blog FAQs Contact",
-  support: "Help Center Estimate Support Vendor Guidance Privacy Policy Terms and Conditions",
   copyright: "Copyright, Get Estimates 2026.",
+};
+
+export const FOOTER_LINKS = {
+  collections: [
+    { label: "Main Gates", href: "/inspiration-gallery/doors-gate/main-gate/" },
+    { label: "Room Doors", href: "/inspiration-gallery/doors-gate/room-door/" },
+    { label: "Entrance Doors", href: "/inspiration-gallery/doors-gate/entrance-door/" },
+    { label: "Railings", href: "/inspiration-gallery/railings-and-grills/railings/" },
+    { label: "Safety Grills", href: "/inspiration-gallery/railings-and-grills/safety-grills/" },
+    { label: "Kitchen Cabinets", href: "/inspiration-gallery/?q=kitchen%20cabinets" },
+    { label: "Ceilings", href: "/inspiration-gallery/ceilings/" },
+  ],
+  topSelling: [
+    { label: "Living Room", href: "/inspiration-gallery/space-designer/living-room/" },
+    { label: "Bedroom", href: "/inspiration-gallery/space-designer/bedroom/" },
+    { label: "Bathroom", href: "/inspiration-gallery/space-designer/bathroom/" },
+    { label: "Home Office", href: "/inspiration-gallery/space-designer/home-office/" },
+    { label: "Dining Room", href: "/inspiration-gallery/space-designer/dining-room/" },
+    { label: "Study Room", href: "/inspiration-gallery/space-designer/study-room/" },
+    { label: "Windows", href: "/inspiration-gallery/windows/" },
+    { label: "Marble Finishes", href: "/inspiration-gallery/marble-tiles/" },
+  ],
+  quickLinks: [
+    { label: "Home", href: "/" },
+    { label: "About", href: "/#features" },
+    { label: "Inspiration Gallery", href: "/inspiration-gallery/" },
+    { label: "Blog", href: "/blog/" },
+    { label: "FAQs", href: "/faqs/" },
+    { label: "Contact", href: "/#contact" },
+  ],
+  support: [
+    { label: "Help Center", href: "/faqs/" },
+    { label: "Estimate Support", href: "/#contact" },
+    { label: "Vendor Guidance", href: "/#contact" },
+    { label: "Privacy Policy", href: "/privacy-policy/" },
+    { label: "Terms and Conditions", href: "/terms-conditions/" },
+  ],
 };

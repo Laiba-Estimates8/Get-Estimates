@@ -26,6 +26,7 @@ void main() {
           'ui': <String, dynamic>{
             'kind': 'guidance',
             'title': 'AI Assistant',
+            'subtitle': 'Shared subtitle',
             'items': <String>['One shared response item'],
             'actions': <Map<String, String>>[
               <String, String>{
@@ -101,6 +102,7 @@ void main() {
       'Which material should I use?',
     );
     expect(firstReply.reason, 'reason_1');
+    expect(firstReply.subtitle, 'Shared subtitle');
     expect(firstReply.context['lastIntent'], 'reason_1');
     expect(firstReply.actions.single.type, 'quick_reply');
 
@@ -123,6 +125,7 @@ void main() {
             'ui': <String, dynamic>{
               'kind': 'support_connection',
               'title': 'Connect with Support Team',
+              'subtitle': 'The support agent will review the shared context.',
               'items': <String>['Continue on the same support ticket'],
               'actions': <Map<String, String>>[
                 <String, String>{
@@ -151,6 +154,7 @@ void main() {
     expect(requestBody['chatId'], requestBody['sessionId']);
     expect(reply.mode, 'Support Team');
     expect(reply.responseKind, 'support_connection');
+    expect(reply.subtitle, 'The support agent will review the shared context.');
     expect(reply.ticketId, 'GE-TKT-HO-TEST');
     expect(reply.actions.single.type, 'connect_support');
     expect(reply.actions.single.label, 'Continue on WhatsApp');

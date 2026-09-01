@@ -1,7 +1,14 @@
 // Keep the website support helper on the same decision engine as the app.
-const SUPPORT_CHAT_ENDPOINT =
-  import.meta.env?.VITE_CHAT_API_URL ||
+const PRODUCTION_CHAT_ENDPOINT =
   "https://get-estimates-whatchimp-bot.laiba-getestimates-pk.workers.dev/api/chat";
+
+function getSupportChatEndpoint() {
+  if (typeof window !== "undefined" && ["localhost", "127.0.0.1"].includes(window.location.hostname)) {
+    return "/api/local-support-chat";
+  }
+  if (import.meta.env?.VITE_CHAT_API_URL) return import.meta.env.VITE_CHAT_API_URL;
+  return PRODUCTION_CHAT_ENDPOINT;
+}
 const SUPPORT_HANDOFF_ENDPOINT =
   import.meta.env?.VITE_SUPPORT_CHAT_INGRESS_URL ||
   "https://supportchatingress-75jmi7fe7q-uc.a.run.app";
@@ -26,7 +33,7 @@ export async function sendSupportChatMessage({message, history = [], extraContex
     ? `Registered customer: ${userProfile.fullName}; WhatsApp: ${userProfile.whatsappNumber}.`
     : "";
 
-  const response = await fetch(SUPPORT_CHAT_ENDPOINT, {
+  const response = await fetch(getSupportChatEndpoint(), {
     method: "POST",
     headers: {
       "Content-Type": "application/json",

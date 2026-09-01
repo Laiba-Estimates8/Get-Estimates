@@ -26,6 +26,7 @@ import { deleteApp, initializeApp } from "firebase/app";
 import { createUserWithEmailAndPassword, getAuth, signOut, onAuthStateChanged } from "firebase/auth";
 import { auth, db, storage, resolvedFirebaseConfig } from "./config";
 import { prepareProductImageFileForUpload } from "../utils/categoryImageUpload.js";
+import { collectAllFirestorePages } from "../utils/firestorePagination.js";
 import { computeWindowsBudgetPkrFromBidData } from "./windowBidBudget.js";
 import {
   MATERIAL_PRICING_V2_VERSION,
@@ -2398,15 +2399,16 @@ async function batchFetchFirestoreDocsById(collectionName, ids) {
  * List gallery documents for admin grid (newest first).
  * Fast path defaults to `inspiration_gallery` only; enabling product merge is
  * noticeably slower because it fetches and hydrates `products` as well.
- * @param {number} maxItems
- * @param {{ includeProducts?: boolean }} [options]
+ * @param {number | null} maxItems Optional result cap applied after both draft collections are merged.
+ * @param {{ status?: string }} [options]
  */
-export async function listProductDrafts(maxItems = 500, options = {}) {
-  const cap = Math.max(1, Number(maxItems) || 500);
+export async function listProductDrafts(maxItems = null, options = {}) {
+  const requestedLimit = Number(maxItems);
+  const hasLimit = Number.isFinite(requestedLimit) && requestedLimit > 0;
+  const cap = hasLimit ? Math.max(1, Math.floor(requestedLimit)) : Number.POSITIVE_INFINITY;
   const trashOnly = options.status === "trash";
   const pageSize = 500;
-  const docs = [];
-  let lastDoc = null;
+  let docs = [];
 
   if (trashOnly) {
     const trashSnapshot = await getDocs(query(
@@ -2415,27 +2417,14 @@ export async function listProductDrafts(maxItems = 500, options = {}) {
       limit(cap),
     ));
     docs.push(...trashSnapshot.docs);
-  }
-
-  while (!trashOnly && docs.length < cap) {
-    const pageLimit = Math.min(pageSize, cap - docs.length);
-    const draftsQuery = lastDoc
-      ? query(
-          collection(db, PRODUCT_DRAFTS_COLLECTION),
-          orderBy("updatedAt", "desc"),
-          startAfter(lastDoc),
-          limit(pageLimit),
-        )
-      : query(
-          collection(db, PRODUCT_DRAFTS_COLLECTION),
-          orderBy("updatedAt", "desc"),
-          limit(pageLimit),
-        );
-    const draftsRes = await getDocs(draftsQuery);
-    if (draftsRes.empty) break;
-    docs.push(...draftsRes.docs.filter((draftDoc) => draftDoc.data()?.status !== "trash"));
-    lastDoc = draftsRes.docs[draftsRes.docs.length - 1] ?? null;
-    if (draftsRes.docs.length < pageLimit || !lastDoc) break;
+  } else {
+    docs = await collectAllFirestorePages(({ cursor, pageSize: currentPageSize }) => {
+      const constraints = [orderBy(documentId())];
+      if (cursor) constraints.push(startAfter(cursor));
+      constraints.push(limit(currentPageSize));
+      return getDocs(query(collection(db, PRODUCT_DRAFTS_COLLECTION), ...constraints));
+    }, pageSize);
+    docs = docs.filter((draftDoc) => draftDoc.data()?.status !== "trash");
   }
  
   const draftItems = docs.map((d) => {
@@ -2511,13 +2500,16 @@ export async function listProductDrafts(maxItems = 500, options = {}) {
   // product_drafts; this compatibility read does not create another queue.
   let legacyArchitectItems = [];
   try {
-    const legacySnapshot = await getDocs(query(collection(db, "drafts"), limit(cap)));
-    legacyArchitectItems = legacySnapshot.docs
+    const legacyDocuments = await collectAllFirestorePages(({ cursor, pageSize: currentPageSize }) => {
+      const constraints = [orderBy(documentId())];
+      if (cursor) constraints.push(startAfter(cursor));
+      constraints.push(limit(currentPageSize));
+      return getDocs(query(collection(db, "drafts"), ...constraints));
+    }, pageSize);
+    legacyArchitectItems = legacyDocuments
       .map((d) => {
         const data = d.data() || {};
-        const isArchitect = data.type === "architect_design" ||
-          (data.role === "architect" && data.ownerRole === "architect");
-        if (!isArchitect || data.status === "trash") return null;
+        if (data.status === "trash") return null;
         const imageUrls = Array.isArray(data.assetUrls)
           ? data.assetUrls.map((url) => String(url || "").trim()).filter(Boolean)
           : [String(data.assetUrl || "").trim()].filter(Boolean);
@@ -2561,7 +2553,9 @@ export async function listProductDrafts(maxItems = 500, options = {}) {
     // The shared product_drafts queue remains primary if legacy reads fail.
   }
 
-  return [...draftItems, ...legacyArchitectItems].sort((a, b) => b.updatedAtMs - a.updatedAtMs);
+  const allDrafts = [...draftItems, ...legacyArchitectItems]
+    .sort((a, b) => b.updatedAtMs - a.updatedAtMs);
+  return hasLimit ? allDrafts.slice(0, cap) : allDrafts;
 }
 
 export async function listArchitectDesignDrafts(maxItems = 200) {
@@ -2634,19 +2628,18 @@ export async function updateArchitectDesignDraftStatus(draftId, status, sourceCo
 }
 
 export async function countProductDrafts(options = {}) {
-  const [allSnapshot, trashSnapshot, legacySnapshot] = await Promise.all([
+  const [allSnapshot, trashSnapshot, legacyAllSnapshot, legacyTrashSnapshot] = await Promise.all([
     getCountFromServer(collection(db, PRODUCT_DRAFTS_COLLECTION)),
-    getDocs(query(collection(db, PRODUCT_DRAFTS_COLLECTION), where("status", "==", "trash"))),
-    getDocs(query(collection(db, "drafts"), limit(500))).catch(() => null),
+    getCountFromServer(query(collection(db, PRODUCT_DRAFTS_COLLECTION), where("status", "==", "trash"))),
+    getCountFromServer(collection(db, "drafts")).catch(() => null),
+    getCountFromServer(query(collection(db, "drafts"), where("status", "==", "trash"))).catch(() => null),
   ]);
-  const legacyArchitectCount = legacySnapshot?.docs.filter((draft) => {
-    const data = draft.data() || {};
-    return data.status !== "trash" &&
-      (data.type === "architect_design" ||
-        (data.role === "architect" && data.ownerRole === "architect"));
-  }).length ?? 0;
-  const allCount = (allSnapshot.data().count ?? 0) + legacyArchitectCount;
-  const trashCount = trashSnapshot.size;
+  const legacyCount = Math.max(
+    0,
+    (legacyAllSnapshot?.data().count ?? 0) - (legacyTrashSnapshot?.data().count ?? 0),
+  );
+  const allCount = (allSnapshot.data().count ?? 0) + legacyCount;
+  const trashCount = trashSnapshot.data().count ?? 0;
   return options.status === "trash" ? trashCount : Math.max(0, allCount - trashCount);
 }
 

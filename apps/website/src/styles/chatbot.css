@@ -460,11 +460,32 @@
 
 /* ---------- Error ---------- */
 .gechat__error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
   margin: 0;
   padding: 8px 16px;
   font-size: 12px;
   color: #b42318;
   background: #fef3f2;
+}
+
+.gechat__error button {
+  flex: 0 0 auto;
+  padding: 6px 9px;
+  border: 1px solid rgba(180, 35, 24, 0.28);
+  border-radius: 9px;
+  background: #ffffff;
+  color: #912018;
+  font-size: 10.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.gechat__error button:disabled {
+  cursor: wait;
+  opacity: 0.58;
 }
 
 /* ---------- Input ---------- */
@@ -1337,7 +1358,14 @@
 
 .gechat__send-icon {
   display: block;
-  transform: translate(1px, -1px);
+  width: 20px;
+  height: 20px;
+}
+
+.gechat__send-icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .gechat__send:hover:not(:disabled) {
@@ -1428,6 +1456,11 @@
   font-weight: 800;
 }
 
+.gechat__support-cta-icon svg {
+  width: 19px;
+  height: 19px;
+}
+
 .gechat__support-cta span:last-child {
   display: flex;
   flex-direction: column;
@@ -1441,6 +1474,54 @@
 .gechat__support-cta small {
   color: #73847d;
   font-size: 10.5px;
+}
+
+.gechat__post-save-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+  margin-top: 3px;
+}
+
+.gechat__post-save-button {
+  display: flex;
+  min-width: 0;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 10px;
+  border: 1px solid #2b665b;
+  border-radius: 14px;
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1.25;
+  text-align: center;
+  cursor: pointer;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+
+.gechat__post-save-button:hover,
+.gechat__post-save-button:focus-visible {
+  box-shadow: 0 8px 18px rgba(43, 102, 91, 0.14);
+  transform: translateY(-1px);
+}
+
+.gechat__post-save-button--chat {
+  background: #2b665b;
+  color: #ffffff;
+}
+
+.gechat__post-save-button--support {
+  background: rgba(244, 250, 247, 0.95);
+  color: #2b665b;
+}
+
+.gechat__post-save-button--support svg {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 17px;
 }
 
 /* ---------- Concierge refresh: richer hierarchy and media composer ---------- */
@@ -1499,6 +1580,11 @@
 }
 
 .gechat__header-avatar span { font-size: 14px; letter-spacing: 0.05em; }
+.gechat__launcher-symbol svg,
+.gechat__support-message-icon {
+  width: 24px;
+  height: 24px;
+}
 .gechat__eyebrow { font-size: 9px; letter-spacing: 0.18em; }
 .gechat__header-title { font-size: 20px; letter-spacing: -0.03em; }
 .gechat__header-close { font-size: 15px; font-weight: 800; }
@@ -1705,6 +1791,10 @@
   color: #ffffff;
   border: 1px solid rgba(132, 167, 157, 0.14);
   border-bottom-right-radius: 10px;
+}
+
+.gechat__msg strong {
+  font-weight: 800;
 }
 
 .gechat__suggestions {
@@ -1960,6 +2050,47 @@
   transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
 }
 
+.gechat__phone-field {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  border: 1px solid rgba(49, 92, 82, 0.14);
+  border-radius: 13px;
+  background: rgba(250, 253, 251, 0.88);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.gechat__phone-field:focus-within {
+  border-color: rgba(86, 139, 126, 0.62);
+  box-shadow: 0 0 0 4px rgba(126, 176, 160, 0.13);
+  transform: translateY(-1px);
+}
+
+.gechat__phone-prefix {
+  padding: 0 11px;
+  color: #315c52;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 42px;
+  border-right: 1px solid rgba(49, 92, 82, 0.12);
+  background: rgba(47, 107, 97, 0.06);
+}
+
+.gechat__registration .gechat__phone-field input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.gechat__registration .gechat__phone-field input:focus {
+  border: 0;
+  box-shadow: none;
+  transform: none;
+}
+
 .gechat__registration input:focus {
   border-color: rgba(86, 139, 126, 0.62);
   box-shadow: 0 0 0 4px rgba(126, 176, 160, 0.13);
@@ -2058,4 +2189,63 @@
   border-color: #174d3a;
   background: #174d3a;
   color: #fff;
+}
+
+.gechat__response-actions--rating {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  width: 100%;
+  gap: 7px;
+}
+
+.gechat__rating-control {
+  display: grid;
+  gap: 9px;
+}
+
+.gechat__response-actions .gechat__rating-star {
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  padding: 5px 0;
+  border-color: rgba(210, 158, 45, 0.38);
+  border-radius: 11px;
+  background: rgba(255, 250, 232, 0.92);
+  color: #d29e2d;
+  font-size: 21px;
+  line-height: 1;
+  box-shadow: 0 5px 12px rgba(210, 158, 45, 0.08);
+  transition: transform 0.18s ease, background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.gechat__response-actions .gechat__rating-star:hover,
+.gechat__response-actions .gechat__rating-star:focus-visible,
+.gechat__response-actions .gechat__rating-star--active {
+  border-color: #d29e2d;
+  background: #d29e2d;
+  color: #ffffff;
+  box-shadow: 0 8px 16px rgba(181, 128, 25, 0.22);
+  transform: translateY(-2px) scale(1.04);
+}
+
+.gechat__response-actions .gechat__rating-star:disabled {
+  cursor: default;
+}
+
+.gechat__rating-submit {
+  min-height: 38px;
+  border: 1px solid #174d3a;
+  border-radius: 11px;
+  background: #174d3a;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.gechat__rating-submit:disabled {
+  border-color: rgba(23, 77, 58, 0.18);
+  background: rgba(23, 77, 58, 0.09);
+  color: rgba(23, 77, 58, 0.48);
+  cursor: not-allowed;
 }

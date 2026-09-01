@@ -31,6 +31,7 @@ class AiChatHistoryRemoteDataSource {
             content: (data['text'] ?? '').toString(),
             responseKind: (data['responseKind'] ?? '').toString(),
             title: (data['responseTitle'] ?? '').toString(),
+            subtitle: (data['responseSubtitle'] ?? '').toString(),
             items:
                 (data['responseItems'] as List?)
                     ?.map((item) => item.toString())
