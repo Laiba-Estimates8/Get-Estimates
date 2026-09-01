@@ -1,5 +1,8 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mockito/mockito.dart';
 import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
 
 void main() {
@@ -35,8 +38,18 @@ void main() {
     });
 
     test('logError queues error for sync', () async {
+      final releaseResponse = Completer<void>();
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      server.listen((request) async {
+        await request.drain<void>();
+        await releaseResponse.future;
+        request.response.statusCode = HttpStatus.ok;
+        request.response.write('{}');
+        await request.response.close();
+      });
+
       await service.init(
-        apiUrl: 'http://localhost:8080',
+        apiUrl: 'http://${server.address.host}:${server.port}',
         apiKey: 'test-key',
         appName: 'TestApp',
         appVersion: '1.0.0',
@@ -52,6 +65,10 @@ void main() {
       // Error should be queued
       final stats = await service.getStats();
       expect(stats['pendingErrors'], greaterThan(0));
+
+      releaseResponse.complete();
+      await service.dispose();
+      await server.close(force: true);
     });
 
     test('logEvent creates event', () async {
@@ -63,13 +80,49 @@ void main() {
         useInMemoryQueue: true,
       );
 
-      await service.logEvent(
-        'test_event',
-        severity: EventSeverity.info,
-      );
+      await service.logEvent('test_event', severity: EventSeverity.info);
 
       final stats = await service.getStats();
       expect(stats['pendingErrors'], greaterThan(0));
+    });
+
+    test('event severities match the backend ingestion contract', () async {
+      final receivedPayload = Completer<Map<String, dynamic>>();
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      server.listen((request) async {
+        final body = await utf8.decoder.bind(request).join();
+        receivedPayload.complete(jsonDecode(body) as Map<String, dynamic>);
+        request.response.statusCode = HttpStatus.ok;
+        request.response.write('{}');
+        await request.response.close();
+      });
+
+      await service.init(
+        apiUrl: 'http://${server.address.host}:${server.port}',
+        apiKey: 'test-key',
+        appName: 'TestApp',
+        appVersion: '1.0.0',
+        useInMemoryQueue: true,
+      );
+
+      await service.logEvent('info_event', severity: EventSeverity.info);
+      await service.logEvent('warning_event', severity: EventSeverity.warning);
+      await service.logEvent('error_event', severity: EventSeverity.error);
+      await service.logEvent(
+        'critical_event',
+        severity: EventSeverity.critical,
+      );
+      await service.forceSync();
+
+      final payload = await receivedPayload.future;
+      final errors = (payload['errors'] as List<dynamic>)
+          .cast<Map<String, dynamic>>();
+      expect(
+        errors.map((error) => error['severity']),
+        orderedEquals(<String>['low', 'medium', 'high', 'critical']),
+      );
+
+      await server.close(force: true);
     });
 
     test('setUserId updates user context', () async {
@@ -161,8 +214,16 @@ void main() {
     });
 
     test('forceSync attempts to sync pending errors', () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      server.listen((request) async {
+        await request.drain<void>();
+        request.response.statusCode = HttpStatus.ok;
+        request.response.write('{}');
+        await request.response.close();
+      });
+
       await service.init(
-        apiUrl: 'http://localhost:8080',
+        apiUrl: 'http://${server.address.host}:${server.port}',
         apiKey: 'test-key',
         appName: 'TestApp',
         appVersion: '1.0.0',
@@ -173,6 +234,9 @@ void main() {
 
       // Force sync should not throw
       await service.forceSync();
+      final stats = await service.getStats();
+      expect(stats['pendingErrors'], 0);
+      await server.close(force: true);
     });
 
     test('getStats returns current statistics', () async {

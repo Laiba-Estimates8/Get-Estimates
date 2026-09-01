@@ -74,13 +74,14 @@ check_release_policy_artifacts() {
 }
 
 check_production_certification_static() {
+  local worker_config="apps/homeowner-app/cloudflare-whatchimp-bot/wrangler.toml.example"
   grep -q 'allow read, write: if false' firestore.rules &&
     grep -q 'allow read, write: if false' storage.rules &&
     grep -q '^ENABLE_OTP_REVIEW_TEST_LOGIN=false$' backend/firebase/functions/.env.example &&
     grep -q 'gitleaks/gitleaks-action' .github/workflows/production-readiness.yml &&
-    grep -q 'REQUIRE_DURABLE_RATE_LIMITER = "true"' apps/homeowner-app/cloudflare-whatchimp-bot/wrangler.toml &&
-    grep -q '^\[\[ratelimits\]\]' apps/homeowner-app/cloudflare-whatchimp-bot/wrangler.toml &&
-    ! grep -q 'replace-with-cloudflare-rate-limit-namespace-id' apps/homeowner-app/cloudflare-whatchimp-bot/wrangler.toml
+    grep -q 'REQUIRE_DURABLE_RATE_LIMITER = "true"' "$worker_config" &&
+    grep -q '^\[\[ratelimits\]\]' "$worker_config" &&
+    ! grep -q 'replace-with-cloudflare-rate-limit-namespace-id' "$worker_config"
 }
 
 run "No tracked credentials or signing keys" check_no_tracked_secrets

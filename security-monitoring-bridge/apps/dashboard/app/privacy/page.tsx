@@ -160,7 +160,7 @@ export default function PrivacyPolicy() {
               <li>API key authentication with regular key rotation</li>
               <li>Automatic PII redaction before data reaches our servers</li>
               <li>Rate limiting to prevent abuse</li>
-              <li>CloudFlare DDoS protection on all endpoints</li>
+              <li>Distributed and bounded local rate limiting to reduce abuse</li>
               <li>Security event monitoring and alerting</li>
             </ul>
           </section>

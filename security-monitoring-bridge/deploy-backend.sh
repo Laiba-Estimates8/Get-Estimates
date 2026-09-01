@@ -1,5 +1,5 @@
 #!/bin/bash
-set -e
+set -euo pipefail
 
 echo "🚀 Deploying Backend to Cloud Run..."
 echo ""
@@ -11,11 +11,7 @@ REGION="us-central1"
 SERVICE_ACCOUNT="monitoring-backend@get-estimates-pk.iam.gserviceaccount.com"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-GCLOUD_CONFIG_DIR="${SCRIPT_DIR}/.gcloud"
 ENV_FILE="${SCRIPT_DIR}/apps/backend/.env.local"
-
-mkdir -p "${GCLOUD_CONFIG_DIR}"
-export CLOUDSDK_CONFIG="${GCLOUD_CONFIG_DIR}"
 
 if command -v gcloud >/dev/null 2>&1; then
   GCLOUD_BIN="$(command -v gcloud)"
@@ -27,7 +23,7 @@ else
   exit 1
 fi
 
-cd apps/backend
+cd "${SCRIPT_DIR}/apps/backend"
 
 if [ -f "${ENV_FILE}" ]; then
   echo "🔧 Loading backend env from ${ENV_FILE}"
@@ -38,14 +34,14 @@ if [ -f "${ENV_FILE}" ]; then
 fi
 
 REDIS_URL="${REDIS_URL:-${UPSTASH_REDIS_URL:-}}"
-SUPABASE_KEY="${SUPABASE_KEY:-${SUPABASE_SERVICE_ROLE:-}}"
-DEPLOY_NODE_ENV="${NODE_ENV:-production}"
-export REDIS_URL SUPABASE_KEY DEPLOY_NODE_ENV PROJECT_ID
+DEPLOY_NODE_ENV="production"
+export REDIS_URL DEPLOY_NODE_ENV PROJECT_ID
 
 required_vars=(
   "MONITORING_SDK_API_KEY"
   "MONITORING_DASHBOARD_API_KEY"
   "ALLOWED_ORIGINS"
+  "REDIS_URL"
 )
 
 missing_vars=()
@@ -63,9 +59,30 @@ if [ ${#missing_vars[@]} -gt 0 ]; then
   exit 1
 fi
 
+for secret_name in MONITORING_SDK_API_KEY MONITORING_DASHBOARD_API_KEY; do
+  secret_value="${!secret_name}"
+  if [ "${#secret_value}" -lt 32 ]; then
+    echo "❌ ${secret_name} must contain at least 32 characters."
+    exit 1
+  fi
+done
+
+if [ -n "${MONITORING_DASHBOARD_API_KEY_PREVIOUS:-}" ] && \
+   [ "${#MONITORING_DASHBOARD_API_KEY_PREVIOUS}" -lt 32 ]; then
+  echo "❌ MONITORING_DASHBOARD_API_KEY_PREVIOUS must contain at least 32 characters when set."
+  exit 1
+fi
+
+if [ -n "${MONITORING_SDK_API_KEY_PREVIOUS:-}" ] && \
+   [ "${#MONITORING_SDK_API_KEY_PREVIOUS}" -lt 32 ]; then
+  echo "❌ MONITORING_SDK_API_KEY_PREVIOUS must contain at least 32 characters when set."
+  exit 1
+fi
+
 ENV_VARS_FILE="$(mktemp)"
 BUILD_SOURCE_DIR="$(mktemp -d)"
 trap 'rm -rf "${ENV_VARS_FILE}" "${BUILD_SOURCE_DIR}"' EXIT
+chmod 600 "${ENV_VARS_FILE}"
 python3 - <<'PY' > "${ENV_VARS_FILE}"
 import json
 import os
@@ -74,15 +91,15 @@ env = {
     "GCP_PROJECT_ID": os.environ.get("PROJECT_ID", "get-estimates-pk"),
     "NODE_ENV": os.environ.get("DEPLOY_NODE_ENV", "production"),
     "MONITORING_SDK_API_KEY": os.environ["MONITORING_SDK_API_KEY"],
+    "MONITORING_SDK_API_KEY_PREVIOUS": os.environ.get(
+        "MONITORING_SDK_API_KEY_PREVIOUS", ""
+    ),
     "MONITORING_DASHBOARD_API_KEY": os.environ["MONITORING_DASHBOARD_API_KEY"],
+    "MONITORING_DASHBOARD_API_KEY_PREVIOUS": os.environ.get(
+        "MONITORING_DASHBOARD_API_KEY_PREVIOUS", ""
+    ),
     "ALLOWED_ORIGINS": os.environ["ALLOWED_ORIGINS"],
-    "REDIS_URL": os.environ.get("REDIS_URL", ""),
-    "SUPABASE_URL": os.environ.get("SUPABASE_URL", ""),
-    "SUPABASE_KEY": os.environ.get("SUPABASE_KEY", ""),
-    "GMAIL_USER": os.environ.get("GMAIL_USER", ""),
-    "GMAIL_APP_PASSWORD": os.environ.get("GMAIL_APP_PASSWORD", ""),
-    "SMTP_HOST": os.environ.get("SMTP_HOST", "smtp.gmail.com"),
-    "SMTP_PORT": os.environ.get("SMTP_PORT", "587"),
+    "REDIS_URL": os.environ["REDIS_URL"],
 }
 
 for key, value in env.items():
@@ -92,14 +109,14 @@ PY
 # Step 1: Install dependencies
 echo "📦 Installing dependencies..."
 NODE_ENV=development npm ci --include=dev
+npm audit --audit-level=high
 
 # Step 2: Build TypeScript
 echo "🔨 Building TypeScript..."
 NODE_ENV=development npm run build
 
 # Step 3: Prepare a minimal buildpacks source tree.
-# The Dockerfile image currently fails Cloud Run startup checks, while the
-# buildpacks path has been verified against the same source and runtime env.
+# The source package excludes all local credentials and generated output.
 echo "📁 Preparing Cloud Run source package..."
 cp package.json package-lock.json tsconfig.json "${BUILD_SOURCE_DIR}/"
 cp -R src "${BUILD_SOURCE_DIR}/src"
@@ -115,7 +132,7 @@ EOF
 # Step 4: Ensure gcloud is authenticated
 echo "🔐 Checking Google Cloud auth..."
 if ! "${GCLOUD_BIN}" auth list --filter=status:ACTIVE --format="value(account)" | grep -q .; then
-  echo "❌ No active gcloud account found for CLOUDSDK_CONFIG=${CLOUDSDK_CONFIG}"
+  echo "❌ No active gcloud account found."
   echo "Run this first:"
   echo "  ${GCLOUD_BIN} auth login"
   echo "Then re-run ./deploy-backend.sh"
@@ -126,9 +143,9 @@ fi
 echo "☁️  Deploying to Cloud Run..."
 "${GCLOUD_BIN}" config set project "${PROJECT_ID}" >/dev/null
 cd "${BUILD_SOURCE_DIR}"
-"${GCLOUD_BIN}" run deploy $SERVICE_NAME \
+"${GCLOUD_BIN}" run deploy "${SERVICE_NAME}" \
   --source . \
-  --region $REGION \
+  --region "${REGION}" \
   --allow-unauthenticated \
   --service-account "${SERVICE_ACCOUNT}" \
   --env-vars-file="${ENV_VARS_FILE}" \
@@ -136,12 +153,12 @@ cd "${BUILD_SOURCE_DIR}"
   --memory 512Mi \
   --cpu 1 \
   --timeout 300 \
-  --project $PROJECT_ID
+  --project "${PROJECT_ID}"
 
 # Step 6: Get service URL
 echo ""
 echo "✅ Backend deployment complete!"
-SERVICE_URL=$("${GCLOUD_BIN}" run services describe $SERVICE_NAME --region $REGION --format 'value(status.url)' --project $PROJECT_ID)
+SERVICE_URL=$("${GCLOUD_BIN}" run services describe "${SERVICE_NAME}" --region "${REGION}" --format 'value(status.url)' --project "${PROJECT_ID}")
 echo "📍 Backend URL: $SERVICE_URL"
 echo ""
 echo "Next steps:"

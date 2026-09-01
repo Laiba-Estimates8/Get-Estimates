@@ -1,39 +1,93 @@
-import express, { Application, Request, Response, NextFunction } from 'express';
-import helmet from 'helmet';
-import cors from 'cors';
-import dotenv from 'dotenv';
-import { createClient } from '@supabase/supabase-js';
-import { createRedisClient } from './utils/redis';
-import { ensureFirebaseInitialized, getDb } from './utils/firebase';
-import { logger } from './utils/logger';
-import { errorHandler } from './middleware/errorHandler';
-import { requestValidator } from './middleware/validation';
-import { rateLimiter } from './middleware/rateLimit';
-import { authMiddleware } from './middleware/auth';
-import { piiRedaction } from './middleware/piiRedaction';
-import { securityMonitor } from './middleware/securityMonitor';
-import errorRoutes from './routes/errors';
-import dashboardRoutes from './routes/dashboard';
-import securityProgramRoutes from './routes/securityProgram';
-import healthRoutes from './routes/health';
+import express, { Application, Request, Response, NextFunction } from "express";
+import helmet from "helmet";
+import cors from "cors";
+import dotenv from "dotenv";
+import { createRedisClient } from "./utils/redis";
+import { ensureFirebaseInitialized, getDb } from "./utils/firebase";
+import { logger } from "./utils/logger";
+import { errorHandler } from "./middleware/errorHandler";
+import { requestValidator } from "./middleware/validation";
+import { rateLimiter } from "./middleware/rateLimit";
+import { authMiddleware } from "./middleware/auth";
+import { piiRedaction } from "./middleware/piiRedaction";
+import { securityMonitor } from "./middleware/securityMonitor";
+import errorRoutes from "./routes/errors";
+import dashboardRoutes from "./routes/dashboard";
+import securityProgramRoutes from "./routes/securityProgram";
+import healthRoutes from "./routes/health";
 
 // Load environment variables
-dotenv.config({ path: '.env.local' });
+dotenv.config({ path: ".env.local" });
 dotenv.config();
 
 const app: Application = express();
+app.set("trust proxy", 1);
 const PORT = process.env.PORT || 8080;
-const NODE_ENV = process.env.NODE_ENV || 'development';
+const NODE_ENV = process.env.NODE_ENV || "development";
 
-function validateRequiredEnvironment() {
-  const required = ['MONITORING_SDK_API_KEY', 'MONITORING_DASHBOARD_API_KEY'];
+const PLACEHOLDER_SECRETS = new Set([
+  "monitoring-sdk-default-key-change-in-production",
+  "monitoring-dashboard-default-key-change-in-production",
+]);
+
+export function validateRequiredEnvironment() {
+  const required = ["MONITORING_SDK_API_KEY", "MONITORING_DASHBOARD_API_KEY"];
+
+  if (NODE_ENV === "production") {
+    required.push("ALLOWED_ORIGINS");
+  }
+
   const missing = required.filter((name) => !process.env[name]?.trim());
+  const weakSecrets = [
+    "MONITORING_SDK_API_KEY",
+    "MONITORING_DASHBOARD_API_KEY",
+  ].filter((name) => {
+    const value = process.env[name]?.trim() || "";
+    return (
+      value.length > 0 && (value.length < 32 || PLACEHOLDER_SECRETS.has(value))
+    );
+  });
+  const previousDashboardKey =
+    process.env.MONITORING_DASHBOARD_API_KEY_PREVIOUS?.trim() || "";
+  if (previousDashboardKey && previousDashboardKey.length < 32) {
+    weakSecrets.push("MONITORING_DASHBOARD_API_KEY_PREVIOUS");
+  }
+  const previousSdkKey =
+    process.env.MONITORING_SDK_API_KEY_PREVIOUS?.trim() || "";
+  if (
+    previousSdkKey &&
+    (previousSdkKey.length < 32 || PLACEHOLDER_SECRETS.has(previousSdkKey))
+  ) {
+    weakSecrets.push("MONITORING_SDK_API_KEY_PREVIOUS");
+  }
+  const redisConfigured = Boolean(
+    process.env.REDIS_URL?.trim() || process.env.UPSTASH_REDIS_URL?.trim(),
+  );
+  const configuredOrigins = (process.env.ALLOWED_ORIGINS || "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  const invalidOrigins = configuredOrigins.filter((origin) => origin === "*");
 
-  if (missing.length > 0) {
+  if (
+    missing.length > 0 ||
+    weakSecrets.length > 0 ||
+    invalidOrigins.length > 0 ||
+    (NODE_ENV === "production" && !redisConfigured)
+  ) {
     logger.error({
-      message: 'Missing required monitoring environment variables',
+      message: "Invalid monitoring environment configuration",
       missing,
+      weakSecrets,
+      redisConfigured,
+      invalidOrigins,
     });
+
+    if (NODE_ENV === "production") {
+      throw new Error(
+        "Monitoring production environment is not securely configured",
+      );
+    }
   }
 }
 
@@ -41,17 +95,6 @@ validateRequiredEnvironment();
 
 // Initialize Firebase Admin
 ensureFirebaseInitialized();
-
-// Initialize Supabase
-const supabaseUrl = process.env.SUPABASE_URL;
-const supabaseKey = process.env.SUPABASE_KEY;
-const supabase = supabaseUrl && supabaseKey
-  ? createClient(supabaseUrl, supabaseKey)
-  : null;
-
-if (!supabase) {
-  logger.warn('SUPABASE_URL or SUPABASE_KEY not configured, Supabase functionality will be disabled');
-}
 
 // Initialize Redis
 const redis = createRedisClient();
@@ -62,20 +105,24 @@ const redis = createRedisClient();
 
 // Security middleware
 app.use(helmet());
-app.use(cors({
-  origin: process.env.ALLOWED_ORIGINS?.split(',') || ['http://localhost:3000'],
-  credentials: true,
-}));
+app.use(
+  cors({
+    origin: (process.env.ALLOWED_ORIGINS || "http://localhost:3000")
+      .split(",")
+      .map((origin) => origin.trim())
+      .filter(Boolean),
+    credentials: true,
+  }),
+);
 
 // Body parser
-app.use(express.json({ limit: '1mb' }));
-app.use(express.urlencoded({ limit: '1mb', extended: true }));
+app.use(express.json({ limit: "1mb" }));
 
 // Request logging
 app.use((req: Request, res: Response, next: NextFunction) => {
   const start = Date.now();
 
-  res.on('finish', () => {
+  res.on("finish", () => {
     const duration = Date.now() - start;
     logger.info({
       method: req.method,
@@ -93,31 +140,31 @@ app.use((req: Request, res: Response, next: NextFunction) => {
 app.use(securityMonitor);
 
 // Rate limiting
-app.use('/api/', rateLimiter);
+app.use("/api/", rateLimiter);
 
 // Request validation
-app.use('/api/', requestValidator);
+app.use("/api/", requestValidator);
 
 // ============================================================================
 // ROUTES
 // ============================================================================
 
 // Health check (no auth required)
-app.use('/health', healthRoutes);
+app.use("/health", healthRoutes);
 
 // Authentication for protected API routes
-app.use('/api/', authMiddleware);
+app.use("/api/", authMiddleware);
 
 // PII redaction — strips sensitive data after auth so signature verification
 // still runs against the raw client body.
-app.use('/api/v1/errors/', piiRedaction);
+app.use("/api/v1/errors/", piiRedaction);
 
 // Dashboard endpoints
-app.use('/api/v1/dashboard', dashboardRoutes);
-app.use('/api/v1/dashboard/security-program', securityProgramRoutes);
+app.use("/api/v1/dashboard", dashboardRoutes);
+app.use("/api/v1/dashboard/security-program", securityProgramRoutes);
 
 // Error logging endpoints
-app.use('/api/v1/errors', errorRoutes);
+app.use("/api/v1/errors", errorRoutes);
 
 // ============================================================================
 // 404 HANDLER
@@ -125,7 +172,7 @@ app.use('/api/v1/errors', errorRoutes);
 
 app.use((req: Request, res: Response) => {
   res.status(404).json({
-    error: 'Not Found',
+    error: "Not Found",
     message: `Route ${req.method} ${req.path} does not exist`,
     timestamp: new Date().toISOString(),
   });
@@ -147,21 +194,21 @@ const gracefulShutdown = async (signal: string) => {
   logger.info(`Received ${signal}, starting graceful shutdown...`);
 
   if (server) {
-      server.close(async () => {
-        logger.info('HTTP server closed');
+    server.close(async () => {
+      logger.info("HTTP server closed");
 
       // Close database connections if Firebase was initialized
       try {
         const db = getDb();
         await db.terminate();
-        logger.info('Firestore connection closed');
+        logger.info("Firestore connection closed");
       } catch (error) {
-        logger.warn('Firestore termination skipped or failed', error);
+        logger.warn("Firestore termination skipped or failed", error);
       }
 
       // Close Redis connection
       await redis.quit();
-      logger.info('Redis connection closed');
+      logger.info("Redis connection closed");
 
       // Exit process
       process.exit(0);
@@ -169,8 +216,8 @@ const gracefulShutdown = async (signal: string) => {
   }
 };
 
-process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
-process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
+process.on("SIGINT", () => gracefulShutdown("SIGINT"));
 
 // ============================================================================
 // SERVER START
@@ -181,7 +228,7 @@ export const startServer = (): Promise<void> => {
     try {
       server = app.listen(PORT, () => {
         logger.info({
-          message: 'Server started successfully',
+          message: "Server started successfully",
           port: PORT,
           environment: NODE_ENV,
           timestamp: new Date().toISOString(),
@@ -189,12 +236,12 @@ export const startServer = (): Promise<void> => {
         resolve();
       });
 
-      server.on('error', (error: any) => {
-        logger.error('Server error:', error);
+      server.on("error", (error: any) => {
+        logger.error("Server error:", error);
         reject(error);
       });
     } catch (error) {
-      logger.error('Failed to start server:', error);
+      logger.error("Failed to start server:", error);
       reject(error);
     }
   });
@@ -203,11 +250,11 @@ export const startServer = (): Promise<void> => {
 // Start server if this is main module
 if (require.main === module) {
   startServer().catch((error) => {
-    logger.error('Fatal error:', error);
+    logger.error("Fatal error:", error);
     process.exit(1);
   });
 }
 
 // Export app for testing
 export default app;
-export { supabase, redis };
+export { redis };

@@ -17,10 +17,10 @@
 
 ## 2. Incident Detection Sources
 
-- **Monitoring Dashboard:** https://monitoring.getestimates.pk
+- **Monitoring Dashboard:** https://metrics.getestimates.pk
 - **Backend Health:** https://monitoring-backend-75jmi7fe7q-uc.a.run.app/health
 - **Firebase Console:** Firestore error collection
-- **CloudFlare:** DDoS / WAF alerts
+- **Google Cloud Logging:** Cloud Run request, error, and audit logs
 - **User Reports:** Google Play Console / App Store Connect reviews
 
 ---
@@ -31,30 +31,33 @@
 
 ```
 1. CONTAIN
-   - Rotate monitoring SDK API key immediately:
-     ./scripts/rotate-api-key.sh
+   - Revoke exposed credentials in their authoritative secret stores.
+   - Coordinate SDK key rotation with every client release channel before
+     invalidating the previous key.
    - Disable affected Cloud Run revision:
      gcloud run services update-traffic monitoring-backend --to-revisions=PREV=100
    - Revoke compromised Firebase service account key
 
 2. ASSESS
    - Check audit_logs Firestore collection for unauthorized actions
-   - Review CloudFlare logs for attack source IPs
+   - Review Cloud Run request and audit logs for attack source IPs
    - Determine what data was accessed (Firestore error collection)
 
 3. NOTIFY
-   - Within 72 hours: notify affected users if PII was exposed
-   - File report with relevant authority if required (GDPR/PDPA)
+   - Notify affected users and regulators within the deadlines confirmed by
+     legal counsel for the affected jurisdictions.
    - Update privacy@getestimates.pk
 
 4. RECOVER
    - Deploy clean revision with rotated credentials
-   - Run: ./scripts/enable-firestore-backup.sh to restore if needed
+   - Restore only from a verified Firestore backup using a dedicated recovery
+     identity and a documented change approval.
    - Re-enable traffic to new revision
 
 5. POST-MORTEM
    - Document timeline, root cause, affected data
-   - Update WAF rules to block attack vector
+   - Add an edge or Cloud Armor control only after verifying the backend route
+     is actually behind that control.
    - Add test case to security audit checklist
 ```
 
@@ -84,9 +87,9 @@
 ### 3.3 DDoS / Traffic Spike
 
 ```
-1. CHECK CloudFlare dashboard for attack pattern
-2. Enable "Under Attack Mode" in CloudFlare if needed
-3. Identify attacking IPs/ASNs → add to CloudFlare IP block list
+1. CHECK Cloud Run request metrics and logs for the attack pattern
+2. Reduce Cloud Run maximum instances if spend containment is required
+3. Add a verified Cloud Armor or gateway control before relying on IP blocks
 4. Verify Cloud Run auto-scaling is handling load:
    gcloud run services describe monitoring-backend --region=us-central1
 5. If Firestore bill spiking: enable budget alert + spending cap
@@ -114,7 +117,6 @@ The SDK automatically logs SecurityEventType.jailbroken to the backend.
 | Engineering Lead | safi.operationskhirki@gmail.com | Business hours |
 | On-Call (rotate weekly) | TBD | 24/7 during incidents |
 | Firebase Support | console.firebase.google.com/support | Paid support |
-| CloudFlare Support | dash.cloudflare.com/support | Based on plan |
 
 ---
 
@@ -136,7 +138,7 @@ The SDK automatically logs SecurityEventType.jailbroken to the backend.
 | Frequency | Task |
 |-----------|------|
 | Weekly | Review monitoring dashboard for anomalies |
-| Monthly | Rotate monitoring SDK API key |
-| Quarterly | Review WAF rules, update incident response plan |
+| Monthly | Review monitoring credentials and access logs |
+| Quarterly | Coordinate SDK key rotation and review ingress protections |
 | Bi-annually | Full security audit / penetration test |
 | Annually | GDPR/PDPA compliance review |
