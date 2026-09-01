@@ -1,4 +1,4 @@
-import crypto from 'node:crypto';
+import crypto from "node:crypto";
 
 export const MAX_REQUEST_BODY_BYTES = 1024 * 1024;
 export const MAX_EVENT_BYTES = 64 * 1024;
@@ -11,14 +11,14 @@ export const MAX_ARRAY_ITEMS = 100;
 export const MAX_OBJECT_KEYS = 100;
 const MAX_RECURSION_DEPTH = 8;
 
-const REDACTED = '[REDACTED]';
-const EMAIL = '[EMAIL]';
-const PHONE = '[PHONE]';
-const TOKEN = '[TOKEN]';
-const PRIVATE_PATH = '[PRIVATE_PATH]';
-const TRUNCATED_SUFFIX = '…[TRUNCATED]';
+const REDACTED = "[REDACTED]";
+const EMAIL = "[EMAIL]";
+const PHONE = "[PHONE]";
+const TOKEN = "[TOKEN]";
+const PRIVATE_PATH = "[PRIVATE_PATH]";
+const TRUNCATED_SUFFIX = "…[TRUNCATED]";
 
-const HASHED_IDENTIFIER_KEYS = new Set(['userid', 'uid', 'deviceid']);
+const HASHED_IDENTIFIER_KEYS = new Set(["userid", "uid", "deviceid"]);
 
 const SENSITIVE_KEY_PATTERNS = [
   /token/i,
@@ -54,16 +54,20 @@ const SENSITIVE_KEY_PATTERNS = [
 
 const STRING_PATTERNS: Array<{ pattern: RegExp; replacement: string }> = [
   {
-    pattern: /[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}/g,
+    pattern: /\b(password|passwd|secret|token|api[_-]?key)=([^\s&]+)/gi,
+    replacement: "$1=[REDACTED]",
+  },
+  {
+    pattern: /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g,
     replacement: EMAIL,
   },
   {
     pattern:
-      /(?:\+92|0092|0)[\s\-]?[0-9]{3}[\s\-]?[0-9]{7}|\+?[1-9]\d{0,2}[\s\-().]{0,3}\d(?:[\s\-().]?\d){7,13}/g,
+      /(?:\+92|0092|0)[\s-]?[0-9]{3}[\s-]?[0-9]{7}|\+[1-9]\d{0,2}[\s().-]{0,3}\d(?:[\s().-]?\d){7,13}/g,
     replacement: PHONE,
   },
   {
-    pattern: /eyJ[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+/g,
+    pattern: /eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g,
     replacement: TOKEN,
   },
   {
@@ -71,7 +75,8 @@ const STRING_PATTERNS: Array<{ pattern: RegExp; replacement: string }> = [
     replacement: `Bearer ${TOKEN}`,
   },
   {
-    pattern: /\b(?=[A-Za-z0-9_\-]{32,}\b)(?=.*[A-Za-z])(?=.*\d)[A-Za-z0-9_\-]+\b/g,
+    pattern:
+      /\b(?=[A-Za-z0-9_-]{32,}\b)(?=.*[A-Za-z])(?=.*\d)[A-Za-z0-9_-]+\b/g,
     replacement: TOKEN,
   },
   {
@@ -81,12 +86,7 @@ const STRING_PATTERNS: Array<{ pattern: RegExp; replacement: string }> = [
 ];
 
 type JsonLike =
-  | string
-  | number
-  | boolean
-  | null
-  | JsonLike[]
-  | { [key: string]: JsonLike };
+  string | number | boolean | null | JsonLike[] | { [key: string]: JsonLike };
 
 function truncateString(value: string, maxLength: number): string {
   if (value.length <= maxLength) {
@@ -97,7 +97,7 @@ function truncateString(value: string, maxLength: number): string {
 }
 
 function normalizeKey(key: string): string {
-  return key.replace(/[^a-z0-9]/gi, '').toLowerCase();
+  return key.replace(/[^a-z0-9]/gi, "").toLowerCase();
 }
 
 function shouldHashIdentifier(key: string): boolean {
@@ -109,7 +109,9 @@ function shouldRedactKey(key: string): boolean {
     return true;
   }
 
-  return SENSITIVE_KEY_PATTERNS.some((pattern) => pattern.test(normalizeKey(key)));
+  return SENSITIVE_KEY_PATTERNS.some((pattern) =>
+    pattern.test(normalizeKey(key)),
+  );
 }
 
 function redactOtpSequences(value: string): string {
@@ -144,18 +146,19 @@ function sanitizeUrlString(value: string): string {
 }
 
 export function anonymizeIdentifier(value: unknown): string {
-  const normalized = typeof value === 'string' ? value.trim() : String(value ?? '').trim();
+  const normalized =
+    typeof value === "string" ? value.trim() : String(value ?? "").trim();
   if (!normalized) {
     return REDACTED;
   }
 
-  const digest = crypto.createHash('sha256').update(normalized).digest('hex');
+  const digest = crypto.createHash("sha256").update(normalized).digest("hex");
   return `sha256:${digest}`;
 }
 
 export function sanitizeString(
   value: string,
-  options: { maxLength?: number } = {}
+  options: { maxLength?: number } = {},
 ): string {
   let result = value;
 
@@ -169,7 +172,9 @@ export function sanitizeString(
   return truncateString(result, options.maxLength ?? MAX_STRING_LENGTH);
 }
 
-function trimObjectEntries(entries: Array<[string, unknown]>): Array<[string, unknown]> {
+function trimObjectEntries(
+  entries: Array<[string, unknown]>,
+): Array<[string, unknown]> {
   return entries.slice(0, MAX_OBJECT_KEYS);
 }
 
@@ -179,7 +184,7 @@ export function sanitizeValue(
     maxLength?: number;
     parentKey?: string;
     depth?: number;
-  } = {}
+  } = {},
 ): JsonLike {
   const { maxLength, parentKey, depth = 0 } = options;
 
@@ -195,7 +200,7 @@ export function sanitizeValue(
     return REDACTED;
   }
 
-  if (typeof value === 'string') {
+  if (typeof value === "string") {
     return sanitizeString(value, { maxLength });
   }
 
@@ -204,38 +209,36 @@ export function sanitizeValue(
   }
 
   if (
-    typeof value === 'object' &&
+    typeof value === "object" &&
     value !== null &&
-    'toDate' in value &&
-    typeof (value as { toDate?: unknown }).toDate === 'function'
+    "toDate" in value &&
+    typeof (value as { toDate?: unknown }).toDate === "function"
   ) {
     try {
-      return ((value as { toDate: () => Date }).toDate()).toISOString();
+      return (value as { toDate: () => Date }).toDate().toISOString();
     } catch {
       return REDACTED;
     }
   }
 
   if (
-    typeof value === 'number' ||
-    typeof value === 'boolean' ||
+    typeof value === "number" ||
+    typeof value === "boolean" ||
     value === null
   ) {
     return value;
   }
 
   if (Array.isArray(value)) {
-    return value
-      .slice(0, MAX_ARRAY_ITEMS)
-      .map((item) =>
-        sanitizeValue(item, {
-          parentKey,
-          depth: depth + 1,
-        })
-      );
+    return value.slice(0, MAX_ARRAY_ITEMS).map((item) =>
+      sanitizeValue(item, {
+        parentKey,
+        depth: depth + 1,
+      }),
+    );
   }
 
-  if (typeof value === 'object') {
+  if (typeof value === "object") {
     const sanitized: Record<string, JsonLike> = {};
     for (const [key, nestedValue] of trimObjectEntries(Object.entries(value))) {
       sanitized[key] = sanitizeValue(nestedValue, {
@@ -256,30 +259,32 @@ export interface SanitizedPayloadResult<T = unknown> {
 }
 
 function getJsonByteSize(value: unknown): number {
-  return Buffer.byteLength(JSON.stringify(value), 'utf8');
+  return Buffer.byteLength(JSON.stringify(value), "utf8");
 }
 
-export function sanitizeMonitoringPayload(payload: unknown): SanitizedPayloadResult<Record<string, JsonLike>> {
+export function sanitizeMonitoringPayload(
+  payload: unknown,
+): SanitizedPayloadResult<Record<string, JsonLike>> {
   const source =
-    payload && typeof payload === 'object' && !Array.isArray(payload)
+    payload && typeof payload === "object" && !Array.isArray(payload)
       ? (payload as Record<string, unknown>)
       : {};
 
   const sanitized = sanitizeValue(source) as Record<string, JsonLike>;
 
-  if (typeof sanitized.message === 'string') {
+  if (typeof sanitized.message === "string") {
     sanitized.message = sanitizeString(sanitized.message, {
       maxLength: MAX_MESSAGE_LENGTH,
     });
   }
 
-  if (typeof sanitized.errorType === 'string') {
+  if (typeof sanitized.errorType === "string") {
     sanitized.errorType = sanitizeString(sanitized.errorType, {
       maxLength: MAX_ERROR_TYPE_LENGTH,
     });
   }
 
-  if (typeof sanitized.stackTrace === 'string') {
+  if (typeof sanitized.stackTrace === "string") {
     sanitized.stackTrace = sanitizeString(sanitized.stackTrace, {
       maxLength: MAX_STACKTRACE_LENGTH,
     });
@@ -294,21 +299,29 @@ export function sanitizeMonitoringPayload(payload: unknown): SanitizedPayloadRes
   };
 }
 
-export function sanitizeMonitoringEvent(payload: unknown): SanitizedPayloadResult<Record<string, JsonLike>> {
+export function sanitizeMonitoringEvent(
+  payload: unknown,
+): SanitizedPayloadResult<Record<string, JsonLike>> {
   const result = sanitizeMonitoringPayload(payload);
 
   if (result.byteSize > MAX_EVENT_BYTES) {
-    throw new Error(`Sanitized monitoring event exceeds maximum size of ${MAX_EVENT_BYTES} bytes`);
+    throw new Error(
+      `Sanitized monitoring event exceeds maximum size of ${MAX_EVENT_BYTES} bytes`,
+    );
   }
 
   return result;
 }
 
-export function sanitizeBatchPayload(payload: unknown): SanitizedPayloadResult<Record<string, JsonLike>> {
+export function sanitizeBatchPayload(
+  payload: unknown,
+): SanitizedPayloadResult<Record<string, JsonLike>> {
   const result = sanitizeMonitoringPayload(payload);
 
   if (result.byteSize > MAX_BATCH_BYTES) {
-    throw new Error(`Sanitized monitoring batch exceeds maximum size of ${MAX_BATCH_BYTES} bytes`);
+    throw new Error(
+      `Sanitized monitoring batch exceeds maximum size of ${MAX_BATCH_BYTES} bytes`,
+    );
   }
 
   return result;

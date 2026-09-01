@@ -2,7 +2,7 @@ import {
   MAX_ERROR_TYPE_LENGTH,
   sanitizeMonitoringPayload,
   sanitizeString,
-} from './monitoringSanitizer';
+} from "./monitoringSanitizer";
 
 type DashboardErrorRecord = {
   id?: unknown;
@@ -58,38 +58,44 @@ export function sanitizeDashboardGroupedErrorSummary(value: {
   }).sanitized;
 
   return {
-    type: sanitizeString(String(value.type ?? 'UnknownError'), {
+    type: sanitizeString(String(value.type ?? "UnknownError"), {
       maxLength: MAX_ERROR_TYPE_LENGTH,
     }),
     count:
-      typeof value.count === 'number'
-        ? value.count
-        : Number(value.count ?? 0),
+      typeof value.count === "number" ? value.count : Number(value.count ?? 0),
     firstOccurrence: String(value.firstOccurrence ?? new Date().toISOString()),
     lastOccurrence: String(value.lastOccurrence ?? new Date().toISOString()),
     resolvedCount:
-      typeof value.resolvedCount === 'number'
+      typeof value.resolvedCount === "number"
         ? value.resolvedCount
         : Number(value.resolvedCount ?? 0),
     latestMessage: String(
-      sanitized.latestMessage ?? value.latestMessage ?? value.type ?? 'Unknown event',
+      sanitized.latestMessage ??
+        value.latestMessage ??
+        value.type ??
+        "Unknown event",
     ),
-    latestSeverity: String(sanitized.latestSeverity ?? value.latestSeverity ?? 'medium'),
+    latestSeverity: String(
+      sanitized.latestSeverity ?? value.latestSeverity ?? "medium",
+    ),
     latestErrorType: String(
-      sanitized.latestErrorType ?? value.latestErrorType ?? value.type ?? 'UnknownError',
+      sanitized.latestErrorType ??
+        value.latestErrorType ??
+        value.type ??
+        "UnknownError",
     ),
     latestContext:
       sanitized.latestContext &&
-      typeof sanitized.latestContext === 'object' &&
+      typeof sanitized.latestContext === "object" &&
       !Array.isArray(sanitized.latestContext)
         ? (sanitized.latestContext as Record<string, unknown>)
         : undefined,
     latestCustomData:
       sanitized.latestCustomData &&
-      typeof sanitized.latestCustomData === 'object' &&
+      typeof sanitized.latestCustomData === "object" &&
       !Array.isArray(sanitized.latestCustomData)
         ? (sanitized.latestCustomData as Record<string, unknown>)
         : undefined,
-    latestId: String(sanitized.latestId ?? value.latestId ?? ''),
+    latestId: String(sanitized.latestId ?? value.latestId ?? ""),
   };
 }

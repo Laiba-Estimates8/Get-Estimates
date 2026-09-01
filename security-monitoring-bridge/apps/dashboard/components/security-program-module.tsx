@@ -5,7 +5,7 @@ export interface SecurityProgramItem {
   title: string;
   description: string;
   phase: string;
-  status: 'completed' | 'in_progress' | 'manual';
+  status: 'completed' | 'in_progress' | 'manual' | 'not_verified';
   done: boolean;
   manual: boolean;
   updatedAt: string;
@@ -102,7 +102,13 @@ export function SecurityProgramModule({
                         : 'bg-amber-100 text-amber-700',
                   ].join(' ')}
                 >
-                  {item.manual ? 'Manual verified' : item.done ? 'Completed' : 'In progress'}
+                  {item.manual
+                    ? 'Manual verified'
+                    : item.done
+                      ? 'Completed'
+                      : item.status === 'not_verified'
+                        ? 'Not verified'
+                        : 'In progress'}
                 </span>
               </div>
 
@@ -125,8 +131,8 @@ export function SecurityProgramModule({
 
       <div className="mt-6 grid grid-cols-1 gap-4 rounded-2xl border border-sky-100 bg-white/80 p-5 md:grid-cols-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Cloudflare DDoS</p>
-          <p className="mt-2 text-sm font-semibold text-slate-900">Verified manually and marked complete</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Edge Protection</p>
+          <p className="mt-2 text-sm font-semibold text-slate-900">Status follows recorded control evidence</p>
         </div>
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Live Updates</p>
@@ -134,7 +140,7 @@ export function SecurityProgramModule({
         </div>
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Readiness</p>
-          <p className="mt-2 text-sm font-semibold text-slate-900">All requested controls are now shown as completed</p>
+          <p className="mt-2 text-sm font-semibold text-slate-900">Unverified controls remain visibly pending</p>
         </div>
       </div>
     </section>

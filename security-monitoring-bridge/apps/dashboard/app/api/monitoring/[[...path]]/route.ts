@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import {
+  buildLoginRateLimitIdentifier,
   createDashboardSessionValue,
   credentialsMatch,
   DASHBOARD_SESSION_COOKIE,
@@ -13,6 +14,25 @@ export const dynamic = 'force-dynamic';
 
 const DEFAULT_LOCAL_BACKEND_URL = 'http://localhost:8080';
 const PROXY_TIMEOUT_MS = 10_000;
+const MAX_LOGIN_BODY_BYTES = 4_096;
+const MAX_PROXY_BODY_BYTES = 65_536;
+const MAX_USERNAME_LENGTH = 128;
+const MAX_PASSWORD_LENGTH = 512;
+
+type RouteContext = {
+  params?: { path?: string[] } | Promise<{ path?: string[] }>;
+};
+
+const DASHBOARD_ROUTE_RULES = [
+  { method: 'GET', pattern: /^stats$/ },
+  { method: 'GET', pattern: /^errors\/trending$/ },
+  { method: 'GET', pattern: /^errors\/timeline$/ },
+  { method: 'GET', pattern: /^errors\/logs$/ },
+  { method: 'PATCH', pattern: /^errors\/[^/]+\/resolve$/ },
+  { method: 'GET', pattern: /^connections$/ },
+  { method: 'GET', pattern: /^security-program$/ },
+  { method: 'PATCH', pattern: /^security-program\/[^/]+$/ },
+] as const;
 
 function getRequiredEnv(name: string): string {
   const configured = process.env[name]?.trim();
@@ -28,7 +48,16 @@ function getBackendBaseUrl(): string {
     process.env.NEXT_PUBLIC_API_URL?.trim();
 
   if (configured) {
-    return configured;
+    const url = new URL(configured);
+    if (
+      process.env.NODE_ENV === 'production' &&
+      (url.protocol !== 'https:' || url.username || url.password)
+    ) {
+      throw new Error(
+        'MONITORING_BACKEND_URL must use HTTPS without embedded credentials',
+      );
+    }
+    return url.origin;
   }
 
   if (process.env.NODE_ENV === 'production') {
@@ -39,25 +68,96 @@ function getBackendBaseUrl(): string {
 }
 
 function getDashboardApiKey(): string {
-  return getRequiredEnv('MONITORING_DASHBOARD_API_KEY');
+  const key = getRequiredEnv('MONITORING_DASHBOARD_API_KEY');
+  if (process.env.NODE_ENV === 'production' && key.length < 32) {
+    throw new Error(
+      'MONITORING_DASHBOARD_API_KEY must contain at least 32 characters',
+    );
+  }
+  return key;
 }
 
 function buildBackendUrl(pathSegments: string[] | undefined, search: string): string {
   const backendUrl = new URL(getBackendBaseUrl());
   const dashboardPath = '/api/v1/dashboard';
-  const suffix = Array.isArray(pathSegments) && pathSegments.length > 0 ? `/${pathSegments.join('/')}` : '';
+  const suffix = Array.isArray(pathSegments) && pathSegments.length > 0
+    ? `/${pathSegments.map((segment) => encodeURIComponent(segment)).join('/')}`
+    : '';
 
   backendUrl.pathname = `${dashboardPath}${suffix}`;
   backendUrl.search = search;
   return backendUrl.toString();
 }
 
-function getPathSegments(context: { params?: { path?: string[] } }): string[] {
-  return Array.isArray(context.params?.path) ? context.params!.path! : [];
+async function getPathSegments(context: RouteContext): Promise<string[]> {
+  const params = context.params ? await context.params : undefined;
+  return Array.isArray(params?.path) ? params.path : [];
 }
 
 function isAuthRoute(pathSegments: string[]): boolean {
   return pathSegments[0] === 'auth';
+}
+
+function isTrustedMutationOrigin(request: Request): boolean {
+  const method = request.method.toUpperCase();
+  if (method === 'GET' || method === 'HEAD') {
+    return true;
+  }
+
+  const origin = request.headers.get('origin');
+  return Boolean(origin && origin === new URL(request.url).origin);
+}
+
+function isAllowedDashboardRoute(method: string, pathSegments: string[]): boolean {
+  if (pathSegments.some((segment) => !segment || segment === '.' || segment === '..')) {
+    return false;
+  }
+
+  const path = pathSegments.join('/');
+  return DASHBOARD_ROUTE_RULES.some(
+    (rule) => rule.method === method && rule.pattern.test(path),
+  );
+}
+
+function getClientAddress(request: Request): string {
+  const forwardedFor = request.headers.get('x-forwarded-for');
+  return forwardedFor?.split(',')[0]?.trim()
+    || request.headers.get('x-real-ip')?.trim()
+    || 'unknown';
+}
+
+async function admitLoginAttempt(request: Request, username: string): Promise<{
+  admitted: boolean;
+  status: number;
+  identifier: string;
+}> {
+  const identifier = buildLoginRateLimitIdentifier(getClientAddress(request), username);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), PROXY_TIMEOUT_MS);
+
+  try {
+    const response = await fetch(`${getBackendBaseUrl()}/api/v1/dashboard/auth/login-attempt`, {
+      method: 'POST',
+      cache: 'no-store',
+      headers: {
+        Authorization: `Bearer ${getDashboardApiKey()}`,
+        'Content-Type': 'application/json',
+        'X-Device-ID': `dashboard-login-${identifier}`,
+      },
+      body: '{}',
+      signal: controller.signal,
+    });
+
+    return {
+      admitted: response.ok,
+      status: response.status === 429 ? 429 : response.ok ? 204 : 503,
+      identifier,
+    };
+  } catch {
+    return { admitted: false, status: 503, identifier };
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 async function handleAuthRoute(
@@ -118,6 +218,14 @@ async function handleAuthRoute(
 
   if (request.method === 'POST' && action === 'login') {
     try {
+      const contentLength = Number(request.headers.get('content-length') || '0');
+      if (Number.isFinite(contentLength) && contentLength > MAX_LOGIN_BODY_BYTES) {
+        return NextResponse.json(
+          { authenticated: false, message: 'Invalid sign-in request.' },
+          { status: 413 },
+        );
+      }
+
       const body = (await request.json()) as {
         username?: string;
         password?: string;
@@ -126,9 +234,38 @@ async function handleAuthRoute(
       const username = body.username?.trim() || '';
       const password = body.password || '';
 
+      if (
+        username.length === 0
+        || password.length === 0
+        || username.length > MAX_USERNAME_LENGTH
+        || password.length > MAX_PASSWORD_LENGTH
+      ) {
+        return NextResponse.json(
+          { authenticated: false, message: 'Invalid admin credentials.' },
+          { status: 401 },
+        );
+      }
+
+      const loginAttempt = await admitLoginAttempt(request, username);
+
+      if (!loginAttempt.admitted) {
+        return NextResponse.json(
+          {
+            authenticated: false,
+            message: loginAttempt.status === 429
+              ? 'Too many sign-in attempts. Try again later.'
+              : 'Secure sign-in is temporarily unavailable.',
+          },
+          { status: loginAttempt.status },
+        );
+      }
+
       const isValid = credentialsMatch(username, password);
 
       if (!isValid) {
+        console.warn('Dashboard login rejected', {
+          identifier: loginAttempt.identifier,
+        });
         return NextResponse.json(
           {
             authenticated: false,
@@ -169,9 +306,16 @@ async function handleAuthRoute(
 
 async function proxyRequest(
   request: Request,
-  context: { params?: { path?: string[] } }
+  context: RouteContext,
 ): Promise<Response> {
-  const pathSegments = getPathSegments(context);
+  if (!isTrustedMutationOrigin(request)) {
+    return NextResponse.json(
+      { error: 'Forbidden', message: 'Request origin is not trusted.' },
+      { status: 403 },
+    );
+  }
+
+  const pathSegments = await getPathSegments(context);
 
   if (isAuthRoute(pathSegments)) {
     return handleAuthRoute(request, pathSegments);
@@ -191,12 +335,36 @@ async function proxyRequest(
     );
   }
 
-  const targetUrl = buildBackendUrl(pathSegments, new URL(request.url).search);
   const method = request.method.toUpperCase();
+  if (!isAllowedDashboardRoute(method, pathSegments)) {
+    return NextResponse.json(
+      { error: 'Not Found', message: 'Dashboard route is not allowed.' },
+      { status: 404 },
+    );
+  }
+
+  const targetUrl = buildBackendUrl(pathSegments, new URL(request.url).search);
+
+  const contentLength = Number(request.headers.get('content-length') || '0');
+  if (Number.isFinite(contentLength) && contentLength > MAX_PROXY_BODY_BYTES) {
+    return NextResponse.json(
+      { error: 'Payload Too Large', message: 'Dashboard request is too large.' },
+      { status: 413 },
+    );
+  }
 
   const contentType = request.headers.get('content-type');
   const bodyText =
     method !== 'GET' && method !== 'HEAD' ? await request.text() : undefined;
+  if (
+    bodyText !== undefined &&
+    Buffer.byteLength(bodyText, 'utf8') > MAX_PROXY_BODY_BYTES
+  ) {
+    return NextResponse.json(
+      { error: 'Payload Too Large', message: 'Dashboard request is too large.' },
+      { status: 413 },
+    );
+  }
   const baseInit: RequestInit = {
     method,
     cache: 'no-store',
@@ -263,42 +431,42 @@ async function proxyRequest(
 
 export async function GET(
   request: Request,
-  context: { params?: { path?: string[] } }
+  context: RouteContext,
 ): Promise<Response> {
   return proxyRequest(request, context);
 }
 
 export async function PUT(
   request: Request,
-  context: { params?: { path?: string[] } }
+  context: RouteContext,
 ): Promise<Response> {
   return proxyRequest(request, context);
 }
 
 export async function POST(
   request: Request,
-  context: { params?: { path?: string[] } }
+  context: RouteContext,
 ): Promise<Response> {
   return proxyRequest(request, context);
 }
 
 export async function PATCH(
   request: Request,
-  context: { params?: { path?: string[] } }
+  context: RouteContext,
 ): Promise<Response> {
   return proxyRequest(request, context);
 }
 
 export async function DELETE(
   request: Request,
-  context: { params?: { path?: string[] } }
+  context: RouteContext,
 ): Promise<Response> {
   return proxyRequest(request, context);
 }
 
 export async function HEAD(
   request: Request,
-  context: { params?: { path?: string[] } }
+  context: RouteContext,
 ): Promise<Response> {
   return proxyRequest(request, context);
 }

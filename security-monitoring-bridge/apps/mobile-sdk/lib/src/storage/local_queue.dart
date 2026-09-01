@@ -4,6 +4,7 @@ import 'package:path/path.dart';
 
 import '../models/error_event.dart';
 import '../utils/logger.dart';
+import 'queue_cipher.dart';
 
 abstract class ErrorQueue {
   Future<void> init();
@@ -23,30 +24,35 @@ class LocalQueue implements ErrorQueue {
   Database? _db;
   late MonitoringLogger _logger;
   bool _initialized = false;
+  final QueueCipher _cipher;
 
   static const String _tableName = 'error_queue';
   static const String _dbName = 'error_monitoring.db';
 
-  LocalQueue({required this.appName});
+  LocalQueue({required this.appName, QueueCipher? cipher})
+      : _cipher = cipher ?? QueueCipher();
 
   /// Initialize the database
   Future<void> init() async {
     try {
       _logger = MonitoringLogger(appName: appName);
+      await _cipher.init();
 
       final databasesPath = await getDatabasesPath();
       final path = join(databasesPath, _dbName);
 
       _db = await openDatabase(
         path,
-        version: 1,
+        version: 2,
         onCreate: _onCreate,
+        onUpgrade: _onUpgrade,
       );
       _initialized = true;
 
       _logger.info('LocalQueue initialized');
     } catch (e, stackTrace) {
-      _logger.error('Failed to initialize LocalQueue', error: e, stackTrace: stackTrace);
+      _logger.error('Failed to initialize LocalQueue',
+          error: e, stackTrace: stackTrace);
       rethrow;
     }
   }
@@ -56,14 +62,8 @@ class LocalQueue implements ErrorQueue {
     await db.execute('''
       CREATE TABLE IF NOT EXISTS $_tableName (
         id TEXT PRIMARY KEY,
-        message TEXT NOT NULL,
-        severity TEXT NOT NULL,
-        errorType TEXT NOT NULL,
-        stackTrace TEXT,
+        payload TEXT NOT NULL,
         timestamp TEXT NOT NULL,
-        userId TEXT,
-        customData TEXT,
-        context TEXT,
         isSynced INTEGER DEFAULT 0,
         createdAt TEXT NOT NULL
       )
@@ -71,14 +71,54 @@ class LocalQueue implements ErrorQueue {
 
     // Create index for faster queries
     await db.execute('''
-      CREATE INDEX idx_timestamp ON $_tableName(timestamp)
+      CREATE INDEX IF NOT EXISTS idx_timestamp ON $_tableName(timestamp)
     ''');
 
     await db.execute('''
-      CREATE INDEX idx_isSynced ON $_tableName(isSynced)
+      CREATE INDEX IF NOT EXISTS idx_isSynced ON $_tableName(isSynced)
     ''');
 
     _logger.info('Database table created');
+  }
+
+  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion >= 2) return;
+
+    const legacyTable = '${_tableName}_legacy';
+    await db.execute('ALTER TABLE $_tableName RENAME TO $legacyTable');
+    await db.execute('DROP INDEX IF EXISTS idx_timestamp');
+    await db.execute('DROP INDEX IF EXISTS idx_isSynced');
+    await _onCreate(db, newVersion);
+
+    final legacyRows = await db.query(legacyTable);
+    for (final row in legacyRows) {
+      final id = row['id'] as String;
+      final payload = jsonEncode({
+        'id': id,
+        'message': row['message'],
+        'severity': row['severity'],
+        'errorType': row['errorType'],
+        'stackTrace': row['stackTrace'] ?? '',
+        'timestamp': row['timestamp'],
+        'userId': row['userId'],
+        'customData': row['customData'] == null
+            ? <String, dynamic>{}
+            : jsonDecode(row['customData'] as String),
+        'context': row['context'] == null
+            ? null
+            : jsonDecode(row['context'] as String),
+      });
+      await db.insert(_tableName, {
+        'id': id,
+        'payload': await _cipher.encrypt(payload, recordId: id),
+        'timestamp': row['timestamp'],
+        'isSynced': row['isSynced'] ?? 0,
+        'createdAt': row['createdAt'],
+      });
+    }
+
+    await db.execute('DROP TABLE $legacyTable');
+    _logger.info('Existing monitoring queue encrypted');
   }
 
   /// Add error to queue
@@ -87,18 +127,13 @@ class LocalQueue implements ErrorQueue {
       final db = _db;
       if (!_initialized || db == null) return;
 
+      final payload = jsonEncode(error.toJson());
       await db.insert(
         _tableName,
         {
           'id': error.id,
-          'message': error.message,
-          'severity': error.severity,
-          'errorType': error.errorType,
-          'stackTrace': error.stackTrace,
+          'payload': await _cipher.encrypt(payload, recordId: error.id),
           'timestamp': error.timestamp.toIso8601String(),
-          'userId': error.userId,
-          'customData': jsonEncode(error.customData),
-          'context': error.context != null ? jsonEncode(error.context) : null,
           'isSynced': 0,
           'createdAt': DateTime.now().toIso8601String(),
         },
@@ -107,7 +142,8 @@ class LocalQueue implements ErrorQueue {
 
       _logger.debug('Error added to queue', data: {'errorId': error.id});
     } catch (e, stackTrace) {
-      _logger.error('Failed to add error to queue', error: e, stackTrace: stackTrace);
+      _logger.error('Failed to add error to queue',
+          error: e, stackTrace: stackTrace);
     }
   }
 
@@ -125,9 +161,10 @@ class LocalQueue implements ErrorQueue {
         orderBy: 'timestamp ASC',
       );
 
-      return maps.map(_mapToErrorEvent).toList();
+      return await Future.wait(maps.map(_mapToErrorEvent));
     } catch (e, stackTrace) {
-      _logger.error('Failed to get pending errors', error: e, stackTrace: stackTrace);
+      _logger.error('Failed to get pending errors',
+          error: e, stackTrace: stackTrace);
       return [];
     }
   }
@@ -144,7 +181,8 @@ class LocalQueue implements ErrorQueue {
       );
       return Sqflite.firstIntValue(rows) ?? 0;
     } catch (e, stackTrace) {
-      _logger.error('Failed to get pending error count', error: e, stackTrace: stackTrace);
+      _logger.error('Failed to get pending error count',
+          error: e, stackTrace: stackTrace);
       return 0;
     }
   }
@@ -158,7 +196,8 @@ class LocalQueue implements ErrorQueue {
       final rows = await db.rawQuery('SELECT COUNT(*) FROM $_tableName');
       return Sqflite.firstIntValue(rows) ?? 0;
     } catch (e, stackTrace) {
-      _logger.error('Failed to get total error count', error: e, stackTrace: stackTrace);
+      _logger.error('Failed to get total error count',
+          error: e, stackTrace: stackTrace);
       return 0;
     }
   }
@@ -177,9 +216,11 @@ class LocalQueue implements ErrorQueue {
         whereArgs: errorIds,
       );
 
-      _logger.debug('Errors marked as synced', data: {'count': errorIds.length});
+      _logger
+          .debug('Errors marked as synced', data: {'count': errorIds.length});
     } catch (e, stackTrace) {
-      _logger.error('Failed to mark errors as synced', error: e, stackTrace: stackTrace);
+      _logger.error('Failed to mark errors as synced',
+          error: e, stackTrace: stackTrace);
     }
   }
 
@@ -198,7 +239,8 @@ class LocalQueue implements ErrorQueue {
 
       _logger.info('Old errors deleted');
     } catch (e, stackTrace) {
-      _logger.error('Failed to delete old errors', error: e, stackTrace: stackTrace);
+      _logger.error('Failed to delete old errors',
+          error: e, stackTrace: stackTrace);
     }
   }
 
@@ -216,23 +258,17 @@ class LocalQueue implements ErrorQueue {
   }
 
   /// Map database row to ErrorEvent
-  ErrorEvent _mapToErrorEvent(Map<String, dynamic> map) {
-    return ErrorEvent(
-      id: map['id'] as String,
-      message: map['message'] as String,
-      severity: map['severity'] as String,
-      errorType: map['errorType'] as String,
-      stackTrace: map['stackTrace'] as String? ?? '',
-      timestamp: DateTime.parse(map['timestamp'] as String),
-      userId: map['userId'] as String?,
-      customData: map['customData'] != null
-          ? jsonDecode(map['customData'] as String) as Map<String, dynamic>
-          : {},
-      context: map['context'] != null
-          ? jsonDecode(map['context'] as String) as Map<String, dynamic>
-          : null,
-      isSynced: (map['isSynced'] as int) == 1,
+  Future<ErrorEvent> _mapToErrorEvent(Map<String, dynamic> map) async {
+    final id = map['id'] as String;
+    final payload = await _cipher.decrypt(
+      map['payload'] as String,
+      recordId: id,
     );
+    final error = ErrorEvent.fromJson(
+      jsonDecode(payload) as Map<String, dynamic>,
+    );
+    error.isSynced = (map['isSynced'] as int) == 1;
+    return error;
   }
 
   /// Close database connection
@@ -246,7 +282,8 @@ class LocalQueue implements ErrorQueue {
       _initialized = false;
       _logger.info('LocalQueue closed');
     } catch (e, stackTrace) {
-      _logger.error('Failed to close LocalQueue', error: e, stackTrace: stackTrace);
+      _logger.error('Failed to close LocalQueue',
+          error: e, stackTrace: stackTrace);
     }
   }
 }

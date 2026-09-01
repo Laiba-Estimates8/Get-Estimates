@@ -1,224 +1,77 @@
-# Security & Monitoring Bridge
+# Security Monitoring Bridge
 
-**Centralized Error Logging + Cyber Security Infrastructure for Get Estimates**
+Standalone monitoring infrastructure for Get Estimates. It contains a Cloud Run API, a protected Next.js dashboard, and a Flutter SDK. Shared application code under `apps/` is outside this component.
 
-A comprehensive monitoring and security system for the Get Estimates mobile apps (Homeowner + Fabricator).
+## Components
 
----
+| Path | Purpose |
+| --- | --- |
+| `apps/backend` | Express 5 API, Firebase Admin persistence, Redis rate limiting, health probes |
+| `apps/dashboard` | Authenticated Next.js dashboard and same-origin API proxy |
+| `apps/mobile-sdk` | PII-redacting Flutter event client with an AES-256-GCM encrypted local queue |
+| `deploy-backend.sh` | Guarded Cloud Run deployment script |
 
-## 🎯 Overview
+Firestore is the authoritative monitoring data store. Redis is required in production so sensitive endpoint throttles can fail closed.
 
-This project provides:
-- **Error Logging & Monitoring:** Real-time error collection from all apps
-- **Email Alerts:** Automatic notifications to developers on critical issues
-- **App Security:** Anti-cloning, anti-tampering protection
-- **Data Protection:** Request signing, certificate pinning, encryption
-- **Cyber Security:** Rate limiting, DDoS protection, anomaly detection
-- **Dashboard:** Real-time monitoring at `monitoring.getestimates.pk`
+## Local QA
 
----
+```bash
+cd apps/backend
+npm ci
+npm audit --audit-level=high
+npm run lint
+npm test -- --runInBand
+npm run build
 
-## 🏗️ Architecture
+cd ../dashboard
+npm ci
+npm audit --audit-level=high
+npm run lint
+npm run type-check
+npm run build
 
-```
-┌─────────────────────────────────────────┐
-│      Mobile Apps (iOS & Android)        │
-│  ├─ Homeowner App                       │
-│  └─ Fabricator App                      │
-└──────────────┬──────────────────────────┘
-               │ (error_monitoring_sdk)
-               ▼
-┌─────────────────────────────────────────┐
-│    Google Cloud Run (Node.js API)       │
-│  ├─ Error Ingestion                     │
-│  ├─ Deduplication                       │
-│  └─ Processing                          │
-└──────┬────────────────────┬─────────────┘
-       │                    │
-       ▼                    ▼
-┌──────────────┐    ┌──────────────────┐
-│  Firestore   │    │  Supabase        │
-│ (Real-time)  │    │ (Analytics)      │
-└──────────────┘    └──────────────────┘
-       │                    │
-       └────────┬───────────┘
-                ▼
-        ┌──────────────────┐
-        │ Cloud Functions  │
-        │ (Triggers)       │
-        └────────┬─────────┘
-                 │
-    ┌────────────┼────────────┐
-    ▼            ▼            ▼
-┌─────────┐ ┌──────────┐ ┌─────────┐
-│SendGrid │ │Firebase  │ │  Slack  │
-│ (Email) │ │  (Push)  │ │(Webhook)│
-└─────────┘ └──────────┘ └─────────┘
-    │            │            │
-    └────────────┴────────────┘
-                 │
-                 ▼
-        ┌──────────────────┐
-        │  Next.js         │
-        │  Dashboard       │
-        │  (Vercel)        │
-        └──────────────────┘
+cd ../mobile-sdk
+flutter pub get
+flutter analyze --fatal-infos
+flutter test
 ```
 
----
+The path-scoped workflow at `.github/workflows/security-monitoring.yml` runs the same checks. Vercel Git deployments are disabled in `apps/dashboard/vercel.json`; the workflow deploys only when `VERCEL_TOKEN` is configured.
 
-## 📂 Project Structure
+## Required Configuration
 
-```
-security-monitoring-bridge/
-├── apps/
-│   ├── backend/                 # Cloud Run API (Node.js/Express)
-│   │   ├── src/
-│   │   │   ├── api/
-│   │   │   ├── services/
-│   │   │   ├── middleware/
-│   │   │   └── utils/
-│   │   ├── Dockerfile
-│   │   ├── package.json
-│   │   └── tsconfig.json
-│   │
-│   ├── dashboard/               # Next.js Dashboard
-│   │   ├── app/
-│   │   ├── components/
-│   │   ├── lib/
-│   │   ├── public/
-│   │   ├── package.json
-│   │   └── next.config.js
-│   │
-│   └── mobile-sdk/              # Dart Package
-│       ├── lib/
-│       │   └── src/
-│       ├── test/
-│       └── pubspec.yaml
-│
-├── functions/                   # Firebase Cloud Functions
-│   ├── src/
-│   │   ├── onErrorReport.ts
-│   │   ├── notifyDeveloper.ts
-│   │   └── aggregateMetrics.ts
-│   ├── package.json
-│   └── tsconfig.json
-│
-├── infrastructure/              # IaC & Config
-│   ├── firestore.rules
-│   ├── storage.rules
-│   ├── cloud-functions-config.json
-│   └── vercel.json
-│
-└── docs/
-    ├── SETUP.md
-    ├── ARCHITECTURE.md
-    └── DEPLOYMENT.md
+Backend production variables:
+
+```text
+NODE_ENV=production
+MONITORING_SDK_API_KEY=<random value, at least 32 characters>
+MONITORING_SDK_API_KEY_PREVIOUS=<temporary prior key during client rollout>
+MONITORING_DASHBOARD_API_KEY=<random value, at least 32 characters>
+REDIS_URL=<TLS Redis URL>
+ALLOWED_ORIGINS=https://<dashboard-host>
 ```
 
----
+Dashboard production variables:
 
-## 🚀 Quick Start
+```text
+DASHBOARD_ADMIN_USERNAME=<admin username>
+DASHBOARD_ADMIN_PASSWORD=<strong unique password>
+DASHBOARD_SESSION_SECRET=<random value, at least 32 characters>
+MONITORING_DASHBOARD_API_KEY=<same dashboard API key as backend>
+MONITORING_BACKEND_URL=https://<cloud-run-service>
+NODE_ENV=production
+```
 
-### Prerequisites
-- Node.js 18+
-- Flutter SDK (for mobile SDK)
-- Docker
-- Google Cloud SDK
-- Firebase CLI
+During session-secret rotation, set `DASHBOARD_SESSION_SECRET_PREVIOUS` to the old value for no more than the eight-hour session lifetime, then remove it.
 
-### Setup
+Never commit `.env.local`, `.gcloud`, generated coverage, Vercel output, build output, or TypeScript build caches. Credentials that have ever entered Git history must be revoked; deleting the current file does not invalidate them.
 
-1. **Clone repository**
-   ```bash
-   git clone <repo-url>
-   cd security-monitoring-bridge
-   ```
+## Deployment
 
-2. **Install dependencies**
-   ```bash
-   # Backend
-   cd apps/backend && npm install
+1. Run all local QA commands.
+2. Rotate any credential exposed in Git history and update the backend, dashboard, and SDK delivery channel together.
+3. Deploy the backend with `./deploy-backend.sh` from this directory.
+4. Configure the dashboard variables in Vercel and deploy through the monitoring workflow or an authorized manual deployment.
+5. Verify `/health`, `/health/live`, and `/health/ready`, then perform a dashboard login and a signed SDK ingestion smoke test.
 
-   # Dashboard
-   cd apps/dashboard && npm install
-
-   # Cloud Functions
-   cd functions && npm install
-   ```
-
-3. **Configure environment**
-   ```bash
-   # Copy example env files
-   cp apps/backend/.env.example apps/backend/.env.local
-   cp apps/dashboard/.env.example apps/dashboard/.env.local
-   ```
-
-4. **Run locally**
-   ```bash
-   # Backend
-   cd apps/backend && npm run dev
-
-   # Dashboard (in new terminal)
-   cd apps/dashboard && npm run dev
-
-   # Mobile SDK (local tests)
-   cd apps/mobile-sdk && flutter pub get
-   ```
-
----
-
-## 📚 Documentation
-
-- [SETUP.md](docs/SETUP.md) - Detailed setup guide
-- [ARCHITECTURE.md](docs/ARCHITECTURE.md) - System architecture
-- [DEPLOYMENT.md](docs/DEPLOYMENT.md) - Deployment guide
-- [PHASES.md](../EXECUTION_PHASES.md) - Implementation phases
-
----
-
-## 🔧 Technology Stack
-
-- **Backend:** Node.js 18+, Express.js, TypeScript
-- **Database:** Firebase Firestore + Supabase PostgreSQL
-- **Cache:** Upstash Redis
-- **Frontend:** Next.js 14, React, Tailwind CSS
-- **Mobile SDK:** Dart
-- **Infrastructure:** Google Cloud Run, Firebase, Vercel
-- **CDN:** CloudFlare
-- **Notifications:** SendGrid, Firebase Cloud Messaging
-
----
-
-## 📊 Project Status
-
-| Phase | Status | Timeline |
-|-------|--------|----------|
-| Phase 1a: Setup | 🟡 In Progress | Week 1 |
-| Phase 1b: SDK | ⏳ Pending | Week 2 |
-| Phase 2: Backend | ⏳ Pending | Week 3-4 |
-| Phase 3: Dashboard | ⏳ Pending | Week 5-6 |
-| Phase 4: Security | ⏳ Pending | Week 7 |
-| Phase 5: Testing | ⏳ Pending | Week 8-9 |
-
----
-
-## 🔐 Security & Privacy
-
-- API keys stored in secrets manager
-- Request signing (HMAC-SHA256)
-- Certificate pinning
-- PII redacted from logs
-- Data encrypted at rest & in transit
-- GDPR/CCPA compliant
-
----
-
-## 📞 Support
-
-For issues or questions, contact the development team.
-
----
-
-**Last Updated:** June 20, 2026  
-**Status:** Phase 1a - Foundation & Setup
+See [MOBILE_INTEGRATION.md](./MOBILE_INTEGRATION.md) and [docs/incident-response-plan.md](./docs/incident-response-plan.md) for integration and operational details.

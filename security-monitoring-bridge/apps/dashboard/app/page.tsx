@@ -1,6 +1,13 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 import { formatDistanceToNow } from 'date-fns';
 import {
   Area,
@@ -144,9 +151,10 @@ function normalizeSecurityProgram(
             status:
               item?.status === 'completed' ||
               item?.status === 'in_progress' ||
-              item?.status === 'manual'
+              item?.status === 'manual' ||
+              item?.status === 'not_verified'
                 ? item.status
-                : 'completed',
+                : 'not_verified',
             done: Boolean(item?.done),
             manual: Boolean(item?.manual),
             updatedAt:
@@ -698,22 +706,7 @@ export default function Dashboard() {
     void checkSession();
   }, []);
 
-  useEffect(() => {
-    if (!authChecked || !isAuthenticated) {
-      setLoading(false);
-      return;
-    }
-
-    void fetchDashboardData();
-    const refreshMs = selectedPeriod === '5y' ? 5 * 60 * 1000 : 30 * 1000;
-    const interval = window.setInterval(() => {
-      void fetchDashboardData();
-    }, refreshMs);
-
-    return () => window.clearInterval(interval);
-  }, [authChecked, isAuthenticated, selectedPeriod]);
-
-  const resetDashboardState = () => {
+  const resetDashboardState = useCallback(() => {
     setStats(EMPTY_STATS);
     setTimeline([]);
     setTopErrors([]);
@@ -724,18 +717,18 @@ export default function Dashboard() {
     setErrorLogsByType({});
     setLogsError(null);
     setFilters(DEFAULT_FILTERS);
-  };
+  }, []);
 
-  const handleUnauthorized = (expired = true) => {
+  const handleUnauthorized = useCallback((expired = true) => {
     setIsAuthenticated(false);
     setSessionExpired(expired);
     setLoginError(
       expired ? 'Your dashboard session expired. Sign in again.' : null,
     );
     resetDashboardState();
-  };
+  }, [resetDashboardState]);
 
-  const fetchDashboardData = async () => {
+  const fetchDashboardData = useCallback(async () => {
     if (dashboardFetchInFlight.current) {
       return;
     }
@@ -829,7 +822,26 @@ export default function Dashboard() {
       dashboardFetchInFlight.current = false;
       setLoading(false);
     }
-  };
+  }, [handleUnauthorized, selectedPeriod]);
+
+  useEffect(() => {
+    if (!authChecked || !isAuthenticated) {
+      return;
+    }
+
+    const initialRefresh = window.setTimeout(() => {
+      void fetchDashboardData();
+    }, 0);
+    const refreshMs = selectedPeriod === '5y' ? 5 * 60 * 1000 : 30 * 1000;
+    const interval = window.setInterval(() => {
+      void fetchDashboardData();
+    }, refreshMs);
+
+    return () => {
+      window.clearTimeout(initialRefresh);
+      window.clearInterval(interval);
+    };
+  }, [authChecked, fetchDashboardData, isAuthenticated, selectedPeriod]);
 
   const handleLogin = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
