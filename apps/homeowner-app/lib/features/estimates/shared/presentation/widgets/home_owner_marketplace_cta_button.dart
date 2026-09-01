@@ -55,7 +55,7 @@ class HomeOwnerMarketplaceCtaButton extends StatelessWidget {
                 ),
                 SizedBox(width: data.sx(10)),
                 Text(
-                  disabled ? 'Posted in Marketplace' : 'Post in Marketplace',
+                  disabled ? 'Posted in Marketplace' : 'Find your fabricator',
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: data.sp(14).clamp(12.0, 14.0),
