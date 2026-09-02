@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 
@@ -78,3 +79,7 @@ class FirestoreImageUriResolver {
     await Future.wait(gs.map(resolveGsUri));
   }
 }
+=======
+export 'package:get_estimates_media/get_estimates_media.dart'
+    show FirestoreImageUriResolver;
+>>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2

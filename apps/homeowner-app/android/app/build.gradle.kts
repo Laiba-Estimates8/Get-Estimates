@@ -1,4 +1,6 @@
+import com.android.build.api.dsl.ApplicationExtension
 import java.util.Properties
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     id("com.android.application")
@@ -33,7 +35,7 @@ if (isStoreBundleTask && !keystorePropertiesFile.exists()) {
     )
 }
 
-android {
+extensions.configure<ApplicationExtension> {
     namespace = "app.getestimates.hw"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
@@ -103,6 +105,12 @@ android {
     }
 }
 
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
+    }
+}
+
 flutter {
     source = "../.."
 }
@@ -115,6 +123,11 @@ dependencies {
     // phone / reCAPTCHA mitigations; aligns transitive FlutterFire artifacts on this module.
     implementation(platform("com.google.firebase:firebase-bom:33.6.0"))
     implementation("com.google.firebase:firebase-auth")
+    // SceneView 2.2.1 resolves Filament 1.52, whose arm64 binaries are only 4 KB aligned.
+    // These compatible releases are 16 KB aligned for Android 15+ / Play requirements.
+    implementation("com.google.android.filament:filament-android:1.71.5")
+    implementation("com.google.android.filament:gltfio-android:1.71.5")
+    implementation("com.google.android.filament:filament-utils-android:1.71.5")
 }
 
 // Flutter writes release APKs under <project>/build/app/outputs/flutter-apk/ (not android/app/build).

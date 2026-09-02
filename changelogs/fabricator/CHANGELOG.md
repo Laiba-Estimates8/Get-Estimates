@@ -4,6 +4,11 @@ This folder tracks day-wise changes for `apps/fabricator-app`.
 
 ## Latest Entries
 
+<<<<<<< HEAD
+=======
+- [2026-09-02](./2026-09-02.md) - Completed monitored Android artifacts and Apple Distribution signing with production APNs and App Attest entitlements.
+- [2026-09-01](./2026-09-01.md) - Unified Fabricator and Designer inspiration images behind a persistent thumbnail-first cache.
+>>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
 - [2026-08-29](./2026-08-29.md) - Simplified Fabricator and Designer launch profiles to Debug, Profile, and Release.
 - [2026-08-29](./2026-08-29.md) - Distinguished WhatsApp code delivery from completed verification and made Fabricator/Designer number editing abandon stale OTP sessions.
 - [2026-08-28](./2026-08-28.md) - Added shared nine-category Architect design uploads with conditional subcategories and typed draft metadata.

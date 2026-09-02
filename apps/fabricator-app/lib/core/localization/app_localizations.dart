@@ -14,9 +14,15 @@ class AppLocalizations {
       'next': 'Next',
       'goBack': 'Go Back',
       'getStarted': 'Get Started!',
+<<<<<<< HEAD
       'pageTwoTitle': 'Smart Designs, Instant\nPrices',
       'pageTwoDescription':
           'Browse our inspiration gallery to find the perfect fit for your home. Compare styles and get transparent cost estimates instantly.',
+=======
+      'pageTwoTitle': 'Explore Ideas, Win\nProjects',
+      'pageTwoDescription':
+          'Browse real designs, compare materials and styles, and turn inspiration into fabrication or design opportunities.',
+>>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
       'pageThreeTitle': 'One Platform, Infinite\nConnections',
       'pageThreeDescription':
           'Bridging the gap between design and delivery. A single marketplace where architects, builders, and fabricators collaborate to bring your vision to life at the right price.',

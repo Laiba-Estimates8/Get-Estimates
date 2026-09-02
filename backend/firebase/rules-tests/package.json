@@ -10,6 +10,10 @@
     "firebase": "^12.15.0"
   },
   "devDependencies": {
+<<<<<<< HEAD
     "firebase-tools": "14.23.0"
+=======
+    "firebase-tools": "15.27.0"
+>>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
   }
 }

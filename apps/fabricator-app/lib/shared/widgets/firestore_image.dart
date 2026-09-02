@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -363,3 +364,12 @@ class FirestoreImage extends StatelessWidget {
         _defaultImagePlaceholder(width: width, height: height, fit: fit);
   }
 }
+=======
+export 'package:get_estimates_media/get_estimates_media.dart'
+    show
+        FirestoreImage,
+        collectFirestoreImageUris,
+        isFirestoreDataImageUri,
+        isFirestoreResizedThumbnailUri,
+        resolveFirestoreImageUri;
+>>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2

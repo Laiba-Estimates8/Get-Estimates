@@ -56,9 +56,15 @@ void main() {
         final decoration = decorated.decoration! as BoxDecoration;
         expect(
           decoration.color,
+<<<<<<< HEAD
         brightness == Brightness.dark
             ? AppColors.darkSurfaceElevated
             : const Color(0xFFF0F5F3),
+=======
+          brightness == Brightness.dark
+              ? AppColors.darkSurfaceElevated
+              : const Color(0xFFF0F5F3),
+>>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
         );
       },
     );

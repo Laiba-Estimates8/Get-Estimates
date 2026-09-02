@@ -1,6 +1,10 @@
 import 'dart:async';
 
 import 'package:app/features/inspiration_gallery/data/models/inspiration_gallery_item_model.dart';
+<<<<<<< HEAD
+=======
+import 'package:app/features/inspiration_gallery/domain/entities/inspiration_feed_surface.dart';
+>>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 
@@ -55,11 +59,19 @@ class InspirationGalleryRemoteDataSource {
   Future<InspirationFeedPageModel> loadCarouselPage({
     String cursor = '',
     int pageSize = 10,
+<<<<<<< HEAD
+=======
+    InspirationFeedSurface surface = InspirationFeedSurface.fabricator,
+>>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
   }) async {
     final result = await FirebaseFunctions.instance
         .httpsCallable('listInspirationFeed')
         .call(<String, Object?>{
+<<<<<<< HEAD
           'surface': 'fabricator_carousel',
+=======
+          'surface': surface.wireValue,
+>>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
           'pageSize': pageSize,
           if (cursor.isNotEmpty) 'cursor': cursor,
         });

@@ -1642,7 +1642,7 @@ class _InspirationGalleryCard extends StatefulWidget {
 
 class _InspirationGalleryCardState extends State<_InspirationGalleryCard>
     with WidgetsBindingObserver {
-  static const int _carouselPrefetchCount = 8;
+  static const int _carouselPrefetchCount = 2;
 
   late PageController _pageController;
   Timer? _timer;

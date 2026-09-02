@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -69,3 +70,7 @@ class FirestoreDataUriBytesCache {
     await Future.wait(batch);
   }
 }
+=======
+export 'package:get_estimates_media/get_estimates_media.dart'
+    show FirestoreDataUriBytesCache, decodeFirestoreDataUriToBytes;
+>>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
