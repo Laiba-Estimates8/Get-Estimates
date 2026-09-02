@@ -1901,6 +1901,7 @@ class _InspirationGalleryCardState extends State<_InspirationGalleryCard>
                               child: _CarouselCardItem(
                                 data: data,
                                 imageAsset: item.imageUrl,
+                                fallbackImageAsset: item.fallbackImageUrl,
                                 isNetwork: _loadedFromGallery,
                                 cardWidth: cardWidth,
                                 cardHeight: carouselH,
@@ -2000,6 +2001,7 @@ class _CarouselCardItem extends StatelessWidget {
   const _CarouselCardItem({
     required this.data,
     required this.imageAsset,
+    this.fallbackImageAsset,
     required this.isNetwork,
     required this.cardWidth,
     required this.cardHeight,
@@ -2007,6 +2009,7 @@ class _CarouselCardItem extends StatelessWidget {
 
   final ResponsivePageData data;
   final String imageAsset;
+  final String? fallbackImageAsset;
   final bool isNetwork;
   final double cardWidth;
   final double cardHeight;
@@ -2054,6 +2057,7 @@ class _CarouselCardItem extends StatelessWidget {
                     height: cardHeight,
                     child: FirestoreImage(
                       uri: imageAsset,
+                      fallbackUri: fallbackImageAsset,
                       fit: BoxFit.cover,
                       width: cardWidth,
                       height: cardHeight,

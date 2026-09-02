@@ -3897,6 +3897,8 @@ class _EstimatorCardState extends State<_EstimatorCard>
                               child: _buildCarouselCard(
                                 data,
                                 carouselItem.imageUrl,
+                                fallbackImageAsset:
+                                    carouselItem.fallbackImageUrl,
                                 carouselItem: carouselItem,
                                 cardWidth: cardW,
                                 cardHeight: carouselH,
@@ -3938,6 +3940,7 @@ class _EstimatorCardState extends State<_EstimatorCard>
   Widget _buildCarouselCard(
     ResponsivePageData data,
     String imageAsset, {
+    String? fallbackImageAsset,
     HomeownerInspirationCarouselItem? carouselItem,
     required double cardWidth,
     required double cardHeight,
@@ -3945,6 +3948,7 @@ class _EstimatorCardState extends State<_EstimatorCard>
     return _CarouselCardItem(
       data: data,
       imageAsset: imageAsset,
+      fallbackImageAsset: fallbackImageAsset,
       cardWidth: cardWidth,
       cardHeight: cardHeight,
       onDoubleTap: carouselItem == null
@@ -4952,6 +4956,7 @@ class _CarouselCardItem extends StatelessWidget {
   const _CarouselCardItem({
     required this.data,
     required this.imageAsset,
+    this.fallbackImageAsset,
     required this.cardWidth,
     required this.cardHeight,
     this.onDoubleTap,
@@ -4959,6 +4964,7 @@ class _CarouselCardItem extends StatelessWidget {
 
   final ResponsivePageData data;
   final String imageAsset;
+  final String? fallbackImageAsset;
   final double cardWidth;
   final double cardHeight;
   final VoidCallback? onDoubleTap;
@@ -5010,6 +5016,7 @@ class _CarouselCardItem extends StatelessWidget {
                     height: cardHeight,
                     child: FirestoreImage(
                       uri: imageAsset,
+                      fallbackUri: fallbackImageAsset,
                       fit: BoxFit.cover,
                       width: cardWidth,
                       height: cardHeight,

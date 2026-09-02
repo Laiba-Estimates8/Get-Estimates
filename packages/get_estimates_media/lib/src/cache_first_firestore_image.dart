@@ -348,6 +348,23 @@ class _GsImageState extends State<_GsImage> {
   @override
   Widget build(BuildContext context) {
     if (_failed) {
+      final fallback = widget.fallbackUri?.trim() ?? '';
+      if (fallback.isNotEmpty && fallback != widget.uri) {
+        return FirestoreImage(
+          uri: fallback,
+          contentVersion: widget.contentVersion,
+          fit: widget.fit,
+          width: widget.width,
+          height: widget.height,
+          memCacheWidth: widget.cacheWidth,
+          memCacheHeight: widget.cacheHeight,
+          placeholder: widget.placeholder,
+          progressPlaceholder: widget.progressPlaceholder,
+          fadeInDuration: widget.fadeInDuration,
+          fadeOutDuration: widget.fadeOutDuration,
+          cacheManager: widget.cacheManager,
+        );
+      }
       return widget.placeholder ??
           _fallback(widget.width, widget.height, widget.fit);
     }
