@@ -133,9 +133,7 @@ jobs:
       - name: Verify homeowner release-mode Android packaging
         if: matrix.app == 'apps/homeowner-app'
         working-directory: ${{ matrix.app }}
+        timeout-minutes: 30
         env:
           GRADLE_OPTS: -Dorg.gradle.vfs.watch=false
-        run: |
-          flutter clean
-          flutter pub get
-          flutter build apk --release --target-platform android-arm64 --no-pub
+        run: flutter build apk --release --target-platform android-arm64 --no-pub
