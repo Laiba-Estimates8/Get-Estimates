@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:go_router/go_router.dart';
 import 'package:app/core/router/app_router.dart';
 import 'package:app/core/images/firestore_preview_aspect_ratio.dart';
@@ -895,6 +897,7 @@ class _GalleryCardState extends State<_GalleryCard> {
   void initState() {
     super.initState();
     _aspectRatio = _safeInitialAspectRatio(widget.item.initialAspectRatio);
+    unawaited(_resolveAspectRatio());
   }
 
   @override
@@ -907,6 +910,21 @@ class _GalleryCardState extends State<_GalleryCard> {
       return;
     }
     _aspectRatio = _safeInitialAspectRatio(widget.item.initialAspectRatio);
+    unawaited(_resolveAspectRatio());
+  }
+
+  Future<void> _resolveAspectRatio() async {
+    final imageUri = _preferredImageUri;
+    if (imageUri.isEmpty) return;
+    final itemId = widget.item.id;
+    final resolved = await resolveFirestorePreviewAspectRatio(
+      imageUri,
+      fallbackUri: widget.item.fallbackImageUrl,
+    );
+    if (!mounted || widget.item.id != itemId) return;
+    final ratio = _safeInitialAspectRatio(resolved);
+    if ((_aspectRatio - ratio).abs() < 0.001) return;
+    setState(() => _aspectRatio = ratio);
   }
 
   static double _safeInitialAspectRatio(double ratio) {

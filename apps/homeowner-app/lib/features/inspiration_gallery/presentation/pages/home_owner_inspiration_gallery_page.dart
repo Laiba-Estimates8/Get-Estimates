@@ -4,6 +4,7 @@ import 'package:app/app/router/app_router.dart';
 import 'package:app/app/router/homeowner_shell_route_names.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/logging/homeowner_logger.dart';
+import 'package:app/core/images/firestore_preview_aspect_ratio.dart';
 import 'package:app/shared/models/home_owner_category_map.dart';
 import 'package:app/shared/widgets/estimate_folder_icons.dart';
 import 'package:app/core/navigation/route_args.dart';
@@ -2677,6 +2678,7 @@ class _GalleryCardState extends State<_GalleryCard> {
   void initState() {
     super.initState();
     _aspectRatio = _safeInitialAspectRatio(widget.item.initialAspectRatio);
+    unawaited(_resolveAspectRatio());
   }
 
   @override
@@ -2689,6 +2691,21 @@ class _GalleryCardState extends State<_GalleryCard> {
       return;
     }
     _aspectRatio = _safeInitialAspectRatio(widget.item.initialAspectRatio);
+    unawaited(_resolveAspectRatio());
+  }
+
+  Future<void> _resolveAspectRatio() async {
+    final imageUri = _preferredImageUri;
+    if (imageUri.isEmpty) return;
+    final itemId = widget.item.id;
+    final resolved = await resolveFirestorePreviewAspectRatio(
+      imageUri,
+      fallbackUri: widget.item.fallbackImageUrl,
+    );
+    if (!mounted || widget.item.id != itemId) return;
+    final ratio = _safeInitialAspectRatio(resolved);
+    if ((_aspectRatio - ratio).abs() < 0.001) return;
+    setState(() => _aspectRatio = ratio);
   }
 
   static double _safeInitialAspectRatio(double ratio) {
