@@ -372,6 +372,8 @@ class HomeOwnerInspirationProductDetailsPage extends StatefulWidget {
 
 class _HomeOwnerInspirationProductDetailsPageState
     extends State<HomeOwnerInspirationProductDetailsPage> {
+  bool get _showArNavigationAction => false;
+
   _InspirationProductDetailsViewModel? _vm;
 
   _InspirationProductDetailsViewModel get w => _vm!;
@@ -2690,7 +2692,9 @@ class _HomeOwnerInspirationProductDetailsPageState
                 color: AppColors.primaryGrStart,
               ),
               const Spacer(),
-              if (!w.boardDesignMode && !_hasArchitectTag)
+              if (_showArNavigationAction &&
+                  !w.boardDesignMode &&
+                  !_hasArchitectTag)
                 _buildCompactArPill(context, data),
               SizedBox(width: data.sx(8)),
               _buildCompactGradientPill(

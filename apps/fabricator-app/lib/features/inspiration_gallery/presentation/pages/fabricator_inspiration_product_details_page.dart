@@ -41,6 +41,8 @@ class FabricatorInspirationProductDetailsPage extends StatefulWidget {
 
 class _FabricatorInspirationProductDetailsPageState
     extends State<FabricatorInspirationProductDetailsPage> {
+  bool get _showArNavigationAction => false;
+
   InspirationProductDetails? get _details =>
       context.read<InspirationProductDetailsCubit>().state.details;
   InspirationProductDetails get w => _details!;
@@ -720,58 +722,60 @@ class _FabricatorInspirationProductDetailsPageState
               ),
             ),
           ),
-          SizedBox(width: data.sx(16)),
-          Expanded(
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: () =>
-                    context.pushNamed(AppRouter.fabricatorWindowEstimate),
-                borderRadius: BorderRadius.circular(data.sr(12)),
-                child: Container(
-                  height: data.sy(46).clamp(42.0, 46.0),
-                  decoration: BoxDecoration(
-                    gradient: AppColors.primaryGrGradient,
-                    borderRadius: BorderRadius.circular(data.sr(12)),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        'Apply On Wall',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: data.sp(14).clamp(12.0, 14.0),
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      SizedBox(width: data.sx(4)),
-                      Container(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: data.sx(4),
-                          vertical: data.sy(1),
-                        ),
-                        decoration: BoxDecoration(
-                          border: Border.all(
-                            color: const Color.fromRGBO(255, 255, 255, 0.7),
-                          ),
-                          borderRadius: BorderRadius.circular(data.sr(8)),
-                        ),
-                        child: Text(
-                          'AR',
+          if (_showArNavigationAction) ...[
+            SizedBox(width: data.sx(16)),
+            Expanded(
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: () =>
+                      context.pushNamed(AppRouter.fabricatorWindowEstimate),
+                  borderRadius: BorderRadius.circular(data.sr(12)),
+                  child: Container(
+                    height: data.sy(46).clamp(42.0, 46.0),
+                    decoration: BoxDecoration(
+                      gradient: AppColors.primaryGrGradient,
+                      borderRadius: BorderRadius.circular(data.sr(12)),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          'Apply On Wall',
                           style: TextStyle(
                             color: Colors.white,
-                            fontSize: data.sp(9).clamp(8.0, 9.0),
+                            fontSize: data.sp(14).clamp(12.0, 14.0),
                             fontWeight: FontWeight.w600,
                           ),
                         ),
-                      ),
-                    ],
+                        SizedBox(width: data.sx(4)),
+                        Container(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: data.sx(4),
+                            vertical: data.sy(1),
+                          ),
+                          decoration: BoxDecoration(
+                            border: Border.all(
+                              color: const Color.fromRGBO(255, 255, 255, 0.7),
+                            ),
+                            borderRadius: BorderRadius.circular(data.sr(8)),
+                          ),
+                          child: Text(
+                            'AR',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: data.sp(9).clamp(8.0, 9.0),
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
+          ],
         ],
       ),
     );
