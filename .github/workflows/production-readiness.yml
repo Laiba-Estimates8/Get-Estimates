@@ -133,6 +133,8 @@ jobs:
       - name: Verify homeowner release-mode Android packaging
         if: matrix.app == 'apps/homeowner-app'
         working-directory: ${{ matrix.app }}
+        env:
+          GRADLE_OPTS: -Dorg.gradle.vfs.watch=false
         run: |
           flutter clean
           flutter pub get
