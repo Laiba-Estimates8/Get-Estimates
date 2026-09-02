@@ -51,7 +51,7 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyBaxQyAxrcZSpvvB0m9o8Kt-EpeZa1rdgw',
-    appId: '1:420021739984:android:1d43ca7340efb16a1a99d5',
+    appId: '1:420021739984:android:3b4e1d313e1181871a99d5',
     messagingSenderId: '420021739984',
     projectId: 'get-estimates-pk',
     storageBucket: 'get-estimates-pk.firebasestorage.app',

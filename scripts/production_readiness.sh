@@ -57,6 +57,10 @@ check_native_app_identity() {
     apps/homeowner-app/android/app/build.gradle.kts &&
     grep -q '"package_name": "app.getestimates.hw"' \
       apps/homeowner-app/android/app/google-services.json &&
+    grep -q '"mobilesdk_app_id": "1:420021739984:android:3b4e1d313e1181871a99d5"' \
+      apps/homeowner-app/android/app/google-services.json &&
+    grep -q "appId: '1:420021739984:android:3b4e1d313e1181871a99d5'" \
+      apps/homeowner-app/lib/firebase_options.dart &&
     grep -q 'PRODUCT_BUNDLE_IDENTIFIER = app.getestimates.hw;' \
       apps/homeowner-app/ios/Runner.xcodeproj/project.pbxproj &&
     grep -A1 '<key>BUNDLE_ID</key>' \
