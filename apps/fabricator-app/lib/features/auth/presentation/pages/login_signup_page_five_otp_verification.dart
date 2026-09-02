@@ -189,12 +189,6 @@ class _LoginSignupPageFiveOtpVerificationState
     return '+92 ••• ••• ${digits.substring(digits.length - 4)}';
   }
 
-  Future<void> _showVerificationSuccess({required String message}) async {
-    if (!mounted) return;
-    await _verificationDialog.showSuccess(context, message: message);
-    await Future<void>.delayed(_kVerificationSuccessDelay);
-  }
-
   Future<void> _showVerificationFailure({
     required String message,
     required OtpAuthFailureReason? reason,
@@ -229,9 +223,7 @@ class _LoginSignupPageFiveOtpVerificationState
             case OtpVerificationStatus.success:
               final navigation = state.navigation;
               if (navigation != null) {
-                await _showVerificationSuccess(
-                  message: 'Your WhatsApp number was verified successfully.',
-                );
+                await Future<void>.delayed(_kVerificationSuccessDelay);
                 if (!context.mounted) return;
                 _otpVerificationCubit.clearTransientState();
                 context.goNamed(
@@ -259,20 +251,17 @@ class _LoginSignupPageFiveOtpVerificationState
               }
               break;
             case OtpVerificationStatus.failure:
+              if (!_otpFocusNode.hasFocus) _otpFocusNode.requestFocus();
+              break;
             case OtpVerificationStatus.resendFailure:
               final error = state.errorMessage ?? state.infoMessage;
-              if (error != null && error.isNotEmpty) {
-                _otpController.clear();
-                if (!_otpFocusNode.hasFocus) {
-                  _otpFocusNode.requestFocus();
-                }
-                await _showVerificationFailure(
-                  message: error,
-                  reason: state.failureReason,
-                );
-                if (!context.mounted) return;
-                _otpVerificationCubit.clearTransientState();
-              }
+              if (error == null || error.isEmpty) break;
+              await _showVerificationFailure(
+                message: error,
+                reason: state.failureReason,
+              );
+              if (!context.mounted) return;
+              _otpVerificationCubit.clearTransientState();
               break;
             case OtpVerificationStatus.idle:
             case OtpVerificationStatus.submitting:
@@ -292,6 +281,10 @@ class _LoginSignupPageFiveOtpVerificationState
               : state.phoneNumber;
           final isLoading = state.isLoading;
           final errorMessage = state.errorMessage ?? '';
+          final verificationSuccessful =
+              state.status == OtpVerificationStatus.success;
+          final verificationFailed =
+              state.status == OtpVerificationStatus.failure;
 
           return ResponsivePage(
             designWidth: _designWidth,
@@ -471,7 +464,12 @@ class _LoginSignupPageFiveOtpVerificationState
                                             return SizedBox(
                                               width: otpBoxSize,
                                               height: otpBoxSize,
-                                              child: Container(
+                                              child: AnimatedContainer(
+                                                duration: Duration(
+                                                  milliseconds:
+                                                      180 + (index * 90),
+                                                ),
+                                                curve: Curves.easeOutCubic,
                                                 decoration: BoxDecoration(
                                                   color: isDark
                                                       ? AppColors.darkSurface
@@ -486,7 +484,13 @@ class _LoginSignupPageFiveOtpVerificationState
                                                         data.sr(8),
                                                       ),
                                                   border: Border.all(
-                                                    color: hasError
+                                                    color:
+                                                        verificationSuccessful
+                                                        ? const Color(
+                                                            0xFF22A06B,
+                                                          )
+                                                        : verificationFailed ||
+                                                              hasError
                                                         ? const Color(
                                                             0xFFFF6B6B,
                                                           )
@@ -587,15 +591,20 @@ class _LoginSignupPageFiveOtpVerificationState
                                   ),
                                 ),
                                 SizedBox(height: data.sy(10).clamp(8.0, 12.0)),
-                                if (errorMessage.isNotEmpty)
+                                if (verificationSuccessful ||
+                                    verificationFailed)
                                   Padding(
                                     padding: EdgeInsets.only(
                                       bottom: data.sy(4),
                                     ),
                                     child: Text(
-                                      errorMessage,
+                                      verificationSuccessful
+                                          ? 'Verification Successful'
+                                          : 'Verification Unsuccessful, Try again',
                                       style: TextStyle(
-                                        color: const Color(0xFFFF8A80),
+                                        color: verificationSuccessful
+                                            ? const Color(0xFF8FE2BC)
+                                            : const Color(0xFFFF8A80),
                                         fontSize: data.sp(11).clamp(10.0, 12.0),
                                         fontWeight: FontWeight.w500,
                                       ),

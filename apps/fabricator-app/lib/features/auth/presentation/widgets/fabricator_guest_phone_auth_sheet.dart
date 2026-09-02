@@ -130,6 +130,7 @@ class _FabricatorGuestPhoneAuthSheetState
   int _otpCooldownSeconds = 60;
   bool _phoneFallbackUnlocked = false;
   String _otpDeliveryNotice = '';
+  bool _otpVerificationSuccessful = false;
   String _profileError = '';
 
   bool get _isArchitect =>
@@ -345,12 +346,21 @@ class _FabricatorGuestPhoneAuthSheetState
         _otpCubit.clearTransientState();
         return;
       case OtpVerificationStatus.success:
+        if (mounted) {
+          setState(() => _otpVerificationSuccessful = true);
+        }
+        await Future<void>.delayed(_kSuccessDelay);
+        if (!mounted) return;
         await _handleVerifiedNavigation(
           state.navigation,
           'Your WhatsApp number was verified successfully.',
         );
         return;
       case OtpVerificationStatus.failure:
+        if (mounted) {
+          setState(() => _otpVerificationSuccessful = false);
+        }
+        return;
       case OtpVerificationStatus.resendFailure:
         await _verificationDialog.showFailure(
           context,
@@ -417,11 +427,6 @@ class _FabricatorGuestPhoneAuthSheetState
       return;
     }
     if (!mounted) return;
-    await _verificationDialog.showSuccess(context, message: successMessage);
-    await Future<void>.delayed(_kSuccessDelay);
-    if (!mounted) return;
-    await _verificationDialog.dismiss();
-    if (!mounted) return;
     context.pop(true);
     if (!widget.hostContext.mounted) return;
 
@@ -468,11 +473,6 @@ class _FabricatorGuestPhoneAuthSheetState
       });
       return;
     }
-    if (!mounted) return;
-    await _verificationDialog.showSuccess(context, message: successMessage);
-    await Future<void>.delayed(_kSuccessDelay);
-    if (!mounted) return;
-    await _verificationDialog.dismiss();
     if (!mounted) return;
     context.pop(true);
     if (!widget.hostContext.mounted) return;
@@ -1114,7 +1114,12 @@ class _FabricatorGuestPhoneAuthSheetState
                                                 _otpFocusNode.hasFocus &&
                                                 index == otp.length &&
                                                 !filled;
-                                            return Container(
+                                            return AnimatedContainer(
+                                              duration: Duration(
+                                                milliseconds:
+                                                    180 + (index * 90),
+                                              ),
+                                              curve: Curves.easeOutCubic,
                                               width: 46,
                                               height: 54,
                                               alignment: Alignment.center,
@@ -1125,7 +1130,10 @@ class _FabricatorGuestPhoneAuthSheetState
                                                 borderRadius:
                                                     BorderRadius.circular(14),
                                                 border: Border.all(
-                                                  color: hasError
+                                                  color:
+                                                      _otpVerificationSuccessful
+                                                      ? const Color(0xFF22A06B)
+                                                      : hasError
                                                       ? const Color(0xFFD13E3E)
                                                       : filled
                                                       ? const Color(0xFF4C8F70)
@@ -1197,11 +1205,17 @@ class _FabricatorGuestPhoneAuthSheetState
                                         ),
                                       ),
                                       const SizedBox(height: 12),
-                                      if ((state.errorMessage ?? '').isNotEmpty)
+                                      if (_otpVerificationSuccessful ||
+                                          state.status ==
+                                              OtpVerificationStatus.failure)
                                         Text(
-                                          state.errorMessage!,
-                                          style: const TextStyle(
-                                            color: Color(0xFFD13E3E),
+                                          _otpVerificationSuccessful
+                                              ? 'Verification Successful'
+                                              : 'Verification Unsuccessful, Try again',
+                                          style: TextStyle(
+                                            color: _otpVerificationSuccessful
+                                                ? const Color(0xFF1D8B5C)
+                                                : const Color(0xFFD13E3E),
                                             fontWeight: FontWeight.w500,
                                           ),
                                         ),

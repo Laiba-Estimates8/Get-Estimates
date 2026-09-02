@@ -160,6 +160,7 @@ class _HomeownerGuestPhoneAuthSheetState
   bool _attemptedProfileSubmit = false;
   String _phoneError = '';
   String _otpError = '';
+  bool _otpVerificationSuccessful = false;
   String _profileError = '';
   String _entryPreferredChannel = 'whatsapp';
   int _secondsRemaining = _initialResendSeconds;
@@ -319,7 +320,10 @@ class _HomeownerGuestPhoneAuthSheetState
       return;
     }
     if (_otpError.isNotEmpty && mounted) {
-      setState(() => _otpError = '');
+      setState(() {
+        _otpError = '';
+        _otpVerificationSuccessful = false;
+      });
     } else if (mounted) {
       setState(() {});
     }
@@ -431,6 +435,12 @@ class _HomeownerGuestPhoneAuthSheetState
       case HomeownerOtpVerificationStatus.verified:
         final resolution = state.resolution;
         if (resolution == null) return;
+        setState(() {
+          _otpVerificationSuccessful = true;
+          _otpError = '';
+        });
+        await Future<void>.delayed(const Duration(milliseconds: 900));
+        if (!mounted) return;
         await _handleSigninResolution(resolution);
         _otpCubit.clearTransientState();
         return;
@@ -456,14 +466,11 @@ class _HomeownerGuestPhoneAuthSheetState
         _otpCubit.clearTransientState();
         return;
       case HomeownerOtpVerificationStatus.failure:
-        if (state.failureReason == HomeownerOtpFailureReason.appCheckRejected) {
-          await _showVerificationFailure(
-            failureReason: state.failureReason,
-            message: state.errorMessage,
-          );
-        }
-        await _focusOtpField(clearFirst: true);
-        _otpCubit.clearTransientState();
+        setState(() {
+          _otpVerificationSuccessful = false;
+          _otpError = 'Verification Unsuccessful, Try again';
+        });
+        await _focusOtpField();
         return;
       case HomeownerOtpVerificationStatus.idle:
       case HomeownerOtpVerificationStatus.submitting:
@@ -1005,7 +1012,9 @@ class _HomeownerGuestPhoneAuthSheetState
               final hasError = _otpError.isNotEmpty;
               final showCaret =
                   _otpFocusNode.hasFocus && index == otp.length && !filled;
-              return Container(
+              return AnimatedContainer(
+                duration: Duration(milliseconds: 180 + (index * 90)),
+                curve: Curves.easeOutCubic,
                 width: 46,
                 height: 54,
                 alignment: Alignment.center,
@@ -1015,7 +1024,9 @@ class _HomeownerGuestPhoneAuthSheetState
                       : const Color(0xFFF8FBF9),
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
-                    color: hasError
+                    color: _otpVerificationSuccessful
+                        ? const Color(0xFF22A06B)
+                        : hasError
                         ? const Color(0xFFD13E3E)
                         : filled
                         ? const Color(0xFF4C8F70)
@@ -1068,11 +1079,15 @@ class _HomeownerGuestPhoneAuthSheetState
           ),
         ),
         const SizedBox(height: 12),
-        if (_otpError.isNotEmpty)
+        if (_otpVerificationSuccessful || _otpError.isNotEmpty)
           Text(
-            _otpError,
-            style: const TextStyle(
-              color: Color(0xFFD13E3E),
+            _otpVerificationSuccessful
+                ? 'Verification Successful'
+                : 'Verification Unsuccessful, Try again',
+            style: TextStyle(
+              color: _otpVerificationSuccessful
+                  ? const Color(0xFF1D8B5C)
+                  : const Color(0xFFD13E3E),
               fontWeight: FontWeight.w500,
             ),
           ),
