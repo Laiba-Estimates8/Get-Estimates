@@ -121,7 +121,7 @@ jobs:
         run: flutter test
 
   homeowner-release:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -136,7 +136,7 @@ jobs:
           large-packages: false
           docker-images: true
           tool-cache: false
-          swap-storage: true
+          swap-storage: false
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: stable
@@ -150,7 +150,8 @@ jobs:
         env:
           GRADLE_OPTS: >-
             -Dorg.gradle.vfs.watch=false
-            -Dorg.gradle.jvmargs="-Xmx4G -XX:MaxMetaspaceSize=1G -XX:ReservedCodeCacheSize=512m -XX:+HeapDumpOnOutOfMemoryError"
+            -Dorg.gradle.jvmargs="-Xmx3G -XX:MaxMetaspaceSize=768m -XX:ReservedCodeCacheSize=384m -XX:+HeapDumpOnOutOfMemoryError"
             -Dorg.gradle.parallel=false
-            -Dorg.gradle.workers.max=2
+            -Dorg.gradle.workers.max=1
+            -Dkotlin.daemon.jvm.options=-Xmx768m
         run: flutter build apk --release --target-platform android-arm64 --no-pub
