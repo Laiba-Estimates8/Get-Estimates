@@ -80,6 +80,9 @@ ANDROID_RELEASE_SIGNING.txt
 # Monorepo apps
 /apps/website/node_modules/
 /apps/website/dist/
+# Generated Lighthouse exports may embed temporary API and media-download URLs.
+/apps/website/*.report.html
+/apps/website/*.report.json
 /apps/admin-panel/node_modules/
 /apps/admin-panel/dist/
 /apps/dashboard/.next/
