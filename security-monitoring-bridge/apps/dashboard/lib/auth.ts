@@ -12,7 +12,21 @@ function getRequiredEnv(name: string): string {
 }
 
 function getSessionSecret(): string {
-  return getRequiredEnv('DASHBOARD_SESSION_SECRET');
+  const secret = getRequiredEnv('DASHBOARD_SESSION_SECRET');
+  if (process.env.NODE_ENV === 'production' && secret.length < 32) {
+    throw new Error('DASHBOARD_SESSION_SECRET must contain at least 32 characters');
+  }
+  return secret;
+}
+
+function getVerificationSecrets(): string[] {
+  const previous = process.env.DASHBOARD_SESSION_SECRET_PREVIOUS?.trim();
+  if (process.env.NODE_ENV === 'production' && previous && previous.length < 32) {
+    throw new Error(
+      'DASHBOARD_SESSION_SECRET_PREVIOUS must contain at least 32 characters',
+    );
+  }
+  return previous ? [getSessionSecret(), previous] : [getSessionSecret()];
 }
 
 export function getDashboardAdminUsername(): string {
@@ -24,12 +38,15 @@ export function getDashboardAdminPassword(): string {
   if (!configured) {
     throw new Error('DASHBOARD_ADMIN_PASSWORD must be configured');
   }
+  if (process.env.NODE_ENV === 'production' && configured.length < 14) {
+    throw new Error('DASHBOARD_ADMIN_PASSWORD must contain at least 14 characters');
+  }
   return configured;
 }
 
-function buildSignature(payload: string): string {
+function buildSignature(payload: string, secret = getSessionSecret()): string {
   return crypto
-    .createHmac('sha256', getSessionSecret())
+    .createHmac('sha256', secret)
     .update(payload)
     .digest('base64url');
 }
@@ -67,14 +84,19 @@ export function verifyDashboardSessionValue(
     return { valid: false, expired: false };
   }
 
-  const expectedSignature = buildSignature(encodedPayload);
   const providedBuffer = Buffer.from(signature, 'utf8');
-  const expectedBuffer = Buffer.from(expectedSignature, 'utf8');
+  const signatureIsValid = getVerificationSecrets().some((secret) => {
+    const expectedBuffer = Buffer.from(
+      buildSignature(encodedPayload, secret),
+      'utf8',
+    );
+    return (
+      providedBuffer.length === expectedBuffer.length &&
+      crypto.timingSafeEqual(providedBuffer, expectedBuffer)
+    );
+  });
 
-  if (
-    providedBuffer.length !== expectedBuffer.length ||
-    !crypto.timingSafeEqual(providedBuffer, expectedBuffer)
-  ) {
+  if (!signatureIsValid) {
     return { valid: false, expired: false };
   }
 
@@ -116,4 +138,15 @@ export function credentialsMatch(username: string, password: string): boolean {
     constantTimeEquals(username, getDashboardAdminUsername()) &&
     constantTimeEquals(password, getDashboardAdminPassword())
   );
+}
+
+export function buildLoginRateLimitIdentifier(
+  clientAddress: string,
+  username: string,
+): string {
+  return crypto
+    .createHmac('sha256', getSessionSecret())
+    .update(`${clientAddress.trim().toLowerCase()}|${username.trim().toLowerCase()}`)
+    .digest('hex')
+    .slice(0, 32);
 }

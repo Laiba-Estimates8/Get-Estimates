@@ -1,5 +1,5 @@
-import { describe, expect, jest, test } from '@jest/globals';
-import { requestValidator } from './validation';
+import { describe, expect, jest, test } from "@jest/globals";
+import { requestValidator } from "./validation";
 
 function buildResponse() {
   const response = {} as {
@@ -13,14 +13,14 @@ function buildResponse() {
   return response;
 }
 
-describe('requestValidator', () => {
-  test('requires SDK signing headers for mounted batch ingestion route', () => {
+describe("requestValidator", () => {
+  test("requires SDK signing headers for mounted batch ingestion route", () => {
     const request = {
-      method: 'POST',
-      path: '/v1/errors/report-batch',
-      originalUrl: '/api/v1/errors/report-batch',
+      method: "POST",
+      path: "/v1/errors/report-batch",
+      originalUrl: "/api/v1/errors/report-batch",
       headers: {
-        'content-type': 'application/json',
+        "content-type": "application/json",
       },
     };
     const response = buildResponse();
@@ -31,14 +31,9 @@ describe('requestValidator', () => {
     expect(next).not.toHaveBeenCalled();
     expect(response.status).toHaveBeenCalledWith(400);
     expect(response.json).toHaveBeenCalledWith({
-      error: 'Bad Request',
-      message: 'Missing required headers',
-      missing: [
-        'x-device-id',
-        'x-app-version',
-        'x-timestamp',
-        'x-signature',
-      ],
+      error: "Bad Request",
+      message: "Missing required headers",
+      missing: ["x-device-id", "x-app-version", "x-timestamp", "x-signature"],
     });
   });
 });

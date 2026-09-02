@@ -56,7 +56,7 @@ class DeviceUtils {
         return iosInfo.model;
       } else if (defaultTargetPlatform == TargetPlatform.android) {
         final androidInfo = await _deviceInfo.androidInfo;
-        return androidInfo.model ?? 'Unknown';
+        return androidInfo.model;
       }
       return 'Unknown';
     } catch (e) {
@@ -82,7 +82,7 @@ class DeviceUtils {
         return iosInfo.systemVersion;
       } else if (defaultTargetPlatform == TargetPlatform.android) {
         final androidInfo = await _deviceInfo.androidInfo;
-        return androidInfo.version.release ?? 'Unknown';
+        return androidInfo.version.release;
       }
       return 'Unknown';
     } catch (e) {
@@ -117,34 +117,6 @@ class DeviceUtils {
     } catch (e) {
       return null;
     }
-  }
-
-  /// Check if device is jailbroken/rooted
-  Future<bool> isDeviceTampered() async {
-    try {
-      if (defaultTargetPlatform == TargetPlatform.iOS) {
-        return await _checkIOSJailbreak();
-      } else if (defaultTargetPlatform == TargetPlatform.android) {
-        return await _checkAndroidRoot();
-      }
-      return false;
-    } catch (e) {
-      return false;
-    }
-  }
-
-  /// Check for iOS jailbreak
-  Future<bool> _checkIOSJailbreak() async {
-    // Basic checks for jailbreak indicators
-    // In production, you would use native checks via platform channels
-    return false; // Placeholder
-  }
-
-  /// Check for Android root
-  Future<bool> _checkAndroidRoot() async {
-    // Basic checks for root indicators
-    // In production, you would use native checks via platform channels
-    return false; // Placeholder
   }
 
   /// Clear cached device ID (for testing)

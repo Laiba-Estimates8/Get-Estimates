@@ -80,7 +80,7 @@ class ProfessionalAccessCoordinator {
         if (!context.mounted) return false;
       }
 
-      return _handleDecision(context, role: role, resolution: resolution);
+      return await _handleDecision(context, role: role, resolution: resolution);
     } finally {
       await cubit.close();
       _showingAccessFlow = false;

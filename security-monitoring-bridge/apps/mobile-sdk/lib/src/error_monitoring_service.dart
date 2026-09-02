@@ -1,9 +1,10 @@
 import 'package:flutter/foundation.dart';
+
 import 'dart:async';
+
 import 'package:uuid/uuid.dart';
 
 import 'models/error_event.dart';
-import 'models/device_info.dart';
 import 'storage/local_queue.dart';
 import 'network/api_client.dart';
 import 'utils/device_utils.dart';
@@ -21,9 +22,6 @@ class ErrorMonitoringService {
   ErrorMonitoringService._();
 
   // Configuration
-  late String _apiUrl;
-  late String _apiKey;
-  late String _appName;
   late String _appVersion;
   String? _anonymizedUserId;
 
@@ -39,6 +37,7 @@ class ErrorMonitoringService {
   Timer? _metricsTimer;
   int _syncFailureCount = 0;
   DateTime? _syncBackoffUntil;
+  Future<void>? _syncInFlight;
   final Map<String, DateTime> _recentEventFingerprints = <String, DateTime>{};
 
   /// Initialize the error monitoring service
@@ -69,18 +68,17 @@ class ErrorMonitoringService {
     }
 
     try {
-      _apiUrl = apiUrl;
-      _apiKey = apiKey;
-      _appName = appName;
       _appVersion = appVersion;
-      _anonymizedUserId =
-          userId == null ? null : SecurityUtils.hashIdentifier(userId);
+      _anonymizedUserId = userId == null
+          ? null
+          : SecurityUtils.hashIdentifier(userId);
 
       // Initialize components
       _logger = MonitoringLogger(appName: appName);
       _deviceUtils = DeviceUtils();
-      _queue =
-          useInMemoryQueue ? InMemoryQueue() : LocalQueue(appName: appName);
+      _queue = useInMemoryQueue
+          ? InMemoryQueue()
+          : LocalQueue(appName: appName);
       _apiClient = ApiClient(
         apiUrl: apiUrl,
         apiKey: apiKey,
@@ -160,8 +158,10 @@ class ErrorMonitoringService {
         customData: safeCustomData,
       );
       if (_shouldThrottleFingerprint(fingerprint)) {
-        _logger.debug('Duplicate error suppressed',
-            data: {'errorType': safeErrorType});
+        _logger.debug(
+          'Duplicate error suppressed',
+          data: {'errorType': safeErrorType},
+        );
         return;
       }
 
@@ -205,20 +205,21 @@ class ErrorMonitoringService {
     try {
       final safeEventName = SecurityUtils.redactString(eventName);
       final safeData = data != null
-          ? Map<String, dynamic>.from(
-              SecurityUtils.redactValue(data) as Map,
-            )
+          ? Map<String, dynamic>.from(SecurityUtils.redactValue(data) as Map)
           : <String, dynamic>{};
-      final safeStack =
-          SecurityUtils.redactString(StackTrace.current.toString());
+      final safeStack = SecurityUtils.redactString(
+        StackTrace.current.toString(),
+      );
       final fingerprint = _buildFingerprint(
         message: safeEventName,
         errorType: safeEventName,
         customData: safeData,
       );
       if (_shouldThrottleFingerprint(fingerprint)) {
-        _logger.debug('Duplicate event suppressed',
-            data: {'eventName': safeEventName});
+        _logger.debug(
+          'Duplicate event suppressed',
+          data: {'eventName': safeEventName},
+        );
         return;
       }
       final event = ErrorEvent(
@@ -327,7 +328,20 @@ class ErrorMonitoringService {
   }
 
   /// Sync errors with backend
-  Future<void> _syncErrors() async {
+  Future<void> _syncErrors() {
+    final activeSync = _syncInFlight;
+    if (activeSync != null) return activeSync;
+
+    final operation = _performSyncErrors();
+    _syncInFlight = operation;
+    return operation.whenComplete(() {
+      if (identical(_syncInFlight, operation)) {
+        _syncInFlight = null;
+      }
+    });
+  }
+
+  Future<void> _performSyncErrors() async {
     try {
       final backoffUntil = _syncBackoffUntil;
       if (backoffUntil != null && DateTime.now().isBefore(backoffUntil)) {
@@ -424,17 +438,27 @@ class ErrorMonitoringService {
 
     _syncTimer?.cancel();
     _metricsTimer?.cancel();
+    await _syncInFlight;
     _apiClient.close();
     await _queue.close();
     _initialized = false;
     _syncFailureCount = 0;
     _syncBackoffUntil = null;
+    _syncInFlight = null;
     _anonymizedUserId = null;
     _recentEventFingerprints.clear();
     _logger.info('ErrorMonitoringService disposed');
   }
 
   String _severityToString(Object severity) {
+    if (severity is EventSeverity) {
+      return switch (severity) {
+        EventSeverity.info => 'low',
+        EventSeverity.warning => 'medium',
+        EventSeverity.error => 'high',
+        EventSeverity.critical => 'critical',
+      };
+    }
     return severity.toString().split('.').last;
   }
 

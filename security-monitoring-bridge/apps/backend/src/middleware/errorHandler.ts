@@ -1,12 +1,12 @@
-import { Request, Response, NextFunction } from 'express';
-import { logger, logError } from '../utils/logger';
+import { Request, Response, NextFunction } from "express";
+import { logError } from "../utils/logger";
 
 // Custom error class
 export class AppError extends Error {
   constructor(
     public statusCode: number,
     public message: string,
-    public details?: Record<string, any>
+    public details?: Record<string, any>,
   ) {
     super(message);
     Object.setPrototypeOf(this, AppError.prototype);
@@ -20,9 +20,9 @@ export const errorHandler = (
   err: Error | AppError,
   req: Request,
   res: Response,
-  next: NextFunction
+  _next: NextFunction,
 ) => {
-  const isProduction = process.env.NODE_ENV === 'production';
+  const isProduction = process.env.NODE_ENV === "production";
 
   // Log error
   logError(err, {
@@ -35,7 +35,7 @@ export const errorHandler = (
 
   // Default error response
   let statusCode = 500;
-  let errorMessage = 'Internal Server Error';
+  let errorMessage = "Internal Server Error";
   let errorDetails: Record<string, any> | undefined;
 
   // Handle AppError
@@ -47,17 +47,17 @@ export const errorHandler = (
   // Handle specific error types
   else if (err instanceof SyntaxError) {
     statusCode = 400;
-    errorMessage = 'Invalid JSON in request body';
+    errorMessage = "Invalid JSON in request body";
   }
   // Handle MongoDB errors
-  else if (err.name === 'MongoError') {
+  else if (err.name === "MongoError") {
     statusCode = 400;
-    errorMessage = 'Database error';
+    errorMessage = "Database error";
   }
   // Handle Firestore errors
-  else if (err.message?.includes('Firestore')) {
+  else if (err.message?.includes("Firestore")) {
     statusCode = 503;
-    errorMessage = 'Database service unavailable';
+    errorMessage = "Database service unavailable";
   }
   // Handle generic errors
   else if (err instanceof Error) {
@@ -69,10 +69,10 @@ export const errorHandler = (
 
   // Response
   const errorResponse = {
-    error: 'Internal Server Error',
+    error: "Internal Server Error",
     message: errorMessage,
     ...(errorDetails && { details: errorDetails }),
-    ...(process.env.NODE_ENV === 'development' && {
+    ...(process.env.NODE_ENV === "development" && {
       stack: err.stack,
       type: err.name,
     }),
@@ -88,7 +88,7 @@ export const errorHandler = (
  * Wraps async route handlers to catch errors
  */
 export const asyncHandler = (
-  fn: (req: Request, res: Response, next: NextFunction) => Promise<any>
+  fn: (req: Request, res: Response, next: NextFunction) => Promise<any>,
 ) => {
   return (req: Request, res: Response, next: NextFunction) => {
     Promise.resolve(fn(req, res, next)).catch(next);
@@ -101,7 +101,7 @@ export const asyncHandler = (
 export const throwError = (
   statusCode: number,
   message: string,
-  details?: Record<string, any>
+  details?: Record<string, any>,
 ) => {
   throw new AppError(statusCode, message, details);
 };

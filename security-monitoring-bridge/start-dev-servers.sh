@@ -3,11 +3,12 @@
 # 🚀 Get Estimates - Development Server Startup Script
 # This script starts both Backend and Dashboard servers in separate processes
 
-set -e
+set -euo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BACKEND_DIR="$PROJECT_ROOT/apps/backend"
 DASHBOARD_DIR="$PROJECT_ROOT/apps/dashboard"
+PIDS=()
 
 # Colors for output
 RED='\033[0;31m'
@@ -25,7 +26,7 @@ echo ""
 if ! command -v node &> /dev/null; then
     echo -e "${RED}❌ Node.js is not installed!${NC}"
     echo ""
-    echo "Please install Node.js 18+ from: https://nodejs.org"
+    echo "Please install Node.js 20+ from: https://nodejs.org"
     exit 1
 fi
 
@@ -49,7 +50,7 @@ install_dependencies() {
 
     echo -e "${BLUE}📦 Installing $name dependencies...${NC}"
     cd "$dir"
-    npm install
+    npm ci
     cd "$PROJECT_ROOT"
     echo -e "${GREEN}✓ $name dependencies installed${NC}"
     echo ""
@@ -72,6 +73,7 @@ start_server() {
     # Start in background
     npm run $script &
     SERVER_PID=$!
+    PIDS+=("$SERVER_PID")
     echo -e "${GREEN}✓ $name started (PID: $SERVER_PID)${NC}"
     echo ""
 }
@@ -119,6 +121,13 @@ echo -e "${BLUE}═════════════════════�
 echo -e "${YELLOW}⏸  Servers are running. Press Ctrl+C to stop.${NC}"
 echo -e "${BLUE}════════════════════════════════════════════${NC}"
 echo ""
+
+cleanup() {
+    for pid in "${PIDS[@]}"; do
+        kill "$pid" 2>/dev/null || true
+    done
+}
+trap cleanup EXIT INT TERM
 
 # Wait for all background processes
 wait
