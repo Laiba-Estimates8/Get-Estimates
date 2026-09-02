@@ -10,6 +10,7 @@ export interface Env {
   WHATCHIMP_PHONE_NUMBER_ID?: string;
   WHATCHIMP_SEND_URL?: string;
   WHATCHIMP_SUPPORT_TEAM_MEMBER_IDS?: string;
+  WHATCHIMP_CONVERSATION_INGRESS_URL?: string;
   FIREBASE_PROJECT_ID?: string;
   FIREBASE_WEB_API_KEY?: string;
   ALLOWED_ORIGINS?: string;
@@ -913,6 +914,29 @@ function bytesToHex(bytes: ArrayBuffer): string {
   return [...new Uint8Array(bytes)]
     .map((value) => value.toString(16).padStart(2, "0"))
     .join("");
+}
+
+async function sha256Hex(value: string): Promise<string> {
+  return bytesToHex(
+    await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)),
+  );
+}
+
+async function hmacSha256Hex(secret: string, value: string): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  return bytesToHex(
+    await crypto.subtle.sign(
+      "HMAC",
+      key,
+      new TextEncoder().encode(value),
+    ),
+  );
 }
 
 async function verifyWhatChimpWebhook(
@@ -1922,9 +1946,19 @@ function extractWebhookMessage(payload: unknown) {
       "subscriberId", "subscriber_id", "contactId", "contact_id", "subscriber_id",
     ]);
 
+  const providerMessageId =
+    pickFirstString(record, [
+      "messageId", "message_id", "whatsappMessageId", "whatsapp_message_id",
+      "wamid",
+    ]) ||
+    pickFirstString(nestedMessage, [
+      "messageId", "message_id", "whatsappMessageId", "whatsapp_message_id",
+      "wamid", "id",
+    ]);
+
   const phone = rawPhone || derivePhoneFromSubscriberId(subscriberId);
 
-  return { text, phone, subscriberId };
+  return { text, phone, subscriberId, providerMessageId };
 }
 
 // ---------------------------------------------------------------------------
@@ -1982,6 +2016,74 @@ async function sendWhatChimpReply(
     whatChimpMessage,
     response: responseText.slice(0, 500),
   };
+}
+
+async function mirrorWhatChimpConversation(
+  env: Env,
+  event: {
+    rawBody: string;
+    contactIdentity: string;
+    providerMessageId: string;
+    inboundText: string;
+    outboundText: string;
+    chatId: string;
+    ticketId: string;
+    mode: ChatDecision["mode"];
+    handoff: boolean;
+    deliveryStatus: string;
+  },
+) {
+  const endpoint = normalizeText(env.WHATCHIMP_CONVERSATION_INGRESS_URL);
+  const secret = normalizeText(env.WHATCHIMP_WEBHOOK_SECRET);
+  if (!endpoint || !secret) {
+    return { synced: false, skipped: "missing_conversation_sync_config" };
+  }
+  if (!event.contactIdentity) {
+    return { synced: false, skipped: "missing_contact_identity" };
+  }
+
+  const [contactKey, fallbackEventId] = await Promise.all([
+    hmacSha256Hex(secret, event.contactIdentity),
+    sha256Hex(event.rawBody),
+  ]);
+  const body = JSON.stringify({
+    contactKey,
+    eventId: event.providerMessageId || fallbackEventId,
+    providerMessageId: event.providerMessageId,
+    inboundText: event.inboundText,
+    outboundText: event.outboundText,
+    chatId: event.chatId,
+    ticketId: event.ticketId,
+    mode: event.mode,
+    handoff: event.handoff,
+    deliveryStatus: event.deliveryStatus,
+  });
+  const timestamp = String(Date.now());
+  const signature = await hmacSha256Hex(secret, `${timestamp}.${body}`);
+
+  try {
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-get-estimates-timestamp": timestamp,
+        "x-get-estimates-signature": `sha256=${signature}`,
+      },
+      body,
+      signal: AbortSignal.timeout(8_000),
+    });
+    const responseText = await response.text().catch(() => "");
+    return {
+      synced: response.ok,
+      status: response.status,
+      response: responseText.slice(0, 300),
+    };
+  } catch (error) {
+    return {
+      synced: false,
+      error: error instanceof Error ? error.message.slice(0, 180) : "sync_failed",
+    };
+  }
 }
 
 async function assignWhatChimpSupportTeam(
@@ -2099,6 +2201,18 @@ async function handleWhatChimpWebhook(request: Request, env: Env) {
   }
   const assignment = await assignWhatChimpSupportTeam(env, incoming, decision);
   const delivery = await sendWhatChimpReply(env, incoming, decision);
+  const conversationSync = await mirrorWhatChimpConversation(env, {
+    rawBody,
+    contactIdentity: incoming.subscriberId || incoming.phone,
+    providerMessageId: incoming.providerMessageId,
+    inboundText: incoming.text,
+    outboundText: decision.reply,
+    chatId,
+    ticketId,
+    mode: decision.mode,
+    handoff: decision.handoff,
+    deliveryStatus: delivery.sent ? "accepted" : "failed",
+  });
 
   console.log(
     JSON.stringify({
@@ -2114,6 +2228,7 @@ async function handleWhatChimpWebhook(request: Request, env: Env) {
       firstContact,
       assignment,
       delivery,
+      conversationSync,
     }),
   );
 
@@ -2129,6 +2244,7 @@ async function handleWhatChimpWebhook(request: Request, env: Env) {
     firstContact,
     assignment,
     delivery,
+    conversationSync,
   });
 }
 

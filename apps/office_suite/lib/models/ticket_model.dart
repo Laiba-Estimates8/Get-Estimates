@@ -13,6 +13,22 @@ class TicketModel {
     this.requesterRole,
     this.messages = const [],
     this.assignedTo,
+    this.assignedToName,
+    this.sourceApp,
+    this.sourceChannel,
+    this.customerName,
+    this.lastDeliveryStatus,
+    this.unreadCount = 0,
+    this.officeSuiteDirectSendEnabled = false,
+    this.handlingMode = 'ai',
+    this.botReplyEnabled = true,
+    this.aiReplyEnabled = true,
+    this.labels = const [],
+    this.lastCustomerMessageAt,
+    this.sessionExpiresAt,
+    this.followUpAt,
+    this.firstResponseAt,
+    this.resolvedAt,
     this.bidId,
     required this.createdAt,
     required this.updatedAt,
@@ -42,6 +58,22 @@ class TicketModel {
   final List<Map<String, dynamic>> messages;
 
   final String? assignedTo;
+  final String? assignedToName;
+  final String? sourceApp;
+  final String? sourceChannel;
+  final String? customerName;
+  final String? lastDeliveryStatus;
+  final int unreadCount;
+  final bool officeSuiteDirectSendEnabled;
+  final String handlingMode;
+  final bool botReplyEnabled;
+  final bool aiReplyEnabled;
+  final List<String> labels;
+  final DateTime? lastCustomerMessageAt;
+  final DateTime? sessionExpiresAt;
+  final DateTime? followUpAt;
+  final DateTime? firstResponseAt;
+  final DateTime? resolvedAt;
   final String? bidId;
 
   final DateTime createdAt;
@@ -65,6 +97,43 @@ class TicketModel {
       threadType == 'homeowner_support' ||
       (homeownerId?.trim().isNotEmpty ?? false) ||
       id.startsWith('homeowner_support_');
+
+  bool get isWhatsApp =>
+      (sourceChannel?.trim().toLowerCase().contains('whatsapp') ?? false) ||
+      (sourceChannel?.trim().toLowerCase().contains('whatchimp') ?? false) ||
+      (threadType?.trim().toLowerCase().contains('whatsapp') ?? false);
+
+  bool get isHumanControlled => handlingMode == 'human';
+
+  DateTime? get effectiveSessionExpiry {
+    if (sessionExpiresAt != null) return sessionExpiresAt;
+    final lastInbound = lastCustomerMessageAt;
+    return lastInbound?.add(const Duration(hours: 24));
+  }
+
+  bool isWhatsAppServiceWindowOpenAt(DateTime now) {
+    if (!isWhatsApp) return true;
+    final expiry = effectiveSessionExpiry;
+    // Legacy threads may not have inbound timestamps yet. Keep them usable;
+    // the server is the final authority for WhatsApp policy enforcement.
+    return expiry == null || now.isBefore(expiry);
+  }
+
+  bool get hasDueFollowUp {
+    final due = followUpAt;
+    return due != null && due.isBefore(DateTime.now()) && statusKey != 'closed';
+  }
+
+  String get channelLabel {
+    if (isWhatsApp) return 'WhatsApp';
+    final app = sourceApp?.trim().toLowerCase() ?? '';
+    if (app == 'website') return 'Website';
+    if (app.contains('homeowner')) return 'Homeowner App';
+    if (app.contains('fabricator')) return 'Fabricator App';
+    if (isHomeownerSupport) return 'Homeowner App';
+    if (isFabricatorSupport) return 'Fabricator App';
+    return 'Support Desk';
+  }
 
   String get requesterId {
     if (isFabricatorSupport) {
@@ -172,6 +241,30 @@ class TicketModel {
       requesterRole: data['requesterRole']?.toString(),
       messages: List<Map<String, dynamic>>.from(data['messages'] ?? const []),
       assignedTo: data['assignedTo']?.toString(),
+      assignedToName: data['assignedToName']?.toString(),
+      sourceApp: data['sourceApp']?.toString(),
+      sourceChannel: data['sourceChannel']?.toString(),
+      customerName: (data['customerName'] ?? data['requesterName'])?.toString(),
+      lastDeliveryStatus: data['lastDeliveryStatus']?.toString(),
+      unreadCount: data['unreadCount'] is num
+          ? (data['unreadCount'] as num).toInt()
+          : 0,
+      officeSuiteDirectSendEnabled:
+          data['officeSuiteDirectSendEnabled'] == true,
+      handlingMode: data['handlingMode']?.toString() == 'human'
+          ? 'human'
+          : 'ai',
+      botReplyEnabled: data['botReplyEnabled'] != false,
+      aiReplyEnabled: data['aiReplyEnabled'] != false,
+      labels: (data['labels'] as List<dynamic>? ?? const [])
+          .map((label) => label.toString().trim())
+          .where((label) => label.isNotEmpty)
+          .toList(growable: false),
+      lastCustomerMessageAt: _date(data['lastCustomerMessageAt']),
+      sessionExpiresAt: _date(data['sessionExpiresAt']),
+      followUpAt: _date(data['followUpAt']),
+      firstResponseAt: _date(data['firstResponseAt']),
+      resolvedAt: _date(data['resolvedAt']),
       bidId: data['bidId']?.toString(),
       createdAt:
           (data['createdAt'] as Timestamp?)?.toDate() ??
@@ -205,5 +298,11 @@ class TicketModel {
   static String _shortUid(String uid) {
     if (uid.length <= 10) return uid;
     return '${uid.substring(0, 6)}…${uid.substring(uid.length - 4)}';
+  }
+
+  static DateTime? _date(dynamic value) {
+    if (value is Timestamp) return value.toDate();
+    if (value is DateTime) return value;
+    return null;
   }
 }

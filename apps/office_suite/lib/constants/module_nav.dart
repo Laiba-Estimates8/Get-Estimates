@@ -19,6 +19,7 @@ const String routeArchitects = '/architects';
 const String routeVettingRequests = '/vetting_requests';
 const String routeReports = '/reports';
 const String routeTickets = '/tickets';
+const String routeWhatChimp = '/whatchimp';
 const String routeAttendance = '/attendance';
 const String routeSalaryLogs = '/salary_logs';
 const String routeUsers = '/users';
@@ -129,6 +130,11 @@ List<ModuleNavItem> modulesForRole(String role) {
       label: 'Customer Tickets',
       icon: Icons.support_agent,
       route: routeTickets,
+    ),
+    ModuleNavItem(
+      label: 'WhatChimp',
+      icon: Icons.chat_rounded,
+      route: routeWhatChimp,
     ),
     ModuleNavItem(
       label: 'Attendance & Salary',
@@ -247,6 +253,11 @@ List<ModuleNavItem> modulesForRole(String role) {
       label: 'Customer Tickets',
       icon: Icons.support_agent,
       route: routeTickets,
+    ),
+    ModuleNavItem(
+      label: 'WhatChimp',
+      icon: Icons.chat_rounded,
+      route: routeWhatChimp,
     ),
     ModuleNavItem(
       label: 'Vetting Requests',

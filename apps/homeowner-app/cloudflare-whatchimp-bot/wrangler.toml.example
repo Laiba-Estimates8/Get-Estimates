@@ -19,6 +19,7 @@ WHATCHIMP_SEND_URL = "https://app.whatchimp.com/api/v1/whatsapp/send"
 WHATCHIMP_ASSIGN_TEAM_MEMBER_URL = "https://app.whatchimp.com/api/v1/whatsapp/subscriber/chat/assign-to-team-member"
 WHATCHIMP_PHONE_NUMBER_ID = "440016-179048-1241312125728948"
 WHATCHIMP_SUPPORT_TEAM_MEMBER_IDS = "307801"
+WHATCHIMP_CONVERSATION_INGRESS_URL = "https://us-central1-get-estimates-pk.cloudfunctions.net/whatchimpConversationIngress"
 
 [[ratelimits]]
 name = "RATE_LIMITER"

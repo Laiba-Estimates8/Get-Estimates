@@ -2225,6 +2225,28 @@ service cloud.firestore {
       allow update, delete: if isAdminOrSupport();
     }
 
+    // Private Support Desk notes are never customer-visible. Office Suite
+    // staff may create/read them; only elevated admin/support accounts may
+    // edit or remove an existing audit note.
+    match /support_threads/{threadId}/internal_notes/{noteId} {
+      allow read, create: if isSignedIn() && isSupportDeskStaff();
+      allow update, delete: if isSignedIn() && isAdminOrSupport();
+    }
+
+    // Server-owned idempotency/audit records for optional direct WhatsApp
+    // sends. No client is granted direct access.
+    match /support_message_operations/{operationId} {
+      allow read, write: if false;
+    }
+
+    // Approved WhatsApp templates are visible to authenticated support staff.
+    // Direct delivery still goes through the server callable, which validates
+    // approval status again and resolves the destination privately.
+    match /support_message_templates/{templateId} {
+      allow read: if isAdmin() || hasAnyRole(['support', 'cx', 'operationsmanager']);
+      allow create, update, delete: if isAdmin();
+    }
+
     // Saved estimates — homeowners store and retrieve their own estimates.
     match /saved_estimates/{docId} {
       allow get: if isSignedIn() && (

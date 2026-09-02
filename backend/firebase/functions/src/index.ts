@@ -72,6 +72,11 @@ import {
   reviewHomeownerPurchaseOrder,
   submitHomeownerPurchaseOrder,
 } from "./homeowner_purchase_orders";
+import {
+  getSupportWhatsAppCapabilities,
+  sendSupportWhatsAppMessage,
+} from "./support_whatsapp";
+import {whatchimpConversationIngress} from "./whatchimp_conversation_ingress";
 
 export {
   enrichBidProjectTaxonomyOnWrite,
@@ -118,6 +123,9 @@ export {
   sendMonthlyEmployeeSalaryReports,
   reviewHomeownerPurchaseOrder,
   submitHomeownerPurchaseOrder,
+  getSupportWhatsAppCapabilities,
+  sendSupportWhatsAppMessage,
+  whatchimpConversationIngress,
 };
 
 const groqApiKey = defineSecret("GROQ_API_KEY");

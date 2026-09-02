@@ -20,6 +20,17 @@ This is the TypeScript Cloudflare Worker connector for the Get Estimates AI Assi
 wrangler secret put WHATCHIMP_API_TOKEN
 ```
 
+Reuse the existing WhatChimp webhook signing secret in Firebase Functions so
+the ingress can authenticate the Worker without introducing another secret:
+
+```powershell
+firebase functions:secrets:set WHATCHIMP_WEBHOOK_SECRET
+```
+
+The Worker already uses `WHATCHIMP_WEBHOOK_SECRET` to validate WhatChimp. The
+same existing value signs Worker-to-Firebase events and is never exposed to
+Office Suite or customer applications.
+
 3. Optional: enable Cloudflare Workers AI and uncomment the `AI` binding in `wrangler.toml`.
 4. Deploy:
 
@@ -45,6 +56,18 @@ The Worker sends replies to `WHATCHIMP_SEND_URL`. If your WhatChimp workspace us
 - `WHATCHIMP_PHONE_NUMBER_ID`
 - `WHATCHIMP_SUPPORT_TEAM_MEMBER_IDS`
 - `WHATCHIMP_API_TOKEN`
+- `WHATCHIMP_CONVERSATION_INGRESS_URL`
+
+## Office Suite Conversation Mirror
+
+Every verified incoming WhatChimp message and generated bot reply is mirrored
+to `support_threads` through `whatchimpConversationIngress`. Office Suite sees
+the complete new conversation under the WhatsApp filter. The Worker sends an
+HMAC-derived contact key instead of the customer's phone number, and provider
+message ids make webhook retries idempotent.
+
+The mirror is additive: a temporary Firebase sync failure is logged but does
+not prevent WhatChimp from delivering the bot reply.
 
 ## Assistant Boundary
 

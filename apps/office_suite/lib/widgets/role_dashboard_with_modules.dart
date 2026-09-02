@@ -14,6 +14,7 @@ import 'package:office_suite/modules/architects/screens/architects_screen.dart';
 import 'package:office_suite/modules/vetting_requests/screens/vetting_requests_screen.dart';
 import 'package:office_suite/modules/reports/screens/reports_screen.dart';
 import 'package:office_suite/modules/tickets/screens/tickets_screen.dart';
+import 'package:office_suite/modules/whatchimp/screens/whatchimp_screen.dart';
 import 'package:office_suite/modules/attendance/screens/attendance_screen.dart';
 import 'package:office_suite/modules/attendance/screens/salary_logs_screen.dart';
 import 'package:office_suite/modules/users/screens/users_screen.dart';
@@ -214,6 +215,8 @@ class _RoleDashboardWithModulesState extends State<RoleDashboardWithModules> {
         return const ReportsScreen();
       case routeTickets:
         return const TicketsScreen();
+      case routeWhatChimp:
+        return const WhatChimpScreen();
       case routeAttendance:
         return AttendanceScreen(role: role);
       case routeSalaryLogs:

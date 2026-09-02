@@ -12,6 +12,46 @@ Record a new entry whenever one or more of these change:
 - Storage policy
 - hosting-backed backend contract that changes app/backend behavior
 
+## 2026-09-01 - Numberless Office Suite WhatsApp Operations
+
+- `schema_version`: `2026.09.01.2`
+- `firestore_rules_version`: `2026.09.01.2`
+- Firestore indexes and Storage policy unchanged
+
+What changed:
+
+- made thread identity, rather than a customer phone value, the complete Office
+  Suite boundary for WhatsApp operations
+- added assignment and human/AI handling state, unread state, labels, private
+  note history, follow-up scheduling, and service-window timestamps
+- added a support-readable, admin-managed approved-template registry
+- enforced the known 24-hour service window and template approval again in the
+  Firebase callable before direct delivery
+
+Why:
+
+- support staff can operate WhatsApp conversations without seeing, searching,
+  entering, or transmitting customer phone numbers from Office Suite
+- direct replies remain opt-in and preserve the current WhatChimp connection
+  while adding policy-safe Office Suite controls
+
+## 2026-09-01 - WhatChimp Conversation Mirror
+
+- `schema_version`: `2026.09.01.3`
+- Firestore rules, indexes, and Storage policy unchanged
+
+What changed:
+
+- added a signed Firebase HTTP ingress for verified WhatChimp webhook events
+- added opaque `whatchimp_{contactKey}` support threads with deterministic
+  inbound and bot-message records
+- reused server-only support operation records for retry idempotency
+
+Why:
+
+- new customer WhatsApp messages and bot replies must appear in the Office
+  Suite WhatsApp queue without exposing customer phone numbers
+
 ## 2026-08-29 - Paginated Inspiration Feed
 
 - `schema_version`: `2026.08.29.1`
@@ -940,3 +980,25 @@ Why:
 
 - the Homeowner app now reconstructs the complete Worker-issued response card
   from saved history instead of dropping the subtitle shown on the website
+
+## 2026-09-01 - Additive Office Suite support desk controls
+
+- `schema_version`: `2026.09.01.2`
+- no existing WhatChimp endpoint, secret, route, or website/app connection changed
+- no composite index or Storage policy change
+
+What changed:
+
+- added optional support-thread assignment and delivery metadata
+- added Support Desk-only `internal_notes` under each support thread
+- added server-only `support_message_operations` idempotency/audit records
+- added an authenticated callable for optional direct Meta WhatsApp delivery
+- required the per-thread `officeSuiteDirectSendEnabled == true` opt-in before
+  any direct Meta message can be sent
+
+Why:
+
+- Office Suite can manage the shared queue without disconnecting or replacing
+  the current WhatChimp website and app integrations
+- a per-thread opt-in prevents duplicate messages while both transports exist
+- server-only operation records make retries idempotent and auditable
