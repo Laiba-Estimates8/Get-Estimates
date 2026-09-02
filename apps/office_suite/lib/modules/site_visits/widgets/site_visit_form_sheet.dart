@@ -37,6 +37,7 @@ class _SiteVisitFormSheetState extends State<SiteVisitFormSheet> {
   final _plotSize = TextEditingController();
   final _siteAddress = TextEditingController();
   final _notes = TextEditingController();
+  final _scrollController = ScrollController();
   DateTime _visitDate = DateTime.now();
   DateTime? _nextVisitDate;
   String? _constructionStage;
@@ -168,7 +169,41 @@ class _SiteVisitFormSheetState extends State<SiteVisitFormSheet> {
     ]) {
       controller.dispose();
     }
+    _scrollController.dispose();
     super.dispose();
+  }
+
+  void _resetForNextSiteVisit() {
+    _formKey.currentState?.reset();
+    _clientName.clear();
+    _contactNumber.clear();
+    _whatsappNumber.clear();
+    _plotSize.clear();
+    _siteAddress.clear();
+    _notes.clear();
+
+    setState(() {
+      _leadId.text = _generateLeadProjectId();
+      _visitDate = DateTime.now();
+      _nextVisitDate = null;
+      _constructionStage = null;
+      _meetingPerson = null;
+      _assignedMagUserId = null;
+      _needsAnotherVisit = false;
+      _appInstalled = false;
+      _latitude = null;
+      _longitude = null;
+      _locationAccuracy = null;
+    });
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients) return;
+      _scrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOutCubic,
+      );
+    });
   }
 
   Future<void> _pickDate() async {
@@ -263,7 +298,7 @@ class _SiteVisitFormSheetState extends State<SiteVisitFormSheet> {
       }
       if (mounted) {
         if (!_isEditing) {
-          setState(() => _leadId.text = _generateLeadProjectId());
+          _resetForNextSiteVisit();
         }
         if (!widget.inline || _isEditing) Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
@@ -271,7 +306,7 @@ class _SiteVisitFormSheetState extends State<SiteVisitFormSheet> {
             content: Text(
               _isEditing
                   ? 'Site visit updated successfully.'
-                  : 'Site visit created successfully.',
+                  : 'Site visit created successfully. The form is ready for another entry.',
             ),
           ),
         );
@@ -332,6 +367,7 @@ class _SiteVisitFormSheetState extends State<SiteVisitFormSheet> {
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: SingleChildScrollView(
+                  controller: _scrollController,
                   child: Form(
                     key: _formKey,
                     child: Column(

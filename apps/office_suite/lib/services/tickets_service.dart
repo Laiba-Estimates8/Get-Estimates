@@ -177,7 +177,7 @@ class TicketsService {
     final random = Random.secure().nextInt(1 << 32).toRadixString(16);
     final operationId =
         'office_${DateTime.now().microsecondsSinceEpoch}_$random';
-    final callable = _functions.httpsCallable('sendSupportWhatsAppMessage');
+    final callable = _functions.httpsCallable('sendWhatChimpSupportMessage');
     final result = await callable.call<Map<String, dynamic>>({
       'threadId': threadId,
       'text': text.trim(),

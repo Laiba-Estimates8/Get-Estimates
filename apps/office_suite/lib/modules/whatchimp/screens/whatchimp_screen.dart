@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:office_suite/modules/tickets/screens/tickets_screen.dart';
+import 'package:office_suite/features/whatchimp/presentation/pages/whatchimp_workspace_page.dart';
 
 /// Dedicated Office Suite workspace for the additive WhatChimp/PDF workflow.
 ///
@@ -10,13 +10,5 @@ class WhatChimpScreen extends StatelessWidget {
   const WhatChimpScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return const TicketsScreen(
-      workspaceTitle: 'WhatChimp',
-      workspaceDescription:
-          'Manage Website, Homeowner App, Fabricator App, and WhatsApp conversations from one Office Suite workspace.',
-      initialChannel: 'All',
-      isWhatChimpWorkspace: true,
-    );
-  }
+  Widget build(BuildContext context) => const WhatChimpWorkspacePage();
 }

@@ -50,7 +50,7 @@ function safeOperationId(value: unknown): string {
   return normalized;
 }
 
-function normalizedPhone(data: Record<string, unknown>): string {
+function normalizedPhone(data: Record<string, unknown>): string | null {
   const candidate = text(
     data.phoneE164 ??
       data.customerPhone ??
@@ -60,9 +60,30 @@ function normalizedPhone(data: Record<string, unknown>): string {
   );
   const digits = candidate.replace(/\D/g, "");
   if (digits.length < 10 || digits.length > 15) {
-    throw new HttpsError("failed-precondition", "This thread has no valid WhatsApp number.");
+    return null;
   }
   return digits;
+}
+
+async function resolveDestination(
+  threadId: string,
+  thread: Record<string, unknown>,
+): Promise<string> {
+  const threadPhone = normalizedPhone(thread);
+  if (threadPhone) return threadPhone;
+
+  const destinationSnap = await db.collection("support_provider_destinations")
+    .doc(threadId).get();
+  const privatePhone = normalizedPhone(
+    (destinationSnap.data() ?? {}) as Record<string, unknown>,
+  );
+  if (!privatePhone) {
+    throw new HttpsError(
+      "failed-precondition",
+      "This conversation needs one new inbound WhatsApp message before Office Suite can send a template.",
+    );
+  }
+  return privatePhone;
 }
 
 function isWhatsAppThread(data: Record<string, unknown>): boolean {
@@ -225,7 +246,7 @@ export const sendSupportWhatsAppMessage = onCall(
       );
     }
 
-    const to = normalizedPhone(thread);
+    const to = await resolveDestination(threadId, thread);
     const payload = graphMessage((request.data ?? {}) as Record<string, unknown>, to);
     if (payload.type === "text" && !serviceWindowOpen(thread)) {
       throw new HttpsError(

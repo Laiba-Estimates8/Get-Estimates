@@ -224,6 +224,21 @@ async function main() {
       "support_message_operations",
       "client-write-blocked",
     ), {deliveryStatus: "accepted"}));
+    await assertFails(setDoc(doc(
+      adminDb,
+      "support_provider_destinations",
+      "office-support-test",
+    ), {phoneE164: "923001234567"}));
+    await assertFails(getDoc(doc(
+      adminDb,
+      "support_provider_destinations",
+      "office-support-test",
+    )));
+    await assertFails(getDoc(doc(
+      homeownerDb,
+      "support_provider_destinations",
+      "office-support-test",
+    )));
     await assertSucceeds(setDoc(doc(
       adminDb,
       "support_message_templates",

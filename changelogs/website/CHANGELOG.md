@@ -1,9 +1,18 @@
 # Website Changelog
 
+## 2026-09-02 - Authorized outreach batch
+- Sent and Sent-folder-verified thirteen personalized off-page SEO outreach emails.
+- Preserved seven non-email or unverified-route prospects for separately authorized submission steps.
+- Monitored delivery status, recorded three bounced addresses, and verified corrected official routes for all seven pending prospects.
+- Recorded Dawn Prism's automated receipt acknowledgment separately from editorial acceptance or backlink evidence.
+- Executed the eight-email corrected-route batch, verified every subject in Sent, and recorded Zameen's immediate address failure.
+- Published a nine-page consolidated off-page SEO report covering daily evidence, blockers, undone outcomes, campaign metrics and the remaining Days 9-14 plan.
+
 This folder tracks day-wise changes for `apps/website`.
 
 ## Latest Entries
 
+- [2026-09-02](./2026-09-02.md) - Completed controlled outreach through compressed Day 8, documented Day 9 route blockers, and issued the consolidated nine-page progress report.
 - [2026-09-01](./2026-09-01.md) - Changed the chatbot to a support-first greeting, first-message registration flow, and fixed `+92` WhatsApp input.
 - [2026-08-31](./2026-08-31.md) - Completed production SEO work and documented the website chatbot contract used for Homeowner parity.
 - [2026-08-29](./2026-08-29.md) - Added complete transcript handoff, a support reference, and a friendlier WhatsApp continuation message.

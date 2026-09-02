@@ -2031,6 +2031,7 @@ async function mirrorWhatChimpConversation(
     mode: ChatDecision["mode"];
     handoff: boolean;
     deliveryStatus: string;
+    phoneNumber: string;
   },
 ) {
   const endpoint = normalizeText(env.WHATCHIMP_CONVERSATION_INGRESS_URL);
@@ -2057,6 +2058,7 @@ async function mirrorWhatChimpConversation(
     mode: event.mode,
     handoff: event.handoff,
     deliveryStatus: event.deliveryStatus,
+    phoneNumber: normalizeCustomerPhone(event.phoneNumber),
   });
   const timestamp = String(Date.now());
   const signature = await hmacSha256Hex(secret, `${timestamp}.${body}`);
@@ -2212,6 +2214,7 @@ async function handleWhatChimpWebhook(request: Request, env: Env) {
     mode: decision.mode,
     handoff: decision.handoff,
     deliveryStatus: delivery.sent ? "accepted" : "failed",
+    phoneNumber: incoming.phone,
   });
 
   console.log(

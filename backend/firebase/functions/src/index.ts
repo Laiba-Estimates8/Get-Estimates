@@ -77,6 +77,11 @@ import {
   sendSupportWhatsAppMessage,
 } from "./support_whatsapp";
 import {whatchimpConversationIngress} from "./whatchimp_conversation_ingress";
+import {
+  getWhatChimpOperationsSnapshot,
+  runWhatChimpSubscriberAction,
+  sendWhatChimpSupportMessage,
+} from "./whatchimp_operations";
 
 export {
   enrichBidProjectTaxonomyOnWrite,
@@ -126,6 +131,9 @@ export {
   getSupportWhatsAppCapabilities,
   sendSupportWhatsAppMessage,
   whatchimpConversationIngress,
+  getWhatChimpOperationsSnapshot,
+  runWhatChimpSubscriberAction,
+  sendWhatChimpSupportMessage,
 };
 
 const groqApiKey = defineSecret("GROQ_API_KEY");

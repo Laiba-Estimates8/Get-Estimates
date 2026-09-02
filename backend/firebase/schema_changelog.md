@@ -1002,3 +1002,26 @@ Why:
   the current WhatChimp website and app integrations
 - a per-thread opt-in prevents duplicate messages while both transports exist
 - server-only operation records make retries idempotent and auditable
+
+## 2026-09-02 - WhatChimp operations bridge
+
+- `schema_version`: `2026.09.02.1`
+- no existing website, Homeowner, Fabricator, Worker route, index, or Storage
+  policy was removed or replaced
+
+What changed:
+
+- added server-only `support_provider_destinations/{threadId}` documents for
+  provider delivery routing without exposing customer numbers to Office Suite
+- added an explicit deny-all client rule for the private destination path
+- added authenticated Support Desk callables for sanitized WhatChimp resource
+  snapshots, in-window replies, and allowlisted subscriber actions
+- allowed approved direct-Meta templates to resolve the same private
+  destination when a mirrored thread has no customer number on its public root
+
+Why:
+
+- Office Suite needs live provider resources and replies while preserving the
+  existing WhatChimp website and mobile-app integration
+- a private routing collection keeps the operator experience numberless and
+  prevents customer phone data from entering readable support-thread fields

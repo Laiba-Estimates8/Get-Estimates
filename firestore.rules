@@ -2239,6 +2239,12 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Private provider delivery destinations. Only Admin SDK functions may
+    // resolve these records; customer and Office Suite clients are denied.
+    match /support_provider_destinations/{threadId} {
+      allow read, write: if false;
+    }
+
     // Approved WhatsApp templates are visible to authenticated support staff.
     // Direct delivery still goes through the server callable, which validates
     // approval status again and resolves the destination privately.

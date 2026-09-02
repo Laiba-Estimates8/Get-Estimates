@@ -90,6 +90,7 @@ export const whatchimpConversationIngress = onRequest(
     const deliveryStatus = text(body.deliveryStatus, 60) || "unknown";
     const chatId = text(body.chatId, 120);
     const ticketId = text(body.ticketId, 120);
+    const phoneE164 = text(body.phoneNumber, 20).replace(/\D/g, "");
 
     try {
       const idempotentReplay = await firestore.runTransaction(
@@ -163,6 +164,13 @@ export const whatchimpConversationIngress = onRequest(
             deliveryStatus,
             createdAt: now,
           });
+          if (/^\d{10,15}$/.test(phoneE164)) {
+            transaction.set(
+              firestore.collection("support_provider_destinations").doc(threadId),
+              {phoneE164, provider: "whatchimp", updatedAt: now},
+              {merge: true},
+            );
+          }
           return false;
         },
       );

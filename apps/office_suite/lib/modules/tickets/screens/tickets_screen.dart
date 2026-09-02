@@ -786,17 +786,6 @@ class _TicketConversationScaffoldState
   Future<void> _send() async {
     final text = _controller.text.trim();
     if (text.isEmpty || _sending) return;
-    if (widget.ticket.isWhatsApp &&
-        !widget.ticket.officeSuiteDirectSendEnabled) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'WhatChimp remains connected. Reply in WhatChimp until direct Office Suite sending is enabled for this thread.',
-          ),
-        ),
-      );
-      return;
-    }
     setState(() => _sending = true);
     _controller.clear();
     try {
@@ -818,7 +807,7 @@ class _TicketConversationScaffoldState
           SnackBar(
             content: Text(
               widget.ticket.isWhatsApp
-                  ? 'WhatChimp is still active for this conversation. Reply there unless direct Office Suite sending has been enabled.'
+                  ? 'WhatChimp could not send this reply. Check the provider connection and WhatsApp reply window, then try again.'
                   : 'Message could not be sent. Please try again.',
             ),
           ),
@@ -1185,8 +1174,7 @@ class _TicketConversationScaffoldState
                                   ),
                             ),
                             const Divider(height: 1),
-                            if (widget.ticket.isWhatsApp &&
-                                !widget.ticket.officeSuiteDirectSendEnabled)
+                            if (widget.ticket.isWhatsApp)
                               Container(
                                 width: double.infinity,
                                 padding: const EdgeInsets.symmetric(
@@ -1204,7 +1192,7 @@ class _TicketConversationScaffoldState
                                     SizedBox(width: 8),
                                     Expanded(
                                       child: Text(
-                                        'WhatChimp connection preserved — send this reply from WhatChimp.',
+                                        'Replies are routed securely through WhatChimp. Customer numbers remain hidden.',
                                         style: TextStyle(
                                           color: Color(0xFF6D4800),
                                           fontWeight: FontWeight.w600,
