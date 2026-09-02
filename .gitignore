@@ -92,9 +92,11 @@ ANDROID_RELEASE_SIGNING.txt
 !/backend/firebase/functions/.env.example
 /apps/homeowner-app/.dart_tool/
 /apps/homeowner-app/build/
+/apps/homeowner-app/android/build/
 /apps/homeowner-app/android/key.properties
 /apps/fabricator-app/.dart_tool/
 /apps/fabricator-app/build/
+/apps/fabricator-app/android/build/
 /security-monitoring-bridge/apps/backend/dist/
 /security-monitoring-bridge/apps/backend/coverage/
 /security-monitoring-bridge/apps/dashboard/.next/

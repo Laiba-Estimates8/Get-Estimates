@@ -59,14 +59,13 @@ void main() {
   });
 
   test('inspiration gallery payload parses legacy map extras', () {
-    final parsed = InspirationGalleryRoutePayload.fromObject(
-      const <String, dynamic>{
-        'flowKind': 'windowEstimate',
-        'windowTypeId': 'sliding_window',
-        'materialType': 'UPVC',
-        'selectedWindowIndex': 2,
-      },
-    );
+    final parsed =
+        InspirationGalleryRoutePayload.fromObject(const <String, dynamic>{
+          'flowKind': 'windowEstimate',
+          'windowTypeId': 'sliding_window',
+          'materialType': 'UPVC',
+          'selectedWindowIndex': 2,
+        });
 
     expect(parsed.flowKind, 'windowEstimate');
     expect(parsed.windowTypeId, 'sliding_window');

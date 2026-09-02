@@ -1648,7 +1648,10 @@ function InspirationGalleryManagePage() {
       if (galleryOrderDirty && editGalleryImageOrder.length && editItem.sourceCollection !== "products") {
         patch.imageUrls = [...editGalleryImageOrder];
         patch.imageUrl = String(editGalleryImageOrder[0] ?? "");
-        patch.thumbnailUrl = String(editGalleryImageOrder[0] ?? "");
+        patch.thumbnailUrl = "";
+        patch.previewImageUrl = "";
+        patch.thumbnailStoragePath = "";
+        patch.previewStoragePath = "";
         patch.imageCode = "";
       }
 

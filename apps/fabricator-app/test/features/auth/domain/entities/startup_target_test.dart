@@ -35,22 +35,24 @@ void main() {
       );
     });
 
-    test('never-authenticated signed-out users replay onboarding', () {
+    test('completed onboarding persists for signed-out guests', () {
       expect(
         resolveSignedOutStartupDestination(
           hasSeenOnboarding: true,
-          hasAuthenticatedAccount: false,
           role: 'fabricator',
         ),
-        StartupDestination.onboarding,
+        StartupDestination.homePreview,
       );
       expect(
         resolveSignedOutStartupDestination(
           hasSeenOnboarding: false,
-          hasAuthenticatedAccount: false,
           role: 'architect',
         ),
         StartupDestination.onboarding,
+      );
+      expect(
+        resolveSignedOutStartupDestination(hasSeenOnboarding: true, role: null),
+        StartupDestination.roleSelection,
       );
     });
 
@@ -58,17 +60,12 @@ void main() {
       expect(
         resolveSignedOutStartupDestination(
           hasSeenOnboarding: true,
-          hasAuthenticatedAccount: true,
           role: 'fabricator',
         ),
         StartupDestination.homePreview,
       );
       expect(
-        resolveSignedOutStartupDestination(
-          hasSeenOnboarding: true,
-          hasAuthenticatedAccount: true,
-          role: null,
-        ),
+        resolveSignedOutStartupDestination(hasSeenOnboarding: true, role: null),
         StartupDestination.roleSelection,
       );
     });

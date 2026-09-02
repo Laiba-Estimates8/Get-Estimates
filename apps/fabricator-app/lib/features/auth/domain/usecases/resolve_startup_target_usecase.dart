@@ -34,8 +34,6 @@ class ResolveStartupTargetUseCase {
         return StartupTarget(
           destination: resolveSignedOutStartupDestination(
             hasSeenOnboarding: seenOnboarding,
-            hasAuthenticatedAccount:
-                _localStorageService.hasAuthenticatedAccount,
             role: _localStorageService.selectedAuthRole,
           ),
         );
@@ -51,7 +49,6 @@ class ResolveStartupTargetUseCase {
     if (FirebaseAppBootstrap.status == FirebaseBootstrapStatus.unsupported) {
       final destination = resolveSignedOutStartupDestination(
         hasSeenOnboarding: seenOnboarding,
-        hasAuthenticatedAccount: _localStorageService.hasAuthenticatedAccount,
         role: _localStorageService.selectedAuthRole,
       );
       return StartupTarget(destination: destination);
@@ -70,7 +67,6 @@ class ResolveStartupTargetUseCase {
       target = StartupTarget(
         destination: resolveSignedOutStartupDestination(
           hasSeenOnboarding: seenOnboarding,
-          hasAuthenticatedAccount: _localStorageService.hasAuthenticatedAccount,
           role: _localStorageService.selectedAuthRole,
         ),
       );

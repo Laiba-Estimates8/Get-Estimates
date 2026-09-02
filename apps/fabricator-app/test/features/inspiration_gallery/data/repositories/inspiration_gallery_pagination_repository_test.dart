@@ -2,6 +2,7 @@ import 'package:app/features/inspiration_gallery/data/datasources/inspiration_ga
 import 'package:app/features/inspiration_gallery/data/datasources/inspiration_gallery_remote_datasource.dart';
 import 'package:app/features/inspiration_gallery/data/models/inspiration_gallery_item_model.dart';
 import 'package:app/features/inspiration_gallery/data/repositories/inspiration_gallery_repository_impl.dart';
+import 'package:app/features/inspiration_gallery/domain/entities/inspiration_feed_surface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -12,9 +13,26 @@ class _MockLocal extends Mock implements InspirationGalleryLocalDataSource {}
 void main() {
   test('maps carousel page items, cursor, total and hasMore', () async {
     final remote = _MockRemote();
-    final repository = InspirationGalleryRepositoryImpl(remote, _MockLocal());
+    final local = _MockLocal();
+    final repository = InspirationGalleryRepositoryImpl(remote, local);
     when(
-      () => remote.loadCarouselPage(cursor: '', pageSize: 10),
+      () => local.loadCachedCarouselPage(InspirationFeedSurface.fabricator),
+    ).thenAnswer((_) async => null);
+    when(
+      () => local.saveCachedCarouselPage(
+        InspirationFeedSurface.fabricator,
+        items: const <InspirationGalleryItemModel>[_item],
+        totalCount: 400,
+        nextCursor: 'next-page',
+        hasMore: true,
+      ),
+    ).thenAnswer((_) async {});
+    when(
+      () => remote.loadCarouselPage(
+        cursor: '',
+        pageSize: 10,
+        surface: InspirationFeedSurface.fabricator,
+      ),
     ).thenAnswer(
       (_) async => const InspirationFeedPageModel(
         items: <InspirationGalleryItemModel>[_item],
@@ -35,7 +53,96 @@ void main() {
       },
       failure: (failure) => fail('Unexpected failure: ${failure.message}'),
     );
-    verify(() => remote.loadCarouselPage(cursor: '', pageSize: 10)).called(1);
+    verify(
+      () => remote.loadCarouselPage(
+        cursor: '',
+        pageSize: 10,
+        surface: InspirationFeedSurface.fabricator,
+      ),
+    ).called(1);
+  });
+
+  test('passes the Designer surface to the backend feed', () async {
+    final remote = _MockRemote();
+    final local = _MockLocal();
+    final repository = InspirationGalleryRepositoryImpl(remote, local);
+    when(
+      () => local.loadCachedCarouselPage(InspirationFeedSurface.designer),
+    ).thenAnswer((_) async => null);
+    when(
+      () => local.saveCachedCarouselPage(
+        InspirationFeedSurface.designer,
+        items: const <InspirationGalleryItemModel>[_item],
+        totalCount: 1,
+        nextCursor: '',
+        hasMore: false,
+      ),
+    ).thenAnswer((_) async {});
+    when(
+      () => remote.loadCarouselPage(
+        cursor: '',
+        pageSize: 6,
+        surface: InspirationFeedSurface.designer,
+      ),
+    ).thenAnswer(
+      (_) async => const InspirationFeedPageModel(
+        items: <InspirationGalleryItemModel>[_item],
+        totalCount: 1,
+        nextCursor: '',
+        hasMore: false,
+      ),
+    );
+
+    final result = await repository.loadCarouselPage(
+      pageSize: 6,
+      surface: InspirationFeedSurface.designer,
+    );
+
+    result.when(
+      success: (page) => expect(page.items.single.id, 'design-1'),
+      failure: (failure) => fail('Unexpected failure: ${failure.message}'),
+    );
+    verify(
+      () => remote.loadCarouselPage(
+        cursor: '',
+        pageSize: 6,
+        surface: InspirationFeedSurface.designer,
+      ),
+    ).called(1);
+  });
+
+  test('serves a role-scoped first page without waiting for remote', () async {
+    final remote = _MockRemote();
+    final local = _MockLocal();
+    final repository = InspirationGalleryRepositoryImpl(remote, local);
+    when(
+      () => local.loadCachedCarouselPage(InspirationFeedSurface.designer),
+    ).thenAnswer(
+      (_) async => CachedInspirationCarouselPage(
+        items: const <InspirationGalleryItemModel>[_item],
+        totalCount: 1,
+        nextCursor: '',
+        hasMore: false,
+        savedAt: DateTime.now(),
+      ),
+    );
+
+    final result = await repository.loadCarouselPage(
+      pageSize: 6,
+      surface: InspirationFeedSurface.designer,
+    );
+
+    result.when(
+      success: (page) => expect(page.items.single.id, 'design-1'),
+      failure: (failure) => fail('Unexpected failure: ${failure.message}'),
+    );
+    verifyNever(
+      () => remote.loadCarouselPage(
+        cursor: '',
+        pageSize: 6,
+        surface: InspirationFeedSurface.designer,
+      ),
+    );
   });
 }
 
