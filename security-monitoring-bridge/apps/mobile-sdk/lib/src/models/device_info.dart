@@ -51,7 +51,8 @@ class DeviceInfoCollector {
   static final DeviceInfoPlugin _deviceInfo = DeviceInfoPlugin();
 
   /// Collect iOS device info
-  static Future<DeviceInfo?> collectIOSInfo(String appVersion, String appBuildNumber) async {
+  static Future<DeviceInfo?> collectIOSInfo(
+      String appVersion, String appBuildNumber) async {
     try {
       final iosInfo = await _deviceInfo.iosInfo;
       return DeviceInfo(
@@ -78,10 +79,10 @@ class DeviceInfoCollector {
       final androidInfo = await _deviceInfo.androidInfo;
       return DeviceInfo(
         deviceId: androidInfo.id,
-        model: androidInfo.model ?? 'unknown',
-        manufacturer: androidInfo.manufacturer ?? 'unknown',
+        model: androidInfo.model,
+        manufacturer: androidInfo.manufacturer,
         osName: 'Android',
-        osVersion: androidInfo.version.release ?? 'unknown',
+        osVersion: androidInfo.version.release,
         appVersion: appVersion,
         appBuildNumber: appBuildNumber,
         locale: null,

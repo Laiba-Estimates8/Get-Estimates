@@ -1,0 +1,105 @@
+name: Security monitoring
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "security-monitoring-bridge/**"
+      - ".github/workflows/security-monitoring.yml"
+  push:
+    branches: [main]
+    paths:
+      - "security-monitoring-bridge/**"
+      - ".github/workflows/security-monitoring.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-monitoring-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: security-monitoring-bridge/apps/backend
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Reject tracked cloud credentials
+        run: |
+          if [ -n "$(git ls-files security-monitoring-bridge/.gcloud)" ]; then
+            echo "Tracked gcloud credentials are forbidden."
+            exit 1
+          fi
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: security-monitoring-bridge/apps/backend/package-lock.json
+      - run: npm ci
+      - run: npm audit --audit-level=high
+      - run: npm run lint
+      - run: npm test -- --runInBand
+      - run: npm run build
+
+  dashboard:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: security-monitoring-bridge/apps/dashboard
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: security-monitoring-bridge/apps/dashboard/package-lock.json
+      - run: npm ci
+      - run: npm audit --audit-level=high
+      - run: npm run lint
+      - run: npm run type-check
+      - run: npm run build
+
+  mobile-sdk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: security-monitoring-bridge/apps/mobile-sdk
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze --fatal-infos
+      - run: flutter test
+
+  deploy-dashboard:
+    if: github.event_name == 'push'
+    needs: [backend, dashboard, mobile-sdk]
+    runs-on: ubuntu-latest
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24
+      - name: Deploy monitoring dashboard when credentials are configured
+        if: env.VERCEL_TOKEN != ''
+        run: ./security-monitoring-bridge/deploy-dashboard.sh
+      - name: Report manual deployment requirement
+        if: env.VERCEL_TOKEN == ''
+        run: echo "VERCEL_TOKEN is not configured; monitoring dashboard deployment remains manual."

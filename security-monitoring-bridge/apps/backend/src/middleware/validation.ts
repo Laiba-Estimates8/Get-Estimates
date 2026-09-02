@@ -1,6 +1,6 @@
-import { Request, Response, NextFunction } from 'express';
-import Joi from 'joi';
-import { logger, logError } from '../utils/logger';
+import { Request, Response, NextFunction } from "express";
+import Joi from "joi";
+import { logError } from "../utils/logger";
 
 /**
  * Validate request body against schema
@@ -14,10 +14,10 @@ export const validateBody = (schema: Joi.ObjectSchema) => {
       });
 
       if (error) {
-        const messages = error.details.map(d => d.message);
+        const messages = error.details.map((d) => d.message);
         return res.status(400).json({
-          error: 'Validation Error',
-          message: 'Invalid request body',
+          error: "Validation Error",
+          message: "Invalid request body",
           details: messages,
         });
       }
@@ -26,10 +26,10 @@ export const validateBody = (schema: Joi.ObjectSchema) => {
       req.body = value;
       next();
     } catch (err) {
-      logError(err, { context: 'Body validation error' });
+      logError(err, { context: "Body validation error" });
       return res.status(400).json({
-        error: 'Validation Error',
-        message: 'Request validation failed',
+        error: "Validation Error",
+        message: "Request validation failed",
       });
     }
   };
@@ -50,8 +50,8 @@ export const validateHeaders = (requiredHeaders: string[]) => {
 
     if (missingHeaders.length > 0) {
       return res.status(400).json({
-        error: 'Bad Request',
-        message: 'Missing required headers',
+        error: "Bad Request",
+        message: "Missing required headers",
         missing: missingHeaders,
       });
     }
@@ -63,43 +63,47 @@ export const validateHeaders = (requiredHeaders: string[]) => {
 /**
  * General request validator middleware
  */
-export const requestValidator = (req: Request, res: Response, next: NextFunction) => {
+export const requestValidator = (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
   // Check content-type for POST/PUT/PATCH
-  if (['POST', 'PUT', 'PATCH'].includes(req.method)) {
-    const contentType = req.headers['content-type'];
+  if (["POST", "PUT", "PATCH"].includes(req.method)) {
+    const contentType = req.headers["content-type"];
 
-    if (!contentType || !contentType.includes('application/json')) {
+    if (!contentType || !contentType.includes("application/json")) {
       return res.status(400).json({
-        error: 'Bad Request',
-        message: 'Content-Type must be application/json',
+        error: "Bad Request",
+        message: "Content-Type must be application/json",
       });
     }
   }
 
   // Check content-length
-  const contentLength = req.headers['content-length'];
+  const contentLength = req.headers["content-length"];
   if (contentLength) {
     const maxSize = 1024 * 1024; // 1MB
     if (parseInt(contentLength) > maxSize) {
       return res.status(413).json({
-        error: 'Payload Too Large',
-        message: 'Request body exceeds maximum size (1MB)',
+        error: "Payload Too Large",
+        message: "Request body exceeds maximum size (1MB)",
       });
     }
   }
 
   // Validate required headers only for ingestion endpoints.
   // Read/admin routes should not inherit the mobile signing contract.
-  const requestPath = req.originalUrl.split('?')[0] || req.path;
+  const requestPath = req.originalUrl.split("?")[0] || req.path;
   if (
-    requestPath === '/api/v1/errors/report' ||
-    requestPath === '/api/v1/errors/report-batch'
+    requestPath === "/api/v1/errors/report" ||
+    requestPath === "/api/v1/errors/report-batch"
   ) {
     const requiredHeaders = [
-      'x-device-id',
-      'x-app-version',
-      'x-timestamp',
-      'x-signature',
+      "x-device-id",
+      "x-app-version",
+      "x-timestamp",
+      "x-signature",
     ];
 
     const missingHeaders: string[] = [];
@@ -111,8 +115,8 @@ export const requestValidator = (req: Request, res: Response, next: NextFunction
 
     if (missingHeaders.length > 0) {
       return res.status(400).json({
-        error: 'Bad Request',
-        message: 'Missing required headers',
+        error: "Bad Request",
+        message: "Missing required headers",
         missing: missingHeaders,
       });
     }
@@ -130,8 +134,8 @@ export const schemas = {
   errorReport: Joi.object({
     message: Joi.string().required().max(500),
     severity: Joi.string()
-      .valid('low', 'medium', 'high', 'critical')
-      .default('medium'),
+      .valid("low", "medium", "high", "critical")
+      .default("medium"),
     errorType: Joi.string().required().max(100),
     stackTrace: Joi.string().optional().max(5000),
     userId: Joi.string().optional(),
@@ -151,8 +155,8 @@ export const schemas = {
         Joi.object({
           message: Joi.string().required().max(500),
           severity: Joi.string()
-            .valid('low', 'medium', 'high', 'critical')
-            .default('medium'),
+            .valid("low", "medium", "high", "critical")
+            .default("medium"),
           errorType: Joi.string().required().max(100),
           stackTrace: Joi.string().optional().max(5000),
           userId: Joi.string().optional(),
@@ -166,7 +170,7 @@ export const schemas = {
           timestamp: Joi.alternatives()
             .try(Joi.number(), Joi.string().isoDate(), Joi.date())
             .required(),
-        })
+        }),
       )
       .required()
       .max(50),

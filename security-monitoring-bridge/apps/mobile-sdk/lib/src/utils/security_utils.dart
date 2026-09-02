@@ -24,6 +24,10 @@ class SecurityUtils {
     r'"(password|passwd|secret|token|apiKey|api_key)"\s*:\s*"[^"]+"',
     caseSensitive: false,
   );
+  static final _secretAssignmentPattern = RegExp(
+    r'\b(password|passwd|secret|token|api[_-]?key)=([^\s&]+)',
+    caseSensitive: false,
+  );
 
   static const _sensitiveKeys = {
     'password',
@@ -64,6 +68,10 @@ class SecurityUtils {
         .replaceAll(_creditCardPattern, '[CARD]')
         .replaceAll(_jwtPattern, '[TOKEN]')
         .replaceAll(_fcmTokenPattern, '[TOKEN]')
+        .replaceAllMapped(
+          _secretAssignmentPattern,
+          (match) => '${match.group(1)}=[REDACTED]',
+        )
         .replaceAll(_passwordFieldPattern, '"[REDACTED]"');
   }
 
