@@ -15,12 +15,14 @@ class SiteVisitFormSheet extends StatefulWidget {
     required this.attendanceService,
     required this.auth,
     this.inline = false,
+    this.existingTask,
   });
 
   final TasksService tasksService;
   final AttendanceService attendanceService;
   final FirebaseAuth auth;
   final bool inline;
+  final TaskModel? existingTask;
 
   @override
   State<SiteVisitFormSheet> createState() => _SiteVisitFormSheetState();
@@ -52,10 +54,39 @@ class _SiteVisitFormSheetState extends State<SiteVisitFormSheet> {
   bool _capturingLocation = false;
   bool _saving = false;
 
+  bool get _isEditing => widget.existingTask != null;
+
   @override
   void initState() {
     super.initState();
-    _leadId.text = _generateLeadProjectId();
+    final task = widget.existingTask;
+    if (task == null) {
+      _leadId.text = _generateLeadProjectId();
+    } else {
+      _leadId.text = task.leadId;
+      _clientName.text = task.clientName ?? '';
+      _contactNumber.text = task.clientPhone ?? '';
+      _whatsappNumber.text = task.clientWhatsapp ?? '';
+      _plotSize.text = task.plotSize ?? '';
+      _siteAddress.text = task.siteAddress ?? '';
+      _notes.text = task.notes ?? '';
+      _visitDate = task.availabilityDate ?? task.createdAt;
+      _nextVisitDate = task.nextVisitDate;
+      _constructionStage = task.constructionStage;
+      _meetingPerson = task.meetingPerson;
+      final reviewerId = task.assignedToUserId;
+      if (reviewerId != null && reviewerId.isNotEmpty) {
+        _assignedMagUserId = reviewerId;
+        _magReviewers = [
+          {'id': reviewerId, 'name': 'Current reviewer'},
+        ];
+      }
+      _needsAnotherVisit = task.needsAnotherVisit ?? false;
+      _appInstalled = task.appInstalled ?? false;
+      _latitude = task.siteLatitude;
+      _longitude = task.siteLongitude;
+      _locationAccuracy = task.siteLocationAccuracy;
+    }
     _loadProfile();
     _loadMagReviewers();
   }
@@ -78,13 +109,23 @@ class _SiteVisitFormSheetState extends State<SiteVisitFormSheet> {
           .get();
       if (!mounted) return;
       setState(() {
-        _magReviewers = snap.docs.map((doc) {
+        final reviewers = snap.docs.map((doc) {
           final data = doc.data();
           return <String, String>{
             'id': doc.id,
             'name': (data['name'] ?? data['fullName'] ?? doc.id).toString(),
           };
         }).toList();
+        final existingReviewerId = widget.existingTask?.assignedToUserId;
+        if (existingReviewerId != null &&
+            existingReviewerId.isNotEmpty &&
+            !reviewers.any(
+              (reviewer) => reviewer['id'] == existingReviewerId,
+            )) {
+          reviewers.add({'id': existingReviewerId, 'name': 'Current reviewer'});
+        }
+        _magReviewers = reviewers;
+        _assignedMagUserId = existingReviewerId;
       });
     } catch (_) {
       // Department routing remains available even if the optional reviewer
@@ -131,11 +172,12 @@ class _SiteVisitFormSheetState extends State<SiteVisitFormSheet> {
   }
 
   Future<void> _pickDate() async {
+    final now = DateTime.now();
     final picked = await showDatePicker(
       context: context,
       initialDate: _visitDate,
-      firstDate: DateTime.now(),
-      lastDate: DateTime.now().add(const Duration(days: 365)),
+      firstDate: _isEditing ? DateTime(now.year - 2) : now,
+      lastDate: now.add(const Duration(days: 365)),
     );
     if (picked != null) setState(() => _visitDate = picked);
   }
@@ -180,52 +222,68 @@ class _SiteVisitFormSheetState extends State<SiteVisitFormSheet> {
     if (user == null) return;
     setState(() => _saving = true);
     try {
-      await widget.tasksService.createTask(
-        TaskModel(
-          id: '',
-          leadId: _leadId.text.trim(),
-          assignedTo: 'MAG',
-          assignedToDepartment: 'MAG',
-          assignedToUserId: _assignedMagUserId,
-          assignedToName: _employeeName,
-          assignedById: user.uid,
-          assignedByName: _employeeName,
-          assignedByRole: 'FSE',
-          assignedAt: DateTime.now(),
-          taskType: TaskType.siteVisit,
-          status: TaskStatus.pending,
-          createdAt: DateTime.now(),
-          createdById: user.uid,
-          createdByRole: 'FSE',
-          geoVerified: _latitude != null,
-          clientName: _clientName.text.trim(),
-          clientPhone: _contactNumber.text.trim(),
-          clientWhatsapp: _whatsappNumber.text.trim(),
-          plotSize: _plotSize.text.trim(),
-          siteAddress: _siteAddress.text.trim(),
-          siteLatitude: _latitude,
-          siteLongitude: _longitude,
-          siteLocationAccuracy: _locationAccuracy,
-          constructionStage: _constructionStage,
-          needsAnotherVisit: _needsAnotherVisit,
-          nextVisitDate: _nextVisitDate,
-          appInstalled: _appInstalled,
-          meetingPerson: _meetingPerson,
-          availabilityDate: _visitDate,
-          notes: _notes.text.trim(),
-        ),
+      final existing = widget.existingTask;
+      final task = TaskModel(
+        id: existing?.id ?? '',
+        leadId: _leadId.text.trim(),
+        assignedTo: existing?.assignedTo ?? 'MAG',
+        assignedToDepartment: existing?.assignedToDepartment ?? 'MAG',
+        assignedToUserId: _assignedMagUserId ?? existing?.assignedToUserId,
+        assignedToName: existing?.assignedToName ?? _employeeName,
+        assignedById: existing?.assignedById ?? user.uid,
+        assignedByName: existing?.assignedByName ?? _employeeName,
+        assignedByRole: existing?.assignedByRole ?? 'FSE',
+        assignedAt: existing?.assignedAt ?? DateTime.now(),
+        taskType: TaskType.siteVisit,
+        status: existing?.status ?? TaskStatus.pending,
+        createdAt: existing?.createdAt ?? DateTime.now(),
+        createdById: existing?.createdById ?? user.uid,
+        createdByRole: existing?.createdByRole ?? 'FSE',
+        geoVerified: _latitude != null,
+        clientName: _clientName.text.trim(),
+        clientPhone: _contactNumber.text.trim(),
+        clientWhatsapp: _whatsappNumber.text.trim(),
+        plotSize: _plotSize.text.trim(),
+        siteAddress: _siteAddress.text.trim(),
+        siteLatitude: _latitude,
+        siteLongitude: _longitude,
+        siteLocationAccuracy: _locationAccuracy,
+        constructionStage: _constructionStage,
+        needsAnotherVisit: _needsAnotherVisit,
+        nextVisitDate: _nextVisitDate,
+        appInstalled: _appInstalled,
+        meetingPerson: _meetingPerson,
+        availabilityDate: _visitDate,
+        notes: _notes.text.trim(),
       );
+      if (existing == null) {
+        await widget.tasksService.createTask(task);
+      } else {
+        await widget.tasksService.updateSiteVisit(task);
+      }
       if (mounted) {
-        setState(() => _leadId.text = _generateLeadProjectId());
-        if (!widget.inline) Navigator.pop(context);
+        if (!_isEditing) {
+          setState(() => _leadId.text = _generateLeadProjectId());
+        }
+        if (!widget.inline || _isEditing) Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Site visit created successfully.')),
+          SnackBar(
+            content: Text(
+              _isEditing
+                  ? 'Site visit updated successfully.'
+                  : 'Site visit created successfully.',
+            ),
+          ),
         );
       }
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not create site visit: $error')),
+          SnackBar(
+            content: Text(
+              'Could not ${_isEditing ? 'update' : 'create'} site visit: $error',
+            ),
+          ),
         );
       }
     } finally {
@@ -303,7 +361,12 @@ class _SiteVisitFormSheetState extends State<SiteVisitFormSheet> {
                             ),
                             const SizedBox(width: 10),
                             Expanded(
-                              child: Text('New Site Visit', style: AppText.h2),
+                              child: Text(
+                                _isEditing
+                                    ? 'Edit Site Visit'
+                                    : 'New Site Visit',
+                                style: AppText.h2,
+                              ),
                             ),
                             IconButton(
                               onPressed: () => Navigator.pop(context),
@@ -350,12 +413,9 @@ class _SiteVisitFormSheetState extends State<SiteVisitFormSheet> {
                                 controller: _contactNumber,
                                 keyboardType: TextInputType.phone,
                                 decoration: _decoration(
-                                  'Contact number',
+                                  'Contact number (optional)',
                                   Icons.phone_outlined,
                                 ),
-                                validator: (v) => v == null || v.trim().isEmpty
-                                    ? 'Contact number is required'
-                                    : null,
                               ),
                             ),
                             const SizedBox(width: 12),
@@ -364,12 +424,9 @@ class _SiteVisitFormSheetState extends State<SiteVisitFormSheet> {
                                 controller: _whatsappNumber,
                                 keyboardType: TextInputType.phone,
                                 decoration: _decoration(
-                                  'WhatsApp number',
+                                  'WhatsApp number (optional)',
                                   Icons.chat_outlined,
                                 ),
-                                validator: (v) => v == null || v.trim().isEmpty
-                                    ? 'WhatsApp number is required'
-                                    : null,
                               ),
                             ),
                           ],
@@ -381,12 +438,9 @@ class _SiteVisitFormSheetState extends State<SiteVisitFormSheet> {
                               child: TextFormField(
                                 controller: _clientName,
                                 decoration: _decoration(
-                                  'Name',
+                                  'Name (optional)',
                                   Icons.person_outline,
                                 ),
-                                validator: (v) => v == null || v.trim().isEmpty
-                                    ? 'Name is required'
-                                    : null,
                               ),
                             ),
                             const SizedBox(width: 12),
@@ -454,13 +508,10 @@ class _SiteVisitFormSheetState extends State<SiteVisitFormSheet> {
                         TextFormField(
                           controller: _siteAddress,
                           decoration: _decoration(
-                            'Site address',
+                            'Site address (optional)',
                             Icons.location_city_outlined,
                           ),
                           maxLines: 2,
-                          validator: (v) => v == null || v.trim().isEmpty
-                              ? 'Site address is required'
-                              : null,
                         ),
                         const SizedBox(height: 14),
                         Row(
@@ -581,7 +632,11 @@ class _SiteVisitFormSheetState extends State<SiteVisitFormSheet> {
                                   ),
                                 )
                               : const Icon(Icons.send_outlined),
-                          label: Text(_saving ? 'Submitting…' : 'Submit'),
+                          label: Text(
+                            _saving
+                                ? (_isEditing ? 'Saving…' : 'Submitting…')
+                                : (_isEditing ? 'Save changes' : 'Submit'),
+                          ),
                         ),
                       ],
                     ),
