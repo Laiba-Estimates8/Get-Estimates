@@ -52,6 +52,33 @@ class TasksService {
   Future<void> updateTask(String id, Map<String, dynamic> data) =>
       _db.collection(_col).doc(id).update(data);
 
+  /// Updates only the editable fields captured by the FSE site-visit form.
+  /// Review, assignment history, completion, and status fields are preserved.
+  Future<void> updateSiteVisit(TaskModel task) => updateTask(task.id, {
+    'leadId': task.leadId,
+    'assignedToUserId': task.assignedToUserId,
+    'geoVerified': task.siteLatitude != null && task.siteLongitude != null,
+    'clientName': task.clientName,
+    'clientPhone': task.clientPhone,
+    'clientWhatsapp': task.clientWhatsapp,
+    'plotSize': task.plotSize,
+    'siteAddress': task.siteAddress,
+    'siteLatitude': task.siteLatitude,
+    'siteLongitude': task.siteLongitude,
+    'siteLocationAccuracy': task.siteLocationAccuracy,
+    'constructionStage': task.constructionStage,
+    'needsAnotherVisit': task.needsAnotherVisit,
+    'nextVisitDate': task.nextVisitDate == null
+        ? null
+        : Timestamp.fromDate(task.nextVisitDate!),
+    'appInstalled': task.appInstalled,
+    'meetingPerson': task.meetingPerson,
+    'availabilityDate': task.availabilityDate == null
+        ? null
+        : Timestamp.fromDate(task.availabilityDate!),
+    'notes': task.notes,
+  });
+
   Future<void> assignTask(
     String id,
     String userId, {

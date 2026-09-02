@@ -416,8 +416,26 @@ class _TasksScreenState extends State<TasksScreen>
             isSalesManager: _canAssignTasks,
             isFSE: _isFSE,
             isMAG: _isMAG,
+            onEdit: _isFSE && task.taskType == TaskType.siteVisit
+                ? () {
+                    Navigator.of(context).pop();
+                    _openSiteVisitEditor(context, task);
+                  }
+                : null,
           ),
         ),
+      ),
+    );
+  }
+
+  void _openSiteVisitEditor(BuildContext context, TaskModel task) {
+    showDialog<void>(
+      context: context,
+      builder: (_) => SiteVisitFormSheet(
+        tasksService: _service,
+        attendanceService: _attendanceService,
+        auth: FirebaseAuth.instance,
+        existingTask: task,
       ),
     );
   }
@@ -1016,6 +1034,16 @@ class _TaskCard extends StatelessWidget {
                     icon: Icons.person_outline,
                     label: 'Customer',
                     value: task.clientName!,
+                  ),
+
+                if (task.taskType == TaskType.siteVisit &&
+                    task.siteLatitude != null &&
+                    task.siteLongitude != null)
+                  _InfoRow(
+                    icon: Icons.location_on_outlined,
+                    label: 'Location',
+                    value:
+                        '${task.siteLatitude!.toStringAsFixed(5)}, ${task.siteLongitude!.toStringAsFixed(5)}',
                   ),
 
                 // Assigned FSE
@@ -2119,12 +2147,14 @@ class _TaskDetailSheet extends StatefulWidget {
     required this.isSalesManager,
     required this.isFSE,
     required this.isMAG,
+    this.onEdit,
   });
   final TaskModel task;
   final TasksService service;
   final bool isSalesManager;
   final bool isFSE;
   final bool isMAG;
+  final VoidCallback? onEdit;
 
   @override
   State<_TaskDetailSheet> createState() => _TaskDetailSheetState();
@@ -2553,6 +2583,14 @@ class _TaskDetailSheetState extends State<_TaskDetailSheet> {
                 ),
             ],
           ),
+          if (widget.onEdit != null) ...[
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: widget.onEdit,
+              icon: const Icon(Icons.edit_outlined, size: 16),
+              label: const Text('Edit visit'),
+            ),
+          ],
           const SizedBox(height: 16),
 
           // ── Basic info ────────────────────────────────────────────────
