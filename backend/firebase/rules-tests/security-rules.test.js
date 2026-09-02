@@ -184,6 +184,67 @@ async function main() {
       status: "subscribed",
     }));
 
+    // Office Suite Support Desk notes are private to support roles, while
+    // direct-send operation records remain Firebase Admin SDK only.
+    await assertSucceeds(setDoc(doc(adminDb, "support_threads", "office-support-test"), {
+      subject: "Office support test",
+      threadType: "cx_desk",
+      participants: [ADMIN],
+      status: "open",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    }));
+    await assertSucceeds(setDoc(doc(
+      adminDb,
+      "support_threads",
+      "office-support-test",
+      "internal_notes",
+      "admin-note",
+    ), {
+      text: "Private support note",
+      authorUid: ADMIN,
+      createdAt: new Date(),
+    }));
+    await assertSucceeds(getDoc(doc(
+      ctoDb,
+      "support_threads",
+      "office-support-test",
+      "internal_notes",
+      "admin-note",
+    )));
+    await assertFails(getDoc(doc(
+      homeownerDb,
+      "support_threads",
+      "office-support-test",
+      "internal_notes",
+      "admin-note",
+    )));
+    await assertFails(setDoc(doc(
+      adminDb,
+      "support_message_operations",
+      "client-write-blocked",
+    ), {deliveryStatus: "accepted"}));
+    await assertSucceeds(setDoc(doc(
+      adminDb,
+      "support_message_templates",
+      "support_follow_up",
+    ), {
+      name: "support_follow_up",
+      displayName: "Support follow-up",
+      languageCode: "en_US",
+      status: "approved",
+    }));
+    await assertSucceeds(getDoc(doc(
+      ctoDb,
+      "support_message_templates",
+      "support_follow_up",
+    )));
+    await assertFails(getDoc(doc(
+      homeownerDb,
+      "support_message_templates",
+      "support_follow_up",
+    )));
+
     // Homeowners can manage only their own account, estimates, and projects.
     await assertSucceeds(getDoc(doc(homeownerDb, "users", HOMEOWNER)));
     await assertFails(getDoc(doc(homeownerDb, "users", OWNER)));

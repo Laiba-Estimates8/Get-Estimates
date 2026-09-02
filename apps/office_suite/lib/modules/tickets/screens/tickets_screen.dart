@@ -7,7 +7,19 @@ import 'package:office_suite/services/tickets_service.dart';
 import 'package:office_suite/theme/app_theme.dart';
 
 class TicketsScreen extends StatefulWidget {
-  const TicketsScreen({super.key});
+  const TicketsScreen({
+    super.key,
+    this.workspaceTitle = 'Chat Support',
+    this.workspaceDescription =
+        'Open a thread to reply, update status, and use predefined support messages.',
+    this.initialChannel = 'All',
+    this.isWhatChimpWorkspace = false,
+  });
+
+  final String workspaceTitle;
+  final String workspaceDescription;
+  final String initialChannel;
+  final bool isWhatChimpWorkspace;
 
   @override
   State<TicketsScreen> createState() => _TicketsScreenState();
@@ -72,12 +84,17 @@ class _TicketsScreenState extends State<TicketsScreen>
                   selectedTicketId: selected?.id,
                   service: service,
                   entranceAnimation: _entranceController,
+                  workspaceTitle: widget.workspaceTitle,
+                  workspaceDescription: widget.workspaceDescription,
+                  initialChannel: widget.initialChannel,
+                  isWhatChimpWorkspace: widget.isWhatChimpWorkspace,
                   onSelect: (ticket) {
                     Navigator.of(context).push(
                       MaterialPageRoute<void>(
                         builder: (_) => _TicketConversationPage(
                           ticket: ticket,
                           service: service,
+                          workspaceTitle: widget.workspaceTitle,
                         ),
                       ),
                     );
@@ -94,6 +111,10 @@ class _TicketsScreenState extends State<TicketsScreen>
                       selectedTicketId: selected?.id,
                       service: service,
                       entranceAnimation: _entranceController,
+                      workspaceTitle: widget.workspaceTitle,
+                      workspaceDescription: widget.workspaceDescription,
+                      initialChannel: widget.initialChannel,
+                      isWhatChimpWorkspace: widget.isWhatChimpWorkspace,
                       onSelect: (ticket) {
                         setState(() => _selectedTicket = ticket);
                       },
@@ -107,6 +128,7 @@ class _TicketsScreenState extends State<TicketsScreen>
                             ticket: selected,
                             service: service,
                             embedInScaffold: false,
+                            workspaceTitle: widget.workspaceTitle,
                             ambientAnimation: _ambientController,
                           ),
                   ),
@@ -142,12 +164,16 @@ class _TicketsScreenState extends State<TicketsScreen>
   }
 }
 
-class _TicketsListPane extends StatelessWidget {
+class _TicketsListPane extends StatefulWidget {
   const _TicketsListPane({
     required this.tickets,
     required this.selectedTicketId,
     required this.service,
     required this.entranceAnimation,
+    required this.workspaceTitle,
+    required this.workspaceDescription,
+    required this.initialChannel,
+    required this.isWhatChimpWorkspace,
     required this.onSelect,
   });
 
@@ -155,7 +181,55 @@ class _TicketsListPane extends StatelessWidget {
   final String? selectedTicketId;
   final TicketsService service;
   final Animation<double> entranceAnimation;
+  final String workspaceTitle;
+  final String workspaceDescription;
+  final String initialChannel;
+  final bool isWhatChimpWorkspace;
   final ValueChanged<TicketModel> onSelect;
+
+  @override
+  State<_TicketsListPane> createState() => _TicketsListPaneState();
+}
+
+class _TicketsListPaneState extends State<_TicketsListPane> {
+  final TextEditingController _searchController = TextEditingController();
+  late String _channel;
+
+  @override
+  void initState() {
+    super.initState();
+    _channel = widget.initialChannel;
+  }
+
+  @override
+  void didUpdateWidget(covariant _TicketsListPane oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialChannel != widget.initialChannel) {
+      _channel = widget.initialChannel;
+    }
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  List<TicketModel> get _visibleTickets {
+    final query = _searchController.text.trim().toLowerCase();
+    return widget.tickets.where((ticket) {
+      final channelMatches =
+          _channel == 'All' || ticket.channelLabel == _channel;
+      final haystack = [
+        ticket.subject,
+        ticket.ticketDisplayCode,
+        ticket.customerName ?? '',
+        ticket.preview,
+        ...ticket.labels,
+      ].join(' ').toLowerCase();
+      return channelMatches && (query.isEmpty || haystack.contains(query));
+    }).toList();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -207,7 +281,7 @@ class _TicketsListPane extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Chat Support',
+                            widget.workspaceTitle,
                             style: Theme.of(context).textTheme.titleLarge
                                 ?.copyWith(
                                   fontWeight: FontWeight.w800,
@@ -216,7 +290,7 @@ class _TicketsListPane extends StatelessWidget {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            '${tickets.length} active support threads',
+                            '${widget.tickets.length} active support threads',
                             style: Theme.of(context).textTheme.bodyMedium
                                 ?.copyWith(color: Colors.white70),
                           ),
@@ -227,35 +301,128 @@ class _TicketsListPane extends StatelessWidget {
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  'Open a thread to reply, update status, and use predefined support messages.',
+                  widget.workspaceDescription,
                   style: Theme.of(
                     context,
                   ).textTheme.bodySmall?.copyWith(color: Colors.white70),
+                ),
+                const SizedBox(height: 14),
+                if (widget.isWhatChimpWorkspace) ...[
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 9,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.18),
+                      ),
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(
+                          Icons.shield_outlined,
+                          size: 17,
+                          color: Colors.white,
+                        ),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Existing website and app WhatChimp connections remain active.',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                TextField(
+                  controller: _searchController,
+                  onChanged: (_) => setState(() {}),
+                  style: const TextStyle(color: Colors.white),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    hintText: 'Search conversation, name, or label',
+                    hintStyle: const TextStyle(color: Colors.white60),
+                    prefixIcon: const Icon(Icons.search, color: Colors.white70),
+                    filled: true,
+                    fillColor: Colors.white.withValues(alpha: 0.12),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                if (widget.isWhatChimpWorkspace) ...[
+                  _WhatChimpQueueSummary(tickets: widget.tickets),
+                  const SizedBox(height: 10),
+                ],
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children:
+                        const [
+                          'All',
+                          'Website',
+                          'Homeowner App',
+                          'Fabricator App',
+                          'WhatsApp',
+                        ].map((channel) {
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 7),
+                            child: ChoiceChip(
+                              label: Text(channel),
+                              selected: _channel == channel,
+                              onSelected: (_) =>
+                                  setState(() => _channel = channel),
+                            ),
+                          );
+                        }).toList(),
+                  ),
                 ),
               ],
             ),
           ),
           Expanded(
-            child: ListView.separated(
-              padding: const EdgeInsets.all(16),
-              itemCount: tickets.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 12),
-              itemBuilder: (context, index) {
-                final ticket = tickets[index];
-                final isSelected = ticket.id == selectedTicketId;
-                return _TicketListCard(
-                  ticket: ticket,
-                  service: service,
-                  isSelected: isSelected,
-                  animation: CurvedAnimation(
-                    parent: entranceAnimation,
-                    curve: Interval(
-                      (index * 0.055).clamp(0.0, 0.55),
-                      ((index * 0.055) + 0.42).clamp(0.42, 1.0),
-                      curve: Curves.easeOutCubic,
-                    ),
-                  ),
-                  onTap: () => onSelect(ticket),
+            child: Builder(
+              builder: (context) {
+                final tickets = _visibleTickets;
+                if (tickets.isEmpty) {
+                  return const Center(
+                    child: Text('No matching support threads.'),
+                  );
+                }
+                return ListView.separated(
+                  padding: const EdgeInsets.all(16),
+                  itemCount: tickets.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 12),
+                  itemBuilder: (context, index) {
+                    final ticket = tickets[index];
+                    final isSelected = ticket.id == widget.selectedTicketId;
+                    return _TicketListCard(
+                      ticket: ticket,
+                      service: widget.service,
+                      isSelected: isSelected,
+                      animation: CurvedAnimation(
+                        parent: widget.entranceAnimation,
+                        curve: Interval(
+                          (index * 0.055).clamp(0.0, 0.55),
+                          ((index * 0.055) + 0.42).clamp(0.42, 1.0),
+                          curve: Curves.easeOutCubic,
+                        ),
+                      ),
+                      onTap: () => widget.onSelect(ticket),
+                    );
+                  },
                 );
               },
             ),
@@ -264,6 +431,61 @@ class _TicketsListPane extends StatelessWidget {
       ),
     );
   }
+}
+
+class _WhatChimpQueueSummary extends StatelessWidget {
+  const _WhatChimpQueueSummary({required this.tickets});
+
+  final List<TicketModel> tickets;
+
+  @override
+  Widget build(BuildContext context) {
+    final whatsapp = tickets.where((ticket) => ticket.isWhatsApp).toList();
+    final unread = whatsapp.fold<int>(
+      0,
+      (total, ticket) => total + ticket.unreadCount,
+    );
+    final unassigned = whatsapp
+        .where((ticket) => ticket.assignedTo?.trim().isNotEmpty != true)
+        .length;
+    final human = whatsapp.where((ticket) => ticket.isHumanControlled).length;
+    final due = whatsapp.where((ticket) => ticket.hasDueFollowUp).length;
+    return Wrap(
+      spacing: 7,
+      runSpacing: 7,
+      children: [
+        _QueueMetric(label: 'Unread', value: unread),
+        _QueueMetric(label: 'Unassigned', value: unassigned),
+        _QueueMetric(label: 'Human', value: human),
+        _QueueMetric(label: 'Follow-ups', value: due),
+      ],
+    );
+  }
+}
+
+class _QueueMetric extends StatelessWidget {
+  const _QueueMetric({required this.label, required this.value});
+
+  final String label;
+  final int value;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+    decoration: BoxDecoration(
+      color: Colors.white.withValues(alpha: 0.12),
+      borderRadius: BorderRadius.circular(10),
+      border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+    ),
+    child: Text(
+      '$value $label',
+      style: const TextStyle(
+        color: Colors.white,
+        fontSize: 11,
+        fontWeight: FontWeight.w700,
+      ),
+    ),
+  );
 }
 
 class _TicketListCard extends StatelessWidget {
@@ -356,6 +578,17 @@ class _TicketListCard extends StatelessWidget {
                                 color: Colors.grey.shade700,
                               ),
                             ),
+                            if (ticket.unreadCount > 0) ...[
+                              const SizedBox(height: 5),
+                              Text(
+                                '${ticket.unreadCount} unread',
+                                style: const TextStyle(
+                                  color: Color(0xFFB54708),
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -369,6 +602,32 @@ class _TicketListCard extends StatelessWidget {
                     style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
                   ),
                   const SizedBox(height: 8),
+                  if (ticket.labels.isNotEmpty) ...[
+                    Wrap(
+                      spacing: 5,
+                      runSpacing: 5,
+                      children: ticket.labels
+                          .take(3)
+                          .map(
+                            (label) => Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF1F7F4),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                label,
+                                style: const TextStyle(fontSize: 10),
+                              ),
+                            ),
+                          )
+                          .toList(),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
                   Text(
                     ticket.preview,
                     maxLines: 1,
@@ -450,10 +709,15 @@ class _TicketListCard extends StatelessWidget {
 }
 
 class _TicketConversationPage extends StatelessWidget {
-  const _TicketConversationPage({required this.ticket, required this.service});
+  const _TicketConversationPage({
+    required this.ticket,
+    required this.service,
+    required this.workspaceTitle,
+  });
 
   final TicketModel ticket;
   final TicketsService service;
+  final String workspaceTitle;
 
   @override
   Widget build(BuildContext context) {
@@ -461,6 +725,7 @@ class _TicketConversationPage extends StatelessWidget {
       ticket: ticket,
       service: service,
       embedInScaffold: true,
+      workspaceTitle: workspaceTitle,
     );
   }
 }
@@ -470,12 +735,14 @@ class _TicketConversationScaffold extends StatefulWidget {
     required this.ticket,
     required this.service,
     required this.embedInScaffold,
+    required this.workspaceTitle,
     this.ambientAnimation,
   });
 
   final TicketModel ticket;
   final TicketsService service;
   final bool embedInScaffold;
+  final String workspaceTitle;
   final Animation<double>? ambientAnimation;
 
   @override
@@ -490,6 +757,26 @@ class _TicketConversationScaffoldState
   bool _sending = false;
 
   @override
+  void initState() {
+    super.initState();
+    _markRead();
+  }
+
+  @override
+  void didUpdateWidget(covariant _TicketConversationScaffold oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.ticket.id != widget.ticket.id ||
+        widget.ticket.unreadCount > 0) {
+      _markRead();
+    }
+  }
+
+  void _markRead() {
+    if (widget.ticket.unreadCount <= 0) return;
+    widget.service.markRead(widget.ticket.id).catchError((_) {});
+  }
+
+  @override
   void dispose() {
     _controller.dispose();
     _messagesController.dispose();
@@ -499,13 +786,44 @@ class _TicketConversationScaffoldState
   Future<void> _send() async {
     final text = _controller.text.trim();
     if (text.isEmpty || _sending) return;
+    if (widget.ticket.isWhatsApp &&
+        !widget.ticket.officeSuiteDirectSendEnabled) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'WhatChimp remains connected. Reply in WhatChimp until direct Office Suite sending is enabled for this thread.',
+          ),
+        ),
+      );
+      return;
+    }
     setState(() => _sending = true);
     _controller.clear();
     try {
-      await widget.service.sendSupportMessage(
-        threadId: widget.ticket.id,
-        text: text,
-      );
+      if (widget.ticket.isWhatsApp) {
+        await widget.service.sendWhatsAppMessage(
+          threadId: widget.ticket.id,
+          text: text,
+        );
+      } else {
+        await widget.service.sendSupportMessage(
+          threadId: widget.ticket.id,
+          text: text,
+        );
+      }
+    } catch (error) {
+      _controller.text = text;
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              widget.ticket.isWhatsApp
+                  ? 'WhatChimp is still active for this conversation. Reply there unless direct Office Suite sending has been enabled.'
+                  : 'Message could not be sent. Please try again.',
+            ),
+          ),
+        );
+      }
     } finally {
       if (mounted) {
         setState(() => _sending = false);
@@ -518,12 +836,228 @@ class _TicketConversationScaffoldState
     _controller.selection = TextSelection.collapsed(offset: text.length);
   }
 
+  Future<void> _assignToMe() async {
+    try {
+      await widget.service.assignToCurrentUser(widget.ticket.id);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Ticket assigned to you.')),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Ticket assignment failed.')),
+        );
+      }
+    }
+  }
+
+  Future<void> _releaseToAi() async {
+    try {
+      await widget.service.releaseToAi(widget.ticket.id);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Conversation returned to AI handling.'),
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not change handling mode.')),
+        );
+      }
+    }
+  }
+
+  Future<void> _showInternalNotes() async {
+    final noteController = TextEditingController();
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Internal notes'),
+        content: SizedBox(
+          width: 520,
+          height: 430,
+          child: Column(
+            children: [
+              Expanded(
+                child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                  stream: widget.service.getInternalNotesStream(
+                    widget.ticket.id,
+                  ),
+                  builder: (_, snapshot) {
+                    if (!snapshot.hasData) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
+                    final notes = snapshot.data!.docs;
+                    if (notes.isEmpty) {
+                      return const Center(
+                        child: Text('No private notes on this conversation.'),
+                      );
+                    }
+                    return ListView.separated(
+                      itemCount: notes.length,
+                      separatorBuilder: (_, _) => const Divider(height: 1),
+                      itemBuilder: (_, index) {
+                        final data = notes[index].data();
+                        final createdAt = data['createdAt'] as Timestamp?;
+                        return ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.lock_outline, size: 18),
+                          title: Text(data['text']?.toString() ?? ''),
+                          subtitle: Text(
+                            '${data['authorName'] ?? 'Support agent'}${createdAt == null ? '' : ' • ${DateFormat('d MMM, h:mm a').format(createdAt.toDate())}'}',
+                          ),
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+              const Divider(),
+              TextField(
+                controller: noteController,
+                minLines: 2,
+                maxLines: 4,
+                decoration: const InputDecoration(
+                  hintText: 'Write a private note for the Support Desk',
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Close'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              final note = noteController.text.trim();
+              if (note.isEmpty) return;
+              await widget.service.addInternalNote(
+                threadId: widget.ticket.id,
+                text: note,
+              );
+              noteController.clear();
+            },
+            child: const Text('Save note'),
+          ),
+        ],
+      ),
+    );
+    noteController.dispose();
+  }
+
+  Future<void> _addLabel() async {
+    final controller = TextEditingController();
+    final label = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Add conversation label'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(
+            hintText: 'Example: urgent, quotation, complaint',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, controller.text),
+            child: const Text('Add label'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (label?.trim().isNotEmpty == true) {
+      await widget.service.addLabel(widget.ticket.id, label!);
+    }
+  }
+
+  Future<void> _scheduleFollowUp() async {
+    final selected = await showDatePicker(
+      context: context,
+      firstDate: DateTime.now(),
+      lastDate: DateTime.now().add(const Duration(days: 365)),
+      initialDate:
+          widget.ticket.followUpAt ??
+          DateTime.now().add(const Duration(days: 1)),
+      helpText: 'Choose follow-up date',
+    );
+    if (selected == null) return;
+    await widget.service.setFollowUp(
+      widget.ticket.id,
+      DateTime(selected.year, selected.month, selected.day, 10),
+    );
+  }
+
+  Future<void> _sendApprovedTemplate() async {
+    final template = await showDialog<Map<String, String>>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Send an approved WhatsApp template'),
+        content: SizedBox(
+          width: 480,
+          height: 360,
+          child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: widget.service.getApprovedTemplatesStream(),
+            builder: (_, snapshot) {
+              if (!snapshot.hasData) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              final templates = snapshot.data!.docs;
+              if (templates.isEmpty) {
+                return const Center(
+                  child: Text('No approved templates are available.'),
+                );
+              }
+              return ListView.builder(
+                itemCount: templates.length,
+                itemBuilder: (_, index) {
+                  final data = templates[index].data();
+                  final name = (data['name'] ?? templates[index].id).toString();
+                  final language = (data['languageCode'] ?? 'en').toString();
+                  return ListTile(
+                    leading: const Icon(Icons.library_books_outlined),
+                    title: Text(data['displayName']?.toString() ?? name),
+                    subtitle: Text('$language • approved'),
+                    onTap: () => Navigator.pop(dialogContext, {
+                      'name': name,
+                      'languageCode': language,
+                    }),
+                  );
+                },
+              );
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (template == null) return;
+    await widget.service.sendWhatsAppTemplate(
+      threadId: widget.ticket.id,
+      templateName: template['name']!,
+      languageCode: template['languageCode'] ?? 'en',
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final threadRef = FirebaseFirestore.instance
-        .collection('support_threads')
-        .doc(widget.ticket.id);
-
     final body = Column(
       children: [
         _TicketConversationHeader(
@@ -532,7 +1066,7 @@ class _TicketConversationScaffoldState
         ),
         Expanded(
           child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-            stream: threadRef.snapshots(),
+            stream: widget.service.getThreadStream(widget.ticket.id),
             builder: (context, snapshot) {
               return Padding(
                 padding: const EdgeInsets.fromLTRB(10, 10, 16, 16),
@@ -595,6 +1129,14 @@ class _TicketConversationScaffoldState
                               child: _ConversationToolbar(
                                 replies: _predefinedRepliesFor(widget.ticket),
                                 onReplyTap: _applyQuickReply,
+                                ticket: widget.ticket,
+                                onAssignToMe: _assignToMe,
+                                onReleaseToAi: _releaseToAi,
+                                onInternalNote: _showInternalNotes,
+                                onAddLabel: _addLabel,
+                                onFollowUp: _scheduleFollowUp,
+                                onRemoveLabel: (label) => widget.service
+                                    .removeLabel(widget.ticket.id, label),
                               ),
                             ),
                             const Divider(height: 1),
@@ -603,11 +1145,9 @@ class _TicketConversationScaffoldState
                                   StreamBuilder<
                                     QuerySnapshot<Map<String, dynamic>>
                                   >(
-                                    stream: threadRef
-                                        .collection('messages')
-                                        .orderBy('createdAt', descending: false)
-                                        .limit(120)
-                                        .snapshots(),
+                                    stream: widget.service.getMessagesStream(
+                                      widget.ticket.id,
+                                    ),
                                     builder: (_, snap) {
                                       if (!snap.hasData) {
                                         return const Center(
@@ -645,6 +1185,71 @@ class _TicketConversationScaffoldState
                                   ),
                             ),
                             const Divider(height: 1),
+                            if (widget.ticket.isWhatsApp &&
+                                !widget.ticket.officeSuiteDirectSendEnabled)
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 18,
+                                  vertical: 10,
+                                ),
+                                color: const Color(0xFFFFF7E6),
+                                child: const Row(
+                                  children: [
+                                    Icon(
+                                      Icons.verified_user_outlined,
+                                      size: 18,
+                                      color: Color(0xFF8A5A00),
+                                    ),
+                                    SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        'WhatChimp connection preserved — send this reply from WhatChimp.',
+                                        style: TextStyle(
+                                          color: Color(0xFF6D4800),
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            if (widget.ticket.isWhatsApp &&
+                                !widget.ticket.isWhatsAppServiceWindowOpenAt(
+                                  DateTime.now(),
+                                ))
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 18,
+                                  vertical: 10,
+                                ),
+                                color: const Color(0xFFFFF3F1),
+                                child: Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.schedule_outlined,
+                                      size: 18,
+                                      color: Color(0xFFB42318),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    const Expanded(
+                                      child: Text(
+                                        'The 24-hour reply window is closed. Use an approved template to reopen the conversation.',
+                                        style: TextStyle(
+                                          color: Color(0xFF912018),
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                    TextButton.icon(
+                                      onPressed: _sendApprovedTemplate,
+                                      icon: const Icon(Icons.send_outlined),
+                                      label: const Text('Choose template'),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             Padding(
                               padding: const EdgeInsets.all(18),
                               child: Row(
@@ -696,7 +1301,15 @@ class _TicketConversationScaffoldState
                                         borderRadius: BorderRadius.circular(16),
                                       ),
                                     ),
-                                    onPressed: _sending ? null : _send,
+                                    onPressed:
+                                        _sending ||
+                                            (widget.ticket.isWhatsApp &&
+                                                !widget.ticket
+                                                    .isWhatsAppServiceWindowOpenAt(
+                                                      DateTime.now(),
+                                                    ))
+                                        ? null
+                                        : _send,
                                     icon: _sending
                                         ? const SizedBox(
                                             width: 16,
@@ -730,7 +1343,7 @@ class _TicketConversationScaffoldState
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('Chat Support')),
+      appBar: AppBar(title: Text(widget.workspaceTitle)),
       body: body,
     );
   }
@@ -865,14 +1478,114 @@ class _TicketConversationHeader extends StatelessWidget {
 }
 
 class _ConversationToolbar extends StatelessWidget {
-  const _ConversationToolbar({required this.replies, required this.onReplyTap});
+  const _ConversationToolbar({
+    required this.replies,
+    required this.onReplyTap,
+    required this.ticket,
+    required this.onAssignToMe,
+    required this.onReleaseToAi,
+    required this.onInternalNote,
+    required this.onAddLabel,
+    required this.onFollowUp,
+    required this.onRemoveLabel,
+  });
   final List<String> replies;
   final ValueChanged<String> onReplyTap;
+  final TicketModel ticket;
+  final VoidCallback onAssignToMe;
+  final VoidCallback onReleaseToAi;
+  final VoidCallback onInternalNote;
+  final VoidCallback onAddLabel;
+  final VoidCallback onFollowUp;
+  final ValueChanged<String> onRemoveLabel;
 
   @override
   Widget build(BuildContext context) {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Chip(
+              avatar: Icon(
+                ticket.isWhatsApp ? Icons.chat_rounded : Icons.devices_rounded,
+                size: 17,
+              ),
+              label: Text(ticket.channelLabel),
+            ),
+            if (ticket.assignedToName?.trim().isNotEmpty == true)
+              Chip(
+                avatar: const Icon(Icons.person_outline, size: 17),
+                label: Text('Assigned: ${ticket.assignedToName}'),
+              )
+            else
+              OutlinedButton.icon(
+                onPressed: onAssignToMe,
+                icon: const Icon(Icons.person_add_alt_1_outlined, size: 17),
+                label: const Text('Assign to me'),
+              ),
+            Chip(
+              avatar: Icon(
+                ticket.isHumanControlled
+                    ? Icons.support_agent
+                    : Icons.auto_awesome_outlined,
+                size: 17,
+              ),
+              label: Text(
+                ticket.isHumanControlled ? 'Human control' : 'AI handling',
+              ),
+            ),
+            if (ticket.isHumanControlled)
+              OutlinedButton.icon(
+                onPressed: onReleaseToAi,
+                icon: const Icon(Icons.auto_awesome_outlined, size: 17),
+                label: const Text('Return to AI'),
+              ),
+            OutlinedButton.icon(
+              onPressed: onInternalNote,
+              icon: const Icon(Icons.sticky_note_2_outlined, size: 17),
+              label: const Text('Notes'),
+            ),
+            OutlinedButton.icon(
+              onPressed: onAddLabel,
+              icon: const Icon(Icons.label_outline, size: 17),
+              label: const Text('Add label'),
+            ),
+            OutlinedButton.icon(
+              onPressed: onFollowUp,
+              icon: const Icon(Icons.alarm_add_outlined, size: 17),
+              label: Text(
+                ticket.followUpAt == null
+                    ? 'Follow up'
+                    : DateFormat('d MMM').format(ticket.followUpAt!),
+              ),
+            ),
+            if (ticket.lastDeliveryStatus?.trim().isNotEmpty == true)
+              Chip(
+                avatar: const Icon(Icons.done_all_rounded, size: 17),
+                label: Text('Delivery: ${ticket.lastDeliveryStatus}'),
+              ),
+            if (ticket.isWhatsApp)
+              Chip(
+                avatar: const Icon(Icons.schedule_outlined, size: 17),
+                label: Text(
+                  ticket.isWhatsAppServiceWindowOpenAt(DateTime.now())
+                      ? 'Reply window open'
+                      : 'Template required',
+                ),
+              ),
+            ...ticket.labels.map(
+              (label) => InputChip(
+                label: Text(label),
+                onDeleted: () => onRemoveLabel(label),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
         _CollapsibleQuickReplies(replies: replies, onReplyTap: onReplyTap),
       ],
     );

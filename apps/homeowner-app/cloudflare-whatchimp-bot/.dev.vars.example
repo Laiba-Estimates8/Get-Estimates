@@ -5,3 +5,5 @@ WHATCHIMP_ASSIGN_TEAM_MEMBER_URL=https://app.whatchimp.com/api/v1/whatsapp/subsc
 WHATCHIMP_PHONE_NUMBER_ID=440016-179048-1241312125728948
 WHATCHIMP_SUPPORT_TEAM_MEMBER_IDS=307801
 WHATCHIMP_API_TOKEN=replace_with_whatchimp_api_token
+WHATCHIMP_WEBHOOK_SECRET=replace_with_whatchimp_webhook_secret
+WHATCHIMP_CONVERSATION_INGRESS_URL=https://us-central1-get-estimates-pk.cloudfunctions.net/whatchimpConversationIngress
