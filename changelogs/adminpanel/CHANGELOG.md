@@ -4,10 +4,6 @@ This folder tracks day-wise changes for `apps/admin-panel`.
 
 ## Latest Entries
 
-<<<<<<< HEAD
-=======
-- [2026-09-01](./2026-09-01.md) - Preserved real generated thumbnail metadata across Inspiration publishing and replacement flows.
->>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
 - [2026-09-01](./2026-09-01.md) - Loaded the complete Drafts review queue with accurate fetched and displayed totals.
 
 - [2026-08-25](./2026-08-25.md) - Deployed the current admin panel build to Firebase Hosting.

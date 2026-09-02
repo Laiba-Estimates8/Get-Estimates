@@ -783,8 +783,7 @@ export default function DraftModule() {
         patch.galleryImageUrls = nextImageOrder;
         patch.imageUrl = nextImageOrder[0];
         patch.primaryImageUrl = nextImageOrder[0];
-        patch.thumbnailUrl = "";
-        patch.previewImageUrl = "";
+        patch.thumbnailUrl = nextImageOrder[0];
       }
 
       if (publishImmediate) {

@@ -1,8 +1,4 @@
 import 'dart:async' show unawaited;
-<<<<<<< HEAD
-=======
-import 'dart:convert';
->>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
 
 import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/images/firestore_image_uris.dart';
@@ -15,10 +11,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
 import 'package:flutter/material.dart';
-<<<<<<< HEAD
-=======
-import 'package:shared_preferences/shared_preferences.dart';
->>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
 
 class InspirationDocumentRecord {
   const InspirationDocumentRecord({required this.id, required this.data});
@@ -76,41 +68,10 @@ class HomeownerInspirationCarouselPage {
   final bool hasMore;
 }
 
-<<<<<<< HEAD
-=======
-const _homeownerCarouselCacheKey = 'inspiration.homeownerCarousel.v1';
-const _homeownerCarouselCacheTtl = Duration(minutes: 5);
-Future<void>? _homeownerCarouselRefresh;
-
->>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
 Future<HomeownerInspirationCarouselPage> fetchHomeownerInspirationCarouselPage({
   String cursor = '',
   int pageSize = 10,
 }) async {
-<<<<<<< HEAD
-=======
-  if (cursor.isEmpty) {
-    final cached = await _loadCachedHomeownerCarouselPage();
-    if (cached != null) {
-      if (DateTime.now().difference(cached.savedAt) >
-          _homeownerCarouselCacheTtl) {
-        unawaited(_refreshCachedHomeownerCarouselPage(pageSize));
-      }
-      return cached.page;
-    }
-  }
-  return _fetchRemoteHomeownerInspirationCarouselPage(
-    cursor: cursor,
-    pageSize: pageSize,
-  );
-}
-
-Future<HomeownerInspirationCarouselPage>
-_fetchRemoteHomeownerInspirationCarouselPage({
-  required String cursor,
-  required int pageSize,
-}) async {
->>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
   try {
     final result = await FirebaseFunctions.instance
         .httpsCallable('listInspirationFeed')
@@ -141,21 +102,12 @@ _fetchRemoteHomeownerInspirationCarouselPage({
         })
         .where((item) => item.imageUrl.isNotEmpty)
         .toList(growable: false);
-<<<<<<< HEAD
     return HomeownerInspirationCarouselPage(
-=======
-    final page = HomeownerInspirationCarouselPage(
->>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
       items: items,
       totalCount: (data['totalCount'] as num?)?.toInt() ?? items.length,
       nextCursor: (data['nextCursor'] ?? '').toString(),
       hasMore: data['hasMore'] == true,
     );
-<<<<<<< HEAD
-=======
-    if (cursor.isEmpty) await _saveCachedHomeownerCarouselPage(page);
-    return page;
->>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
   } catch (_) {
     final all = await fetchHomeownerInspirationCarouselItems();
     final offset = int.tryParse(cursor) ?? 0;
@@ -163,128 +115,15 @@ _fetchRemoteHomeownerInspirationCarouselPage({
     final items = offset >= all.length
         ? const <HomeownerInspirationCarouselItem>[]
         : all.sublist(offset, end);
-<<<<<<< HEAD
     return HomeownerInspirationCarouselPage(
-=======
-    final page = HomeownerInspirationCarouselPage(
->>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
       items: items,
       totalCount: all.length,
       nextCursor: end.toString(),
       hasMore: end < all.length,
     );
-<<<<<<< HEAD
   }
 }
 
-=======
-    if (cursor.isEmpty) await _saveCachedHomeownerCarouselPage(page);
-    return page;
-  }
-}
-
-Future<void> _refreshCachedHomeownerCarouselPage(int pageSize) async {
-  final existing = _homeownerCarouselRefresh;
-  if (existing != null) return existing;
-  final refresh = _fetchRemoteHomeownerInspirationCarouselPage(
-    cursor: '',
-    pageSize: pageSize,
-  ).then<void>((_) {});
-  _homeownerCarouselRefresh = refresh;
-  try {
-    await refresh;
-  } finally {
-    if (identical(_homeownerCarouselRefresh, refresh)) {
-      _homeownerCarouselRefresh = null;
-    }
-  }
-}
-
-Future<({HomeownerInspirationCarouselPage page, DateTime savedAt})?>
-_loadCachedHomeownerCarouselPage() async {
-  final preferences = await SharedPreferences.getInstance();
-  final raw = preferences.getString(_homeownerCarouselCacheKey);
-  if (raw == null || raw.isEmpty) return null;
-  try {
-    final decoded = jsonDecode(raw);
-    if (decoded is! Map) return null;
-    final data = Map<String, dynamic>.from(decoded);
-    final items = (data['items'] as List? ?? const <Object>[])
-        .whereType<Map>()
-        .map((item) => _homeownerCarouselItemFromJson(item))
-        .where((item) => item.id.isNotEmpty && item.imageUrl.isNotEmpty)
-        .toList(growable: false);
-    final savedAtMs = (data['savedAtMs'] as num?)?.toInt();
-    if (items.isEmpty || savedAtMs == null) return null;
-    return (
-      page: HomeownerInspirationCarouselPage(
-        items: items,
-        totalCount: (data['totalCount'] as num?)?.toInt() ?? items.length,
-        nextCursor: (data['nextCursor'] ?? '').toString(),
-        hasMore: data['hasMore'] == true,
-      ),
-      savedAt: DateTime.fromMillisecondsSinceEpoch(savedAtMs),
-    );
-  } catch (_) {
-    return null;
-  }
-}
-
-Future<void> _saveCachedHomeownerCarouselPage(
-  HomeownerInspirationCarouselPage page,
-) async {
-  if (page.items.isEmpty) return;
-  final preferences = await SharedPreferences.getInstance();
-  await preferences.setString(
-    _homeownerCarouselCacheKey,
-    jsonEncode(<String, Object?>{
-      'items': page.items.map(_homeownerCarouselItemToJson).toList(),
-      'totalCount': page.totalCount,
-      'nextCursor': page.nextCursor,
-      'hasMore': page.hasMore,
-      'savedAtMs': DateTime.now().millisecondsSinceEpoch,
-    }),
-  );
-}
-
-Map<String, Object?> _homeownerCarouselItemToJson(
-  HomeownerInspirationCarouselItem item,
-) => <String, Object?>{
-  'id': item.id,
-  'title': item.title,
-  'imageUrl': item.imageUrl,
-  'fallbackImageUrl': item.fallbackImageUrl,
-  'galleryImageUrls': item.galleryImageUrls,
-  'architectureImageKinds': item.architectureImageKinds,
-  'architectureLayoutLocked': item.architectureLayoutLocked,
-  'displayTags': item.displayTags,
-  'description': item.description,
-  'productId': item.productId,
-};
-
-HomeownerInspirationCarouselItem _homeownerCarouselItemFromJson(Map raw) {
-  final data = Map<String, dynamic>.from(raw);
-  List<String> strings(Object? value) => (value as List? ?? const <Object>[])
-      .map((item) => item.toString())
-      .toList(growable: false);
-  return HomeownerInspirationCarouselItem(
-    id: (data['id'] ?? '').toString(),
-    title: (data['title'] ?? '').toString(),
-    imageUrl: (data['imageUrl'] ?? '').toString(),
-    fallbackImageUrl: (data['fallbackImageUrl'] ?? '').toString(),
-    galleryImageUrls: strings(data['galleryImageUrls']),
-    architectureImageKinds: strings(data['architectureImageKinds']),
-    architectureLayoutLocked:
-        (data['architectureLayoutLocked'] as List? ?? const <Object>[])
-            .map((value) => value == true)
-            .toList(growable: false),
-    displayTags: strings(data['displayTags']),
-    description: (data['description'] ?? '').toString(),
-    productId: (data['productId'] ?? '').toString(),
-  );
-}
-
->>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
 Future<ActiveInspirationDocumentSet> fetchActiveInspirationDocumentSet({
   bool forceRefresh = false,
 }) async {

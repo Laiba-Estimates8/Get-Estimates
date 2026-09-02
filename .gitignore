@@ -80,9 +80,6 @@ ANDROID_RELEASE_SIGNING.txt
 # Monorepo apps
 /apps/website/node_modules/
 /apps/website/dist/
-# Generated Lighthouse exports may embed temporary API and media-download URLs.
-/apps/website/*.report.html
-/apps/website/*.report.json
 /apps/admin-panel/node_modules/
 /apps/admin-panel/dist/
 /apps/dashboard/.next/
@@ -92,11 +89,9 @@ ANDROID_RELEASE_SIGNING.txt
 !/backend/firebase/functions/.env.example
 /apps/homeowner-app/.dart_tool/
 /apps/homeowner-app/build/
-/apps/homeowner-app/android/build/
 /apps/homeowner-app/android/key.properties
 /apps/fabricator-app/.dart_tool/
 /apps/fabricator-app/build/
-/apps/fabricator-app/android/build/
 /security-monitoring-bridge/apps/backend/dist/
 /security-monitoring-bridge/apps/backend/coverage/
 /security-monitoring-bridge/apps/dashboard/.next/

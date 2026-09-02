@@ -23,11 +23,5 @@
       }
     }
   },
-  "etags": {
-    "get-estimates-pk": {
-      "extensionInstances": {
-        "storage-resize-images": "c80a0eda2743aaad3f712ee74d67d0ad3fe8e7289f02d33b08810244f8031c15"
-      }
-    }
-  }
+  "etags": {}
 }

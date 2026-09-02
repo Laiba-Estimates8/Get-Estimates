@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 /// Firestore document → image URI helpers (no Flutter widget dependencies).
 library;
 
@@ -79,12 +78,3 @@ List<String> collectFirestoreImageUris(Map<String, dynamic> data) {
   }
   return out;
 }
-=======
-export 'package:get_estimates_media/get_estimates_media.dart'
-    show
-        collectFirestoreImageUris,
-        isFirestoreDataImageUri,
-        isFirestoreResizedThumbnailUri,
-        resolveFirestoreImageUri,
-        stableMediaCacheKey;
->>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2

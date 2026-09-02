@@ -166,8 +166,8 @@ Each role has:
     - Removed the `Remove All Dummy Data` / `Seed 6-Month Dummy Data` actions
       from the Super Admin dashboard.
     - All dashboards and module screens now render Firestore data only.
-  - Super Admin accounts are provisioned through an authorized administrative
-    workflow; no default production credential is distributed with the app.
+  - Added Super Admin bootstrap account: `burhansharif@getestmates.pk`
+    (password `1234`, auto-provisioned on first login).
   - Login screen now accepts either Employee ID or work email.
   - Create-Employee form now requires an Employee Email (used to log in).
 

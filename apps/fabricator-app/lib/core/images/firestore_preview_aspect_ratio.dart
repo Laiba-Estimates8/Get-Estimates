@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -142,11 +141,3 @@ Future<double?> _resolveAspectRatioFromProvider(ImageProvider provider) async {
   stream.addListener(listener);
   return completer.future;
 }
-=======
-export 'package:get_estimates_media/get_estimates_media.dart'
-    show
-        kLandscapePreviewAspectRatio,
-        kPortraitPreviewAspectRatio,
-        kSquarePreviewAspectRatio,
-        resolveFirestorePreviewAspectRatio;
->>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2

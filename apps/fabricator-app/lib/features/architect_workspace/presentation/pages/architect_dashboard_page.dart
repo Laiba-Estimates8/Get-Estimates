@@ -5,20 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:app/core/theme/app_colors.dart';
-<<<<<<< HEAD
 import 'package:app/core/router/app_router.dart';
 import 'package:app/features/architect_workspace/data/architect_workspace_store.dart';
 import 'package:app/features/inspiration_gallery/presentation/cubit/inspiration_gallery_cubit.dart';
-=======
-import 'package:app/core/images/firestore_image_precache.dart';
-import 'package:app/core/di/injector.dart';
-import 'package:app/core/router/app_router.dart';
-import 'package:app/features/architect_workspace/data/architect_workspace_store.dart';
-import 'package:app/features/inspiration_gallery/application/usecases/load_inspiration_carousel_page_usecase.dart';
-import 'package:app/features/inspiration_gallery/presentation/cubit/inspiration_gallery_cubit.dart';
-import 'package:app/features/inspiration_gallery/domain/entities/inspiration_feed_surface.dart';
-import 'package:app/features/inspiration_gallery/domain/entities/inspiration_gallery_item.dart';
->>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
 import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -404,11 +393,7 @@ class _ArchitectDashboardHeaderDelegate extends SliverPersistentHeaderDelegate {
                   if (!collapsed) ...[
                     const SizedBox(height: 40),
                     Text(
-<<<<<<< HEAD
                       'Welcome back, architect',
-=======
-                      'Welcome back, designer',
->>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
                       style: TextStyle(
                         color: Colors.white.withValues(alpha: .92),
                         fontSize: data.sp(14).clamp(12, 16),
@@ -560,11 +545,7 @@ class _ArchitectHeroAvatar extends StatelessWidget {
     return RepaintBoundary(
       child: Semantics(
         button: true,
-<<<<<<< HEAD
         label: 'Open architect profile',
-=======
-        label: 'Open designer profile',
->>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
         child: Material(
           color: AppColors.primaryGrStart,
           shape: const CircleBorder(),
@@ -572,7 +553,6 @@ class _ArchitectHeroAvatar extends StatelessWidget {
           child: InkWell(
             onTap: onTap,
             customBorder: const CircleBorder(),
-<<<<<<< HEAD
             child: CircleAvatar(
               radius: 20,
               backgroundColor: AppColors.primaryGrStart,
@@ -588,37 +568,6 @@ class _ArchitectHeroAvatar extends StatelessWidget {
                       ),
                     )
                   : null,
-=======
-            child: ClipOval(
-              child: SizedBox.square(
-                dimension: 40,
-                child: imageUrl.trim().isEmpty
-                    ? Center(
-                        child: Text(
-                          initials.isEmpty ? 'A' : initials,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      )
-                    : FirestoreImage(
-                        uri: imageUrl,
-                        width: 40,
-                        height: 40,
-                        fit: BoxFit.cover,
-                        placeholder: Center(
-                          child: Text(
-                            initials.isEmpty ? 'A' : initials,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ),
-              ),
->>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
             ),
           ),
         ),
@@ -1099,19 +1048,10 @@ class _DashboardProjectCard extends StatelessWidget {
                   width: 58,
                   height: 58,
                   child: hasVisual
-<<<<<<< HEAD
                       ? Image.network(
                           project.assetUrls.first,
                           fit: BoxFit.cover,
                           errorBuilder: (_, _, _) => const _ProjectFallback(),
-=======
-                      ? FirestoreImage(
-                          uri: project.assetUrls.first,
-                          width: 58,
-                          height: 58,
-                          fit: BoxFit.cover,
-                          placeholder: const _ProjectFallback(),
->>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
                         )
                       : const _ProjectFallback(),
                 ),
@@ -1198,54 +1138,6 @@ class _ArchitectInspirationCarouselState
   Timer? _autoSlideTimer;
   int _currentIndex = 0;
   bool _hasPositionedController = false;
-<<<<<<< HEAD
-=======
-  String _lastWarmupSignature = '';
-  List<InspirationGalleryItem> _items = const <InspirationGalleryItem>[];
-  bool _loading = true;
-
-  @override
-  void initState() {
-    super.initState();
-    unawaited(_load());
-  }
-
-  Future<void> _load() async {
-    final result = await getIt<LoadInspirationCarouselPageUseCase>().call(
-      pageSize: 6,
-      surface: InspirationFeedSurface.designer,
-    );
-    if (!mounted) return;
-    result.when(
-      success: (page) => setState(() {
-        _items = page.items;
-        _loading = false;
-      }),
-      failure: (_) => setState(() => _loading = false),
-    );
-  }
-
-  void _warmVisibleWindow(
-    List<InspirationGalleryItem> items,
-    int virtualIndex,
-  ) {
-    if (!mounted || items.isEmpty) return;
-    final index = virtualIndex % items.length;
-    final uris = <String>[
-      for (var offset = 0; offset <= 2; offset++)
-        items[(index + offset) % items.length].imageUrl,
-    ].where((uri) => uri.trim().isNotEmpty).toList(growable: false);
-    final signature = uris.join('|');
-    if (signature.isEmpty || signature == _lastWarmupSignature) return;
-    _lastWarmupSignature = signature;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      unawaited(
-        FirestoreImagePrecache.warmUris(context, uris, limit: uris.length),
-      );
-    });
-  }
->>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
 
   void _startAutoSlide(int itemCount) {
     if (_autoSlideTimer != null) return;
@@ -1271,20 +1163,12 @@ class _ArchitectInspirationCarouselState
 
   @override
   Widget build(BuildContext context) {
-<<<<<<< HEAD
     final state = context.watch<InspirationGalleryCubit>().state;
     final items = state.items
         .where((item) => item.imageUrl.isNotEmpty)
         .take(6)
         .toList();
     if (state.loading && items.isEmpty) {
-=======
-    final items = _items
-        .where((item) => item.imageUrl.isNotEmpty)
-        .take(6)
-        .toList();
-    if (_loading && items.isEmpty) {
->>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
       return const SizedBox(
         height: 286,
         child: DecoratedBox(
@@ -1298,10 +1182,6 @@ class _ArchitectInspirationCarouselState
     }
     if (items.isEmpty) return const SizedBox.shrink();
     _startAutoSlide(items.length);
-<<<<<<< HEAD
-=======
-    _warmVisibleWindow(items, _currentIndex);
->>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
     final width = MediaQuery.sizeOf(context).width;
     final carouselHeight = (width * .62).clamp(232.0, 300.0);
     if (!_hasPositionedController) {
@@ -1328,10 +1208,6 @@ class _ArchitectInspirationCarouselState
               itemCount: _virtualItemCount,
               onPageChanged: (index) {
                 _currentIndex = index;
-<<<<<<< HEAD
-=======
-                _warmVisibleWindow(items, index);
->>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
                 _startAutoSlide(items.length);
               },
               itemBuilder: (context, index) {
@@ -1464,7 +1340,6 @@ class _RecentProjectsCarouselState extends State<_RecentProjectsCarousel> {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-<<<<<<< HEAD
                       Image.network(
                         image,
                         fit: BoxFit.cover,
@@ -1477,19 +1352,6 @@ class _RecentProjectsCarouselState extends State<_RecentProjectsCarousel> {
                                 size: 42,
                               ),
                             ),
-=======
-                      FirestoreImage(
-                        uri: image,
-                        fit: BoxFit.cover,
-                        placeholder: const ColoredBox(
-                          color: Color(0xFFEAF4EF),
-                          child: Icon(
-                            Icons.image_not_supported_outlined,
-                            color: _dashboardPrimary,
-                            size: 42,
-                          ),
-                        ),
->>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
                       ),
                       const DecoratedBox(
                         decoration: BoxDecoration(

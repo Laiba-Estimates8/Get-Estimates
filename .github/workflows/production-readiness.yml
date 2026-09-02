@@ -106,7 +106,6 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
-<<<<<<< HEAD
       - name: Reclaim disk for Homeowner release packaging
         if: matrix.app == 'apps/homeowner-app'
         uses: jlumbroso/free-disk-space@54081f138730dfa15788a46383842cd2f914a1be # v1.3.1
@@ -118,8 +117,6 @@ jobs:
           docker-images: true
           tool-cache: false
           swap-storage: true
-=======
->>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: stable
@@ -133,7 +130,6 @@ jobs:
       - name: Test
         working-directory: ${{ matrix.app }}
         run: flutter test
-<<<<<<< HEAD
       - name: Verify homeowner release-mode Android packaging
         if: matrix.app == 'apps/homeowner-app'
         working-directory: ${{ matrix.app }}
@@ -141,45 +137,3 @@ jobs:
           flutter clean
           flutter pub get
           flutter build apk --release --split-per-abi --no-pub
-=======
-
-  homeowner-release:
-    runs-on: ubuntu-22.04
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-        with:
-          persist-credentials: false
-      - name: Reclaim disk for Homeowner release packaging
-        uses: jlumbroso/free-disk-space@54081f138730dfa15788a46383842cd2f914a1be # v1.3.1
-        with:
-          android: false
-          dotnet: true
-          haskell: true
-          large-packages: false
-          docker-images: true
-          tool-cache: false
-          swap-storage: false
-      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
-        with:
-          distribution: temurin
-          java-version: 21
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
-        with:
-          channel: stable
-          cache: true
-      - name: Resolve Homeowner dependencies
-        working-directory: apps/homeowner-app
-        run: flutter pub get
-      - name: Verify Homeowner release-mode Android packaging
-        working-directory: apps/homeowner-app
-        timeout-minutes: 30
-        env:
-          GRADLE_OPTS: >-
-            -Dorg.gradle.vfs.watch=false
-            -Dorg.gradle.jvmargs="-Xmx3G -XX:MaxMetaspaceSize=768m -XX:ReservedCodeCacheSize=384m -XX:+HeapDumpOnOutOfMemoryError"
-            -Dorg.gradle.parallel=false
-            -Dorg.gradle.workers.max=1
-            -Dkotlin.daemon.jvm.options=-Xmx768m
-        run: flutter build apk --release --target-platform android-arm64 --no-pub
->>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2

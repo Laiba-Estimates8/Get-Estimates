@@ -41,11 +41,7 @@ EXTERNAL SOURCES:
     :path: ".symlinks/plugins/printing/ios"
 
 SPEC CHECKSUMS:
-<<<<<<< HEAD
   Flutter: cabc95a1d2626b1b06e7179b784ebcf0c0cde467
-=======
-  Flutter: 71a624a5bc0c04062bf19101d501e466baf2fb47
->>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
   flutter_native_video_trimmer: 11f6c679971dc3844519b485b9c878df8675ae3a
   get_thumbnail_video: 1a754d46b860dffefcc57b7290a43089cd5d7e58
   libwebp: 02b23773aedb6ff1fd38cec7a77b81414c6842a8
@@ -53,4 +49,4 @@ SPEC CHECKSUMS:
 
 PODFILE CHECKSUM: 75263ab2973a03e7ef77315687ce8d4bb6c1fd31
 
-COCOAPODS: 1.17.0
+COCOAPODS: 1.16.2

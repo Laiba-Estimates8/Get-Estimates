@@ -1,9 +1,5 @@
 import 'package:app/features/inspiration_gallery/data/datasources/inspiration_gallery_local_datasource.dart';
 import 'package:app/features/inspiration_gallery/data/models/inspiration_gallery_item_model.dart';
-<<<<<<< HEAD
-=======
-import 'package:app/features/inspiration_gallery/domain/entities/inspiration_feed_surface.dart';
->>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -52,32 +48,6 @@ void main() {
       hasLength(1),
     );
   });
-<<<<<<< HEAD
-=======
-
-  test('keeps Fabricator and Designer carousel pages separate', () async {
-    final source = InspirationGalleryLocalDataSource(now: () => now);
-    await source.saveCachedCarouselPage(
-      InspirationFeedSurface.fabricator,
-      items: const <InspirationGalleryItemModel>[_item],
-      totalCount: 12,
-      nextCursor: 'fabricator-next',
-      hasMore: true,
-    );
-
-    final fabricator = await source.loadCachedCarouselPage(
-      InspirationFeedSurface.fabricator,
-    );
-    final designer = await source.loadCachedCarouselPage(
-      InspirationFeedSurface.designer,
-    );
-
-    expect(fabricator?.items.single.id, 'gallery-1');
-    expect(fabricator?.nextCursor, 'fabricator-next');
-    expect(fabricator?.savedAt, now);
-    expect(designer, isNull);
-  });
->>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
 }
 
 const _item = InspirationGalleryItemModel(

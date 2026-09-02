@@ -1,8 +1,4 @@
 import 'package:flutter/material.dart';
-<<<<<<< HEAD
-=======
-import 'package:app/shared/widgets/firestore_image.dart';
->>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
 
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/architect_workspace/data/architect_workspace_store.dart';
@@ -144,11 +140,7 @@ class _ArchitectProjectsPageState extends State<ArchitectProjectsPage> {
       context,
       title: 'Delete this project?',
       message:
-<<<<<<< HEAD
           'The project and its presentation entry will be removed from your architect workspace.',
-=======
-          'The project and its presentation entry will be removed from your designer workspace.',
->>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
     );
     if (shouldDelete) await _store.deleteProject(index);
   }
@@ -534,7 +526,6 @@ class _ProjectVisualCardState extends State<_ProjectVisualCard> {
                           itemCount: assets.length,
                           onPageChanged: (value) =>
                               setState(() => _page = value),
-<<<<<<< HEAD
                           itemBuilder: (context, index) => Image.network(
                             assets[index],
                             fit: BoxFit.cover,
@@ -546,18 +537,6 @@ class _ProjectVisualCardState extends State<_ProjectVisualCard> {
                                     color: Color(0xFF4F9672),
                                   ),
                                 ),
-=======
-                          itemBuilder: (context, index) => FirestoreImage(
-                            uri: assets[index],
-                            fit: BoxFit.cover,
-                            placeholder: const ColoredBox(
-                              color: Color(0xFFEAF4EF),
-                              child: Icon(
-                                Icons.broken_image_outlined,
-                                color: Color(0xFF4F9672),
-                              ),
-                            ),
->>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
                           ),
                         ),
                         if (assets.length > 1)

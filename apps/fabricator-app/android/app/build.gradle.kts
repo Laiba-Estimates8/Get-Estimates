@@ -1,6 +1,4 @@
-import com.android.build.api.dsl.ApplicationExtension
 import java.util.Properties
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     id("com.android.application")
@@ -26,17 +24,8 @@ val hasReleaseSigningCredentials =
     releaseSigningPropertyNames.all { propertyName ->
         !keystoreProperties.getProperty(propertyName).isNullOrBlank()
     }
-val isStoreBundleTask = gradle.startParameter.taskNames.any { taskName ->
-    taskName.contains("bundleRelease", ignoreCase = true)
-}
-if (isStoreBundleTask && !hasReleaseSigningCredentials) {
-    throw GradleException(
-        "Fabricator store release bundles require apps/fabricator-app/android/key.properties " +
-            "and the configured upload keystore.",
-    )
-}
 
-extensions.configure<ApplicationExtension> {
+android {
     namespace = "app.getestimates.fb"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
@@ -56,6 +45,10 @@ extensions.configure<ApplicationExtension> {
         isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = JavaVersion.VERSION_17.toString()
     }
 
     defaultConfig {
@@ -86,12 +79,6 @@ extensions.configure<ApplicationExtension> {
                     signingConfigs.getByName("debug")
                 }
         }
-    }
-}
-
-kotlin {
-    compilerOptions {
-        jvmTarget.set(JvmTarget.JVM_17)
     }
 }
 

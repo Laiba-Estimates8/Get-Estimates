@@ -1,8 +1,3 @@
-<<<<<<< HEAD
-=======
-import 'dart:async';
-
->>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
 import 'package:app/core/errors/failures.dart';
 import 'package:app/core/images/firestore_image_uris.dart';
 import 'package:app/core/result/result.dart';
@@ -10,10 +5,6 @@ import 'package:app/features/inspiration_gallery/data/datasources/inspiration_ga
 import 'package:app/features/inspiration_gallery/data/datasources/inspiration_gallery_remote_datasource.dart';
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_gallery_item.dart';
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_carousel_page.dart';
-<<<<<<< HEAD
-=======
-import 'package:app/features/inspiration_gallery/domain/entities/inspiration_feed_surface.dart';
->>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
 import 'package:app/features/inspiration_gallery/domain/repositories/inspiration_gallery_repository.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -22,18 +13,10 @@ class InspirationGalleryRepositoryImpl implements InspirationGalleryRepository {
   InspirationGalleryRepositoryImpl(this._remote, this._local);
 
   static const Duration cacheStaleAfter = Duration(hours: 6);
-<<<<<<< HEAD
-=======
-  static const Duration carouselCacheStaleAfter = Duration(minutes: 5);
->>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
 
   final InspirationGalleryRemoteDataSource _remote;
   final InspirationGalleryLocalDataSource _local;
   Future<void>? _refreshInFlight;
-<<<<<<< HEAD
-=======
-  final Map<InspirationFeedSurface, Future<void>> _carouselRefreshes = {};
->>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
 
   @override
   Stream<List<InspirationGalleryItem>> watchGalleryItems() =>
@@ -147,41 +130,12 @@ class InspirationGalleryRepositoryImpl implements InspirationGalleryRepository {
   Future<Result<InspirationCarouselPage>> loadCarouselPage({
     String cursor = '',
     int pageSize = 10,
-<<<<<<< HEAD
   }) async {
-=======
-    InspirationFeedSurface surface = InspirationFeedSurface.fabricator,
-  }) async {
-    if (cursor.isEmpty) {
-      final cached = await _local.loadCachedCarouselPage(surface);
-      if (cached != null) {
-        if (DateTime.now().difference(cached.savedAt) >
-            carouselCacheStaleAfter) {
-          unawaited(_refreshCarouselPage(surface, pageSize));
-        }
-        return Success(_carouselPageFromCache(cached));
-      }
-    }
->>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
     try {
       final page = await _remote.loadCarouselPage(
         cursor: cursor,
         pageSize: pageSize,
-<<<<<<< HEAD
       );
-=======
-        surface: surface,
-      );
-      if (cursor.isEmpty) {
-        await _local.saveCachedCarouselPage(
-          surface,
-          items: page.items,
-          totalCount: page.totalCount,
-          nextCursor: page.nextCursor,
-          hasMore: page.hasMore,
-        );
-      }
->>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
       return Success(
         InspirationCarouselPage(
           items: page.items.map((item) => item.toEntity()).toList(),
@@ -207,51 +161,6 @@ class InspirationGalleryRepositoryImpl implements InspirationGalleryRepository {
     }
   }
 
-<<<<<<< HEAD
-=======
-  InspirationCarouselPage _carouselPageFromCache(
-    CachedInspirationCarouselPage cached,
-  ) => InspirationCarouselPage(
-    items: cached.items.map((item) => item.toEntity()).toList(growable: false),
-    totalCount: cached.totalCount,
-    nextCursor: cached.nextCursor,
-    hasMore: cached.hasMore,
-  );
-
-  Future<void> _refreshCarouselPage(
-    InspirationFeedSurface surface,
-    int pageSize,
-  ) async {
-    final existing = _carouselRefreshes[surface];
-    if (existing != null) return existing;
-    final refresh = () async {
-      try {
-        final page = await _remote.loadCarouselPage(
-          pageSize: pageSize,
-          surface: surface,
-        );
-        await _local.saveCachedCarouselPage(
-          surface,
-          items: page.items,
-          totalCount: page.totalCount,
-          nextCursor: page.nextCursor,
-          hasMore: page.hasMore,
-        );
-      } catch (_) {
-        // A stale first page is still usable; the next request retries.
-      }
-    }();
-    _carouselRefreshes[surface] = refresh;
-    try {
-      await refresh;
-    } finally {
-      if (identical(_carouselRefreshes[surface], refresh)) {
-        _carouselRefreshes.remove(surface);
-      }
-    }
-  }
-
->>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
   Failure _mapFailure(Object error) {
     if (error is FirebaseException) {
       if (error.code == 'permission-denied' ||

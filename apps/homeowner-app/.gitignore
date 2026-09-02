@@ -58,9 +58,6 @@ app.*.map.json
 /windows/flutter/generated_plugin_registrant.h
 /windows/flutter/generated_plugins.cmake
 /macos/Flutter/GeneratedPluginRegistrant.swift
-/linux/flutter/ephemeral/
-/windows/flutter/ephemeral/
-/macos/Flutter/ephemeral/
 
 # Node helper: tool/rasterize_asset1_svg_to_png.cjs
 /tool/node_modules/

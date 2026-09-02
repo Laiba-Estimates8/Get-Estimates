@@ -22,16 +22,10 @@ StartupDestination signedOutStartupDestinationForRole(String? role) {
 
 StartupDestination resolveSignedOutStartupDestination({
   required bool hasSeenOnboarding,
-<<<<<<< HEAD
   required bool hasAuthenticatedAccount,
   required String? role,
 }) {
   if (!hasSeenOnboarding || !hasAuthenticatedAccount) {
-=======
-  required String? role,
-}) {
-  if (!hasSeenOnboarding) {
->>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
     return StartupDestination.onboarding;
   }
   return signedOutStartupDestinationForRole(role);

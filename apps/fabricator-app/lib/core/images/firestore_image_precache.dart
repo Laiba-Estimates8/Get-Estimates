@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 import 'package:app/core/images/firestore_data_uri_bytes_cache.dart';
 import 'package:app/core/images/firestore_image_uri_resolver.dart';
 import 'package:app/core/images/firestore_image_uris.dart';
@@ -143,7 +142,3 @@ class FirestoreImagePrecache {
     );
   }
 }
-=======
-export 'package:get_estimates_media/get_estimates_media.dart'
-    show FirestoreImagePrecache;
->>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2

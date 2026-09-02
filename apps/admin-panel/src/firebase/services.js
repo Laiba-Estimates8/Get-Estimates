@@ -835,79 +835,6 @@ function buildStorageObjectMetadata(contentType) {
   };
 }
 
-const PUBLIC_STORAGE_BUCKET =
-  String(resolvedFirebaseConfig?.storageBucket ?? "get-estimates-pk.firebasestorage.app").trim();
-const GALLERY_THUMBNAIL_SUFFIX = "_400x400.webp";
-const GALLERY_PREVIEW_SUFFIX = "_960x640.webp";
-
-function galleryDerivativeStoragePath(storagePath, suffix) {
-  const original = String(storagePath ?? "").trim();
-  const slash = original.lastIndexOf("/");
-  if (slash < 0 || original.includes("/thumbnails/")) return "";
-  const directory = original.slice(0, slash);
-  const filename = original.slice(slash + 1);
-  const dot = filename.lastIndexOf(".");
-  const stem = dot > 0 ? filename.slice(0, dot) : filename;
-  return directory && stem
-    ? `${directory}/thumbnails/${stem}${suffix}`
-    : "";
-}
-
-function publicStorageObjectUrl(storagePath) {
-  const path = String(storagePath ?? "").trim();
-  if (!PUBLIC_STORAGE_BUCKET || !path) return "";
-  return `https://storage.googleapis.com/${PUBLIC_STORAGE_BUCKET}/${encodeURI(path)}`;
-}
-
-function mediaDerivativeFields(slideOrPath, originalUrl = "") {
-  const storagePath = String(
-    typeof slideOrPath === "string" ? slideOrPath : slideOrPath?.storagePath ?? "",
-  ).trim();
-  const thumbnailStoragePath = galleryDerivativeStoragePath(
-    storagePath,
-    GALLERY_THUMBNAIL_SUFFIX,
-  );
-  const previewStoragePath = galleryDerivativeStoragePath(
-    storagePath,
-    GALLERY_PREVIEW_SUFFIX,
-  );
-  const thumbnailUrl = publicStorageObjectUrl(thumbnailStoragePath);
-  const previewImageUrl = publicStorageObjectUrl(previewStoragePath);
-  const source = typeof slideOrPath === "object" && slideOrPath ? slideOrPath : {};
-  return {
-    originalStoragePath: storagePath,
-    thumbnailStoragePath,
-    previewStoragePath,
-    thumbnailUrl,
-    previewImageUrl,
-    originalImageUrl: String(originalUrl ?? "").trim(),
-    contentVersion: storagePath,
-    originalMimeType: String(source.type ?? "").trim(),
-    originalByteSize: Number(source.size ?? 0) || 0,
-    thumbnailMimeType: "image/webp",
-    thumbnailByteSize: 0,
-    previewMimeType: "image/webp",
-    previewByteSize: 0,
-    thumbnailWidth: thumbnailStoragePath ? 400 : 0,
-    thumbnailHeight: thumbnailStoragePath ? 400 : 0,
-    previewWidth: previewStoragePath ? 960 : 0,
-    previewHeight: previewStoragePath ? 640 : 0,
-  };
-}
-
-function mediaDerivativeFieldsForImageUrl(images, originalUrl) {
-  const target = String(originalUrl ?? "").trim();
-  const slides = Array.isArray(images) ? images : [];
-  const slide = slides.find((candidate) => {
-    if (!candidate || typeof candidate !== "object") return false;
-    const value = String(
-      candidate.url ?? candidate.imageUrl ?? candidate.downloadUrl ?? candidate.imageCode ?? "",
-    ).trim();
-    return value && value === target;
-  });
-  return mediaDerivativeFields(slide, target);
-}
-
 /** Admin caps product photos at 2 MiB; single-request uploads are faster than resumable for this size range. */
 const PRODUCT_IMAGE_SIMPLE_UPLOAD_MAX_BYTES = Math.ceil(2.35 * 1024 * 1024);
 
@@ -1632,10 +1559,9 @@ export async function uploadGalleryImage(file, metadata = {}) {
     source: "admin_panel",
     imageCode: "",
     imageUrl: url,
-    ...mediaDerivativeFields(
-      { storagePath, type: imageFile.type || file.type, size: imageFile.size },
-      url,
-    ),
+    // FIX 6: placeholder until Resize Images extension provides a smaller variant.
+    // TODO: replace thumbnailUrl with 400x400 resized variant once Firebase Resize Images extension is confirmed active.
+    thumbnailUrl: url,
     storagePath,
     status: "active",
     createdAt: serverTimestamp(),
@@ -3450,7 +3376,7 @@ export async function publishProductDraft(itemId, options = {}) {
     descriptionHtml,
     imageCode: "",
     imageUrl: primaryImageUrl,
-    ...mediaDerivativeFieldsForImageUrl(publishImages, primaryImageUrl),
+    thumbnailUrl: primaryImageUrl,
     ...(imageUrls.length ? { imageUrls, galleryImageUrls: imageUrls } : {}),
     status: "active",
     approvedBy: approverMeta.createdBy,
@@ -3819,7 +3745,7 @@ export async function reorderProductGalleryImages(productId, orderedDisplayRefs)
     imageUrl: primaryUrl,
     primaryImageUrl: primaryUrl,
     primaryImageCode: "",
-    ...mediaDerivativeFields(newSlides[0], primaryUrl),
+    thumbnailUrl: primaryUrl,
     updatedAt: serverTimestamp(),
   };
 
@@ -3855,7 +3781,7 @@ export async function reorderProductGalleryImages(productId, orderedDisplayRefs)
     const mirrorPatch = {
       imageCode: "",
       imageUrl: primaryUrl,
-      ...mediaDerivativeFields(newSlides[0], primaryUrl),
+      thumbnailUrl: primaryUrl,
       imageUrls,
       storagePath: String(newSlides[0]?.storagePath ?? ""),
       updatedAt: serverTimestamp(),
@@ -3915,10 +3841,7 @@ export async function replaceInspirationGalleryImage(itemId, file, previousStora
   const galleryPatch = {
     imageCode: "",
     imageUrl: url,
-    ...mediaDerivativeFields(
-      { storagePath, type: imageFile.type || file.type, size: imageFile.size },
-      url,
-    ),
+    thumbnailUrl: url,
     imageUrls: galleryUrls,
     storagePath,
     updatedAt: serverTimestamp(),
@@ -3968,14 +3891,14 @@ export async function replaceInspirationGalleryImage(itemId, file, previousStora
         imageUrl: primaryUrl,
         primaryImageCode: "",
         primaryImageUrl: primaryUrl,
-        ...mediaDerivativeFields(slides[0], primaryUrl),
+        thumbnailUrl: primaryUrl,
         updatedAt: serverTimestamp(),
       });
       mirrorSnapshot.docs.forEach((mirrorDoc) => {
         batch.update(mirrorDoc.ref, {
           imageCode: "",
           imageUrl: primaryUrl,
-          ...mediaDerivativeFields(slides[0], primaryUrl),
+          thumbnailUrl: primaryUrl,
           imageUrls: productUrls,
           storagePath: String(slides[0]?.storagePath ?? ""),
           updatedAt: serverTimestamp(),
@@ -4387,7 +4310,9 @@ export async function uploadProduct(files, metadata = {}) {
     })),
     primaryImageCode: "",
     primaryImageUrl: primaryUrl,
-    ...mediaDerivativeFields(primary, primaryUrl),
+    // FIX 6: placeholder until Resize Images extension provides a smaller variant.
+    // TODO: replace thumbnailUrl with 400x400 resized variant once Firebase Resize Images extension is confirmed active.
+    thumbnailUrl: primaryUrl,
     status: "active",
     source: "admin_panel",
     sku: String(metadata.sku ?? "").trim(),
@@ -4446,7 +4371,9 @@ export async function uploadProduct(files, metadata = {}) {
     materialId: payload.materialId ?? "",
     imageCode: "",
     imageUrl: primaryUrl,
-    ...mediaDerivativeFields(primarySlide, primaryUrl),
+    // FIX 6: placeholder until Resize Images extension provides a smaller variant.
+    // TODO: replace thumbnailUrl with 400x400 resized variant once Firebase Resize Images extension is confirmed active.
+    thumbnailUrl: primaryUrl,
     imageUrls: payload.imageUrls,
     storagePath: primarySlide?.storagePath ? String(primarySlide.storagePath) : "",
     status: "active",

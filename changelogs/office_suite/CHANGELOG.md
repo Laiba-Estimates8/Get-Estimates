@@ -4,11 +4,7 @@ This folder tracks day-wise changes for `apps/office_suite`.
 
 ## Latest Entries
 
-<<<<<<< HEAD
 - [2026-09-02](./2026-09-02.md) - Made FSE site visits editable, changed customer details to optional, and exposed captured coordinates on saved visits.
-=======
-- [2026-09-02](./2026-09-02.md) - Made FSE site visits editable and removed legacy plaintext credentials and extension signing material from the repository tip.
->>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
 - [2026-09-01](./2026-09-01.md) - Added the dedicated WhatChimp workspace and its omnichannel support operations.
 - [2026-08-27](./2026-08-27.md) - Added a dedicated FSE Site Visits workspace for assigned site-visit tasks.
 

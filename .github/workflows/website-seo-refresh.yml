@@ -22,23 +22,11 @@ concurrency:
 jobs:
   build-audit-deploy:
     runs-on: ubuntu-latest
-<<<<<<< HEAD
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
         with:
           node-version: 20
-=======
-    env:
-      FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_GET_ESTIMATES_PK }}
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
-        with:
-          node-version: 22
->>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
           cache: npm
           cache-dependency-path: apps/website/package-lock.json
       - name: Install website dependencies
@@ -50,7 +38,6 @@ jobs:
           npm run lint
           npm run build
       - name: Deploy website hosting only
-<<<<<<< HEAD
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: "${{ secrets.GITHUB_TOKEN }}"
@@ -58,16 +45,3 @@ jobs:
           channelId: live
           projectId: get-estimates-pk
           target: website
-=======
-        if: env.FIREBASE_SERVICE_ACCOUNT != ''
-        uses: FirebaseExtended/action-hosting-deploy@500ac625ca2dd40cbd15f7659af953801858032a # v0
-        with:
-          repoToken: "${{ secrets.GITHUB_TOKEN }}"
-          firebaseServiceAccount: "${{ env.FIREBASE_SERVICE_ACCOUNT }}"
-          channelId: live
-          projectId: get-estimates-pk
-          target: website
-      - name: Report disabled website deployment
-        if: env.FIREBASE_SERVICE_ACCOUNT == ''
-        run: echo "::notice::Website lint and build passed; deployment skipped because FIREBASE_SERVICE_ACCOUNT_GET_ESTIMATES_PK is not configured."
->>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2

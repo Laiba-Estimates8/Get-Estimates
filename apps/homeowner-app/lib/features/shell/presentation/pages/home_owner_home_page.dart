@@ -3638,7 +3638,7 @@ class _EstimatorCard extends StatefulWidget {
 
 class _EstimatorCardState extends State<_EstimatorCard>
     with WidgetsBindingObserver {
-  static const int _carouselPrefetchCount = 2;
+  static const int _carouselPrefetchCount = 8;
 
   late PageController _pageController;
   Timer? _timer;

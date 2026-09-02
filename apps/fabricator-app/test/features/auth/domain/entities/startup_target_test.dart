@@ -35,7 +35,6 @@ void main() {
       );
     });
 
-<<<<<<< HEAD
     test('never-authenticated signed-out users replay onboarding', () {
       expect(
         resolveSignedOutStartupDestination(
@@ -44,58 +43,32 @@ void main() {
           role: 'fabricator',
         ),
         StartupDestination.onboarding,
-=======
-    test('completed onboarding persists for signed-out guests', () {
-      expect(
-        resolveSignedOutStartupDestination(
-          hasSeenOnboarding: true,
-          role: 'fabricator',
-        ),
-        StartupDestination.homePreview,
->>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
       );
       expect(
         resolveSignedOutStartupDestination(
           hasSeenOnboarding: false,
-<<<<<<< HEAD
           hasAuthenticatedAccount: false,
-=======
->>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
           role: 'architect',
         ),
         StartupDestination.onboarding,
       );
-<<<<<<< HEAD
-=======
-      expect(
-        resolveSignedOutStartupDestination(hasSeenOnboarding: true, role: null),
-        StartupDestination.roleSelection,
-      );
->>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
     });
 
     test('logged-out account holders retain their guest routing', () {
       expect(
         resolveSignedOutStartupDestination(
           hasSeenOnboarding: true,
-<<<<<<< HEAD
           hasAuthenticatedAccount: true,
-=======
->>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
           role: 'fabricator',
         ),
         StartupDestination.homePreview,
       );
       expect(
-<<<<<<< HEAD
         resolveSignedOutStartupDestination(
           hasSeenOnboarding: true,
           hasAuthenticatedAccount: true,
           role: null,
         ),
-=======
-        resolveSignedOutStartupDestination(hasSeenOnboarding: true, role: null),
->>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
         StartupDestination.roleSelection,
       );
     });

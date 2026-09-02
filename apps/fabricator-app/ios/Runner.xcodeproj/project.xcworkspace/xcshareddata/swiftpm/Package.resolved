@@ -116,18 +116,6 @@
         "revision" : "f4a19a3c313dc2616c70bb49d29a799fb16be837",
         "version" : "2.4.1"
       }
-<<<<<<< HEAD
-=======
-    },
-    {
-      "identity" : "recaptcha-enterprise-mobile-sdk",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/GoogleCloudPlatform/recaptcha-enterprise-mobile-sdk.git",
-      "state" : {
-        "revision" : "85588690041e63784be7bcb4b631c32565127ba2",
-        "version" : "18.9.1"
-      }
->>>>>>> 1b83a38ccf45dea0bd1b39dfd2beed5f8eafc4a2
     }
   ],
   "version" : 2

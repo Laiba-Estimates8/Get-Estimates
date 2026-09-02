@@ -1,0 +1,17 @@
+{
+  "BUCKET": "get-estimates-pk.appspot.com",
+  "OUTPUT_PATH": "{dir}/thumbnails/{filename}",
+  "PATHS": "",
+  "EXCLUDE_PATHS": "",
+  "FAILED_OUTPUT_PATH": "{dir}/thumbnails/failed/{filename}",
+  "CACHE_CONTROL": "public, max-age=31536000",
+  "SIZES": "400x400",
+  "CONVERT_TO": "jpg",
+  "MAKE_PUBLIC": "false",
+  "BACKFILL": "false",
+  "SHARP_OPTIONS": "{\"fit\":\"cover\",\"withoutEnlargement\":true}",
+  "ALLOW_ANIMATED": "false",
+  "FUNCTION_MEMORY": "512MB",
+  "CONTENT_FILTER_LEVEL": "NONE",
+  "PLACEHOLDER_PATH": ""
+}
