@@ -329,7 +329,7 @@ class _HomeownerEditProfileViewState extends State<_HomeownerEditProfileView> {
                                   data: data,
                                   label: 'City',
                                   controller: _cityController,
-                                  enabled: true,
+                                  enabled: false,
                                   icon: Icons.location_city_outlined,
                                   hintText: 'Enter your city',
                                 ),
@@ -499,12 +499,12 @@ class _ProfileAvatarPreview extends StatelessWidget {
   Widget build(BuildContext context) {
     final localPath = localImagePath?.trim() ?? '';
     if (localPath.isNotEmpty) {
-      return Image.file(File(localPath), fit: BoxFit.cover);
+      return Image.file(File(localPath), fit: BoxFit.contain);
     }
     if (photoUrl.trim().isNotEmpty) {
       return FirestoreImage(
         uri: photoUrl,
-        fit: BoxFit.cover,
+        fit: BoxFit.contain,
         width: double.infinity,
         height: double.infinity,
         placeholder: _initialsFallback(),
