@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/architect_workspace/data/architect_workspace_store.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_action_sheets.dart';
@@ -291,18 +292,17 @@ class _DesignCard extends StatelessWidget {
                                 size: 42,
                               ),
                             )
-                          : Image.network(
-                              url,
+                          : FirestoreImage(
+                              uri: url,
                               fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) =>
-                                  ColoredBox(
-                                    color: color.withValues(alpha: .12),
-                                    child: Icon(
-                                      Icons.design_services_rounded,
-                                      color: color,
-                                      size: 42,
-                                    ),
-                                  ),
+                              placeholder: ColoredBox(
+                                color: color.withValues(alpha: .12),
+                                child: Icon(
+                                  Icons.design_services_rounded,
+                                  color: color,
+                                  size: 42,
+                                ),
+                              ),
                             ),
                     ),
                     Positioned(
@@ -398,16 +398,15 @@ class _DesignCard extends StatelessWidget {
               if (url.isNotEmpty)
                 AspectRatio(
                   aspectRatio: 1.25,
-                  child: Image.network(
-                    url,
+                  child: FirestoreImage(
+                    uri: url,
                     fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) =>
-                        const ColoredBox(
-                          color: Color(0xFFEAF4EF),
-                          child: Center(
-                            child: Icon(Icons.broken_image_outlined, size: 48),
-                          ),
-                        ),
+                    placeholder: const ColoredBox(
+                      color: Color(0xFFEAF4EF),
+                      child: Center(
+                        child: Icon(Icons.broken_image_outlined, size: 48),
+                      ),
+                    ),
                   ),
                 )
               else
@@ -510,10 +509,10 @@ class _DesignCard extends StatelessWidget {
                 child: InteractiveViewer(
                   minScale: 0.8,
                   maxScale: 4,
-                  child: Image.network(
-                    url,
+                  child: FirestoreImage(
+                    uri: url,
                     fit: BoxFit.contain,
-                    errorBuilder: (context, error, stackTrace) => const Icon(
+                    placeholder: const Icon(
                       Icons.broken_image_outlined,
                       color: Colors.white70,
                       size: 64,

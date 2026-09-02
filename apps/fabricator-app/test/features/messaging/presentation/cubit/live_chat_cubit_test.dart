@@ -7,7 +7,8 @@ import 'package:app/features/messaging/presentation/cubit/live_chat_cubit.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-class _MockSupportChatRepository extends Mock implements SupportChatRepository {}
+class _MockSupportChatRepository extends Mock
+    implements SupportChatRepository {}
 
 void main() {
   late _MockSupportChatRepository repository;
@@ -51,9 +52,9 @@ void main() {
   });
 
   test('sends support messages through the use case', () async {
-    when(() => repository.sendMessage(any())).thenAnswer(
-      (_) async => const Success<void>(null),
-    );
+    when(
+      () => repository.sendMessage(any()),
+    ).thenAnswer((_) async => const Success<void>(null));
 
     final cubit = LiveChatCubit(
       WatchSupportChatUseCase(repository),
