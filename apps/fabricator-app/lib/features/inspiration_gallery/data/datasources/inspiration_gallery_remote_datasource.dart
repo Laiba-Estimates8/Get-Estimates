@@ -69,6 +69,7 @@ class InspirationGalleryRemoteDataSource {
     final items = (data['items'] as List? ?? const <Object>[])
         .map((raw) {
           final row = Map<String, dynamic>.from(raw as Map);
+          row['thumbnailUrl'] = row['tileThumbnailUrl'] ?? row['thumbnailUrl'];
           return mapInspirationGalleryDocument(
             row,
             documentId: (row['id'] ?? '').toString(),

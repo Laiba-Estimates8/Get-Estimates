@@ -115,7 +115,9 @@ _fetchRemoteHomeownerInspirationCarouselPage({
           return HomeownerInspirationCarouselItem(
             id: (row['id'] ?? '').toString(),
             title: (row['title'] ?? '').toString(),
-            imageUrl: (row['thumbnailUrl'] ?? '').toString().trim(),
+            imageUrl: (row['tileThumbnailUrl'] ?? row['thumbnailUrl'] ?? '')
+                .toString()
+                .trim(),
             fallbackImageUrl: (row['fallbackImageUrl'] ?? '').toString().trim(),
             galleryImageUrls: (row['galleryImageUrls'] as List? ?? const [])
                 .map((value) => value.toString())
