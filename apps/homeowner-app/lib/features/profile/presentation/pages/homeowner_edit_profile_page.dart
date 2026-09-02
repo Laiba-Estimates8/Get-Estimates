@@ -248,13 +248,21 @@ class _HomeownerEditProfileViewState extends State<_HomeownerEditProfileView> {
                                               ),
                                             ),
                                             clipBehavior: Clip.antiAlias,
-                                            child: _ProfileAvatarPreview(
-                                              initials: _initials,
-                                              photoUrl:
-                                                  state.profile?.photoUrl ?? '',
-                                              localImagePath:
-                                                  _pendingProfileImagePath,
-                                              isDark: isDark,
+                                            child: Padding(
+                                              padding: EdgeInsets.all(
+                                                data.sr(6),
+                                              ),
+                                              child: ClipOval(
+                                                child: _ProfileAvatarPreview(
+                                                  initials: _initials,
+                                                  photoUrl:
+                                                      state.profile?.photoUrl ??
+                                                      '',
+                                                  localImagePath:
+                                                      _pendingProfileImagePath,
+                                                  isDark: isDark,
+                                                ),
+                                              ),
                                             ),
                                           ),
                                         ),

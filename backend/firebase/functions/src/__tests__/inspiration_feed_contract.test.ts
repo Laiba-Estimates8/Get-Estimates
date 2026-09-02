@@ -36,6 +36,7 @@ test("carousel DTO prefers the optimized preview and stays lightweight", () => {
     title: "Modern Gate",
     categoryId: "main_gate",
     thumbnailUrl: "https://cdn.example/tile.webp",
+    thumbnailStoragePath: "media/tile.webp",
     previewImageUrl: "https://cdn.example/preview.webp",
     previewStoragePath: "gallery/preview.webp",
     fallbackImageUrl: "https://cdn.example/original.jpg",
@@ -46,7 +47,10 @@ test("carousel DTO prefers the optimized preview and stays lightweight", () => {
   });
 
   assert.equal(dto.thumbnailUrl, "https://cdn.example/preview.webp");
-  assert.equal(dto.tileThumbnailUrl, "https://cdn.example/tile.webp");
+  assert.equal(
+    dto.tileThumbnailUrl,
+    "gs://get-estimates-pk.firebasestorage.app/media/tile.webp",
+  );
   assert.equal("description" in dto, false);
   assert.equal("galleryImageUrls" in dto, false);
   assert.equal("searchText" in dto, false);

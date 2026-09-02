@@ -5,6 +5,13 @@ export type InspirationFeedSurface =
 
 type FeedRecord = Record<string, unknown>;
 
+const STORAGE_BUCKET = "get-estimates-pk.firebasestorage.app";
+
+function storageUri(path: unknown): string {
+  const value = String(path ?? "").trim().replace(/^\/+/, "");
+  return value ? `gs://${STORAGE_BUCKET}/${value}` : "";
+}
+
 function normalized(value: unknown): string {
   return String(value ?? "").trim().toLowerCase().replace(/&/g, "and")
     .replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
@@ -41,6 +48,7 @@ export function lightweightInspirationFeedDto(
 ): FeedRecord {
   const previewImageUrl = String(data.previewImageUrl ?? "").trim();
   const thumbnailUrl = String(data.thumbnailUrl ?? "").trim();
+  const tileThumbnailUri = storageUri(data.thumbnailStoragePath) || thumbnailUrl;
   return {
     id,
     sourceKind: data.sourceKind,
@@ -52,7 +60,7 @@ export function lightweightInspirationFeedDto(
     subCategory: data.subCategory,
     subCategoryId: data.subCategoryId,
     thumbnailUrl: previewImageUrl || thumbnailUrl,
-    tileThumbnailUrl: thumbnailUrl,
+    tileThumbnailUrl: tileThumbnailUri,
     thumbnailStoragePath: previewImageUrl ? data.previewStoragePath : data.thumbnailStoragePath,
     previewImageUrl: previewImageUrl || thumbnailUrl,
     previewStoragePath: data.previewStoragePath,
