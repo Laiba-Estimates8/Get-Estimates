@@ -389,8 +389,23 @@ class ProfileRepositoryImpl implements ProfileRepository {
       return AuthFailure(_mapAuthMessage(error));
     }
     if (error is FirebaseException) {
+      if (error.code == 'permission-denied') {
+        return PersistenceFailure(
+          'Profile changes were not authorized. Your entries are still here. Sign in again or contact support, then retry.',
+        );
+      }
+      if (error.code == 'unavailable' || error.code == 'deadline-exceeded') {
+        return PersistenceFailure(
+          'Unable to confirm your changes. Check your connection and retry.',
+        );
+      }
       return PersistenceFailure(
-        error.message ?? 'Something went wrong. Check your connection.',
+        'Could not update your profile. Your entries are still here. Please retry.',
+      );
+    }
+    if (error is TimeoutException) {
+      return PersistenceFailure(
+        'Unable to confirm your changes. Reconnect and reload your profile before retrying.',
       );
     }
     return UnknownFailure('Something went wrong. Check your connection.');

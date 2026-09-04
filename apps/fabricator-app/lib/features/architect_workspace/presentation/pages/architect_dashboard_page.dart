@@ -177,7 +177,9 @@ class _ArchitectDashboardScreenState extends State<ArchitectDashboardScreen> {
                           ),
                           const Spacer(),
                           Text(
-                            'Latest 2',
+                            _store.projects.isEmpty
+                                ? ''
+                                : 'Latest ${_store.projects.length.clamp(0, 2)}',
                             style: TextStyle(
                               color: AppColors.mutedFor(context),
                               fontSize: data.sp(11).clamp(9, 11),
@@ -186,10 +188,15 @@ class _ArchitectDashboardScreenState extends State<ArchitectDashboardScreen> {
                         ],
                       ),
                       const SizedBox(height: 10),
-                      _DashboardProjectList(
-                        projects: _store.projects,
-                        onOpen: widget.onOpenProjects ?? () {},
-                      ),
+                      if (_store.syncError != null) Text(_store.syncError!),
+                      if (_store.pendingChanges && _store.syncError == null)
+                        const Text('Pending sync'),
+                      if (_store.syncError == null ||
+                          _store.projects.isNotEmpty)
+                        _DashboardProjectList(
+                          projects: _store.projects,
+                          onOpen: widget.onOpenProjects ?? () {},
+                        ),
                     ],
                   ),
                 ),

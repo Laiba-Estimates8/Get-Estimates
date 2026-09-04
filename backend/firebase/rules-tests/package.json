@@ -3,7 +3,8 @@
   "private": true,
   "type": "commonjs",
   "scripts": {
-    "test": "firebase emulators:exec --config ../../../firebase.rules-test.json --project demo-get-estimates --only firestore,storage \"node security-rules.test.js\""
+    "pretest": "npm --prefix ../functions run build",
+    "test": "firebase emulators:exec --config ../../../firebase.rules-test.json --project demo-get-estimates --only firestore,storage \"node security-rules.test.js && node professional-regressions.test.js && node publishing-regressions.test.js && node projection-regressions.test.js && node lifecycle-regressions.test.js\""
   },
   "dependencies": {
     "@firebase/rules-unit-testing": "^5.0.1",

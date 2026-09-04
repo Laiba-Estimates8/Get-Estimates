@@ -24,7 +24,10 @@ import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
 import 'package:app/shared/widgets/app_message_popup.dart';
 
-import 'dart:async' show unawaited;
+import 'dart:async' show unawaited, StreamSubscription;
+import 'package:get_estimates_media/get_estimates_media.dart' show isCarouselThumbnailUri;
+import '../cubit/carousel_product_cubit.dart';
+import '../support/carousel_product_route_data.dart';
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
@@ -375,6 +378,27 @@ class _HomeOwnerInspirationProductDetailsPageState
   bool get _showArNavigationAction => false;
 
   _InspirationProductDetailsViewModel? _vm;
+  final _carouselProduct = HomeownerInspirationFeatureAccess.createCarouselProductCubit();
+  StreamSubscription<CarouselProductState>? _carouselSubscription;
+  CarouselProductState _carouselState = const CarouselProductState();
+
+  void _onCarouselProduct(CarouselProductState state) {
+    if (!mounted) return;
+    setState(() {
+      _carouselState = state;
+      if (state.product != null) {
+        _vm = _InspirationProductDetailsViewModel.parse({
+          ...widget.routeArguments,
+          ...carouselProductRouteData(state.product!),
+        });
+      }
+    });
+    if (state.product != null) {
+      _precacheAroundActiveImage();
+      _resolveActiveHeroAspectRatio();
+      _loadMaterialPriceFromProduct();
+    }
+  }
 
   _InspirationProductDetailsViewModel get w => _vm!;
 
@@ -535,6 +559,7 @@ class _HomeOwnerInspirationProductDetailsPageState
   @override
   void initState() {
     super.initState();
+    _carouselSubscription = _carouselProduct.stream.listen(_onCarouselProduct);
     DesignWishlist.instance.savedDesignsListenable.addListener(
       _onWishlistChanged,
     );
@@ -739,7 +764,11 @@ class _HomeOwnerInspirationProductDetailsPageState
     ArchitectureLayoutUnlockStore.instance.ensureLoaded().then((_) {
       if (mounted) setState(() {});
     });
-    _loadMaterialPriceFromProduct();
+    if (isCarouselThumbnailUri(w.previewImageUrl ?? '')) {
+      unawaited(_carouselProduct.load(w.designId));
+    } else {
+      _loadMaterialPriceFromProduct();
+    }
   }
 
   void _goToInspirationGallery(BuildContext context) {
@@ -1000,6 +1029,8 @@ class _HomeOwnerInspirationProductDetailsPageState
 
   @override
   void dispose() {
+    unawaited(_carouselSubscription?.cancel());
+    unawaited(_carouselProduct.close());
     DesignWishlist.instance.savedDesignsListenable.removeListener(
       _onWishlistChanged,
     );
@@ -1490,7 +1521,9 @@ class _HomeOwnerInspirationProductDetailsPageState
       height: 1.4,
       fontWeight: FontWeight.w500,
     );
-    final descriptionText = hasDesc ? desc : 'No details';
+    final descriptionText = hasDesc ? desc : _carouselState.loading
+        ? 'Loading product details...' : _carouselState.failed
+        ? 'Unable to load product details' : 'No details';
 
     final card = Container(
       width: double.infinity,
@@ -1538,6 +1571,7 @@ class _HomeOwnerInspirationProductDetailsPageState
               ),
               InkWell(
                 onTap: () {
+                  if (_carouselState.loading || _carouselState.failed) return;
                   if (w.boardDesignMode) {
                     _toggleBoardDesign();
                     return;
@@ -1590,6 +1624,12 @@ class _HomeOwnerInspirationProductDetailsPageState
           ],
           if (_isArchitecturePlotInspirationFlow)
             _buildArchitecturePriceRow(data),
+          if (_carouselState.failed)
+            TextButton.icon(
+              onPressed: () => _carouselProduct.load(widget.routeArguments['designId'].toString()),
+              icon: const Icon(Icons.refresh),
+              label: const Text('Retry'),
+            ),
           SizedBox(height: data.sy(20).clamp(16.0, 22.0)),
           if (fillAvailableHeight)
             Expanded(
@@ -1752,7 +1792,7 @@ class _HomeOwnerInspirationProductDetailsPageState
       }
     }
     if (children.isEmpty) {
-      return TextSpan(text: text, style: textStyle);
+      return TextSpan(style: textStyle);
     }
     return TextSpan(style: textStyle, children: _trimTrailingBreaks(children));
   }

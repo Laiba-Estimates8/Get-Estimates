@@ -270,6 +270,7 @@ class HomeownerDashboardSupport {
     return _firestore
         .collection('architect_public_profiles')
         .where('verificationStatus', isEqualTo: 'approved')
+        .where('accountStatus', isEqualTo: 'approved')
         .where('profileComplete', isEqualTo: true)
         .limit(maximumResults ?? 100)
         .snapshots()
@@ -288,21 +289,28 @@ class HomeownerDashboardSupport {
     QueryDocumentSnapshot<Map<String, dynamic>> doc,
   ) {
     final map = doc.data();
+    if ([
+      'suspended',
+      'disabled',
+      'rejected',
+      'pending_deletion',
+    ].contains(map['accountStatus'])) {
+      return null;
+    }
     final name = _firstNonEmpty([
       map['profileName'],
       map['fullName'],
       map['name'],
-    ], fallback: 'Architect');
+    ], fallback: 'Designer');
     return HomeownerVerifiedArchitectRecord(
       architectUid: (map['uid'] ?? doc.id).toString().trim(),
       name: name,
-      role: _firstNonEmpty([
-        map['profileRole'],
-      ], fallback: 'Architect & Interior Designer'),
+      role: 'Designer',
       bio: _firstNonEmpty([
         map['profileBio'],
       ], fallback: 'Design thoughtful spaces for your next project.'),
       avatarUrl: _firstNonEmpty([
+        map['profilePhotoUrl'],
         map['avatarUrl'],
         map['photoUrl'],
         map['profileImageUrl'],

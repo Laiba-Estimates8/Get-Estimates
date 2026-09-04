@@ -1,12 +1,98 @@
 import 'dart:convert' show HtmlEscape;
+import 'package:html/dom.dart' show Element, Node, Text;
+import 'package:html/parser.dart' show parseFragment;
 
 const HtmlEscape _descriptionHtmlEscaper = HtmlEscape();
+
+String inspirationDescriptionPlainText(String value) {
+  final fragment = parseFragment(
+    adaptiveInspirationDescriptionHtml(text: value),
+  );
+  for (final element in fragment.querySelectorAll(
+    'p, li, h1, h2, h3, h4, h5, h6, br',
+  )) {
+    element.append(Text('\n'));
+  }
+  return (fragment.text ?? '').trim();
+}
+
+String _normalizeDescriptionMarkup(String value, [int depth = 0]) {
+  if (value.isEmpty) return value;
+  final fragment = parseFragment(value);
+  if (fragment.children.isEmpty) {
+    final decoded = fragment.text ?? '';
+    if (depth < 4 && decoded != value && _containsHtmlElement(decoded)) {
+      return _normalizeDescriptionMarkup(decoded, depth + 1);
+    }
+    // Some legacy records escaped their entire description more than once.
+    if (depth < 4 && decoded != value && decoded.contains('&')) {
+      final nested = _normalizeDescriptionMarkup(decoded, depth + 1);
+      if (_containsHtmlElement(nested)) return nested;
+    }
+    return value;
+  }
+  String render(Node node) {
+    if (node is Text) {
+      final text = node.data;
+      if (depth < 4) {
+        final nested = _normalizeDescriptionMarkup(text, depth + 1);
+        if (nested != text || _containsHtmlElement(nested)) return nested;
+      }
+      return _descriptionHtmlEscaper.convert(text);
+    }
+    if (node is! Element) return '';
+    final tag = node.localName;
+    if (const {
+      'script',
+      'style',
+      'iframe',
+      'object',
+      'template',
+      'noscript',
+    }.contains(tag)) {
+      return '';
+    }
+    final content = node.nodes.map(render).join();
+    if (tag == 'br') return '<br>';
+    if (const {
+      'h',
+      'h1',
+      'h2',
+      'h3',
+      'h4',
+      'h5',
+      'h6',
+      'p',
+      'ul',
+      'ol',
+      'li',
+      'strong',
+      'b',
+      'em',
+      'i',
+      'u',
+    }.contains(tag)) {
+      return '<$tag>$content</$tag>';
+    }
+    if (const {'div', 'section', 'article', 'blockquote'}.contains(tag)) {
+      return '<p>$content</p>';
+    }
+    return content;
+  }
+
+  final result = fragment.nodes.map(render).join();
+  return result.isEmpty ? '<p></p>' : result;
+}
 
 String adaptiveInspirationDescriptionHtml({
   String html = '',
   String text = '',
 }) {
-  final htmlCandidate = _repairLegacyDescriptionHtml(html.trim());
+  final htmlCandidate = _repairLegacyDescriptionHtml(
+    _normalizeDescriptionMarkup(
+      html.trim().isNotEmpty ? html.trim() : text.trim(),
+    ),
+  );
   if (_containsHtmlElement(htmlCandidate)) return htmlCandidate;
 
   final source = htmlCandidate.isNotEmpty ? htmlCandidate : text.trim();

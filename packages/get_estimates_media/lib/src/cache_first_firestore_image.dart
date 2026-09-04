@@ -86,11 +86,30 @@ class FirestoreImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) => _buildImage(context, constraints),
+    );
+  }
+
+  Widget _buildImage(BuildContext context, BoxConstraints constraints) {
     final value = uri?.trim() ?? '';
     if (value.isEmpty) {
       return placeholder ?? _fallback(width, height, fit);
     }
-    final computed = _decodeDimensions(context, width: width, height: height);
+    // Small tiles should not allocate a screen-sized decoded image.
+    final computed = _decodeDimensions(
+      context,
+      width: width != null && width!.isFinite
+          ? width
+          : constraints.hasBoundedWidth
+          ? constraints.maxWidth
+          : null,
+      height: height != null && height!.isFinite
+          ? height
+          : constraints.hasBoundedHeight
+          ? constraints.maxHeight
+          : null,
+    );
     final decodeWidth = memCacheWidth ?? computed.$1;
     final decodeHeight = memCacheHeight ?? computed.$2;
 
@@ -241,9 +260,11 @@ class _NetworkImageState extends State<_NetworkImage> {
       fadeInDuration: widget.fadeInDuration,
       fadeOutDuration: widget.fadeOutDuration,
       imageBuilder: (context, provider) {
-        WidgetsBinding.instance.addPostFrameCallback(
-          (_) => _reportFirstFrame(),
-        );
+        if (!_reportedFirstFrame) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && !_reportedFirstFrame) _reportFirstFrame();
+          });
+        }
         return Image(
           image: provider,
           fit: widget.fit,

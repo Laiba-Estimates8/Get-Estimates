@@ -19,7 +19,8 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
 class FabricatorEditProfilePage extends StatefulWidget {
-  const FabricatorEditProfilePage({super.key});
+  const FabricatorEditProfilePage({super.key, this.isDesigner = false});
+  final bool isDesigner;
 
   @override
   State<FabricatorEditProfilePage> createState() =>
@@ -35,6 +36,7 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
   late final TextEditingController _phoneController;
   late final TextEditingController _emailController;
   late final TextEditingController _aboutController;
+  final _specialtyController = TextEditingController();
   late final TextEditingController _currentPasswordController;
   late final TextEditingController _newPasswordController;
   late final TextEditingController _retypePasswordController;
@@ -64,6 +66,7 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
     _phoneController.dispose();
     _emailController.dispose();
     _aboutController.dispose();
+    _specialtyController.dispose();
     _currentPasswordController.dispose();
     _newPasswordController.dispose();
     _retypePasswordController.dispose();
@@ -79,6 +82,7 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
     _phoneController.text = profile.phoneNumber;
     _emailController.text = profile.email;
     _aboutController.text = profile.about;
+    _specialtyController.text = profile.designerSpecialty;
     _selectedCity = profile.city.trim().isEmpty ? null : profile.city.trim();
   }
 
@@ -101,6 +105,8 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
   Future<void> _handleSave(BuildContext context) {
     return context.read<EditProfileCubit>().save(
       UpdateFabricatorProfileInput(
+        isDesigner: widget.isDesigner,
+        designerSpecialty: _specialtyController.text.trim(),
         fullName: _nameController.text.trim(),
         phoneNumber: _phoneController.text.trim(),
         email: _emailController.text.trim(),
@@ -443,13 +449,24 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
                                           _infoField(
                                             context: context,
                                             data: data,
-                                            label: 'Fabricator category',
+                                            label: widget.isDesigner ? 'Professional role' : 'Fabricator category',
                                             icon: Icons.category_outlined,
                                             value:
-                                                profile?.displayWorkCategory ??
+                                                (widget.isDesigner ? 'Designer' : profile?.displayWorkCategory) ??
                                                 'Not selected',
                                           ),
                                           SizedBox(height: data.sy(25)),
+                                          if (widget.isDesigner) ...[
+                                            _editableField(
+                                              context: context,
+                                              data: data,
+                                              label: 'Designer specialty',
+                                              icon: Icons.design_services_outlined,
+                                              controller: _specialtyController,
+                                              hintText: 'Interior, exterior, landscape',
+                                            ),
+                                            SizedBox(height: data.sy(25)),
+                                          ],
                                           _cityDropdownField(
                                             context: context,
                                             data: data,

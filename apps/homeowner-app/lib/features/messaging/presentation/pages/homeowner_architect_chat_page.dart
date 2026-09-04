@@ -1,5 +1,9 @@
+import 'dart:async';
 import 'package:app/core/navigation/route_args.dart';
+import 'package:app/features/architects/data/architect_inquiry_service.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/features/messaging/presentation/widgets/conversation_error_state.dart';
+import 'package:app/features/messaging/data/support/conversation_error_message.dart';
 import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -19,9 +23,30 @@ class _HomeownerArchitectChatPageState
   final _scrollController = ScrollController();
   bool _sending = false;
   bool _readMarked = false;
+  String _inquiryId = '';
+  String? _lastMessageId;
+  DateTime? _peerReadAt;
+  StreamSubscription<DateTime?>? _receiptSubscription;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final id =
+        (RouteArgs.string(RouteArgs.fromContext(context), 'inquiryId') ?? '')
+            .trim();
+    if (id.isEmpty || id == _inquiryId) return;
+    _inquiryId = id;
+    _receiptSubscription?.cancel();
+    _receiptSubscription = ArchitectInquiryService.instance
+        .watchDesignerReadAt(id)
+        .listen((value) {
+          if (mounted) setState(() => _peerReadAt = value);
+        }, onError: (Object _) {});
+  }
 
   @override
   void dispose() {
+    _receiptSubscription?.cancel();
     _controller.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -62,12 +87,13 @@ class _HomeownerArchitectChatPageState
         'updatedAt': now,
       });
       await batch.commit();
+      if (!mounted) return;
       _controller.clear();
       _jumpToBottom();
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Message could not be sent: $error')),
+          SnackBar(content: Text(conversationErrorMessage(error))),
         );
       }
     } finally {
@@ -93,7 +119,7 @@ class _HomeownerArchitectChatPageState
 
   void _jumpToBottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scrollController.hasClients) {
+      if (mounted && _scrollController.hasClients) {
         _scrollController.animateTo(
           _scrollController.position.maxScrollExtent,
           duration: const Duration(milliseconds: 220),
@@ -110,18 +136,18 @@ class _HomeownerArchitectChatPageState
     final homeownerName =
         RouteArgs.string(args, 'homeownerName')?.trim().isNotEmpty == true
         ? RouteArgs.string(args, 'homeownerName')!.trim()
-        : 'Architect';
+        : 'Designer';
     final projectTitle =
         RouteArgs.string(args, 'projectTitle')?.trim().isNotEmpty == true
         ? RouteArgs.string(args, 'projectTitle')!.trim()
-        : 'Architecture consultation';
+        : 'Design consultation';
     final brief = RouteArgs.string(args, 'brief') ?? '';
     final createdAt = RouteArgs.string(args, 'createdAt');
     final architectAvatarUrl =
         RouteArgs.string(args, 'architectAvatarUrl') ?? '';
     if (!_readMarked && inquiryId.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        _markRead(inquiryId);
+        if (mounted) _markRead(inquiryId);
       });
     }
 
@@ -204,9 +230,13 @@ class _HomeownerArchitectChatPageState
                       final docs = snapshot.data?.docs ?? const [];
                       final showBrief = brief.trim().isNotEmpty;
                       if (snapshot.hasError) {
-                        return const Center(
-                          child: Text('Conversation could not be loaded.'),
+                        return ConversationErrorState(
+                          error: snapshot.error,
+                          onRetry: () => setState(() => _readMarked = false),
                         );
+                      }
+                      if (!snapshot.hasData) {
+                        return const Center(child: CircularProgressIndicator());
                       }
                       if (docs.isEmpty && !showBrief) {
                         return const Center(
@@ -215,13 +245,19 @@ class _HomeownerArchitectChatPageState
                           ),
                         );
                       }
-                      WidgetsBinding.instance.addPostFrameCallback((_) {
-                        if (_scrollController.hasClients) {
-                          _scrollController.jumpTo(
-                            _scrollController.position.maxScrollExtent,
-                          );
-                        }
-                      });
+                      final lastId = docs.isEmpty ? null : docs.last.id;
+                      if (lastId != _lastMessageId) {
+                        final nearBottom =
+                            !_scrollController.hasClients ||
+                            _scrollController.position.extentAfter < 120;
+                        _lastMessageId = lastId;
+                        _readMarked = false;
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          if (!mounted) return;
+                          _markRead(inquiryId);
+                          if (nearBottom) _jumpToBottom();
+                        });
+                      }
                       return ListView.builder(
                         controller: _scrollController,
                         padding: const EdgeInsets.fromLTRB(14, 18, 14, 16),
@@ -246,6 +282,12 @@ class _HomeownerArchitectChatPageState
                             text: '${data['text'] ?? ''}',
                             mine: mine,
                             time: _time(context, data['createdAt']),
+                            read:
+                                data['createdAt'] is Timestamp &&
+                                _peerReadAt != null &&
+                                !(data['createdAt'] as Timestamp)
+                                    .toDate()
+                                    .isAfter(_peerReadAt!),
                           );
                         },
                       );
@@ -282,6 +324,7 @@ class _HomeownerArchitectChatPageState
                   ),
                   const SizedBox(width: 8),
                   IconButton.filled(
+                    tooltip: 'Send message',
                     onPressed: inquiryId.isEmpty || _sending
                         ? null
                         : () => _send(inquiryId),
@@ -324,6 +367,7 @@ class _HomeownerArchitectChatPageState
 
 class _WhatsAppBubble extends StatelessWidget {
   const _WhatsAppBubble({
+    required this.read,
     required this.text,
     required this.mine,
     required this.time,
@@ -331,6 +375,7 @@ class _WhatsAppBubble extends StatelessWidget {
 
   final String text;
   final bool mine;
+  final bool read;
   final String time;
 
   @override
@@ -377,10 +422,10 @@ class _WhatsAppBubble extends StatelessWidget {
           ),
           if (mine) ...[
             const SizedBox(width: 2),
-            const Icon(
+            Icon(
               Icons.done_all_rounded,
               size: 15,
-              color: Color(0xFF53BDEB),
+              color: read ? const Color(0xFF53BDEB) : const Color(0xFF667781),
             ),
           ],
         ],

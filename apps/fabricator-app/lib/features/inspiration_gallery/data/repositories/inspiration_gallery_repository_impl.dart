@@ -171,19 +171,7 @@ class InspirationGalleryRepositoryImpl implements InspirationGalleryRepository {
         ),
       );
     } catch (error) {
-      if (cursor.isNotEmpty) return ResultFailure(_mapFailure(error));
-      final fallback = await loadGallery();
-      return fallback.when(
-        success: (items) => Success(
-          InspirationCarouselPage(
-            items: items.take(pageSize).toList(growable: false),
-            totalCount: items.length,
-            nextCursor: '',
-            hasMore: false,
-          ),
-        ),
-        failure: ResultFailure.new,
-      );
+      return ResultFailure(_mapFailure(error));
     }
   }
 

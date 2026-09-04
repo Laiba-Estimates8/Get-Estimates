@@ -399,6 +399,7 @@ class HomeownerProfileRepository implements HomeownerProfileRepositoryContract {
     ]) {
       final map = source ?? const <String, dynamic>{};
       final profile = FabricatorProfileData(
+        isVerified: map['publicProfileEnabled'] == true,
         name: _firstNonEmpty([
           map['fullName'],
           map['name'],

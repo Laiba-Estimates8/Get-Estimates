@@ -1,6 +1,7 @@
 import * as admin from "firebase-admin";
 import {HttpsError, onCall} from "firebase-functions/v2/https";
 import {onDocumentWritten} from "firebase-functions/v2/firestore";
+import {ensureCarouselThumbnail} from "./carousel_thumbnail";
 import {
   InspirationFeedSurface,
   inspirationFeedVisibility,
@@ -162,7 +163,9 @@ async function syncProduct(productId: string): Promise<void> {
     await feedRef.delete().catch(() => undefined);
     return;
   }
-  await feedRef.set(buildFeedRecord("product", productId, product.data() ?? {}));
+  const data = product.data() ?? {};
+  const thumbnail = await ensureCarouselThumbnail(data);
+  await feedRef.set({...buildFeedRecord("product", productId, data), ...thumbnail});
 }
 
 async function syncGallery(galleryId: string, beforeProductId = ""): Promise<void> {
@@ -174,7 +177,8 @@ async function syncGallery(galleryId: string, beforeProductId = ""): Promise<voi
   if (!gallery.exists || !isActive(data)) {
     await feedRef.delete().catch(() => undefined);
   } else {
-    await feedRef.set(buildFeedRecord("gallery", galleryId, data));
+    const thumbnail = await ensureCarouselThumbnail(data);
+    await feedRef.set({...buildFeedRecord("gallery", galleryId, data), ...thumbnail});
     if (productId) {
       await db.collection(FEED_COLLECTION).doc(`product_${productId}`).delete().catch(() => undefined);
     }
@@ -185,7 +189,7 @@ async function syncGallery(galleryId: string, beforeProductId = ""): Promise<voi
 }
 
 export const syncInspirationFeedFromGallery = onDocumentWritten(
-  "inspiration_gallery/{itemId}",
+  {document: "inspiration_gallery/{itemId}", memory: "512MiB", concurrency: 1, timeoutSeconds: 120, retry: true},
   async (event) => {
     const beforeProductId = text(event.data?.before.data()?.productId);
     await syncGallery(String(event.params.itemId), beforeProductId);
@@ -193,7 +197,7 @@ export const syncInspirationFeedFromGallery = onDocumentWritten(
 );
 
 export const syncInspirationFeedFromProduct = onDocumentWritten(
-  "products/{productId}",
+  {document: "products/{productId}", memory: "512MiB", concurrency: 1, timeoutSeconds: 120, retry: true},
   async (event) => syncProduct(String(event.params.productId)),
 );
 
@@ -243,6 +247,7 @@ export const listInspirationFeed = onCall(async (request) => {
   let baseQuery: FirebaseFirestore.Query = admin.firestore()
     .collection(FEED_COLLECTION)
     .where("status", "==", "active")
+    .where("carouselThumbnailReady", "==", true)
     .where(visibilityField, "==", true);
   if (typedSurface === "homeowner_carousel") {
     baseQuery = baseQuery.where("isArchitecture", "==", false);
@@ -269,7 +274,7 @@ export const listInspirationFeed = onCall(async (request) => {
   ) : "";
 
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     items: pageDocs.map((doc) => lightweightInspirationFeedDto(doc.id, doc.data())),
     totalCount: countSnapshot.data().count,
     nextCursor,
@@ -295,7 +300,7 @@ export async function backfillInspirationFeedInternal(): Promise<{written: numbe
   return {written};
 }
 
-export const backfillInspirationFeed = onCall(async (request) => {
+export const backfillInspirationFeed = onCall({memory: "512MiB", timeoutSeconds: 3600, concurrency: 1}, async (request) => {
   const token = (request.auth?.token ?? {}) as Record<string, unknown>;
   const isAdmin = token.admin === true || token.support === true || token.superAdmin === true;
   if (!isAdmin) throw new HttpsError("permission-denied", "Admin access required.");

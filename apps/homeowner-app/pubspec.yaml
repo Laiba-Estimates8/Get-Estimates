@@ -34,6 +34,7 @@ hooks:
 # the latest version available on pub.dev. To see which dependencies have newer
 # versions available, run `flutter pub outdated`.
 dependencies:
+  html: ^0.15.6
   flutter:
     sdk: flutter
   flutter_localizations:

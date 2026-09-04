@@ -544,7 +544,9 @@ class AppRouter {
           allowApprovalPending: true,
           allowApprovalRejected: true,
           allowArchitect: true,
-          child: const FabricatorEditProfilePage(),
+          child: FabricatorEditProfilePage(
+            isDesigner: _args(state)['professionalRole'] == 'architect',
+          ),
         ),
       ),
       _route(

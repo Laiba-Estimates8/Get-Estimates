@@ -12,6 +12,7 @@ import {
   onSnapshot,
   orderBy,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   startAfter,
@@ -2498,7 +2499,7 @@ export async function listProductDrafts(maxItems = null, options = {}) {
       constraints.push(limit(currentPageSize));
       return getDocs(query(collection(db, PRODUCT_DRAFTS_COLLECTION), ...constraints));
     }, pageSize);
-    docs = docs.filter((draftDoc) => draftDoc.data()?.status !== "trash");
+    docs = docs.filter((draftDoc) => draftDoc.data()?.status !== "trash" && !draftDoc.data()?.publishedProductId);
   }
  
   const draftItems = docs.map((d) => {
@@ -3386,13 +3387,23 @@ export async function publishProductDraft(itemId, options = {}) {
   const sourceCollection = options.sourceCollection === "drafts" ? "drafts" : PRODUCT_DRAFTS_COLLECTION;
   if (!sourceDocId) throw new Error("Missing draft item id.");
 
-  // Get the draft document
-  const draftDoc = await getDoc(doc(db, sourceCollection, sourceDocId));
+  return runTransaction(db, async (transaction) => {
+  const draftRef = doc(db, sourceCollection, sourceDocId);
+  const draftDoc = await transaction.get(draftRef);
   if (!draftDoc.exists()) {
     throw new Error("Draft not found");
   }
 
   const draftData = draftDoc.data();
+  if (draftData.publishedProductId) return draftData.publishedProductId;
+  if (["trash", "rejected"].includes(draftData.status)) {
+    throw new Error("Restore this draft to pending before publishing.");
+  }
+  const productId = `draft_${sourceCollection}_${sourceDocId}`;
+  const productRef = doc(db, INSPIRATION_GALLERY_COLLECTION, productId);
+  if ((await transaction.get(productRef)).exists()) {
+    throw new Error("This draft already has a publication. Refresh before reviewing.");
+  }
   const approverMeta = currentAdminActorMeta();
   const description = String(draftData.descriptionText ?? draftData.description ?? "").trim();
   const descriptionHtml = normalizeDescriptionHtml(draftData.descriptionHtml, description);
@@ -3441,6 +3452,8 @@ export async function publishProductDraft(itemId, options = {}) {
   // Move to inspiration_gallery with active status
   const publishData = {
     ...draftData,
+    sourceDraftId: sourceDocId,
+    sourceDraftCollection: sourceCollection,
     ...(Array.isArray(publishImages) ? { images: publishImages } : {}),
     tag: primaryTag,
     tags,
@@ -3469,11 +3482,17 @@ export async function publishProductDraft(itemId, options = {}) {
     delete publishData.lockedUntilPurchase;
   }
 
-  // Add to inspiration_gallery
-  await addDoc(collection(db, INSPIRATION_GALLERY_COLLECTION), publishData);
-  
-  // Remove from product_drafts
-  await deleteDoc(doc(db, sourceCollection, sourceDocId));
+  transaction.set(productRef, publishData);
+  transaction.update(draftRef, {
+    status: "approved",
+    publishedProductId: productId,
+    publishedAt: serverTimestamp(),
+    reviewedAt: serverTimestamp(),
+    reviewedByUid: approverMeta.createdByUid,
+    updatedAt: serverTimestamp(),
+  });
+  return productId;
+  });
 }
 
 export async function updateInspirationGalleryItem(itemId, fields, options = {}) {

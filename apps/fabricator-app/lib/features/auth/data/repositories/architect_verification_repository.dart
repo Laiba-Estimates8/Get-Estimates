@@ -50,6 +50,21 @@ class ArchitectVerificationRepository {
     await activeUser.getIdToken();
 
     final uid = activeUser.uid;
+    final verificationRef = FirebaseFirestore.instance
+        .collection('architect_verification')
+        .doc(uid);
+    final previous = await verificationRef.get();
+    final previousData = previous.data();
+    final previousStatus = previousData?['status'];
+    if (previous.exists &&
+        previousStatus != 'rejected' &&
+        previousStatus != 'not_submitted') {
+      throw StateError(
+        'Your verification is already submitted. Contact support for changes.',
+      );
+    }
+    final revision =
+        (previousData?['submissionRevision'] as num?)?.toInt() ?? 0;
     final originalName = credentialDocument.name.trim().isEmpty
         ? 'architect-credential.jpg'
         : credentialDocument.name.trim();
@@ -75,19 +90,8 @@ class ArchitectVerificationRepository {
       bytes: bytes,
       metadata: metadata,
     );
-    // The upload is the authoritative operation. A download URL is a
-    // convenience for clients, but some Storage deployments deny the
-    // immediate metadata/read request even after the owner upload succeeds.
-    // Keep the secured Storage path so Office Suite can retrieve the document
-    // with its authenticated reviewer access, without failing the whole KYC
-    // submission when URL generation is unavailable.
-    String? storageUrl;
-    try {
-      storageUrl = await upload.ref.getDownloadURL();
-    } on FirebaseException catch (error) {
-      if (error.code != 'unauthorized' && error.code != 'object-not-found') {
-        rethrow;
-      }
+    if (auth.currentUser?.uid != uid) {
+      throw StateError('Your session changed. Sign in again to continue.');
     }
     final now = FieldValue.serverTimestamp();
     final verificationPayload = <String, dynamic>{
@@ -108,43 +112,26 @@ class ArchitectVerificationRepository {
       'accountStatus': 'verification_pending',
       'submittedAt': now,
       'updatedAt': now,
-      'createdAt': now,
+      'createdAt': previousData?['createdAt'] ?? now,
+      'submissionRevision': revision + 1,
       'source': 'fabricator_app_architect_kyc',
     };
-    if (storageUrl != null) {
-      verificationPayload['credentialUrl'] = storageUrl;
-    }
     await FirebaseFirestore.instance
-        .collection('architect_verification')
-        .doc(uid)
-        .set(verificationPayload, SetOptions(merge: true));
-    try {
-      await FirebaseFirestore.instance.collection('users').doc(uid).set({
-        'role': 'architect',
-        'roles': FieldValue.arrayUnion(const ['architect']),
-        'accountStatus': 'verification_pending',
-        'verificationStatus': 'pending',
-        'updatedAt': now,
-      }, SetOptions(merge: true));
-    } on FirebaseException catch (error) {
-      // Role and approval fields are server-authoritative in the shared user
-      // record. The owner KYC document remains the submission authority, so a
-      // protected identity-metadata write must not discard a valid upload.
-      if (error.code != 'permission-denied') rethrow;
-    }
-    await FirebaseFirestore.instance
-        .collection('architect_public_profiles')
-        .doc(uid)
-        .set({
-          'uid': uid,
-          'role': 'architect',
-          'verificationStatus': 'pending',
-          'profileComplete': false,
-          'profileName': fullName.trim(),
-          'profileRole': 'Architect & Interior Designer',
-          'profileLocation': location.trim(),
-          'updatedAt': now,
-        }, SetOptions(merge: true));
+        .runTransaction((transaction) async {
+          final latest = await transaction.get(verificationRef);
+          if (auth.currentUser?.uid != uid ||
+              latest.data()?['status'] != previousStatus ||
+              ((latest.data()?['submissionRevision'] as num?)?.toInt() ?? 0) !=
+                  revision) {
+            throw StateError(
+              'Verification changed. Refresh before submitting again.',
+            );
+          }
+          // Replace to clear prior review metadata, but retain the immutable object
+          // from the previous revision in Storage for reviewer audit access.
+          transaction.set(verificationRef, verificationPayload);
+        })
+        .timeout(const Duration(seconds: 30));
   }
 
   String _contentType(String fileName) {

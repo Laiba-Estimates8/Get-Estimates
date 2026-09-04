@@ -1,5 +1,14 @@
 # Storage Schema
 
+## Immutable Professional Evidence (2026-09-04)
+
+- `architects/credentials/{uid}/**`: authenticated owner create only for a new object, PDF or image up to 10 MB. Owner/admin reads; updates denied; deletion is admin/support only. Rejected submissions use a new path and revision rather than overwrite reviewed evidence.
+- `fabricators/subscriptions/payment_proofs/{uid}/{requestId}/**`: new image objects up to 10 MB must carry matching `ownerUid` and `clientOperationId` metadata. Updates are denied. Owner deletion is allowed only before the deterministic `fabricator_subscription_payment_requests/{uid}_{requestId}` exists; authorized operational deletion remains allowed.
+- Both create rules require `resource == null` explicitly. Emulator regressions cover overwrite denial, metadata mismatch and cross-user access.
+- Approval Functions recheck proof existence, ownership, operation, MIME type and byte size. Existing proofs missing this metadata need manual compatibility review.
+- Private Designer deletion includes credential, profile, portfolio and project prefixes. Published/paid `architect_designs` media is not blanket-deleted while catalog records may reference it.
+- Failed post-upload KYC submissions may leave an unattached immutable object; scheduled orphan cleanup remains outstanding. No production policy deployment was performed in this pass.
+
 This document describes the shared Storage contract exposed by the root [storage.rules](/E:/Get-Estimates/storage.rules).
 
 ## Notes
@@ -12,6 +21,7 @@ This document describes the shared Storage contract exposed by the root [storage
 
 | Path Pattern | Business Area | Apps | Read Access | Write Access | Status |
 | --- | --- | --- | --- | --- | --- |
+| `carousel_thumbnails/v1/**` | Published homepage carousel derivatives | homeowner, fabricator, designer | public | backend only | new |
 | `inspiration_gallery/**` | Public gallery media | homeowner, fabricator, admin-panel, website | public | admin/support or MAG catalog staff | stable |
 | `products/**` | Product media | homeowner, fabricator, admin-panel, website indirect | public | admin/support or MAG catalog staff | stable |
 | `support/{uid}/**` | Support attachments | homeowner, fabricator, website, admin-panel | owner or admin/support | owner only | stable |
@@ -67,6 +77,16 @@ Explicit upload restrictions currently documented in rules:
 - fabricator subscription payment proofs are owner-scoped for manual payment review with elevated operational override
 - office attachments are role-gated to Office Suite staff
 - story media is readable by authenticated clients and writable/deletable only by the owning uid
+
+## Published Carousel Thumbnails
+
+`carousel_thumbnails/v1/{source-generation-hash}.webp` stores backend-generated,
+metadata-stripped WebP images capped at 400 pixels per side. Only already
+published catalog sources generate these derivatives. Public reads are allowed;
+all client writes are denied. Source drafts remain private. This prefix is outside
+the Resize Images extension include list, preventing recursive resizing.
+
+See `migrations/2026-09-03-carousel-thumbnails.md` for the feed contract and rollout.
 
 ## Default Deny
 

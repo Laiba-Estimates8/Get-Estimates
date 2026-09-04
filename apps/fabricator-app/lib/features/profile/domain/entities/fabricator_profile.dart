@@ -5,6 +5,7 @@ class FabricatorProfile {
     required this.phoneNumber,
     required this.email,
     required this.about,
+    this.designerSpecialty = '',
     required this.workCategoryCode,
     required this.workCategoryLabel,
     required this.hasPasswordProvider,
@@ -27,6 +28,7 @@ class FabricatorProfile {
   final String phoneNumber;
   final String email;
   final String about;
+  final String designerSpecialty;
   final String workCategoryCode;
   final String workCategoryLabel;
   final bool hasPasswordProvider;

@@ -7,6 +7,7 @@ class FabricatorProfileLocalModel {
     required this.phoneNumber,
     required this.email,
     required this.about,
+    this.designerSpecialty = '',
     required this.workCategoryCode,
     required this.workCategoryLabel,
     required this.hasPasswordProvider,
@@ -29,6 +30,7 @@ class FabricatorProfileLocalModel {
   final String phoneNumber;
   final String email;
   final String about;
+  final String designerSpecialty;
   final String workCategoryCode;
   final String workCategoryLabel;
   final bool hasPasswordProvider;
@@ -52,6 +54,7 @@ class FabricatorProfileLocalModel {
       'phoneNumber': phoneNumber,
       'email': email,
       'about': about,
+      'designerSpecialty': designerSpecialty,
       'workCategoryCode': workCategoryCode,
       'workCategoryLabel': workCategoryLabel,
       'hasPasswordProvider': hasPasswordProvider,
@@ -86,6 +89,7 @@ class FabricatorProfileLocalModel {
       phoneNumber: decoded['phoneNumber']?.toString() ?? '',
       email: decoded['email']?.toString() ?? '',
       about: decoded['about']?.toString() ?? '',
+      designerSpecialty: decoded['designerSpecialty']?.toString() ?? '',
       workCategoryCode: decoded['workCategoryCode']?.toString() ?? '',
       workCategoryLabel: decoded['workCategoryLabel']?.toString() ?? '',
       hasPasswordProvider: decoded['hasPasswordProvider'] == true,

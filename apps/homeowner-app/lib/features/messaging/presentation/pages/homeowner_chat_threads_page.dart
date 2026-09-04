@@ -339,9 +339,9 @@ class _HomeOwnerChatThreadsPageState extends State<HomeOwnerChatThreadsPage> {
                           (inquiryData['homeownerMessage'] ??
                                   inquiryData['architectMessage'] ??
                                   inquiryData['description'] ??
-                                  'Conversation with your architect')
+                                  'Conversation with your designer')
                               .toString();
-                      final name = (inquiryData['architectName'] ?? 'Architect')
+                      final name = (inquiryData['architectName'] ?? 'Designer')
                           .toString();
                       final avatarUrl =
                           (inquiryData['architectAvatarUrl'] ?? '').toString();

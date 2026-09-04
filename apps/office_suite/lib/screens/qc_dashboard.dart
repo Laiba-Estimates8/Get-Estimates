@@ -740,8 +740,14 @@ class _ArchitectKycCard extends StatelessWidget {
       {
         'uid': document.id,
         'role': 'architect',
-        'verificationStatus': status,
-        'profileComplete': profileComplete,
+          'verificationStatus': status,
+          'profileComplete': profileComplete,
+          'accountStatus': status == 'approved' ? 'approved' : 'verification_rejected',
+          if (workspace is Map)
+            for (final key in ['profileName', 'profileLocation', 'profileBio',
+              'profilePhotoUrl', 'profileSpecialties'])
+              if (workspace[key] != null) key: workspace[key],
+          'profileRole': 'Designer',
         'updatedAt': now,
       },
       SetOptions(merge: true),

@@ -17,14 +17,6 @@ class PurchasedAssetsCloudService {
     return raw.whereType<String>().toList(growable: false);
   }
 
-  Future<void> savePurchasedAssetStrings(String _, List<String> strings) {
-    final userId = _authenticatedUid();
-    return FirebaseFirestore.instance.collection('users').doc(userId).set({
-      'purchasedAssetStrings': strings,
-      'updatedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
-  }
-
   String _authenticatedUid() {
     final uid = FirebaseAuth.instance.currentUser?.uid.trim() ?? '';
     if (uid.isEmpty) throw StateError('Sign in to access purchased assets.');

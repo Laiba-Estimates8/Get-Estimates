@@ -4,6 +4,9 @@ This folder tracks day-wise changes for `apps/office_suite`.
 
 ## Latest Entries
 
+- [2026-09-04](./2026-09-04.md) - Revision-aware transactional Designer verification review.
+- [2026-09-03](./2026-09-03.md) - Aligned Designer approval identity and status with public profiles; deployment pending.
+
 - [2026-09-02](./2026-09-02.md) - Made FSE site visits editable and removed legacy plaintext credentials and extension signing material from the repository tip.
 - [2026-09-01](./2026-09-01.md) - Added the dedicated WhatChimp workspace and its omnichannel support operations.
 - [2026-08-27](./2026-08-27.md) - Added a dedicated FSE Site Visits workspace for assigned site-visit tasks.

@@ -11,6 +11,21 @@ class _MockRemote extends Mock implements InspirationGalleryRemoteDataSource {}
 class _MockLocal extends Mock implements InspirationGalleryLocalDataSource {}
 
 void main() {
+  test('carousel failure never loads original gallery images', () async {
+    final remote = _MockRemote();
+    final local = _MockLocal();
+    final repository = InspirationGalleryRepositoryImpl(remote, local);
+    when(() => local.loadCachedCarouselPage(InspirationFeedSurface.fabricator))
+        .thenAnswer((_) async => null);
+    when(() => remote.loadCarouselPage(cursor: '', pageSize: 10,
+        surface: InspirationFeedSurface.fabricator)).thenThrow(StateError('offline'));
+    final result = await repository.loadCarouselPage();
+    result.when(
+      success: (_) => fail('Must not substitute original images'),
+      failure: (_) {},
+    );
+    verifyNever(() => remote.loadGallery());
+  });
   test('maps carousel page items, cursor, total and hasMore', () async {
     final remote = _MockRemote();
     final local = _MockLocal();

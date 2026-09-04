@@ -1,5 +1,7 @@
 library;
 
+export 'src/carousel_thumbnail_uri.dart';
+
 export 'src/cache_first_firestore_image.dart';
 export 'src/firestore_data_uri_bytes_cache.dart';
 export 'src/firestore_image_precache.dart';

@@ -204,6 +204,12 @@ service firebase.storage {
       return isSignedIn() && hasAnyRole(['mag', 'magmanager']);
     }
 
+    // Published carousel derivatives only. Originals and draft media stay private.
+    match /carousel_thumbnails/{allPaths=**} {
+      allow read: if true;
+      allow write: if false;
+    }
+
     // Publicly visible gallery assets (homeowner/fabricator read). Writes: admin-panel only.
     match /inspiration_gallery/{allPaths=**} {
       allow read: if true;
@@ -393,7 +399,7 @@ service firebase.storage {
         canManageFabricatorStorage() ||
         isOfficeStaffStorage()
       );
-      allow create, update: if isSignedIn() &&
+      allow create: if isSignedIn() && resource == null &&
         (
           request.auth.uid == uid ||
           canManageFabricatorStorage() ||
@@ -401,9 +407,13 @@ service firebase.storage {
         ) &&
         request.resource != null &&
         request.resource.size <= 10 * 1024 * 1024 &&
-        request.resource.contentType.matches('image/.*');
+        request.resource.contentType.matches('image/.*') &&
+        request.resource.metadata.ownerUid == uid &&
+        request.resource.metadata.clientOperationId == requestId;
+      allow update: if false;
       allow delete: if isSignedIn() && (
-        request.auth.uid == uid ||
+        (request.auth.uid == uid &&
+          !firestore.exists(/databases/(default)/documents/fabricator_subscription_payment_requests/$(uid + '_' + requestId))) ||
         canManageFabricatorStorage() ||
         isOfficeStaffStorage()
       );
@@ -519,7 +529,8 @@ service firebase.storage {
       allow read: if isSignedIn() && (
         request.auth.uid == uid || isAdminOrSupport()
       );
-      allow create, update: if isSignedIn() &&
+      allow create: if isSignedIn() &&
+        resource == null &&
         request.auth.uid == uid &&
         request.resource != null &&
         request.resource.size <= 10 * 1024 * 1024 &&
@@ -527,9 +538,9 @@ service firebase.storage {
           request.resource.contentType.matches('application/pdf') ||
           request.resource.contentType.matches('image/.*')
         );
-      allow delete: if isSignedIn() && (
-        request.auth.uid == uid || isAdminOrSupport()
-      );
+      // Every submission uses a new object. Reviewed evidence is immutable.
+      allow update: if false;
+      allow delete: if isAdminOrSupport();
     }
 
     // Default deny

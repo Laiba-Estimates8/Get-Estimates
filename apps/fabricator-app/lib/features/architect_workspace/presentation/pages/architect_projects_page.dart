@@ -60,7 +60,12 @@ class _ArchitectProjectsPageState extends State<ArchitectProjectsPage> {
                     ),
                   );
                 }),
-                if (_filteredProjects.isEmpty) const _ProjectEmptyState(),
+                if (_store.syncError != null)
+                  Text(_store.syncError!)
+                else if (_store.pendingChanges)
+                  const Text('Pending sync')
+                else if (_filteredProjects.isEmpty)
+                  const _ProjectEmptyState(),
               ],
             ),
           ),
@@ -81,25 +86,21 @@ class _ArchitectProjectsPageState extends State<ArchitectProjectsPage> {
   }
 
   Future<void> _addProject() async {
-    final result = await showModalBottomSheet<_ProjectEditorResult>(
+    await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      isDismissible: false,
       backgroundColor: Colors.transparent,
-      builder: (_) => const _ProjectEditorSheet(),
+      builder: (_) => _ProjectEditorSheet(
+        onSave: (result) => _store.saveProjectWithAssets(
+          operationId: result.operationId,
+          title: result.title,
+          client: result.client,
+          description: result.description,
+          assets: result.assets,
+        ),
+      ),
     );
-    if (result == null) return;
-    _message('Uploading project visuals…');
-    try {
-      await _store.saveProjectWithAssets(
-        title: result.title,
-        client: result.client,
-        description: result.description,
-        assets: result.assets,
-      );
-      if (mounted) _message('Project added.');
-    } catch (error) {
-      if (mounted) _message('Project could not be added: $error');
-    }
   }
 
   Future<void> _editProject(int index) async {
@@ -108,26 +109,22 @@ class _ArchitectProjectsPageState extends State<ArchitectProjectsPage> {
       return;
     }
     final project = _store.projects[index];
-    final result = await showModalBottomSheet<_ProjectEditorResult>(
+    await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      isDismissible: false,
       backgroundColor: Colors.transparent,
-      builder: (_) => _ProjectEditorSheet(project: project),
+      builder: (_) => _ProjectEditorSheet(
+        project: project,
+        onSave: (result) => _store.updateProjectWithAssets(
+          index: index,
+          title: result.title,
+          client: result.client,
+          description: result.description,
+          newAssets: result.assets,
+        ),
+      ),
     );
-    if (result == null) return;
-    _message('Saving project…');
-    try {
-      await _store.updateProjectWithAssets(
-        index: index,
-        title: result.title,
-        client: result.client,
-        description: result.description,
-        newAssets: result.assets,
-      );
-      if (mounted) _message('Project updated.');
-    } catch (error) {
-      if (mounted) _message('Project could not be updated: $error');
-    }
   }
 
   void _message(String message) {
@@ -149,6 +146,7 @@ class _ArchitectProjectsPageState extends State<ArchitectProjectsPage> {
 
 class _ProjectEditorResult {
   const _ProjectEditorResult({
+    required this.operationId,
     required this.title,
     required this.client,
     required this.description,
@@ -156,15 +154,17 @@ class _ProjectEditorResult {
   });
 
   final String title;
+  final String operationId;
   final String client;
   final String description;
   final List<XFile> assets;
 }
 
 class _ProjectEditorSheet extends StatefulWidget {
-  const _ProjectEditorSheet({this.project});
+  const _ProjectEditorSheet({this.project, required this.onSave});
 
   final ArchitectProjectItem? project;
+  final Future<void> Function(_ProjectEditorResult) onSave;
 
   @override
   State<_ProjectEditorSheet> createState() => _ProjectEditorSheetState();
@@ -177,6 +177,8 @@ class _ProjectEditorSheetState extends State<_ProjectEditorSheet> {
   late final TextEditingController _description;
   List<XFile> _assets = const [];
   String? _error;
+  bool _saving = false;
+  final _operationId = DateTime.now().microsecondsSinceEpoch.toString();
 
   bool get _editing => widget.project != null;
 
@@ -217,7 +219,8 @@ class _ProjectEditorSheetState extends State<_ProjectEditorSheet> {
     }
   }
 
-  void _submit() {
+  Future<void> _submit() async {
+    if (_saving) return;
     final title = _title.text.trim();
     final description = _description.text.trim();
     final existingCount = widget.project?.assetUrls.length ?? 0;
@@ -229,140 +232,167 @@ class _ProjectEditorSheetState extends State<_ProjectEditorSheet> {
       setState(() => _error = 'Add at least one project visual.');
       return;
     }
-    Navigator.pop(
-      context,
-      _ProjectEditorResult(
-        title: title,
-        client: _client.text.trim(),
-        description: description,
-        assets: _assets,
-      ),
-    );
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await widget.onSave(
+        _ProjectEditorResult(
+          operationId: _operationId,
+          title: title,
+          client: _client.text.trim(),
+          description: description,
+          assets: _assets,
+        ),
+      );
+      if (mounted) Navigator.pop(context);
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _error =
+              'Could not sync the project. Your text and selected images are retained; check the connection and retry.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final savedVisualCount = widget.project?.assetUrls.length ?? 0;
     final remainingVisualCount = (8 - savedVisualCount).clamp(0, 8).toInt();
-    return Container(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * .9,
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.pageBackground(context),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: EdgeInsets.fromLTRB(
-            20,
-            12,
-            20,
-            MediaQuery.viewInsetsOf(context).bottom + 24,
+    return PopScope(
+      canPop: !_saving,
+      child: AbsorbPointer(
+        absorbing: _saving,
+        child: Container(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * .9,
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 42,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.borderFor(context),
-                    borderRadius: BorderRadius.circular(99),
-                  ),
-                ),
+          decoration: BoxDecoration(
+            color: AppColors.pageBackground(context),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+          ),
+          child: SafeArea(
+            top: false,
+            child: SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: EdgeInsets.fromLTRB(
+                20,
+                12,
+                20,
+                MediaQuery.viewInsetsOf(context).bottom + 24,
               ),
-              const SizedBox(height: 18),
-              Text(
-                _editing ? 'Edit project' : 'Add project',
-                style: TextStyle(
-                  color: AppColors.textFor(context),
-                  fontSize: 22,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Add project details and visuals for your profile.',
-                style: TextStyle(color: AppColors.mutedFor(context)),
-              ),
-              const SizedBox(height: 18),
-              ArchitectFormSection(
-                title: 'Project visuals',
-                subtitle: savedVisualCount > 0
-                    ? '$savedVisualCount saved · add up to $remainingVisualCount more'
-                    : 'Add up to 8 images. The first image is the cover.',
-                child: Column(
-                  children: [
-                    ArchitectMediaPicker(
-                      count: _assets.length,
-                      onTap: _pickAssets,
-                      enabled: remainingVisualCount > 0,
-                      title: _assets.isEmpty
-                          ? 'Choose images'
-                          : 'Change images',
-                    ),
-                    if (_assets.isNotEmpty) ...[
-                      const SizedBox(height: 12),
-                      ArchitectSelectedAssets(
-                        files: _assets,
-                        onRemove: (index) => setState(() {
-                          final next = [..._assets]..removeAt(index);
-                          _assets = next;
-                        }),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 42,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: AppColors.borderFor(context),
+                        borderRadius: BorderRadius.circular(99),
                       ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
-              ArchitectFormSection(
-                title: 'Project details',
-                child: Column(
-                  children: [
-                    ArchitectFormField(
-                      controller: _title,
-                      label: 'Project title',
-                      hint: 'Modern family residence',
-                      textInputAction: TextInputAction.next,
                     ),
-                    const SizedBox(height: 12),
-                    ArchitectFormField(
-                      controller: _client,
-                      label: 'Client or location',
-                      hint: 'DHA Lahore',
-                      textInputAction: TextInputAction.next,
-                    ),
-                    const SizedBox(height: 12),
-                    ArchitectFormField(
-                      controller: _description,
-                      label: 'Description',
-                      hint: 'Briefly explain the project scope and outcome.',
-                      maxLines: 4,
-                    ),
-                  ],
-                ),
-              ),
-              if (_error != null) ...[
-                const SizedBox(height: 12),
-                Text(
-                  _error!,
-                  style: const TextStyle(
-                    color: Color(0xFFB5473C),
-                    fontWeight: FontWeight.w600,
                   ),
-                ),
-              ],
-              const SizedBox(height: 18),
-              ArchitectPrimaryButton(
-                label: _editing ? 'Save project' : 'Add project',
-                icon: _editing ? Icons.check_rounded : Icons.add_rounded,
-                onPressed: _submit,
+                  const SizedBox(height: 18),
+                  Text(
+                    _editing ? 'Edit project' : 'Add project',
+                    style: TextStyle(
+                      color: AppColors.textFor(context),
+                      fontSize: 22,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Add project details and visuals for your profile.',
+                    style: TextStyle(color: AppColors.mutedFor(context)),
+                  ),
+                  const SizedBox(height: 18),
+                  ArchitectFormSection(
+                    title: 'Project visuals',
+                    subtitle: savedVisualCount > 0
+                        ? '$savedVisualCount saved · add up to $remainingVisualCount more'
+                        : 'Add up to 8 images. The first image is the cover.',
+                    child: Column(
+                      children: [
+                        ArchitectMediaPicker(
+                          count: _assets.length,
+                          onTap: _pickAssets,
+                          enabled: remainingVisualCount > 0,
+                          title: _assets.isEmpty
+                              ? 'Choose images'
+                              : 'Change images',
+                        ),
+                        if (_assets.isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          ArchitectSelectedAssets(
+                            files: _assets,
+                            onRemove: (index) => setState(() {
+                              final next = [..._assets]..removeAt(index);
+                              _assets = next;
+                            }),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  ArchitectFormSection(
+                    title: 'Project details',
+                    child: Column(
+                      children: [
+                        ArchitectFormField(
+                          controller: _title,
+                          label: 'Project title',
+                          hint: 'Modern family residence',
+                          textInputAction: TextInputAction.next,
+                        ),
+                        const SizedBox(height: 12),
+                        ArchitectFormField(
+                          controller: _client,
+                          label: 'Client or location',
+                          hint: 'DHA Lahore',
+                          textInputAction: TextInputAction.next,
+                        ),
+                        const SizedBox(height: 12),
+                        ArchitectFormField(
+                          controller: _description,
+                          label: 'Description',
+                          hint:
+                              'Briefly explain the project scope and outcome.',
+                          maxLines: 4,
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (_error != null) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      _error!,
+                      style: const TextStyle(
+                        color: Color(0xFFB5473C),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 18),
+                  ArchitectPrimaryButton(
+                    label: _saving
+                        ? 'Saving...'
+                        : _editing
+                        ? 'Save project'
+                        : 'Add project',
+                    icon: _editing ? Icons.check_rounded : Icons.add_rounded,
+                    onPressed: _submit,
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),

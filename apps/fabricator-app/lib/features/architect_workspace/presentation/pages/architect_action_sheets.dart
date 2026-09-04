@@ -84,14 +84,79 @@ Future<String?> showArchitectEditorSheet(
   required String initialValue,
   String hint = '',
   int maxLines = 4,
+  Future<void> Function(String)? onSave,
 }) async {
-  final controller = TextEditingController(text: initialValue);
-  final result = await showModalBottomSheet<String>(
+  return showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
     backgroundColor: Colors.transparent,
-    builder: (sheetContext) => Padding(
+    builder: (_) => _ArchitectEditor(
+      title: title,
+      label: label,
+      initialValue: initialValue,
+      hint: hint,
+      maxLines: maxLines,
+      onSave: onSave,
+    ),
+  );
+}
+
+class _ArchitectEditor extends StatefulWidget {
+  const _ArchitectEditor({
+    required this.title,
+    required this.label,
+    required this.initialValue,
+    required this.hint,
+    required this.maxLines,
+    this.onSave,
+  });
+  final String title, label, initialValue, hint;
+  final int maxLines;
+  final Future<void> Function(String)? onSave;
+  @override
+  State<_ArchitectEditor> createState() => _ArchitectEditorState();
+}
+
+class _ArchitectEditorState extends State<_ArchitectEditor> {
+  late final controller = TextEditingController(text: widget.initialValue);
+  bool saving = false;
+  String? error;
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> save() async {
+    if (saving) return;
+    final value = controller.text.trim();
+    if (value.isEmpty) {
+      setState(() => error = 'Enter a description before saving.');
+      return;
+    }
+    setState(() {
+      saving = true;
+      error = null;
+    });
+    try {
+      await widget.onSave?.call(value).timeout(const Duration(seconds: 20));
+      if (mounted) Navigator.pop(context, value);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          saving = false;
+          error =
+              'Unable to save. Check your connection and access, then retry.';
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext sheetContext) => PopScope(
+    canPop: !saving,
+    child: Padding(
       padding: EdgeInsets.only(
         bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
       ),
@@ -119,7 +184,7 @@ Future<String?> showArchitectEditorSheet(
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      title,
+                      widget.title,
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 20,
@@ -134,10 +199,11 @@ Future<String?> showArchitectEditorSheet(
             TextField(
               controller: controller,
               autofocus: true,
-              maxLines: maxLines,
+              maxLines: widget.maxLines,
+              enabled: !saving,
               decoration: InputDecoration(
-                labelText: label,
-                hintText: hint,
+                labelText: widget.label,
+                hintText: widget.hint,
                 filled: true,
                 fillColor: Colors.white,
                 border: OutlineInputBorder(
@@ -154,13 +220,13 @@ Future<String?> showArchitectEditorSheet(
               ),
             ),
             const SizedBox(height: 16),
+            if (error != null) Semantics(liveRegion: true, child: Text(error!)),
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
-                onPressed: () =>
-                    Navigator.pop(sheetContext, controller.text.trim()),
+                onPressed: saving ? null : save,
                 icon: const Icon(Icons.check_rounded),
-                label: const Text('Save changes'),
+                label: Text(saving ? 'Saving...' : 'Save changes'),
               ),
             ),
           ],
@@ -168,6 +234,4 @@ Future<String?> showArchitectEditorSheet(
       ),
     ),
   );
-  controller.dispose();
-  return result;
 }

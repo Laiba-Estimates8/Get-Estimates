@@ -438,15 +438,26 @@ class ProfileRemoteDataSource {
       'name': fullName,
       'phoneNumber': phoneNumber,
       'phone': phoneNumber,
-      'email': email,
+      'contactEmail': email,
       'about': about,
       'city': city,
+      if (input.isDesigner)
+        'architectWorkspace': {
+          'profileName': fullName,
+          'profileLocation': city,
+          'profileBio': about,
+          'profileRole': 'Designer',
+          'profileSpecialties': input.designerSpecialty.trim(),
+        },
       'updatedAt': FieldValue.serverTimestamp(),
     };
-    await _firestore
-        .collection('users')
-        .doc(activeUser.uid)
-        .set(usersPayload, SetOptions(merge: true));
+    final batch = _firestore.batch();
+    batch.set(
+      _firestore.collection('users').doc(activeUser.uid),
+      usersPayload,
+      SetOptions(merge: true),
+    );
+    await batch.commit().timeout(const Duration(seconds: 30));
     FabricatorLogger.info('firestore_write_success', {
       'feature': 'profile',
       'route': 'edit_profile',
@@ -525,8 +536,9 @@ class ProfileRemoteDataSource {
       await user.updatePhotoURL(null);
     } catch (_) {}
     final removeProfilePhotoPayload = <String, Object?>{
-      'photoUrl': FieldValue.delete(),
-      'profileImageUrl': FieldValue.delete(),
+      // Empty values are an explicit removal, not a fallback to a legacy photo.
+      'photoUrl': '',
+      'profileImageUrl': '',
       'photoStoragePath': FieldValue.delete(),
       'updatedAt': FieldValue.serverTimestamp(),
     };
@@ -718,8 +730,8 @@ class ProfileRemoteDataSource {
       authUser?.phoneNumber,
     );
     final email = _firstNonEmpty(
-      userData?['email'],
       userData?['contactEmail'],
+      userData?['email'],
       fabricatorData?['email'],
       fabricatorData?['contactEmail'],
       authUser?.email,
@@ -777,6 +789,10 @@ class ProfileRemoteDataSource {
       phoneNumber: phoneNumber,
       email: email,
       about: about,
+      designerSpecialty: userData?['architectWorkspace'] is Map
+          ? (userData!['architectWorkspace']['profileSpecialties'] ?? '')
+                .toString()
+          : '',
       workCategoryCode: workCategoryCode,
       workCategoryLabel: workCategoryLabel,
       city: city,

@@ -5,13 +5,6 @@ export type InspirationFeedSurface =
 
 type FeedRecord = Record<string, unknown>;
 
-const STORAGE_BUCKET = "get-estimates-pk.firebasestorage.app";
-
-function storageUri(path: unknown): string {
-  const value = String(path ?? "").trim().replace(/^\/+/, "");
-  return value ? `gs://${STORAGE_BUCKET}/${value}` : "";
-}
-
 function normalized(value: unknown): string {
   return String(value ?? "").trim().toLowerCase().replace(/&/g, "and")
     .replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
@@ -46,9 +39,13 @@ export function lightweightInspirationFeedDto(
   id: string,
   data: FeedRecord,
 ): FeedRecord {
-  const previewImageUrl = String(data.previewImageUrl ?? "").trim();
-  const thumbnailUrl = String(data.thumbnailUrl ?? "").trim();
-  const tileThumbnailUri = storageUri(data.thumbnailStoragePath) || thumbnailUrl;
+  const thumbnail = (data.carouselThumbnail ?? {}) as FeedRecord;
+  const path = String(thumbnail.storagePath ?? "");
+  const url = String(thumbnail.url ?? "");
+  const ready = data.carouselThumbnailReady === true &&
+    /^carousel_thumbnails\/v1\/[a-f0-9]{64}\.webp$/.test(path) &&
+    url.startsWith("https://firebasestorage.googleapis.com/v0/b/get-estimates-pk.firebasestorage.app/o/" + encodeURIComponent(path) + "?");
+  const thumbnailUrl = ready ? url : "";
   return {
     id,
     sourceKind: data.sourceKind,
@@ -59,16 +56,16 @@ export function lightweightInspirationFeedDto(
     categoryId: data.categoryId,
     subCategory: data.subCategory,
     subCategoryId: data.subCategoryId,
-    thumbnailUrl: previewImageUrl || thumbnailUrl,
-    tileThumbnailUrl: tileThumbnailUri,
-    thumbnailStoragePath: previewImageUrl ? data.previewStoragePath : data.thumbnailStoragePath,
-    previewImageUrl: previewImageUrl || thumbnailUrl,
-    previewStoragePath: data.previewStoragePath,
-    fallbackImageUrl: data.fallbackImageUrl,
-    contentVersion: data.contentVersion,
-    previewWidth: data.previewWidth,
-    previewHeight: data.previewHeight,
-    aspectRatio: data.aspectRatio,
+    thumbnailUrl,
+    tileThumbnailUrl: thumbnailUrl,
+    thumbnailStoragePath: ready ? path : "",
+    previewImageUrl: thumbnailUrl,
+    previewStoragePath: ready ? path : "",
+    fallbackImageUrl: "",
+    contentVersion: thumbnail.contentVersion,
+    previewWidth: thumbnail.width,
+    previewHeight: thumbnail.height,
+    aspectRatio: Number(thumbnail.width) / Number(thumbnail.height) || 1,
     updatedAt: data.updatedAt,
   };
 }

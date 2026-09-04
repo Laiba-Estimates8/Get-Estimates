@@ -1,5 +1,45 @@
 # Firestore Schema
 
+## Professional Workflow Integrity (2026-09-04)
+
+This section supersedes the affected owner-write and review behavior described
+in the September 3 professional repair below. It is a coordinated, not-yet-deployed contract.
+
+- `architect_public_profiles/{uid}` is a full server-authored allow-listed projection. Public readers require `verificationStatus == approved`, `profileComplete == true` and `accountStatus == approved`. The directory applies all three filters before its limit; the root composite index includes account status.
+- Root user photo fields are authoritative, including an explicit empty string for removal. A missing user removes the projection rather than recreating a phantom profile. Fabricator slugs remain stable.
+- `users/{uid}.architectWorkspace.revision` is an integer concurrency token. Project-array writes must advance it by one; clients compare the stored revision transactionally and preserve local pending snapshots on conflict. Identity completion writes one nested map atomically.
+- `architect_verification/{uid}` uses integer `submissionRevision` starting at 1. Owners may submit a replacement only from rejected/not_submitted, advance the revision, and reset review state to pending. Pending and approved evidence is not owner-editable. Credential references use Storage paths, not public download URLs.
+- Office review checks pending status, submission revision and credential path in a transaction. `reviewedSubmissionRevision` and `reviewedCredentialStoragePath` identify the reviewed evidence; user status and notification are written in the same transaction. The public profile is updated by shared projection Functions.
+- `product_drafts/{id}` and legacy `drafts/{id}` retain an approved owner record containing `publishedProductId`, `publishedAt`, `reviewedAt` and `reviewedByUid`. New products use deterministic `draft_{sourceCollection}_{sourceDocId}` IDs with `sourceDraftId` and `sourceDraftCollection`. Publication is transactional and replay-safe. Owners cannot alter approval or edit/delete a published source record.
+- Fabricator public-thread participant IDs are immutable and creation binds the deterministic thread ID to both participants. Client hard deletion of Designer inquiry parents is denied to prevent history exposure through parent recreation. Reply authorization requires an approved/unrestricted professional account as well as the applicable entitlement.
+- `users.purchasedAssetStrings` is server-owned. Client sync jobs cannot grant purchases. New professional creation dates are server-time constrained; initial Fabricator trial dates derive from Firebase Auth metadata, not editable Firestore fields.
+- Payment approval revalidates the referenced Storage proof and owner/operation metadata before entitlement activation. Existing incompatible requests require manual reconciliation.
+- Scheduled account deletion covers private Designer verification, subscriptions, inquiries/messages, owned product drafts and private credential/portfolio/project assets. Published/paid design media is intentionally retained until commercial retention/anonymization policy is resolved.
+
+The profile migration scans identity, verification and projection collections.
+Dry run invokes the actual builders without writes and reports changed field
+names with redacted identifiers. Historical deleted-draft ownership recovery,
+entitlement reconciliation and device acceptance remain separate rollout gates.
+
+## Professional Profile And Workspace Repair (2026-09-03)
+
+- `users/{uid}.contactEmail` is editable contact data, distinct from protected authentication/office `email`. Owners can update `about`; neither field grants a role.
+- Designer workspace edits are limited to documented identity, specialty, rates, portfolio, project and design fields in `architectWorkspace`. Approval and entitlement fields remain protected. Project arrays retain their existing owner-scoped storage contract.
+- `architect_public_profiles/{uid}` keeps legacy collection and role identifiers. User-facing role is Designer. Office review and server projection synchronize approval and safe profile fields. Owner edits cannot change approval or account status. The directory requires approval and profile completion.
+- Designer status triggers read `architect_verification` and `users` transactionally. Restricted/deleted accounts are not approved public profiles. Fabricator projection likewise requires an existing, unrestricted user as well as approval.
+- Homeowner authorization recognizes the OTP service's `homeOwner` secondary role without granting staff capabilities. Marketplace creates require matching owner, title, scope, city, estimate payload, Live status and future expiry within eight days. Server-derived taxonomy remains protected.
+- New Fabricator contact threads may be observed as empty using their existing deterministic owner-prefixed ID. First-message creation uses the post-batch parent for participant authorization. Existing histories and Designer inquiry IDs are unchanged.
+- Deployment must include root rules and projection Functions, followed by profile backfill and updated Office/mobile clients. No new indexes or Storage paths are required by this repair.
+
+## Carousel Thumbnail Readiness (2026-09-03)
+
+`inspiration_feed` now includes server-owned `carouselThumbnailReady` and
+`carouselThumbnail` fields. The latter contains `url`, `storagePath`, `width`,
+`height`, `byteSize`, and `contentVersion` for a verified, generated WebP derivative.
+`listInspirationFeed` schema 3 filters readiness before counting or paginating.
+Source product/gallery documents and their original image fields are unchanged.
+See `migrations/2026-09-03-carousel-thumbnails.md` for full rollout details.
+
 This document describes the current shared Firestore contract exposed by the root [firestore.rules](/E:/Get-Estimates/firestore.rules).
 
 ## Coverage Notes

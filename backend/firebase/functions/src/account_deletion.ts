@@ -27,6 +27,9 @@ const OWNER_QUERIES: OwnerQuery[] = [
   {collection: "qr_users", field: "userId"},
   {collection: "homeowner_purchase_orders", field: "ownerUid"},
   {collection: "homeowner_purchase_order_events", field: "ownerUid"},
+  {collection: "architect_inquiries", field: "homeownerUid"},
+  {collection: "architect_inquiries", field: "architectUid"},
+  {collection: "product_drafts", field: "uid"},
 ];
 
 const USER_DOCUMENTS = [
@@ -34,6 +37,9 @@ const USER_DOCUMENTS = [
   "fabricators_verification",
   "fabricator_subscriptions",
   "qr_users",
+  "architect_verification",
+  "architect_public_profiles",
+  "architect_subscriptions",
 ] as const;
 
 const STORAGE_PREFIXES = [
@@ -42,6 +48,10 @@ const STORAGE_PREFIXES = [
   "fabricators/verification",
   "fabricators/subscriptions",
   "homeowners/purchase_orders/payment_proofs",
+  "architects/credentials",
+  "architect_profile_images",
+  "architect_portfolio",
+  "architect_projects",
 ] as const;
 
 async function deleteOwnerQuery(query: OwnerQuery, uid: string): Promise<number> {

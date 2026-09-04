@@ -149,6 +149,12 @@ class MarketplaceBidService {
     }
 
     final mergedPayload = Map<String, dynamic>.from(estimatePayload);
+    if (homeownerCity.trim().isEmpty) {
+      throw StateError('Add your city in your profile before finding a fabricator.');
+    }
+    if (scope.trim().isEmpty || projectTitle.trim().isEmpty) {
+      throw StateError('Open a complete estimate before posting it.');
+    }
     mergedPayload['budgetPkr'] = estimatedAmountByApp;
     final homeownerCityNormalized = _normalizeCity(homeownerCity);
     final workCategory = MarketplaceFabricatorWorkCategoryResolver.resolve(

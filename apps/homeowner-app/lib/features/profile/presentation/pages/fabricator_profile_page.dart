@@ -173,6 +173,7 @@ class FabricatorProfilePage extends StatelessWidget {
                                 name: name,
                                 company: company,
                                 role: role,
+                                isVerified: !snap.hasError && profile?.isVerified == true,
                                 avatarUrl: avatarUrl,
                                 productsValue: productsValue,
                                 ratingValue: ratingValue,
@@ -206,6 +207,7 @@ class FabricatorProfilePage extends StatelessWidget {
     required String name,
     required String company,
     required String role,
+    required bool isVerified,
     required String avatarUrl,
     required int productsValue,
     required double ratingValue,
@@ -256,6 +258,14 @@ class FabricatorProfilePage extends StatelessWidget {
             openStoryOnLoad: openStoryOnLoad,
           ),
           SizedBox(height: data.sy(8)),
+          if (isVerified)
+            Tooltip(
+              message: 'Verified Fabricator',
+              child: Semantics(
+                label: 'Verified Fabricator',
+                child: const Icon(Icons.verified, color: Color(0xFF4F9672)),
+              ),
+            ),
           Container(
             padding: EdgeInsets.symmetric(
               horizontal: data.sx(10),

@@ -20,6 +20,8 @@ import 'package:app/features/inspiration_gallery/presentation/cubit/inspiration_
 import 'package:app/features/inspiration_gallery/presentation/cubit/inspiration_product_details_cubit.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:get_it/get_it.dart';
+import 'package:app/features/inspiration_gallery/application/usecases/load_carousel_product_usecase.dart';
+import 'package:app/features/inspiration_gallery/data/repositories/carousel_product_repository_impl.dart';
 
 void registerInspirationDependencies(GetIt getIt) {
   if (!getIt.isRegistered<InspirationGalleryLocalDataSource>()) {
@@ -140,6 +142,7 @@ void registerInspirationDependencies(GetIt getIt) {
         getIt<BuildInspirationProductSelectionActionUseCase>(),
         getIt<WatchInspirationWishlistUseCase>(),
         getIt<ToggleInspirationWishlistUseCase>(),
+        loadCarouselProduct: LoadCarouselProductUseCase(CarouselProductRepositoryImpl()),
       ),
     );
   }

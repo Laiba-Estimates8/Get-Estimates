@@ -479,9 +479,17 @@ class _FabricatorInspirationProductDetailsPageState
             ],
           ),
           SizedBox(height: data.sy(20).clamp(16.0, 22.0)),
+          if (detailsState.productLoadFailed)
+            TextButton.icon(
+              onPressed: () => context.read<InspirationProductDetailsCubit>().retryProduct(),
+              icon: const Icon(Icons.refresh),
+              label: const Text('Retry'),
+            ),
           RichText(
             text: _buildDescriptionTextSpan(
-              hasDesc ? desc : 'No details',
+              hasDesc ? desc : detailsState.loadingProduct
+                  ? 'Loading product details...' : detailsState.productLoadFailed
+                  ? 'Unable to load product details' : 'No details',
               textStyle,
             ),
           ),
@@ -576,12 +584,7 @@ class _FabricatorInspirationProductDetailsPageState
       }
     }
     if (children.isEmpty) {
-      return TextSpan(
-        style: textStyle,
-        children: _trimTrailingBreaks(
-          _buildPlainDescriptionSpans(text, textStyle),
-        ),
-      );
+      return TextSpan(style: textStyle);
     }
     return TextSpan(style: textStyle, children: _trimTrailingBreaks(children));
   }

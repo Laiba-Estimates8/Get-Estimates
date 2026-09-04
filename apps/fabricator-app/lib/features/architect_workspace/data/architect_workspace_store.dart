@@ -54,6 +54,7 @@ class ArchitectProjectItem {
     required this.status,
     this.description = '',
     this.assetUrls = const [],
+    this.id = '',
   });
 
   final String title;
@@ -61,8 +62,10 @@ class ArchitectProjectItem {
   final String status;
   final String description;
   final List<String> assetUrls;
+  final String id;
 
   Map<String, Object?> toJson() => {
+    'id': id,
     'title': title,
     'client': client,
     'status': status,
@@ -72,6 +75,7 @@ class ArchitectProjectItem {
 
   factory ArchitectProjectItem.fromJson(Map<String, dynamic> json) =>
       ArchitectProjectItem(
+        id: json['id'] as String? ?? '',
         title: json['title'] as String? ?? 'Untitled project',
         client: json['client'] as String? ?? '',
         status: json['status'] as String? ?? 'Planning',
@@ -153,8 +157,29 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
   String drawingsRate = '';
   String profilePhotoUrl = '';
   bool isSyncing = false;
+  String? syncError;
+  bool pendingChanges = false;
+  int _revision = 0;
   DateTime? lastSyncedAt;
   String? _activeUid;
+  int _sessionGeneration = 0;
+  Future<void> _saveTail = Future.value();
+  int _remoteRevision = 0;
+
+  (String, int) _captureSession() {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) throw StateError('Sign in again before saving.');
+    return (uid, _sessionGeneration);
+  }
+
+  void _checkSession((String, int) session) {
+    if (FirebaseAuth.instance.currentUser?.uid != session.$1 ||
+        _sessionGeneration != session.$2) {
+      throw StateError(
+        'Your session changed. Reopen the editor before saving.',
+      );
+    }
+  }
 
   String _key(String base, String uid) => '$_cachePrefix.$uid.$base';
 
@@ -170,7 +195,17 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
     }
     if (_activeUid != uid) _resetActiveState();
     _activeUid = uid;
+    final session = _captureSession();
     await preferences.setString(_activeUidKey, uid);
+    if (FirebaseAuth.instance.currentUser?.uid != uid ||
+        _sessionGeneration != session.$2) {
+      return;
+    }
+    pendingChanges = preferences.getBool(_key('pendingChanges', uid)) ?? false;
+    _remoteRevision = preferences.getInt(_key('remoteRevision', uid)) ?? 0;
+    if (pendingChanges) {
+      syncError = 'Some changes are waiting to sync. Pull to retry.';
+    }
     _decodeList(
       preferences.getString(_key(_portfolioKey, uid)),
       portfolio,
@@ -246,6 +281,7 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
     required String title,
     required String detail,
   }) async {
+    final session = _captureSession();
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
       throw StateError('Please sign in before importing a portfolio document.');
@@ -267,11 +303,13 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
         customMetadata: {'ownerUid': user.uid, 'role': 'architect'},
       ),
     );
+    final documentUrl = await upload.ref.getDownloadURL();
+    _checkSession(session);
     await savePortfolio(
       ArchitectPortfolioItem(
         title: title.trim().isEmpty ? safeName : title.trim(),
         detail: detail.trim(),
-        documentUrl: await upload.ref.getDownloadURL(),
+        documentUrl: documentUrl,
         documentPath: ref.fullPath,
         fileName: safeName,
       ),
@@ -288,31 +326,48 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
   }
 
   Future<void> saveProject(ArchitectProjectItem item) async {
-    projects.add(item);
+    _revision++;
+    final existing = item.id.isEmpty
+        ? -1
+        : projects.indexWhere((project) => project.id == item.id);
+    if (existing < 0) {
+      projects.add(item);
+    } else {
+      projects[existing] = item;
+    }
     await _persist();
   }
 
   Future<void> updateProject(int index, ArchitectProjectItem item) async {
+    _revision++;
     if (index < 0 || index >= projects.length) return;
     projects[index] = item;
     await _persist();
   }
 
   Future<void> deleteProject(int index) async {
+    _revision++;
     if (index < 0 || index >= projects.length) return;
     projects.removeAt(index);
     await _persist();
   }
 
   Future<void> saveProjectWithAssets({
+    required String operationId,
     required String title,
     required String client,
     required String description,
     required List<XFile> assets,
   }) async {
-    final assetUrls = await uploadProjectAssets(assets);
+    final session = _captureSession();
+    final previous = projects
+        .where((project) => project.id == operationId)
+        .firstOrNull;
+    final assetUrls = previous?.assetUrls ?? await uploadProjectAssets(assets);
+    _checkSession(session);
     await saveProject(
       ArchitectProjectItem(
+        id: operationId,
         title: title.trim(),
         client: client.trim(),
         description: description.trim(),
@@ -329,12 +384,20 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
     required String description,
     required List<XFile> newAssets,
   }) async {
+    final session = _captureSession();
     if (index < 0 || index >= projects.length) return;
     final current = projects[index];
     final uploadedUrls = await uploadProjectAssets(newAssets);
+    _checkSession(session);
+    if (index >= projects.length || !identical(projects[index], current)) {
+      throw StateError(
+        'This project changed while uploading. Reopen it to retry.',
+      );
+    }
     await updateProject(
       index,
       ArchitectProjectItem(
+        id: current.id,
         title: title.trim(),
         client: client.trim(),
         description: description.trim(),
@@ -345,30 +408,55 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
   }
 
   Future<List<String>> uploadProjectAssets(List<XFile> assets) async {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) {
-      throw StateError('Please sign in before saving project assets.');
-    }
+    final session = _captureSession();
     final assetUrls = <String>[];
-    for (final asset in assets) {
-      final fileName = asset.name.trim().isEmpty
-          ? 'project-asset.jpg'
-          : asset.name.trim();
-      final ref = FirebaseStorage.instance.ref(
-        'architect_projects/${user.uid}/${DateTime.now().microsecondsSinceEpoch}_$fileName',
-      );
-      final bytes = await asset.readAsBytes();
-      if (bytes.isEmpty) continue;
-      final upload = await ref.putData(
-        bytes,
-        SettableMetadata(
-          contentType: _imageContentType(fileName),
-          customMetadata: {'ownerUid': user.uid, 'role': 'architect'},
-        ),
-      );
-      assetUrls.add(await upload.ref.getDownloadURL());
+    final uploadedRefs = <Reference>[];
+    try {
+      for (final asset in assets) {
+        final fileName = asset.name.trim().isEmpty
+            ? 'project-asset.jpg'
+            : asset.name.trim();
+        final bytes = await asset.readAsBytes();
+        _checkSession(session);
+        if (bytes.isEmpty || bytes.length > 10 * 1024 * 1024) {
+          throw StateError(
+            'Each project image must be non-empty and 10 MB or smaller.',
+          );
+        }
+        final reference = FirebaseStorage.instance.ref(
+          'architect_projects/${session.$1}/${DateTime.now().microsecondsSinceEpoch}_$fileName',
+        );
+        final task = reference.putData(
+          bytes,
+          SettableMetadata(
+            contentType: _imageContentType(fileName),
+            customMetadata: {'ownerUid': session.$1, 'role': 'architect'},
+          ),
+        );
+        uploadedRefs.add(reference);
+        try {
+          await task.timeout(const Duration(seconds: 60));
+        } on TimeoutException {
+          await task.cancel();
+          rethrow;
+        }
+        _checkSession(session);
+        assetUrls.add(
+          await reference.getDownloadURL().timeout(const Duration(seconds: 20)),
+        );
+        _checkSession(session);
+      }
+      return assetUrls;
+    } catch (_) {
+      if (FirebaseAuth.instance.currentUser?.uid == session.$1) {
+        for (final reference in uploadedRefs) {
+          try {
+            await reference.delete().timeout(const Duration(seconds: 5));
+          } catch (_) {}
+        }
+      }
+      rethrow;
     }
-    return assetUrls;
   }
 
   String _imageContentType(String fileName) {
@@ -376,41 +464,6 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
     if (lower.endsWith('.png')) return 'image/png';
     if (lower.endsWith('.webp')) return 'image/webp';
     return 'image/jpeg';
-  }
-
-  Future<void> saveDesign(XFile file, {required String description}) async {
-    final pathOrName = file.path;
-    String? assetUrl;
-    final user = FirebaseAuth.instance.currentUser;
-    if (user != null) {
-      try {
-        final fileName = pathOrName.split(RegExp(r'[\\/]')).last;
-        final storageRef = FirebaseStorage.instance.ref(
-          'architect_designs/${user.uid}/${DateTime.now().microsecondsSinceEpoch}_$fileName',
-        );
-        final snapshot = await storageRef.putData(
-          await file.readAsBytes(),
-          SettableMetadata(
-            contentType: 'image/jpeg',
-            customMetadata: <String, String>{
-              'ownerUid': user.uid,
-              'role': 'architect',
-            },
-          ),
-        );
-        assetUrl = await snapshot.ref.getDownloadURL();
-      } catch (_) {
-        // The draft still records the local path for offline recovery. A later
-        // sync can upload the asset again when Firebase Storage is reachable.
-      }
-    }
-    designs.add(pathOrName);
-    await _persist();
-    await _persistDesignDraft(
-      pathOrName,
-      description: description,
-      assetUrl: assetUrl,
-    );
   }
 
   Future<void> saveDesignSet({
@@ -422,6 +475,7 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
     required List<String> tags,
     required List<String> features,
   }) async {
+    final session = _captureSession();
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) throw StateError('Sign in to upload architect designs.');
     if (files.isEmpty) throw ArgumentError('Select at least one image.');
@@ -449,6 +503,7 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
           'architect_designs/${user.uid}/${DateTime.now().microsecondsSinceEpoch}_$fileName';
       final storageRef = FirebaseStorage.instance.ref(storagePath);
       final bytes = await file.readAsBytes();
+      _checkSession(session);
       final extension = fileName.split('.').last.toLowerCase();
       final contentType = extension == 'png'
           ? 'image/png'
@@ -469,6 +524,7 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
         ),
       );
       assetUrls.add(await snapshot.ref.getDownloadURL());
+      _checkSession(session);
       assetPaths.add(storagePath);
       fileNames.add(fileName);
     }
@@ -512,59 +568,62 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
       'createdAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
     });
+    _checkSession(session);
     designs.add(files.first.path);
     await _persist();
   }
 
   Future<void> updateDesignDescription(
-    String pathOrName,
+    String documentId,
     String description,
   ) async {
     final user = FirebaseAuth.instance.currentUser;
-    if (user == null || description.trim().isEmpty) return;
-    final matches = await FirebaseFirestore.instance
-        .collection('product_drafts')
-        .where('uid', isEqualTo: user.uid)
-        .get();
-    for (final doc in matches.docs) {
-      if (doc.data()['role'] != 'architect' ||
-          doc.data()['assetPath'] != pathOrName) {
-        continue;
-      }
-      await doc.reference.update({
-        'description': description.trim(),
-        'descriptionText': description.trim(),
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
+    if (user == null) throw StateError('Sign in again before saving.');
+    if (description.trim().isEmpty) {
+      throw ArgumentError('Description is required.');
     }
+    // The document ID is the design identity; Storage paths are not IDs.
+    await FirebaseFirestore.instance
+        .collection('product_drafts')
+        .doc(documentId)
+        .update({
+          'description': description.trim(),
+          'descriptionText': description.trim(),
+          'descriptionHtml': '',
+          'updatedAt': FieldValue.serverTimestamp(),
+        })
+        .timeout(const Duration(seconds: 20));
   }
 
-  Future<void> deleteDesign(String pathOrName) async {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user != null) {
-      final matches = await FirebaseFirestore.instance
-          .collection('product_drafts')
-          .where('uid', isEqualTo: user.uid)
-          .get();
-      for (final doc in matches.docs) {
-        if (doc.data()['role'] != 'architect' ||
-            doc.data()['assetPath'] != pathOrName) {
-          continue;
-        }
-        final assetUrl = doc.data()['assetUrl'];
-        if (assetUrl is String && assetUrl.isNotEmpty) {
-          try {
-            await FirebaseStorage.instance.refFromURL(assetUrl).delete();
-          } catch (_) {}
-        }
-        await doc.reference.delete();
-      }
+  Future<void> deleteDesign(String documentId) async {
+    final session = _captureSession();
+    final reference = FirebaseFirestore.instance
+        .collection('product_drafts')
+        .doc(documentId);
+    final snapshot = await reference.get().timeout(const Duration(seconds: 20));
+    _checkSession(session);
+    final data = snapshot.data();
+    if (data == null || data['uid'] != session.$1) {
+      throw StateError('The editable design could not be found.');
     }
-    designs.remove(pathOrName);
-    await _persist();
+    // Delete the record first: a rejected permission must never delete media
+    // belonging to a published product.
+    await reference.delete().timeout(const Duration(seconds: 20));
+    final paths = <String>{
+      if (data['assetPath'] is String) data['assetPath'] as String,
+      ...(data['assetPaths'] as List? ?? const []).whereType<String>(),
+    };
+    for (final path in paths) {
+      _checkSession(session);
+      if (!path.startsWith('architect_designs/${session.$1}/')) continue;
+      try {
+        await FirebaseStorage.instance.ref(path).delete();
+      } catch (_) {}
+    }
   }
 
   Future<void> saveProfilePhoto(XFile file) async {
+    final session = _captureSession();
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
     final ref = FirebaseStorage.instance.ref(
@@ -577,7 +636,14 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
         customMetadata: {'ownerUid': user.uid, 'role': 'architect'},
       ),
     );
-    profilePhotoUrl = await upload.ref.getDownloadURL();
+    final url = await upload.ref.getDownloadURL();
+    _checkSession(session);
+    await FirebaseFirestore.instance.collection('users').doc(session.$1).set({
+      'photoUrl': url,
+      'profileImageUrl': url,
+    }, SetOptions(merge: true));
+    _checkSession(session);
+    profilePhotoUrl = url;
     await _persist();
   }
 
@@ -667,65 +733,102 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
   Future<void> syncNow() async {
     isSyncing = true;
     notifyListeners();
-    await _persist();
-    isSyncing = false;
-    lastSyncedAt = DateTime.now();
-    notifyListeners();
+    try {
+      if (pendingChanges) {
+        await _persist();
+      } else {
+        await load();
+      }
+    } finally {
+      isSyncing = false;
+      notifyListeners();
+    }
   }
 
-  Future<void> _persist() async {
-    final uid = FirebaseAuth.instance.currentUser?.uid.trim() ?? '';
-    if (uid.isEmpty || (_activeUid != null && _activeUid != uid)) return;
+  Future<void> _persist() {
+    final session = _captureSession();
+    final revision = ++_revision;
+    final workspace = _workspaceSnapshot();
+    final operation = _saveTail.then(
+      (_) => _persistSnapshot(session, revision, workspace),
+    );
+    _saveTail = operation.catchError((Object _) {});
+    return operation;
+  }
+
+  Future<void> _persistSnapshot(
+    (String, int) session,
+    int revision,
+    Map<String, Object?> workspace,
+  ) async {
+    _checkSession(session);
+    final uid = session.$1;
     _activeUid = uid;
     final preferences = await SharedPreferences.getInstance();
-    await _clearLegacyCache(preferences);
-    await preferences.setString(_activeUidKey, uid);
-    await preferences.setString(
-      _key(_portfolioKey, uid),
-      jsonEncode(portfolio.map((item) => item.toJson()).toList()),
+    _checkSession(session);
+    pendingChanges = true;
+    await preferences.setBool(_key('pendingChanges', uid), true);
+    await preferences.setInt(_key('remoteRevision', uid), _remoteRevision);
+    const fields = {
+      _portfolioKey: 'portfolio',
+      _projectsKey: 'projects',
+      _additionalServicesKey: 'additionalServices',
+      _profileKey: 'profileComplete',
+      _professionalInfoKey: 'professionalInfoAdded',
+      _serviceRatesKey: 'serviceRatesAdded',
+      _profileNameKey: 'profileName',
+      _studioNameKey: 'studioName',
+      _profileRoleKey: 'profileRole',
+      _profileLocationKey: 'profileLocation',
+      _profileBioKey: 'profileBio',
+      _profileSpecialtiesKey: 'profileSpecialties',
+      _completeRateKey: 'completePackageRate',
+      _drawingsRateKey: 'drawingsRate',
+      _profilePhotoUrlKey: 'profilePhotoUrl',
+    };
+    for (final entry in fields.entries) {
+      final value = workspace[entry.value];
+      if (value is bool) {
+        await preferences.setBool(_key(entry.key, uid), value);
+      } else {
+        await preferences.setString(
+          _key(entry.key, uid),
+          value is String ? value : jsonEncode(value),
+        );
+      }
+    }
+    await preferences.setStringList(
+      _key(_designsKey, uid),
+      List<String>.from(workspace['designs'] as List),
     );
-    await preferences.setString(
-      _key(_projectsKey, uid),
-      jsonEncode(projects.map((item) => item.toJson()).toList()),
-    );
-    await preferences.setStringList(_key(_designsKey, uid), designs);
-    await preferences.setString(
-      _key(_additionalServicesKey, uid),
-      jsonEncode(additionalServices.map((item) => item.toJson()).toList()),
-    );
-    await preferences.setBool(_key(_profileKey, uid), profileComplete);
-    await preferences.setBool(
-      _key(_professionalInfoKey, uid),
-      professionalInfoAdded,
-    );
-    await preferences.setBool(_key(_serviceRatesKey, uid), serviceRatesAdded);
-    await preferences.setString(_key(_profileNameKey, uid), profileName);
-    await preferences.setString(_key(_studioNameKey, uid), studioName);
-    await preferences.setString(_key(_profileRoleKey, uid), profileRole);
-    await preferences.setString(
-      _key(_profileLocationKey, uid),
-      profileLocation,
-    );
-    await preferences.setString(_key(_profileBioKey, uid), profileBio);
-    await preferences.setString(
-      _key(_profileSpecialtiesKey, uid),
-      profileSpecialties,
-    );
-    await preferences.setString(
-      _key(_completeRateKey, uid),
-      completePackageRate,
-    );
-    await preferences.setString(_key(_drawingsRateKey, uid), drawingsRate);
-    await preferences.setString(
-      _key(_profilePhotoUrlKey, uid),
-      profilePhotoUrl,
-    );
-    await _persistRemote();
+    _checkSession(session);
+    try {
+      notifyListeners();
+      await _persistRemote(
+        session,
+        workspace,
+      ).timeout(const Duration(seconds: 30));
+      _checkSession(session);
+      await preferences.setInt(_key('remoteRevision', uid), _remoteRevision);
+      if (revision == _revision) {
+        syncError = null;
+        pendingChanges = false;
+        await preferences.setBool(_key('pendingChanges', uid), false);
+      }
+    } catch (_) {
+      _checkSession(session);
+      syncError =
+          'Changes remain on this device. Sync failed or another device edited the workspace; resolve before retrying.';
+      notifyListeners();
+      rethrow;
+    }
+    _checkSession(session);
     lastSyncedAt = DateTime.now();
     notifyListeners();
   }
 
   Future<void> _loadRemote() async {
+    final revision = _revision;
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
     if (_activeUid != user.uid) return;
@@ -735,20 +838,30 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
           .doc(user.uid)
           .get();
       final userData = snapshot.data() ?? const <String, dynamic>{};
+      if (FirebaseAuth.instance.currentUser?.uid != user.uid ||
+          _activeUid != user.uid ||
+          revision != _revision ||
+          pendingChanges) {
+        return;
+      }
+      syncError = null;
       final rawWorkspace = userData['architectWorkspace'];
       final workspace = rawWorkspace is Map
           ? Map<String, dynamic>.from(rawWorkspace)
           : <String, dynamic>{};
+      _remoteRevision = (workspace['revision'] as num?)?.toInt() ?? 0;
       _decodeListValue(
         workspace['portfolio'],
         portfolio,
         ArchitectPortfolioItem.fromJson,
       );
-      _decodeListValue(
-        workspace['projects'],
-        projects,
-        ArchitectProjectItem.fromJson,
-      );
+      if (workspace['projects'] is List) {
+        _decodeListValue(
+          workspace['projects'],
+          projects,
+          ArchitectProjectItem.fromJson,
+        );
+      }
       designs
         ..clear()
         ..addAll(
@@ -785,69 +898,68 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
           workspace['completePackageRate'] as String? ?? completePackageRate;
       drawingsRate = workspace['drawingsRate'] as String? ?? drawingsRate;
       profilePhotoUrl =
-          workspace['profilePhotoUrl'] as String? ?? profilePhotoUrl;
+          (userData['photoUrl'] ??
+                  userData['profileImageUrl'] ??
+                  workspace['profilePhotoUrl'])
+              as String? ??
+          '';
     } catch (_) {
       // Keep local cached data available when Firebase is temporarily offline.
+      syncError =
+          'Unable to refresh projects. Check your connection and retry.';
     }
   }
 
-  Future<void> _persistRemote() async {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) return;
-    if (_activeUid != user.uid) return;
-    try {
-      final workspace = <String, Object?>{
-        'profileComplete': profileComplete,
-        'professionalInfoAdded': professionalInfoAdded,
-        'serviceRatesAdded': serviceRatesAdded,
-        'profileName': profileName,
-        'studioName': studioName,
-        'profileRole': profileRole,
-        'profileLocation': profileLocation,
-        'profileBio': profileBio,
-        'profileSpecialties': profileSpecialties,
-        'completePackageRate': completePackageRate,
-        'drawingsRate': drawingsRate,
-        'profilePhotoUrl': profilePhotoUrl,
-        'portfolio': portfolio.map((item) => item.toJson()).toList(),
-        'projects': projects.map((item) => item.toJson()).toList(),
-        'designs': designs,
-        'additionalServices': additionalServices
-            .map((item) => item.toJson())
-            .toList(),
-        'updatedAt': FieldValue.serverTimestamp(),
-      };
-      await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
-        'roles': FieldValue.arrayUnion(const ['architect']),
-        'architectWorkspace': workspace,
+  Map<String, Object?> _workspaceSnapshot() => <String, Object?>{
+    'profileComplete': profileComplete,
+    'professionalInfoAdded': professionalInfoAdded,
+    'serviceRatesAdded': serviceRatesAdded,
+    'profileName': profileName,
+    'studioName': studioName,
+    'profileRole': profileRole,
+    'profileLocation': profileLocation,
+    'profileBio': profileBio,
+    'profileSpecialties': profileSpecialties,
+    'completePackageRate': completePackageRate,
+    'drawingsRate': drawingsRate,
+    'profilePhotoUrl': profilePhotoUrl,
+    'portfolio': portfolio.map((item) => item.toJson()).toList(),
+    'projects': projects.map((item) => item.toJson()).toList(),
+    'designs': List<String>.of(designs),
+    'additionalServices': additionalServices
+        .map((item) => item.toJson())
+        .toList(),
+    'updatedAt': FieldValue.serverTimestamp(),
+  };
+
+  Future<void> _persistRemote(
+    (String, int) session,
+    Map<String, Object?> workspace,
+  ) async {
+    _checkSession(session);
+    final expected = _remoteRevision;
+    final reference = FirebaseFirestore.instance
+        .collection('users')
+        .doc(session.$1);
+    await FirebaseFirestore.instance.runTransaction((transaction) async {
+      final current = await transaction.get(reference);
+      _checkSession(session);
+      final remote = current.data()?['architectWorkspace'];
+      final actual = remote is Map
+          ? (remote['revision'] as num?)?.toInt() ?? 0
+          : 0;
+      if (actual != expected) {
+        throw StateError(
+          'This workspace changed on another device. Local changes were not overwritten.',
+        );
+      }
+      transaction.set(reference, {
+        'architectWorkspace': {...workspace, 'revision': expected + 1},
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
-      await FirebaseFirestore.instance
-          .collection('architect_public_profiles')
-          .doc(user.uid)
-          .set({
-            'uid': user.uid,
-            'role': 'architect',
-            'profileComplete': profileComplete,
-            'profileName': profileName,
-            'profileRole': profileRole,
-            'profileLocation': profileLocation,
-            'profileBio': profileBio,
-            'profileSpecialties': profileSpecialties,
-            'completePackageRate': completePackageRate,
-            'drawingsRate': drawingsRate,
-            'profilePhotoUrl': profilePhotoUrl,
-            'portfolio': portfolio.map((item) => item.toJson()).toList(),
-            'projects': projects.map((item) => item.toJson()).toList(),
-            'designs': designs,
-            'additionalServices': additionalServices
-                .map((item) => item.toJson())
-                .toList(),
-            'updatedAt': FieldValue.serverTimestamp(),
-          }, SetOptions(merge: true));
-    } catch (_) {
-      // Local state remains the offline fallback and can be synced later.
-    }
+    });
+    _checkSession(session);
+    _remoteRevision = expected + 1;
   }
 
   Future<void> clearActiveSession() async {
@@ -858,6 +970,11 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
   }
 
   void _resetActiveState() {
+    _sessionGeneration++;
+    _remoteRevision = 0;
+    pendingChanges = false;
+    syncError = null;
+    _revision++;
     _activeUid = null;
     portfolio.clear();
     projects.clear();
@@ -902,43 +1019,6 @@ class ArchitectWorkspaceStore extends ChangeNotifier {
       await preferences.remove(key);
     }
     await preferences.setBool(_migrationKey, true);
-  }
-
-  Future<void> _persistDesignDraft(
-    String pathOrName, {
-    required String description,
-    String? assetUrl,
-  }) async {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null || pathOrName.trim().isEmpty) return;
-
-    try {
-      final draft = FirebaseFirestore.instance
-          .collection('product_drafts')
-          .doc();
-      final fileName = pathOrName.split(RegExp(r'[\\/]')).last;
-      final data = <String, Object?>{
-        'type': 'architect_design',
-        'role': 'architect',
-        'ownerRole': 'architect',
-        'uid': user.uid,
-        'createdBy': user.uid,
-        'assetPath': pathOrName,
-        'fileName': fileName,
-        'title': fileName,
-        'description': description.trim(),
-        'descriptionText': description.trim(),
-        'status': 'pending',
-        'source': 'architect_profile_design_upload',
-        'createdAt': FieldValue.serverTimestamp(),
-        'updatedAt': FieldValue.serverTimestamp(),
-      };
-      if (assetUrl case final url?) data['assetUrl'] = url;
-      await draft.set(data);
-    } catch (_) {
-      // The workspace remains available locally; the next explicit sync can
-      // still persist the profile state when Firebase is temporarily offline.
-    }
   }
 
   void _decodeListValue<T>(

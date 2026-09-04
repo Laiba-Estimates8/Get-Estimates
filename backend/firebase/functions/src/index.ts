@@ -13,6 +13,11 @@ export {codebaseMemoryProxy} from "./codebase_memory_proxy";
 
 admin.initializeApp();
 
+export {
+  syncDesignerPublicProjectionFromUser,
+  syncDesignerPublicProjectionFromVerification,
+} from "./designer_public_projection";
+
 import {enrichBidProjectTaxonomyOnWrite, backfillAllBidProjectTaxonomy} from "./bid_project_taxonomy_enrich";
 import {listFabricatorOpenBidProjects} from "./fabricator_bid_marketplace";
 import {submitFabricatorPublicReview} from "./fabricator_public_review";

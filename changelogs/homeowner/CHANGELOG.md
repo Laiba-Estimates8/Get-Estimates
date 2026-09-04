@@ -4,6 +4,8 @@ This folder tracks day-wise changes for `apps/homeowner-app`.
 
 ## Latest Entries
 
+- [2026-09-04](./2026-09-04.md) - Authoritative Designer discovery, peer chat receipts and purchase-entitlement reconciliation.
+- [2026-09-03](./2026-09-03.md) - Restrict homepage carousels to verified thumbnails and discard broken legacy carousel caches.
 - [2026-09-02](./2026-09-02.md) - Corrected the Homeowner Android Firebase identity so App Check targets the registered Homeowner app.
 - [2026-09-01](./2026-09-01.md) - Added cache-first inspiration media and routed successful marketplace posts to My Projects through the new Find your fabricator action.
 - [2026-08-31](./2026-08-31.md) - Aligned the Homeowner chatbot with the website, preserved support tickets and WhatsApp handoff, and restored Android OTP verification.

@@ -196,11 +196,7 @@ class PurchasedAssetsStore {
     _cloudService ??= const PurchasedAssetsCloudService();
     _syncScheduler ??= bootstrap.syncScheduler;
     _database ??= bootstrap.database;
-    _syncHandler ??= PurchasedAssetSyncHandler(
-      localDatasource: _localDatasource!,
-      ownerScopeResolver: bootstrap.ownerScopeResolver,
-      cloudService: _cloudService!,
-    );
+    _syncHandler ??= const PurchasedAssetSyncHandler();
     if (!_syncHandlerRegistered) {
       bootstrap.syncHandlerRegistry.register(_syncHandler!);
       _syncHandlerRegistered = true;
@@ -380,14 +376,6 @@ class PurchasedAssetsStore {
         }
         remoteIds.add(productId);
         final existing = byProductId[productId];
-        if (existing != null &&
-            (existing.syncStatus == EntitySyncStatus.pendingCreate ||
-                existing.syncStatus == EntitySyncStatus.pendingUpdate)) {
-          await _localDatasource!.upsertPurchasedAsset(
-            existing.copyWith(remoteId: productId, syncedAt: DateTime.now()),
-          );
-          continue;
-        }
         final purchasedAtMs = int.tryParse(row['a'] ?? '');
         final unitPricePkr = int.tryParse(row['c'] ?? '');
         final architectureFullPricePkr = int.tryParse(row['fp'] ?? '');

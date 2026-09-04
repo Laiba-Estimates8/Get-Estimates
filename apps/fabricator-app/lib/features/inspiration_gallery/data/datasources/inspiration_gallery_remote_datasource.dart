@@ -4,6 +4,8 @@ import 'package:app/features/inspiration_gallery/data/models/inspiration_gallery
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_feed_surface.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:get_estimates_media/get_estimates_media.dart'
+    show isCarouselThumbnailUri;
 
 class InspirationFeedPageModel {
   const InspirationFeedPageModel({
@@ -70,6 +72,11 @@ class InspirationGalleryRemoteDataSource {
         .map((raw) {
           final row = Map<String, dynamic>.from(raw as Map);
           row['thumbnailUrl'] = row['tileThumbnailUrl'] ?? row['thumbnailUrl'];
+          if (!isCarouselThumbnailUri((row['thumbnailUrl'] ?? '').toString())) {
+            return null;
+          }
+          row['fallbackImageUrl'] = '';
+          row['previewImageUrl'] = row['thumbnailUrl'];
           return mapInspirationGalleryDocument(
             row,
             documentId: (row['id'] ?? '').toString(),

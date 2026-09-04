@@ -43,7 +43,7 @@ class _HomeownerArchitectInquiryPageState
                 '')
             .trim();
     final architectName =
-        RouteArgs.string(args, 'architectName') ?? 'Architect';
+        RouteArgs.string(args, 'architectName') ?? 'Designer';
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F9F7),
@@ -80,14 +80,14 @@ class _HomeownerArchitectInquiryPageState
               ),
               const SizedBox(height: 6),
               const Text(
-                'A little context helps the architect prepare a more useful response.',
+                'A little context helps the designer prepare a more useful response.',
                 style: TextStyle(color: _inquiryMuted, height: 1.4),
               ),
               const SizedBox(height: 18),
               _field(
                 controller: _nameController,
                 label: 'Your name',
-                hint: 'How should the architect address you?',
+                hint: 'How should the designer address you?',
                 icon: Icons.person_outline_rounded,
                 validator: _required,
               ),
@@ -204,7 +204,7 @@ class _HomeownerArchitectInquiryPageState
                 ),
                 const SizedBox(height: 5),
                 const Text(
-                  'Architecture consultation',
+                  'Design consultation',
                   style: TextStyle(color: Color(0xFFE8F8EE), fontSize: 12),
                 ),
               ],
@@ -229,7 +229,7 @@ class _HomeownerArchitectInquiryPageState
           SizedBox(width: 10),
           Expanded(
             child: Text(
-              'Your inquiry is shared only with this architect. You can continue the conversation from your messages.',
+              'Your inquiry is shared only with this designer. You can continue the conversation from your messages.',
               style: TextStyle(
                 color: _inquiryInk,
                 fontSize: 12.5,
@@ -295,7 +295,7 @@ class _HomeownerArchitectInquiryPageState
     FocusManager.instance.primaryFocus?.unfocus();
     if (!_formKey.currentState!.validate()) return;
     if (architectUid.trim().isEmpty) {
-      _showError('This architect profile is no longer available.');
+      _showError('This designer profile is no longer available.');
       return;
     }
     setState(() => _sending = true);
@@ -304,7 +304,7 @@ class _HomeownerArchitectInquiryPageState
         architectUid: architectUid,
         homeownerName: _nameController.text,
         projectTitle: _titleController.text,
-        projectType: 'Architecture consultation',
+        projectType: 'Design consultation',
         location: _locationController.text,
         description: _descriptionController.text,
       );

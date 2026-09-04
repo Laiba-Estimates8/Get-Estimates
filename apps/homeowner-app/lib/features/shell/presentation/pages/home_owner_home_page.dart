@@ -4358,7 +4358,7 @@ class _VerifiedArchitectsSection extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      'Verified Architects',
+                      'Verified Designers',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -4417,8 +4417,8 @@ class _VerifiedArchitectsSection extends StatelessWidget {
                     child: Center(
                       child: Text(
                         snapshot.hasError
-                            ? 'Verified architects are unavailable right now.'
-                            : 'Verified architects will appear here soon.',
+                            ? 'Verified designers are unavailable right now.'
+                            : 'Verified designers will appear here soon.',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           color: const Color(0xFF647067),
@@ -4479,7 +4479,7 @@ class _VerifiedArchitectCard extends StatelessWidget {
     final imageSize = (side * MediaQuery.devicePixelRatioOf(context)).round();
     return Semantics(
       button: true,
-      label: 'View ${architect.name} architect profile',
+      label: 'View ${architect.name} designer profile',
       child: Material(
         color: Colors.transparent,
         child: InkWell(

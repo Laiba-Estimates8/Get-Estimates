@@ -1,6 +1,37 @@
 {
   "indexes": [
     {
+      "collectionGroup": "inspiration_feed", "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "status", "order": "ASCENDING"},
+        {"fieldPath": "carouselThumbnailReady", "order": "ASCENDING"},
+        {"fieldPath": "visibleToHomeowner", "order": "ASCENDING"},
+        {"fieldPath": "isArchitecture", "order": "ASCENDING"},
+        {"fieldPath": "updatedAt", "order": "DESCENDING"},
+        {"fieldPath": "__name__", "order": "DESCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "inspiration_feed", "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "status", "order": "ASCENDING"},
+        {"fieldPath": "carouselThumbnailReady", "order": "ASCENDING"},
+        {"fieldPath": "visibleToFabricator", "order": "ASCENDING"},
+        {"fieldPath": "updatedAt", "order": "DESCENDING"},
+        {"fieldPath": "__name__", "order": "DESCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "inspiration_feed", "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "status", "order": "ASCENDING"},
+        {"fieldPath": "carouselThumbnailReady", "order": "ASCENDING"},
+        {"fieldPath": "visibleToDesigner", "order": "ASCENDING"},
+        {"fieldPath": "updatedAt", "order": "DESCENDING"},
+        {"fieldPath": "__name__", "order": "DESCENDING"}
+      ]
+    },
+    {
       "collectionGroup": "bids",
       "queryScope": "COLLECTION",
       "fields": [
@@ -353,6 +384,10 @@
       "collectionGroup": "architect_public_profiles",
       "queryScope": "COLLECTION",
       "fields": [
+        {
+          "fieldPath": "accountStatus",
+          "order": "ASCENDING"
+        },
         {
           "fieldPath": "verificationStatus",
           "order": "ASCENDING"

@@ -1,6 +1,5 @@
 import 'package:app/core/persistence/database/app_database.dart';
 import 'package:app/features/checkout/data/local_models/homeowner_purchased_asset_local_model.dart';
-import 'package:app/shared/models/entity_sync_status.dart';
 import 'package:app/shared/models/homeowner_owner_scope.dart';
 import 'package:drift/drift.dart';
 
@@ -98,12 +97,10 @@ class PurchasedAssetsLocalDatasource {
         (row) =>
             row.ownerScopeType.equals(scope.scopeTypeValue) &
             row.ownerScopeId.equals(scope.id) &
-            row.syncStatus.equals(EntitySyncStatus.synced.name) &
-            row.deletedAt.isNull() &
-            row.remoteId.isNotNull(),
+            row.deletedAt.isNull(),
       );
     if (remoteIds.isNotEmpty) {
-      query.where((row) => row.remoteId.isNotIn(remoteIds.toList()));
+      query.where((row) => row.productId.isNotIn(remoteIds.toList()));
     }
     return query.go();
   }

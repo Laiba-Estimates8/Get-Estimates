@@ -24,13 +24,13 @@ class HomeownerArchitectProfilePage extends StatelessWidget {
                 RouteArgs.string(args, 'architectId') ??
                 '')
             .trim();
-    final fallbackName = RouteArgs.string(args, 'architectName') ?? 'Architect';
+    final fallbackName = RouteArgs.string(args, 'architectName') ?? 'Designer';
     final fallbackAvatarUrl = RouteArgs.string(args, 'avatarUrl') ?? '';
     return Scaffold(
       backgroundColor: const Color(0xFFF4F7FB),
       appBar: AppBar(
         title: const Text(
-          'Architect Profile',
+          'Designer Profile',
           style: TextStyle(fontWeight: FontWeight.w700),
         ),
         centerTitle: false,
@@ -45,7 +45,7 @@ class HomeownerArchitectProfilePage extends StatelessWidget {
         elevation: 0,
         actions: [
           IconButton(
-            tooltip: 'Share architect profile',
+            tooltip: 'Share designer profile',
             onPressed: architectUid.isEmpty
                 ? null
                 : () => _shareProfile(context, architectUid),
@@ -77,12 +77,7 @@ class HomeownerArchitectProfilePage extends StatelessWidget {
                   .isNotEmpty
               ? '${data['profileName'] ?? workspace['profileName']}'.trim()
               : fallbackName;
-          final role =
-              '${data['profileRole'] ?? workspace['profileRole'] ?? ''}'
-                  .trim()
-                  .isNotEmpty
-              ? '${data['profileRole'] ?? workspace['profileRole']}'.trim()
-              : 'Architect & Interior Designer';
+          const role = 'Designer';
           final bio =
               '${data['profileBio'] ?? workspace['profileBio'] ?? ''}'
                   .trim()
@@ -158,6 +153,14 @@ class HomeownerArchitectProfilePage extends StatelessWidget {
                           : null,
                     ),
                     const SizedBox(height: 14),
+                    if (data['verificationStatus'] == 'approved' &&
+                        data['profileComplete'] == true &&
+                        !['suspended', 'disabled', 'rejected'].contains(data['accountStatus']))
+                      Tooltip(
+                        message: 'Verified Designer',
+                        child: Semantics(label: 'Verified Designer',
+                          child: const Icon(Icons.verified, color: _architectGreen)),
+                      ),
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 11,
@@ -192,7 +195,7 @@ class HomeownerArchitectProfilePage extends StatelessWidget {
                           ),
                         ),
                         IconButton(
-                          tooltip: 'Message architect',
+                          tooltip: 'Message designer',
                           onPressed: architectUid.isEmpty
                               ? null
                               : () => _openInquiry(
@@ -509,9 +512,9 @@ class HomeownerArchitectProfilePage extends StatelessWidget {
   Future<void> _shareProfile(BuildContext context, String architectUid) async {
     await SharePlus.instance.share(
       ShareParams(
-        title: 'Architect profile',
+        title: 'Designer profile',
         text:
-            'View this architect profile and portfolio in Get Estimates: '
+            'View this designer profile and portfolio in Get Estimates: '
             'getestimates://architect/$architectUid',
       ),
     );

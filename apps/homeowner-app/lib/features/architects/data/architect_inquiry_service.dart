@@ -7,6 +7,16 @@ class ArchitectInquiryService {
 
   static final instance = ArchitectInquiryService._();
 
+  Stream<DateTime?> watchDesignerReadAt(String inquiryId) => FirebaseFirestore
+      .instance
+      .collection('architect_inquiries')
+      .doc(inquiryId)
+      .snapshots()
+      .map((snapshot) {
+        final value = snapshot.data()?['architectLastReadAt'];
+        return value is Timestamp ? value.toDate() : null;
+      });
+
   static String directInquiryId({
     required String homeownerUid,
     required String architectUid,
@@ -25,7 +35,7 @@ class ArchitectInquiryService {
     }
     final normalizedArchitectUid = architectUid.trim();
     if (normalizedArchitectUid.isEmpty) {
-      throw ArgumentError('Architect profile is missing.');
+      throw ArgumentError('Designer profile is missing.');
     }
     final inquiryId = directInquiryId(
       homeownerUid: user.uid,
@@ -46,7 +56,7 @@ class ArchitectInquiryService {
       await ref.set(<String, Object?>{
         'architectUid': normalizedArchitectUid,
         'architectName': architectName.trim().isEmpty
-            ? 'Architect'
+            ? 'Designer'
             : architectName.trim(),
         'architectAvatarUrl': architectAvatarUrl.trim(),
         'homeownerUid': user.uid,
@@ -69,7 +79,7 @@ class ArchitectInquiryService {
 
   Future<String> createInquiry({
     required String architectUid,
-    String architectName = 'Architect',
+    String architectName = 'Designer',
     String architectAvatarUrl = '',
     required String homeownerName,
     required String projectTitle,
@@ -85,12 +95,12 @@ class ArchitectInquiryService {
       throw StateError('Homeowner authentication is required.');
     }
     if (architectUid.trim().isEmpty) {
-      throw ArgumentError('Architect profile is missing.');
+      throw ArgumentError('Designer profile is missing.');
     }
     final data = <String, Object?>{
       'architectUid': architectUid,
       'architectName': architectName.trim().isEmpty
-          ? 'Architect'
+          ? 'Designer'
           : architectName.trim(),
       'architectAvatarUrl': architectAvatarUrl.trim(),
       'homeownerUid': user.uid,

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/architect_workspace/data/architect_inquiry.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -35,11 +36,23 @@ class _ArchitectInquiryChatPageState extends State<ArchitectInquiryChatPage> {
   final _controller = TextEditingController();
   final _scrollController = ScrollController();
   bool _sending = false;
+  String? _lastMessageId;
+  DateTime? _peerReadAt;
+  StreamSubscription<DateTime?>? _receiptSubscription;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _markRead());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _markRead();
+    });
+    if (widget.messageSnapshots == null) {
+      _receiptSubscription = ArchitectInquiryRepository.instance
+          .watchHomeownerReadAt(widget.inquiry.id)
+          .listen((value) {
+            if (mounted) setState(() => _peerReadAt = value);
+          }, onError: (Object _) {});
+    }
   }
 
   Future<void> _markRead() async {
@@ -62,6 +75,7 @@ class _ArchitectInquiryChatPageState extends State<ArchitectInquiryChatPage> {
 
   @override
   void dispose() {
+    _receiptSubscription?.cancel();
     _controller.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -98,6 +112,7 @@ class _ArchitectInquiryChatPageState extends State<ArchitectInquiryChatPage> {
         },
       );
       await batch.commit();
+      if (!mounted) return;
       _controller.clear();
       if (_scrollController.hasClients) {
         await _scrollController.animateTo(
@@ -228,13 +243,22 @@ class _ArchitectInquiryChatPageState extends State<ArchitectInquiryChatPage> {
                     final hasBriefMessage = inquiry.description
                         .trim()
                         .isNotEmpty;
-                    WidgetsBinding.instance.addPostFrameCallback((_) {
-                      if (_scrollController.hasClients) {
-                        _scrollController.jumpTo(
-                          _scrollController.position.maxScrollExtent,
-                        );
-                      }
-                    });
+                    final lastId = docs.isEmpty ? null : docs.last.id;
+                    if (lastId != _lastMessageId) {
+                      final nearBottom =
+                          !_scrollController.hasClients ||
+                          _scrollController.position.extentAfter < 120;
+                      _lastMessageId = lastId;
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (!mounted) return;
+                        _markRead();
+                        if (nearBottom && _scrollController.hasClients) {
+                          _scrollController.jumpTo(
+                            _scrollController.position.maxScrollExtent,
+                          );
+                        }
+                      });
+                    }
                     if (docs.isEmpty && !hasBriefMessage) {
                       return const Center(
                         child: Text(
@@ -265,6 +289,12 @@ class _ArchitectInquiryChatPageState extends State<ArchitectInquiryChatPage> {
                           text: '${data['text'] ?? ''}',
                           mine: mine,
                           timestamp: _messageTime(context, data['createdAt']),
+                          read:
+                              data['createdAt'] is Timestamp &&
+                              _peerReadAt != null &&
+                              !(data['createdAt'] as Timestamp)
+                                  .toDate()
+                                  .isAfter(_peerReadAt!),
                         );
                       },
                     );
@@ -345,6 +375,7 @@ class _ArchitectInquiryChatPageState extends State<ArchitectInquiryChatPage> {
 
 class _WhatsAppMessageBubble extends StatelessWidget {
   const _WhatsAppMessageBubble({
+    required this.read,
     required this.text,
     required this.mine,
     required this.timestamp,
@@ -352,6 +383,7 @@ class _WhatsAppMessageBubble extends StatelessWidget {
 
   final String text;
   final bool mine;
+  final bool read;
   final String timestamp;
 
   @override
@@ -399,10 +431,10 @@ class _WhatsAppMessageBubble extends StatelessWidget {
             ),
             if (mine) ...[
               const SizedBox(width: 2),
-              const Icon(
+              Icon(
                 Icons.done_all_rounded,
                 size: 15,
-                color: Color(0xFF53BDEB),
+                color: read ? const Color(0xFF53BDEB) : const Color(0xFF667781),
               ),
             ],
           ],

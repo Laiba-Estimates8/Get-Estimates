@@ -1,5 +1,34 @@
 # Shared Firebase Schema Changelog
 
+## 2026-09-04 - Professional Workflow Integrity And Regression QA
+
+- Made Designer public profiles server-owned and added approved account status to public reads and the directory composite index.
+- Added project revision contracts, atomic nested identity writes, immutable pending/approved KYC evidence and reviewed revision/path metadata.
+- Retained current/legacy source drafts with deterministic canonical publication links and denied owner edits/deletes after publication.
+- Locked conversation participant identities and inquiry parent deletion; restricted professional replies by account approval.
+- Removed client entitlement writes; anchored new trials to Firebase Auth creation time and revalidated payment proof during approval.
+- Made Designer credentials and Fabricator payment proofs create-only, with payment owner/operation metadata and post-submission delete restrictions.
+- Expanded private Designer account-deletion coverage while preserving published/paid media pending retention policy.
+- Added baseline and four focused emulator regression scripts, including real Admin publishing, compiled Functions and migration dry-run execution.
+- No production deployment or migration was performed. Older clients require coordinated upgrade before final rules enforcement; see the September 4 QA checklist for remaining acceptance and recovery work.
+
+## 2026-09-03 - Professional Discovery, Profile And Messaging Repair
+
+- Added safe contact-email and Designer workspace owner-write fields, without unlocking authentication email, approval, or entitlement data.
+- Fixed dual-role Homeowner marketplace authorization and validated minimum bid-project shape and expiry.
+- Fixed atomic first-message authorization for Fabricator public contact threads.
+- Added Designer public-status projection triggers and restricted-account checks for Fabricator visibility; status writes use current transactional reads.
+- Added an explicit-execution profile backfill tool. Existing collection IDs, inquiry history, public URLs, indexes and Storage paths are preserved.
+- Local rules and unit tests passed; this repair has not been deployed.
+
+## 2026-09-03 - Verified Carousel Thumbnails
+
+- Added server-controlled thumbnail readiness metadata to `inspiration_feed`.
+- Added role-specific readiness indexes and the public-read/server-write-only
+  `carousel_thumbnails/v1/` derivative prefix. Private drafts remain denied.
+- Carousel DTO version 3 exposes thumbnails only, never original-image fallbacks.
+- Existing gallery, product, and Admin publishing contracts remain unchanged.
+
 This file tracks forward-only shared backend contract changes.
 
 ## Versioning Rule

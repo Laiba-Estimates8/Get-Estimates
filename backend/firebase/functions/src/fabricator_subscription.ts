@@ -573,6 +573,28 @@ export const reviewFabricatorSubscriptionPaymentRequest = onCall(async (request)
 
   const requestRef = db.collection("fabricator_subscription_payment_requests").doc(requestId);
   const eventRef = db.collection("fabricator_subscription_events").doc();
+  if (decision === "approved") {
+    const payment = (await requestRef.get()).data();
+    if (!payment) throw new HttpsError("not-found", "Payment request was not found.");
+    const path = asString(payment.paymentProofImagePath);
+    const owner = asString(payment.ownerUid ?? payment.fabricatorId);
+    const operation = asString(payment.clientOperationId);
+    if (!operation || !path.startsWith(`fabricators/subscriptions/payment_proofs/${owner}/${operation}/`)) {
+      throw new HttpsError("failed-precondition", "Payment proof requires manual validation.");
+    }
+    try {
+      const [metadata] = await admin.storage().bucket().file(path).getMetadata();
+      if (asString(metadata.metadata?.ownerUid) !== owner ||
+          asString(metadata.metadata?.clientOperationId) !== operation ||
+          !asString(metadata.contentType).startsWith("image/") ||
+          !Number.isFinite(Number(metadata.size)) ||
+          Number(metadata.size) <= 0 || Number(metadata.size) > 10 * 1024 * 1024) {
+        throw new Error("Invalid evidence");
+      }
+    } catch (_) {
+      throw new HttpsError("failed-precondition", "Payment proof is missing or invalid. Do not approve this request.");
+    }
+  }
   const result = await db.runTransaction(async (transaction) => {
     const requestSnap = await transaction.get(requestRef);
     if (!requestSnap.exists) throw new HttpsError("not-found", "Payment request was not found.");
@@ -667,7 +689,10 @@ async function initializeFabricatorSubscriptionRecord(
     };
   }
 
-  const createdAt = toDate(userData.createdAt);
+  // Auth creation time cannot be edited by mobile clients.
+  const authRecord = await admin.auth().getUser(uid);
+  const authCreatedAt = new Date(authRecord.metadata.creationTime);
+  const createdAt = Number.isFinite(authCreatedAt.getTime()) ? authCreatedAt : null;
   const fabricatorCatalog = (catalogData.fabricator ?? {}) as Record<string, unknown>;
   const trialMonthsRaw = fabricatorCatalog.trialMonths;
   const trialMonths = typeof trialMonthsRaw === "number" && trialMonthsRaw > 0
@@ -676,7 +701,7 @@ async function initializeFabricatorSubscriptionRecord(
   const defaultPlanId = "silver_monthly";
   const performedByUid = options?.performedByUid ?? uid;
   const performedByRole = options?.performedByRole ?? "system";
-  const sourceLabel = options?.sourceLabel ?? "Subscription record created from users.createdAt.";
+  const sourceLabel = options?.sourceLabel ?? "Subscription record created from Firebase Auth creation time.";
 
   if (!createdAt) {
     await subscriptionRef.set({
@@ -694,11 +719,11 @@ async function initializeFabricatorSubscriptionRecord(
       },
       billingProvider: "manual_office_review",
       paymentStatus: "not_required",
-      trialAnchorSource: "users.createdAt",
+      trialAnchorSource: "firebase_auth.creationTime",
       trialAnchorAt: null,
       managedByUid: null,
       managedByRole: null,
-      managementNote: "Missing or invalid users.createdAt. Contact admin.",
+      managementNote: "Missing or invalid Auth creation time. Contact admin.",
       createdAt: admin.firestore.FieldValue.serverTimestamp(),
       updatedAt: admin.firestore.FieldValue.serverTimestamp(),
     }, {merge: true});
@@ -742,7 +767,7 @@ async function initializeFabricatorSubscriptionRecord(
     billingProvider: "manual_office_review",
     billingReferenceId: null,
     paymentStatus: "not_required",
-    trialAnchorSource: "users.createdAt",
+    trialAnchorSource: "firebase_auth.creationTime",
     trialAnchorAt: admin.firestore.Timestamp.fromDate(createdAt),
     managedByUid: null,
     managedByRole: null,
@@ -818,7 +843,7 @@ export const ensureFabricatorSubscriptionRecord = onCall(async (request) => {
     {
       performedByUid: uid,
       performedByRole: "fabricator",
-      sourceLabel: "Subscription record created from users.createdAt.",
+      sourceLabel: "Subscription record created from Firebase Auth creation time.",
     },
   );
 });
@@ -895,7 +920,7 @@ export const backfillFabricatorSubscriptionRecords = onCall(async (request) => {
       {
         performedByUid: callerUid,
         performedByRole: "office",
-        sourceLabel: "Subscription record backfilled from users.createdAt.",
+        sourceLabel: "Subscription record backfilled from Firebase Auth creation time.",
       },
     );
 
@@ -959,7 +984,7 @@ export const syncFabricatorSubscriptionSeedFromUser = onDocumentWritten(
       {
         performedByUid: "system",
         performedByRole: "system",
-        sourceLabel: "Subscription record auto-created from users.createdAt.",
+        sourceLabel: "Subscription record auto-created from Firebase Auth creation time.",
       },
     );
 

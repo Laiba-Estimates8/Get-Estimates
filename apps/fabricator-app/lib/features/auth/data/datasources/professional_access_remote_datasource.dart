@@ -104,17 +104,16 @@ class ProfessionalAccessRemoteDataSource {
       'selectedRole': role.backendKey,
       'selectedRoleAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
+      if (role == ProfessionalRole.designer)
+        'architectWorkspace': <String, Object?>{
+          'profileName': fullName,
+          'profileLocation': city,
+          'profileRole': 'Designer',
+          'updatedAt': FieldValue.serverTimestamp(),
+        },
     };
     final userReference = _firestore.collection('users').doc(user.uid);
     await userReference.set(payload, SetOptions(merge: true));
-    if (role == ProfessionalRole.designer) {
-      await userReference.set(<String, Object?>{
-        'architectWorkspace.profileName': fullName,
-        'architectWorkspace.profileLocation': city,
-        'architectWorkspace.profileRole': 'Designer',
-        'architectWorkspace.updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
-    }
     try {
       await user.updateDisplayName(fullName);
     } catch (_) {}

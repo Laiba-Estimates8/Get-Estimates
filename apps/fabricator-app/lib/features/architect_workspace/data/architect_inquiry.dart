@@ -67,6 +67,16 @@ class ArchitectInquiryRepository {
 
   static final instance = ArchitectInquiryRepository._();
 
+  Stream<DateTime?> watchHomeownerReadAt(String inquiryId) => FirebaseFirestore
+      .instance
+      .collection('architect_inquiries')
+      .doc(inquiryId)
+      .snapshots()
+      .map((snapshot) {
+        final value = snapshot.data()?['homeownerLastReadAt'];
+        return value is Timestamp ? value.toDate() : null;
+      });
+
   Stream<List<ArchitectInquiry>> watchArchitectInquiries(String uid) {
     if (uid.trim().isEmpty) return Stream.value(const []);
     return FirebaseFirestore.instance

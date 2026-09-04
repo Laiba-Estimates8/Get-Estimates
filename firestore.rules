@@ -506,7 +506,7 @@ service cloud.firestore {
     // Homeowner-side gate is simpler because the shared `users/{uid}` role is
     // still the primary source of truth for homeowner sessions.
     function isHomeownerAppUser() {
-      return hasRole('homeowner');
+      return hasAnyRole(['homeowner', 'homeOwner', 'home_owner', 'homeowneruser']);
     }
 
     // Fabricator support threads use predictable owner-prefixed ids so the
@@ -1050,6 +1050,19 @@ service cloud.firestore {
     // Owners manage their own row; limited office/admin fallbacks keep sign-in
     // and internal directory flows working during role-claim lag.
     match /users/{uid} {
+      function validIdentityWorkspace() {
+        return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['architectWorkspace']) ||
+          (request.resource.data.selectedRole == 'architect' &&
+            request.resource.data.architectWorkspace is map &&
+            request.resource.data.architectWorkspace.diff(resource.data.get('architectWorkspace', {}))
+              .affectedKeys().hasOnly(['profileName', 'profileLocation', 'profileRole', 'updatedAt']));
+      }
+      function validProjectRevision() {
+        let previous = resource.data.get('architectWorkspace', {});
+        let next = request.resource.data.architectWorkspace;
+        return !next.diff(previous).affectedKeys().hasAny(['projects']) ||
+          next.get('revision', -1) == previous.get('revision', 0) + 1;
+      }
       allow get: if isSignedIn() && (
         request.auth.uid == uid ||
         isProjectAdminUid() ||
@@ -1071,8 +1084,8 @@ service cloud.firestore {
           request.resource.data.keys().hasOnly([
             'fullName', 'name', 'city', 'phoneE164', 'phoneNumber', 'phone',
             'photoUrl', 'profileImageUrl', 'photoStoragePath', 'updatedAt',
-            'fcmTokens', 'fcmTokenLastUpdatedAt', 'purchasedAssetStrings',
-            'savedDesignStrings'
+            'fcmTokens', 'fcmTokenLastUpdatedAt',
+            'savedDesignStrings', 'contactEmail', 'about'
           ])
         ) ||
         (
@@ -1089,7 +1102,8 @@ service cloud.firestore {
           request.resource.data.roles.size() == 1 &&
           request.resource.data.roles[0] == request.resource.data.role &&
           request.resource.data.accountStatus == 'verification_required' &&
-          request.resource.data.verificationStatus == 'not_submitted'
+          request.resource.data.verificationStatus == 'not_submitted' &&
+          request.resource.data.createdAt == request.time
         )
       );
       allow update: if isSignedIn() && (
@@ -1101,16 +1115,17 @@ service cloud.firestore {
           request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'fullName', 'name', 'city', 'phoneE164', 'phoneNumber', 'phone',
             'photoUrl', 'profileImageUrl', 'photoStoragePath', 'updatedAt',
-            'fcmTokens', 'fcmTokenLastUpdatedAt', 'purchasedAssetStrings',
-            'savedDesignStrings'
+            'fcmTokens', 'fcmTokenLastUpdatedAt',
+            'savedDesignStrings', 'contactEmail', 'about'
           ])
         ) ||
         (
           request.auth.uid == uid &&
           request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'fullName', 'name', 'city', 'phoneE164', 'phoneNumber', 'phone',
-            'roles', 'selectedRole', 'selectedRoleAt', 'createdAt', 'updatedAt'
+            'roles', 'selectedRole', 'selectedRoleAt', 'updatedAt', 'architectWorkspace'
           ]) &&
+          validIdentityWorkspace() &&
           request.resource.data.selectedRole in ['fabricator', 'architect'] &&
           request.resource.data.roles is list &&
           resource.data.roles is list &&
@@ -1132,8 +1147,9 @@ service cloud.firestore {
           !('roles' in resource.data) &&
           request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'fullName', 'name', 'city', 'phoneE164', 'phoneNumber', 'phone',
-            'roles', 'selectedRole', 'selectedRoleAt', 'createdAt', 'updatedAt'
+            'roles', 'selectedRole', 'selectedRoleAt', 'updatedAt', 'architectWorkspace'
           ]) &&
+          validIdentityWorkspace() &&
           request.resource.data.selectedRole in ['fabricator', 'architect'] &&
           request.resource.data.roles is list &&
           request.resource.data.roles.size() == 1 &&
@@ -1143,19 +1159,29 @@ service cloud.firestore {
           request.auth.uid == uid &&
           hasRole('architect') &&
           request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'architectWorkspace', 'updatedAt'
+            'architectWorkspace', 'updatedAt', 'fullName', 'name', 'city',
+            'phoneNumber', 'phone', 'contactEmail', 'about'
           ]) &&
           request.resource.data.architectWorkspace is map &&
+          validProjectRevision() &&
           (
             !('architectWorkspace' in resource.data)
               ? request.resource.data.architectWorkspace.keys().hasOnly([
-                  'profileName', 'profileLocation', 'profileRole', 'updatedAt'
+                  'profileName', 'profileLocation', 'profileRole', 'updatedAt',
+                  'profileComplete', 'professionalInfoAdded', 'serviceRatesAdded',
+                  'studioName', 'profileBio', 'profileSpecialties',
+                  'completePackageRate', 'drawingsRate', 'profilePhotoUrl',
+                  'portfolio', 'projects', 'designs', 'additionalServices', 'revision'
                 ])
               : request.resource.data.architectWorkspace
                   .diff(resource.data.architectWorkspace)
                   .affectedKeys()
                   .hasOnly([
-                    'profileName', 'profileLocation', 'profileRole', 'updatedAt'
+                    'profileName', 'profileLocation', 'profileRole', 'updatedAt',
+                    'profileComplete', 'professionalInfoAdded', 'serviceRatesAdded',
+                    'studioName', 'profileBio', 'profileSpecialties',
+                    'completePackageRate', 'drawingsRate', 'profilePhotoUrl',
+                    'portfolio', 'projects', 'designs', 'additionalServices', 'revision'
                   ])
           )
         ) ||
@@ -1200,6 +1226,14 @@ service cloud.firestore {
 
     // Admin design drafts pending review/publish.
     match /product_drafts/{draftId} {
+      function ownerDraftSubmission() {
+        return request.resource.data.status == 'pending' &&
+          !request.resource.data.keys().hasAny([
+            'approvedBy', 'approvedByUid', 'approvedByEmail', 'approvedByName',
+            'approvedAt', 'publishedAt', 'publishedProductId', 'reviewedBy',
+            'reviewedByUid', 'reviewedAt', 'reviewNote', 'rejectionReason'
+          ]);
+      }
       allow read: if isSignedIn() && (
         isAdminOrSupport() ||
         isEmailSuperAdmin() ||
@@ -1220,6 +1254,7 @@ service cloud.firestore {
           request.resource.data.role == 'architect' &&
           request.resource.data.ownerRole == 'architect' &&
           request.resource.data.type == 'architect_design' &&
+          ownerDraftSubmission() &&
           request.resource.data.description is string &&
           request.resource.data.description.size() > 0
         )
@@ -1230,6 +1265,10 @@ service cloud.firestore {
         isMagCatalogStaff() ||
         (
           resource.data.uid == request.auth.uid &&
+          resource.data.status in ['pending', 'draft', 'rejected'] &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'description', 'descriptionText', 'descriptionHtml', 'updatedAt'
+          ]) &&
           request.resource.data.uid == request.auth.uid &&
           request.resource.data.role == 'architect' &&
           request.resource.data.ownerRole == 'architect' &&
@@ -1244,6 +1283,7 @@ service cloud.firestore {
         isMagCatalogStaff() ||
         (
           resource.data.uid == request.auth.uid &&
+          resource.data.status in ['pending', 'draft', 'rejected'] &&
           resource.data.role == 'architect' &&
           resource.data.ownerRole == 'architect' &&
           resource.data.type == 'architect_design'
@@ -1266,6 +1306,11 @@ service cloud.firestore {
         request.resource.data.role == 'architect' &&
         request.resource.data.ownerRole == 'architect' &&
         request.resource.data.type == 'architect_design' &&
+        request.resource.data.status == 'pending' &&
+        !request.resource.data.keys().hasAny([
+          'approvedBy', 'approvedByUid', 'approvedAt', 'publishedAt',
+          'publishedProductId', 'reviewedBy', 'reviewedByUid', 'reviewedAt'
+        ]) &&
         request.resource.data.description is string &&
         request.resource.data.description.size() > 0 &&
         hasRole('architect');
@@ -1273,6 +1318,10 @@ service cloud.firestore {
         (
           (
             resource.data.uid == request.auth.uid &&
+            resource.data.status in ['pending', 'draft', 'rejected'] &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'description', 'descriptionText', 'descriptionHtml', 'updatedAt'
+            ]) &&
             request.resource.data.uid == request.auth.uid &&
             request.resource.data.role == 'architect' &&
             request.resource.data.ownerRole == 'architect' &&
@@ -1295,15 +1344,19 @@ service cloud.firestore {
             request.resource.data.type == 'architect_design' &&
             request.resource.data.diff(resource.data).affectedKeys().hasOnly([
               'status',
+              'publishedProductId',
+              'publishedAt',
               'reviewedAt',
               'reviewedBy',
+              'reviewedByUid',
               'updatedAt'
             ]) &&
             request.resource.data.status in ['pending', 'approved', 'rejected', 'trash']
           )
         );
       allow delete: if isSignedIn() &&
-        resource.data.uid == request.auth.uid;
+        resource.data.uid == request.auth.uid &&
+        resource.data.status in ['pending', 'draft', 'rejected'];
     }
 
     // Homeowner-to-architect consultation requests. The homeowner creates the
@@ -1381,11 +1434,9 @@ service cloud.firestore {
           )
         )
       );
-      allow delete: if isSignedIn() && (
-        resource.data.homeownerUid == request.auth.uid ||
-        isAdminOrSupport() ||
-        isEmailSuperAdmin()
-      );
+      // Parent deletion leaves messages behind and permits identity reuse.
+      // Account deletion must recursively remove the entire thread server-side.
+      allow delete: if false;
     }
 
     // Shared homeowner/architect conversation for each inquiry. The parent
@@ -1418,6 +1469,8 @@ service cloud.firestore {
             get(
               /databases/$(database)/documents/architect_inquiries/$(inquiryId)
             ).data.architectUid == request.auth.uid &&
+            get(/databases/$(database)/documents/users/$(request.auth.uid)).data.accountStatus in ['approved', 'active'] &&
+            get(/databases/$(database)/documents/users/$(request.auth.uid)).data.verificationStatus == 'approved' &&
             request.resource.data.senderRole == 'architect'
           )
         ) &&
@@ -1429,13 +1482,25 @@ service cloud.firestore {
     // Architect KYC submissions follow the same owner-to-reviewer pattern as
     // fabricator verification records.
     match /architect_verification/{uid} {
+      function validOwnerSubmission() {
+        return request.auth.uid == uid && request.resource.data.uid == uid &&
+          request.resource.data.status == 'pending' &&
+          request.resource.data.verificationStatus == 'pending' &&
+          request.resource.data.accountStatus == 'verification_pending' &&
+          request.resource.data.submissionRevision is int &&
+          request.resource.data.keys().hasOnly([
+            'uid', 'architectId', 'role', 'fullName', 'studioName',
+            'registrationNumber', 'qualification', 'experience', 'location',
+            'phone', 'credentialFileName', 'credentialStoragePath',
+            'status', 'verificationStatus', 'accountStatus', 'submittedAt',
+            'updatedAt', 'createdAt', 'source', 'submissionRevision'
+          ]);
+      }
       allow create: if isSignedIn() && (
         isAdminOrSupport() ||
         isEmailSuperAdmin() ||
         (
-          request.auth.uid == uid &&
-          request.resource.data.uid == uid &&
-          request.resource.data.status in ['not_submitted', 'pending']
+          validOwnerSubmission() && request.resource.data.submissionRevision == 1
         )
       );
       allow read: if isSignedIn() && (
@@ -1447,42 +1512,20 @@ service cloud.firestore {
         isAdminOrSupport() ||
         isEmailSuperAdmin() ||
         (
-          request.auth.uid == uid &&
-          request.resource.data.uid == resource.data.uid &&
-          (
-            request.resource.data.status == resource.data.status ||
-            (resource.data.status == 'not_submitted' &&
-              request.resource.data.status == 'pending')
-          )
+          validOwnerSubmission() &&
+          resource.data.status in ['not_submitted', 'rejected'] &&
+          request.resource.data.submissionRevision == resource.data.get('submissionRevision', 0) + 1
         )
       );
       allow delete: if isAdminOrSupport() || isEmailSuperAdmin();
     }
 
     match /architect_public_profiles/{uid} {
+      allow get: if isSignedIn() && (request.auth.uid == uid || isAdminOrSupport());
       allow read: if resource.data.verificationStatus == 'approved' &&
+        resource.data.accountStatus == 'approved' &&
         resource.data.profileComplete == true;
-      allow create: if isSignedIn() && (
-        isAdminOrSupport() ||
-        isEmailSuperAdmin() ||
-        (
-          request.auth.uid == uid &&
-          request.resource.data.uid == uid &&
-          request.resource.data.verificationStatus == 'pending'
-        )
-      );
-      allow update: if isSignedIn() && (
-        isAdminOrSupport() ||
-        isEmailSuperAdmin() ||
-        (
-          request.auth.uid == uid &&
-          request.resource.data.uid == resource.data.uid &&
-          request.resource.data.verificationStatus == resource.data.verificationStatus
-        )
-      );
-      allow delete: if isSignedIn() && (
-        request.auth.uid == uid || isAdminOrSupport() || isEmailSuperAdmin()
-      );
+      allow create, update, delete: if isAdminOrSupport() || isEmailSuperAdmin();
     }
 
     // App configuration documents (category map, etc).
@@ -1610,6 +1653,17 @@ service cloud.firestore {
       allow create: if isSignedIn() &&
         isHomeownerAppUser() &&
         request.resource.data.homeownerId == request.auth.uid &&
+        request.resource.data.projectTitle is string &&
+        request.resource.data.projectTitle.size() > 0 &&
+        request.resource.data.scope is string &&
+        request.resource.data.scope.size() > 0 &&
+        request.resource.data.homeownerCity is string &&
+        request.resource.data.homeownerCity.size() > 0 &&
+        request.resource.data.estimatePayload is map &&
+        request.resource.data.status == 'Live' &&
+        request.resource.data.expiresAt is timestamp &&
+        request.resource.data.expiresAt > request.time &&
+        request.resource.data.expiresAt <= request.time + duration.value(8, 'd') &&
         !request.resource.data.keys().hasAny([
           'categoryId',
           'subCategoryId',
@@ -1921,7 +1975,10 @@ service cloud.firestore {
     }
 
     function fabricatorReplyEntitled(fabricatorId) {
-      return fabricatorSubscriptionExists(fabricatorId) && (
+      let user = get(/databases/$(database)/documents/users/$(fabricatorId)).data;
+      return user.accountStatus in ['approved', 'active'] &&
+        user.verificationStatus == 'approved' &&
+        fabricatorSubscriptionExists(fabricatorId) && (
         (
           fabricatorSubscriptionDoc(fabricatorId).data.status == 'trialing' &&
           fabricatorSubscriptionDoc(fabricatorId).data.trialEndsAt is timestamp &&
@@ -2027,6 +2084,11 @@ service cloud.firestore {
     }
 
     match /fabricator_public_threads/{threadId} {
+      // A new conversation has no parent yet. Its owner may observe the empty
+      // deterministic thread, but cannot read an existing non-participant thread.
+      allow get: if isSignedIn() &&
+        !exists(/databases/$(database)/documents/fabricator_public_threads/$(threadId)) &&
+        threadId.matches('public_contact_' + request.auth.uid + '_.*');
       allow get: if isSignedIn() && (
         request.auth.uid == resource.data.homeownerId ||
         request.auth.uid == resource.data.fabricatorId ||
@@ -2043,12 +2105,17 @@ service cloud.firestore {
         request.resource.data.homeownerId == request.auth.uid &&
         request.resource.data.fabricatorId is string &&
         request.resource.data.fabricatorId != '' &&
+        threadId == 'public_contact_' + request.auth.uid + '_' + request.resource.data.fabricatorId &&
         request.resource.data.participants is list &&
+        request.resource.data.participants.size() == 2 &&
         request.resource.data.participants.hasAll([
           request.resource.data.homeownerId,
           request.resource.data.fabricatorId
         ]);
-      allow update: if isSignedIn() && (
+      allow update: if isSignedIn() &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+          'homeownerId', 'fabricatorId', 'participants'
+        ]) && (
         request.auth.uid == resource.data.homeownerId ||
         (
           request.auth.uid == resource.data.fabricatorId &&
@@ -2063,6 +2130,9 @@ service cloud.firestore {
       );
 
       match /messages/{messageId} {
+        allow list: if isSignedIn() &&
+          !exists(/databases/$(database)/documents/fabricator_public_threads/$(threadId)) &&
+          threadId.matches('public_contact_' + request.auth.uid + '_.*');
         allow get, list: if isSignedIn() && (
           request.auth.uid == get(/databases/$(database)/documents/fabricator_public_threads/$(threadId)).data.homeownerId ||
           request.auth.uid == get(/databases/$(database)/documents/fabricator_public_threads/$(threadId)).data.fabricatorId ||
@@ -2073,7 +2143,7 @@ service cloud.firestore {
           request.resource.data.senderId == request.auth.uid &&
           request.resource.data.threadId == threadId &&
           (
-            request.auth.uid == get(/databases/$(database)/documents/fabricator_public_threads/$(threadId)).data.homeownerId ||
+            request.auth.uid == getAfter(/databases/$(database)/documents/fabricator_public_threads/$(threadId)).data.homeownerId ||
             (
               request.auth.uid == get(/databases/$(database)/documents/fabricator_public_threads/$(threadId)).data.fabricatorId &&
               fabricatorReplyEntitled(

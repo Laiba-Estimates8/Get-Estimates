@@ -1,5 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:office_suite/modules/architects/data/architect_review_service.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -171,71 +171,14 @@ class _ArchitectCard extends StatelessWidget {
   final QueryDocumentSnapshot<Map<String, dynamic>> document;
   Future<void> _decide(BuildContext context, String status) async {
     try {
-      final now = FieldValue.serverTimestamp();
-      final reviewer = FirebaseAuth.instance.currentUser;
-      final userRef = FirebaseFirestore.instance
-          .collection('users')
-          .doc(document.id);
-      final userSnapshot = await userRef.get();
-      final workspace = userSnapshot.data()?['architectWorkspace'];
-      final profileComplete =
-          workspace is Map && workspace['profileComplete'] == true;
-      final batch = FirebaseFirestore.instance.batch();
-      batch.set(document.reference, {
-        'status': status,
-        'verificationStatus': status,
-        'accountStatus': status == 'approved'
-            ? 'approved'
-            : 'verification_rejected',
-        'reviewedAt': now,
-        'reviewedByUid': reviewer?.uid ?? '',
-        'updatedAt': now,
-      }, SetOptions(merge: true));
-      batch.set(userRef, {
-        'role': 'architect',
-        'roles': FieldValue.arrayUnion(const ['architect']),
-        'accountStatus': status == 'approved'
-            ? 'approved'
-            : 'verification_rejected',
-        'verificationStatus': status,
-        'updatedAt': now,
-      }, SetOptions(merge: true));
-      batch.set(
-        FirebaseFirestore.instance
-            .collection('architect_public_profiles')
-            .doc(document.id),
-        {
-          'uid': document.id,
-          'role': 'architect',
-          'verificationStatus': status,
-          'profileComplete': profileComplete,
-          'updatedAt': now,
-        },
-        SetOptions(merge: true),
+      await ArchitectReviewService().review(
+        uid: document.id,
+        decision: status,
+        expectedRevision:
+            (document.data()['submissionRevision'] as num?)?.toInt() ?? 0,
+        expectedStoragePath: (document.data()['credentialStoragePath'] ?? '')
+            .toString(),
       );
-      final notificationRef = FirebaseFirestore.instance
-          .collection('notifications')
-          .doc();
-      batch.set(notificationRef, {
-        'targetUserId': document.id,
-        'recipientUid': document.id,
-        'type': 'architect_verification',
-        'action': status == 'approved'
-            ? 'architect_approved'
-            : 'architect_rejected',
-        'title': status == 'approved'
-            ? 'Congratulations — your profile is approved!'
-            : 'Designer profile review update',
-        'body': status == 'approved'
-            ? 'Welcome to Get Estimates! Your Designer profile is approved. Complete your profile, add your portfolio, and start connecting with homeowners.'
-            : 'Your Designer verification needs attention. Please review your details and submit again.',
-        'isRead': false,
-        'read': false,
-        'createdAt': now,
-        'senderRole': 'office',
-        'role': 'architect',
-      });
-      await batch.commit();
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(

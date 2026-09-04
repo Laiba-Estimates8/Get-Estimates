@@ -10,6 +10,8 @@ class UpdateFabricatorProfileInput {
     required this.confirmPassword,
     this.profileImagePath,
     this.removeProfileImage = false,
+    this.isDesigner = false,
+    this.designerSpecialty = '',
   });
 
   final String fullName;
@@ -22,6 +24,8 @@ class UpdateFabricatorProfileInput {
   final String confirmPassword;
   final String? profileImagePath;
   final bool removeProfileImage;
+  final bool isDesigner;
+  final String designerSpecialty;
 
   bool get wantsPasswordChange =>
       newPassword.trim().isNotEmpty || confirmPassword.trim().isNotEmpty;

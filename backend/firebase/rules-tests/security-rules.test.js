@@ -15,6 +15,9 @@ const {
   getDoc,
   setDoc,
   updateDoc,
+  writeBatch,
+  Timestamp,
+  serverTimestamp,
 } = require("firebase/firestore");
 const {
   ref,
@@ -50,6 +53,7 @@ async function main() {
         role: "fabricator",
         roles: ["fabricator"],
         verificationStatus: "approved",
+        accountStatus: "approved",
       });
       await setDoc(doc(db, "users", NEW_FABRICATOR), {
         role: "fabricator",
@@ -63,6 +67,9 @@ async function main() {
       await setDoc(doc(db, "users", HOMEOWNER), {
         role: "homeowner",
         roles: ["homeowner"],
+      });
+      await setDoc(doc(db, "users", "dual-homeowner"), {
+        role: "architect", roles: ["architect", "homeOwner"],
       });
       await setDoc(doc(db, "users", MAG), {
         role: "mag",
@@ -81,6 +88,7 @@ async function main() {
       await setDoc(doc(db, "users", ARCHITECT), {
         role: "architect",
         roles: ["architect"],
+        verificationStatus: "approved", accountStatus: "approved",
       });
       await setDoc(doc(db, "users", CTO), {
         role: "cto",
@@ -293,7 +301,7 @@ async function main() {
       selectedRoleAt: new Date(),
       accountStatus: "verification_required",
       verificationStatus: "not_submitted",
-      createdAt: new Date(),
+      createdAt: serverTimestamp(),
       updatedAt: new Date(),
     }));
     await assertSucceeds(setDoc(doc(homeownerDb, "saved_estimates", "homeowner-estimate"), {
@@ -307,7 +315,81 @@ async function main() {
     await assertSucceeds(setDoc(doc(homeownerDb, "bid_projects", "homeowner-project"), {
       homeownerId: HOMEOWNER,
       title: "Main gate",
+      projectTitle: "Main gate", scope: "main_gate", homeownerCity: "Lahore",
+      estimatePayload: {}, status: "Live",
+      expiresAt: Timestamp.fromMillis(Date.now() + 7 * 86400000),
     }));
+    await assertSucceeds(setDoc(doc(testEnv.authenticatedContext("dual-homeowner").firestore(),
+      "bid_projects", "dual-role-project"), {
+      homeownerId: "dual-homeowner", projectTitle: "Main gate", scope: "main_gate",
+      homeownerCity: "Lahore", estimatePayload: {}, status: "Live",
+      expiresAt: Timestamp.fromMillis(Date.now() + 7 * 86400000),
+    }));
+    await assertFails(setDoc(doc(homeownerDb, "bid_projects", "invalid-project"), {
+      homeownerId: OTHER, projectTitle: "Other owner's project",
+    }));
+    await assertFails(setDoc(doc(homeownerDb, "bid_projects", "malformed-owned-project"), {
+      homeownerId: HOMEOWNER, projectTitle: "Incomplete",
+    }));
+    await assertFails(setDoc(doc(homeownerDb, "bid_projects", "expired-owned-project"), {
+      homeownerId: HOMEOWNER, projectTitle: "Expired", scope: "main_gate",
+      homeownerCity: "Lahore", estimatePayload: {}, status: "Live",
+      expiresAt: Timestamp.fromMillis(Date.now() - 86400000),
+    }));
+    await assertSucceeds(updateDoc(doc(homeownerDb, "users", HOMEOWNER), {
+      contactEmail: "owner@example.com", about: "Home owner",
+    }));
+    await assertFails(updateDoc(doc(homeownerDb, "users", HOMEOWNER), {
+      email: "staff@getestimates.pk",
+    }));
+    const designerDb = testEnv.authenticatedContext(ARCHITECT).firestore();
+    await assertSucceeds(updateDoc(doc(designerDb, "users", ARCHITECT), {
+      architectWorkspace: {projects: [{title: "New project", status: "Planning"}],
+        revision: 1, profileName: "Designer", profileComplete: true},
+    }));
+    await assertFails(updateDoc(doc(designerDb, "users", ARCHITECT), {
+      architectWorkspace: {verificationStatus: "approved"},
+    }));
+    await assertSucceeds(getDoc(doc(designerDb, "architect_public_profiles", ARCHITECT)));
+    await assertFails(setDoc(doc(designerDb, "architect_public_profiles", ARCHITECT), {
+      uid: ARCHITECT, verificationStatus: "pending", profileComplete: true,
+    }));
+    await assertSucceeds(setDoc(doc(adminDb, "architect_public_profiles", ARCHITECT), {
+      uid: ARCHITECT, verificationStatus: "pending", profileComplete: true,
+    }));
+    await assertFails(updateDoc(doc(designerDb, "architect_public_profiles", ARCHITECT), {
+      verificationStatus: "approved",
+    }));
+    await assertFails(getDoc(doc(guestDb, "architect_public_profiles", ARCHITECT)));
+    await assertSucceeds(updateDoc(doc(adminDb, "architect_public_profiles", ARCHITECT), {
+      verificationStatus: "approved", accountStatus: "approved",
+    }));
+    await assertSucceeds(getDoc(doc(guestDb, "architect_public_profiles", ARCHITECT)));
+    await assertFails(updateDoc(doc(designerDb, "architect_public_profiles", ARCHITECT), {
+      accountStatus: "approved",
+      verificationStatus: "pending",
+    }));
+    await assertSucceeds(updateDoc(doc(adminDb, "architect_public_profiles", ARCHITECT), {
+      verificationStatus: "rejected", accountStatus: "suspended",
+    }));
+    await assertFails(updateDoc(doc(designerDb, "architect_public_profiles", ARCHITECT), {
+      accountStatus: "approved",
+    }));
+    await assertFails(getDoc(doc(guestDb, "architect_public_profiles", ARCHITECT)));
+    const contactId = 'public_contact_' + HOMEOWNER + '_' + OWNER;
+    const contactRef = doc(homeownerDb, "fabricator_public_threads", contactId);
+    await assertSucceeds(getDoc(contactRef));
+    await assertSucceeds(getDocs(collection(contactRef, "messages")));
+    const contactBatch = writeBatch(homeownerDb);
+    contactBatch.set(contactRef, {homeownerId: HOMEOWNER, fabricatorId: OWNER,
+      participants: [HOMEOWNER, OWNER]});
+    contactBatch.set(doc(collection(contactRef, "messages")), {
+      threadId: contactId, senderId: HOMEOWNER, senderRole: "homeowner", text: "Hello",
+    });
+    await assertSucceeds(contactBatch.commit());
+    await assertSucceeds(getDocs(collection(contactRef, "messages")));
+    await assertFails(getDocs(collection(testEnv.authenticatedContext(OTHER).firestore(),
+      "fabricator_public_threads", contactId, "messages")));
     await assertFails(updateDoc(doc(homeownerDb, "bid_projects", "homeowner-project"), {
       estimatePayload: {budgetPkr: 1},
     }));
@@ -420,6 +502,12 @@ async function main() {
       lastMessageSenderRole: "architect",
       homeownerUnread: true,
       architectUnread: false,
+    }));
+    await assertSucceeds(getDocs(collection(homeownerDb, "architect_inquiries", "homeowner-inquiry", "messages")));
+    await assertSucceeds(getDocs(collection(architectDb, "architect_inquiries", "homeowner-inquiry", "messages")));
+    await assertFails(getDocs(collection(otherDb, "architect_inquiries", "homeowner-inquiry", "messages")));
+    await assertSucceeds(updateDoc(doc(homeownerDb, "architect_inquiries", "homeowner-inquiry"), {
+      homeownerUnread: false, homeownerLastReadAt: new Date(),
     }));
     await assertFails(setDoc(doc(homeownerDb, "inspiration_gallery", "homeowner-curation"), {
       title: "Not allowed",
@@ -574,6 +662,18 @@ async function main() {
     const ownerStorage = testEnv.authenticatedContext(OWNER).storage();
     const otherStorage = testEnv.authenticatedContext(OTHER).storage();
     const validBytes = new Uint8Array(1024);
+    const carouselPath = `carousel_thumbnails/v1/${'a'.repeat(64)}.webp`;
+    const draftPath = 'product_drafts/private/original.webp';
+    await testEnv.withSecurityRulesDisabled(async context => {
+      await uploadBytes(ref(context.storage(), carouselPath), validBytes, {contentType: 'image/webp'});
+      await uploadBytes(ref(context.storage(), draftPath), validBytes, {contentType: 'image/webp'});
+    });
+    const publicStorage = testEnv.unauthenticatedContext().storage();
+    await assertSucceeds(getBytes(ref(publicStorage, carouselPath)));
+    await assertFails(uploadBytes(ref(ownerStorage, carouselPath), validBytes));
+    await assertFails(uploadBytes(ref(testEnv.authenticatedContext(ADMIN).storage(), carouselPath), validBytes));
+    await assertFails(getBytes(ref(publicStorage, draftPath)));
+    await assertFails(getBytes(ref(ownerStorage, draftPath)));
     const oversizedBytes = new Uint8Array((5 * 1024 * 1024) + 1);
     await assertSucceeds(uploadBytes(
       ref(ownerStorage, `fabricators/licenses/${OWNER}/registration.pdf`),

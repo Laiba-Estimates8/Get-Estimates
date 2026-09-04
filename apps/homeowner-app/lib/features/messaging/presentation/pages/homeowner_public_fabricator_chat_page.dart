@@ -8,6 +8,7 @@ import 'package:app/features/auth/application/use_cases/homeowner_auth_session_u
 import 'package:app/features/messaging/data/repositories/homeowner_public_fabricator_contact_repository.dart';
 import 'package:app/features/messaging/data/support/bid_chat_image_encode.dart';
 import 'package:app/features/messaging/domain/entities/public_fabricator_contact_models.dart';
+import 'package:app/features/messaging/presentation/widgets/conversation_error_state.dart';
 import 'package:app/shared/widgets/app_message_popup.dart';
 import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
@@ -247,7 +248,17 @@ class _HomeownerPublicFabricatorChatPageState
                 ),
                 Expanded(
                   child: snapshot.hasError
-                      ? _buildChatError(data)
+                      ? ConversationErrorState(
+                          error: snapshot.error,
+                          onRetry: () => setState(() {
+                            _threadStream = _repository.watchThread(
+                              fabricatorId: _fabricatorId,
+                              fabricatorName: _fabricatorName,
+                              companyName: _companyName,
+                              avatarUrl: _avatarUrl,
+                            );
+                          }),
+                        )
                       : messages.isEmpty
                       ? _buildEmptyConversation(
                           data,
@@ -606,43 +617,6 @@ class _HomeownerPublicFabricatorChatPageState
         fontWeight: FontWeight.w700,
       ),
       padding: EdgeInsets.symmetric(horizontal: data.sx(7)),
-    );
-  }
-
-  Widget _buildChatError(ResponsivePageData data) {
-    return Center(
-      child: Padding(
-        padding: EdgeInsets.all(data.sx(26)),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.cloud_off_rounded,
-              size: data.sr(42),
-              color: const Color(0xFF9AA8A1),
-            ),
-            SizedBox(height: data.sy(12)),
-            Text(
-              'We couldn’t load this conversation',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: const Color(0xFF405149),
-                fontSize: data.sp(16).clamp(15.0, 17.0),
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            SizedBox(height: data.sy(6)),
-            Text(
-              'Check your connection and try opening the contact again.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: const Color(0xFF7D8B84),
-                fontSize: data.sp(12).clamp(11.0, 13.0),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 

@@ -1,5 +1,6 @@
 class FabricatorProfileData {
   const FabricatorProfileData({
+    this.isVerified = false,
     required this.name,
     required this.company,
     required this.role,
@@ -23,6 +24,7 @@ class FabricatorProfileData {
   });
 
   final String name;
+  final bool isVerified;
   final String company;
   final String role;
   final String city;
