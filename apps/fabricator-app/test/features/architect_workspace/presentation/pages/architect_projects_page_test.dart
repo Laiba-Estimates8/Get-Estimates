@@ -1,6 +1,26 @@
 import 'package:app/features/architect_workspace/presentation/pages/architect_projects_page.dart';
+import 'package:app/features/architect_workspace/data/architect_workspace_store.dart';
+import 'package:app/features/architect_workspace/application/project_upload_use_cases.dart';
+import 'package:app/features/architect_workspace/domain/project_uploads.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+
+class _Workspace extends Mock implements ArchitectWorkspaceStore {
+  @override
+  Future<void> load() async {}
+  @override
+  List<ArchitectProjectItem> get projects => const [];
+  @override
+  String? get syncError => null;
+  @override
+  bool get pendingChanges => false;
+}
+
+class _Uploads extends Mock implements ProjectUploadsRepository {
+  @override
+  Stream<List<PendingProjectUpload>> watch() => Stream.value(const []);
+}
 
 void main() {
   testWidgets('My Projects title is centered and black on a phone screen', (
@@ -12,7 +32,14 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(
-      const MaterialApp(home: Scaffold(body: ArchitectProjectsPage())),
+      MaterialApp(
+        home: Scaffold(
+          body: ArchitectProjectsPage(
+            workspace: _Workspace(),
+            uploadActions: ProjectUploadUseCases(_Uploads()),
+          ),
+        ),
+      ),
     );
     await tester.pumpAndSettle();
 

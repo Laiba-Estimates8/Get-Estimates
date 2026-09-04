@@ -162,6 +162,35 @@ async function main() {
     const ctoDb = testEnv.authenticatedContext(CTO).firestore();
     const superadminDb = testEnv.authenticatedContext(SUPERADMIN).firestore();
     const newDesignerDb = testEnv.authenticatedContext(NEW_DESIGNER).firestore();
+    const receipt = doc(architectDb, 'users', ARCHITECT, 'designerProjectUploadReceipts', 'qa-upload');
+    const receiptValue = {operationId: 'qa-upload', projectId: 'qa-project', ownerUid: ARCHITECT,
+      committedAt: serverTimestamp()};
+    await assertSucceeds(setDoc(receipt, receiptValue));
+    await assertSucceeds(getDoc(receipt));
+    await assertFails(setDoc(receipt, receiptValue));
+    await assertFails(getDoc(doc(otherDb, 'users', ARCHITECT, 'designerProjectUploadReceipts', 'qa-upload')));
+    await assertFails(setDoc(doc(otherDb, 'users', ARCHITECT, 'designerProjectUploadReceipts', 'qa-forged'), {
+      ...receiptValue, operationId: 'qa-forged'}));
+    const deletionUid = 'qa-deletion-claim-guard';
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), 'users', deletionUid), {
+        uid: deletionUid, role: 'architect', accountStatus: 'active',
+      });
+    });
+    const deletionRef = doc(testEnv.authenticatedContext(deletionUid).firestore(), 'users', deletionUid);
+    await assertSucceeds(updateDoc(deletionRef, {accountStatus: 'pending_deletion',
+      accountDeletionRequestedAt: serverTimestamp(), accountDeletionScheduledFor: Timestamp.now()}));
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await updateDoc(doc(context.firestore(), 'users', deletionUid), {accountDeletionProcessingAt: serverTimestamp()});
+    });
+    await assertFails(updateDoc(deletionRef, {accountDeletionScheduledFor: Timestamp.fromMillis(Date.now() + 86400000)}));
+
+    for (const client of [guestDb, architectDb, otherDb, adminDb, superadminDb]) {
+      const hold = doc(client, 'account_deletion_media_holds', ARCHITECT);
+      await assertFails(getDoc(hold));
+      await assertFails(setDoc(hold, {status: 'released'}));
+      await assertFails(getDoc(doc(client, 'account_deletion_media_holds', ARCHITECT, 'products', 'publication')));
+    }
 
     // Anonymous clients may browse public catalog content but cannot touch
     // private identity or estimate data.
@@ -734,6 +763,8 @@ async function main() {
         customMetadata: {ownerUid: HOMEOWNER, clientOperationId: operationId},
       },
     ));
+    await assertSucceeds(getBytes(ref(testEnv.authenticatedContext(ADMIN).storage(), proofPath)));
+    await assertFails(getBytes(ref(otherStorage, proofPath)));
     await assertFails(uploadBytes(
       ref(homeownerStorage, `homeowners/purchase_orders/payment_proofs/${OTHER}/${operationId}/proof.jpg`),
       validBytes,

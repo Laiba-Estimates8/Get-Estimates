@@ -161,7 +161,7 @@ service firebase.storage {
     }
 
     function canReviewHomeownerPayments() {
-      return isProjectAdminUid() || isAdmin() || hasAnyRole([
+      return isProjectAdminUid() || hasRole('admin') || hasAnyRole([
         'superadmin',
         'super_admin',
         'cto',
@@ -523,6 +523,25 @@ service firebase.storage {
       allow delete: if isSignedIn() && (
         request.auth.uid == uid || isAdminOrSupport()
       );
+    }
+
+    match /architects/credentials_leased/{uid}/{leaseId}/document {
+      function validUploadLease() {
+        let lease = firestore.get(/databases/(default)/documents/designer_kyc_upload_leases/$(leaseId)).data;
+        return lease.schemaVersion == 1 && lease.ownerUid == uid &&
+          lease.state == 'pending' &&
+          lease.storagePath == 'architects/credentials_leased/' + uid + '/' + leaseId + '/document' &&
+          request.time < lease.createdAt + duration.value(24, 'h');
+      }
+      allow read: if isSignedIn() && (request.auth.uid == uid || isAdminOrSupport());
+      allow create: if isSignedIn() && request.auth.uid == uid &&
+        resource == null && validUploadLease() &&
+        request.resource.metadata.ownerUid == uid &&
+        request.resource.metadata.kycLeaseId == leaseId &&
+        request.resource.metadata.kycLeaseVersion == '1' &&
+        request.resource.size > 0 && request.resource.size <= 10 * 1024 * 1024 &&
+        (request.resource.contentType == 'application/pdf' || request.resource.contentType.matches('image/.*'));
+      allow update, delete: if false;
     }
 
     match /architects/credentials/{uid}/{allPaths=**} {

@@ -10,6 +10,8 @@ import 'package:app/core/router/app_router.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_theme_controller.dart';
 import 'package:app/core/sync/fabricator_operation_outbox.dart';
+import 'package:app/features/architect_workspace/data/project_upload_repository.dart';
+import 'package:app/features/architect_workspace/data/architect_workspace_store.dart';
 import 'package:app/features/bid_projects/domain/repositories/bid_projects_repository.dart';
 import 'package:app/features/past_projects/domain/repositories/fabricator_past_projects_repository.dart';
 import 'package:app/features/subscription/data/datasources/fabricator_subscription_remote_data_source.dart';
@@ -36,6 +38,8 @@ Future<void> bootstrap() async {
 
   await configureDependencies();
   if (FirebaseAppBootstrap.status == FirebaseBootstrapStatus.ready) {
+    ProjectUploadRepository.instance.onCompleted =
+        ArchitectWorkspaceStore.instance.load;
     getIt<FabricatorBidProjectsRepositoryContract>();
     getIt<FabricatorPastProjectsRepository>();
     getIt<FabricatorSubscriptionRemoteDataSource>();

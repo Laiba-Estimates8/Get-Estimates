@@ -1,5 +1,21 @@
 # Shared Firebase Schema Changelog
 
+## 2026-09-04 - Opt-In Designer KYC Orphan Cleanup (Not Deployed)
+
+- Added `designer_kyc_upload_leases`, a separate leased Storage prefix, atomic
+  verification attachment, and two cleanup query indexes.
+- Scheduled cleanup claims expired unattached leases before generation-matched
+  deletion; permanent tombstones catch late uploads. Legacy/untracked objects and
+  all attached/reviewed evidence remain untouched.
+- See [contract and parent integration notes](designer_kyc_upload_leases.md).
+
+## 2026-09-04 - Published Media Manual Hold
+
+- Confirmed owner policy: retain all published Designer media after account deletion for manual review.
+- Added server-only publication inventories before private cleanup, conservative legacy media-root preservation and retry-safe holds. Canonical products and purchaser references remain unchanged.
+- Derived public Designer completion from saved name/city without changing Office approval.
+- These follow-up changes require deployment; the earlier deployment receipt does not cover them.
+
 ## 2026-09-04 - Professional Workflow Integrity And Regression QA
 
 - Made Designer public profiles server-owned and added approved account status to public reads and the directory composite index.
@@ -1054,3 +1070,10 @@ Why:
   existing WhatChimp website and mobile-app integration
 - a private routing collection keeps the operator experience numberless and
   prevents customer phone data from entering readable support-thread fields
+## September 4 Completion - Retry Receipts And Deletion Coordination
+
+- Added immutable owner-scoped `users/{uid}/designerProjectUploadReceipts/{operationId}` for atomic Designer upload replay prevention; no entitlement authority.
+- Added private `account_deletion_media_holds/{uid}/operator_reviews/{operationId}` acknowledgement receipts. Media remains retained for manual review.
+- Protected account deletion claims against OTP cancellation and owner deadline changes; preserve the user processing marker until Auth deletion succeeds.
+- Preserve KYC cleanup tombstones through account deletion and purge private leased objects separately.
+- Deployed root policy/indexes and six affected Functions; verified live rule equality, ACTIVE Functions, READY cleanup indexes and ENABLED scheduler. All six Firebase emulator suites pass.

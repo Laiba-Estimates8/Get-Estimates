@@ -1,5 +1,6 @@
 import * as admin from "firebase-admin";
 import * as functions from "firebase-functions/v1";
+import {accountDeletionLoginAction} from "./account_deletion_state";
 
 if (!admin.apps.length) {
   admin.initializeApp();
@@ -421,68 +422,77 @@ async function upsertCanonicalUserDoc(
   params: UpsertCanonicalUserDocParams,
 ): Promise<UpsertCanonicalUserDocResult> {
   const ref = db.collection("users").doc(params.uid);
-  const snap = await ref.get();
-  const existing = (snap.data() || {}) as Record<string, unknown>;
-  const draft = params.draft || {};
-  const fullName = trimOrEmpty(draft.fullName);
-  const city = trimOrEmpty(draft.city);
-  const payload: Record<string, unknown> = {
-    uid: params.uid,
-    phoneNumber: params.phoneE164,
-    phone: params.phoneE164,
-    phoneE164: params.phoneE164,
-    roles: mergeStoredRoles(existing, params.requestedRole),
-    updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-  };
-
-  // Logging in during the recovery window cancels a pending account deletion.
-  if (trimOrEmpty(existing["accountStatus"]).toLowerCase() === "pending_deletion") {
-    payload.accountStatus = "active";
-    payload.accountDeletionRequestedAt = admin.firestore.FieldValue.delete();
-    payload.accountDeletionScheduledFor = admin.firestore.FieldValue.delete();
-    payload.accountDeletionProcessingAt = admin.firestore.FieldValue.delete();
-    payload.accountDeletionLastError = admin.firestore.FieldValue.delete();
-    payload.accountDeletionLastErrorAt = admin.firestore.FieldValue.delete();
-    payload.accountDeletionCancelledAt = admin.firestore.FieldValue.serverTimestamp();
-  }
-
-  if (!trimOrEmpty(existing["role"])) {
-    payload.role = canonicalRequestedRoleValue(params.requestedRole);
-  }
-
-  if (fullName) {
-    payload.fullName = fullName;
-    payload.name = fullName;
-  }
-  if (city) {
-    payload.city = city;
-  }
-
-  if (!snap.exists) {
-    payload.createdAt = admin.firestore.FieldValue.serverTimestamp();
-  } else if (params.preserveExisting) {
-    if (trimOrEmpty(existing["fullName"]).length > 0) {
-      delete payload.fullName;
+  return db.runTransaction(async (transaction) => {
+    const snap = await transaction.get(ref);
+    const existing = (snap.data() || {}) as Record<string, unknown>;
+    const deletionAction = accountDeletionLoginAction(existing, Date.now());
+    if (deletionAction === "blocked") {
+      throw new functions.https.HttpsError(
+        "failed-precondition",
+        "Account deletion can no longer be cancelled.",
+      );
     }
-    if (trimOrEmpty(existing["name"]).length > 0) {
-      delete payload.name;
-    }
-    if (trimOrEmpty(existing["city"]).length > 0) {
-      delete payload.city;
-    }
-  }
+    const draft = params.draft || {};
+    const fullName = trimOrEmpty(draft.fullName);
+    const city = trimOrEmpty(draft.city);
+    const payload: Record<string, unknown> = {
+      uid: params.uid,
+      phoneNumber: params.phoneE164,
+      phone: params.phoneE164,
+      phoneE164: params.phoneE164,
+      roles: mergeStoredRoles(existing, params.requestedRole),
+      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    };
 
-  if (params.requestedRole === FABRICATOR_ROLE) {
-    const shouldKeepVerifiedStatus =
-      isApprovedFabricatorUser(existing) || isPendingFabricatorUser(existing);
-    if (!shouldKeepVerifiedStatus) {
-      payload.accountStatus = "verification_required";
-      payload.verificationStatus = "not_submitted";
+    // Logging in during the recovery window cancels a pending account deletion.
+    if (deletionAction === "cancel") {
+      payload.accountStatus = "active";
+      payload.accountDeletionRequestedAt = admin.firestore.FieldValue.delete();
+      payload.accountDeletionScheduledFor = admin.firestore.FieldValue.delete();
+      payload.accountDeletionProcessingAt = admin.firestore.FieldValue.delete();
+      payload.accountDeletionLastError = admin.firestore.FieldValue.delete();
+      payload.accountDeletionLastErrorAt = admin.firestore.FieldValue.delete();
+      payload.accountDeletionCancelledAt = admin.firestore.FieldValue.serverTimestamp();
     }
-  }
 
-  await ref.set(payload, { merge: true });
-  return { existedBefore: snap.exists, data: existing };
+    if (!trimOrEmpty(existing["role"])) {
+      payload.role = canonicalRequestedRoleValue(params.requestedRole);
+    }
+
+    if (fullName) {
+      payload.fullName = fullName;
+      payload.name = fullName;
+    }
+    if (city) {
+      payload.city = city;
+    }
+
+    if (!snap.exists) {
+      payload.createdAt = admin.firestore.FieldValue.serverTimestamp();
+    } else if (params.preserveExisting) {
+      if (trimOrEmpty(existing["fullName"]).length > 0) {
+        delete payload.fullName;
+      }
+      if (trimOrEmpty(existing["name"]).length > 0) {
+        delete payload.name;
+      }
+      if (trimOrEmpty(existing["city"]).length > 0) {
+        delete payload.city;
+      }
+    }
+
+    if (params.requestedRole === FABRICATOR_ROLE) {
+      const shouldKeepVerifiedStatus =
+        isApprovedFabricatorUser(existing) || isPendingFabricatorUser(existing);
+      if (!shouldKeepVerifiedStatus) {
+        payload.accountStatus = "verification_required";
+        payload.verificationStatus = "not_submitted";
+      }
+    }
+
+    transaction.set(ref, payload, { merge: true });
+    return { existedBefore: snap.exists, data: existing };
+  });
 }
 
 async function ensureFabricatorRoleDocs(params: {

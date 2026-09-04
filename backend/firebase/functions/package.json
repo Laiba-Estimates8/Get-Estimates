@@ -6,7 +6,7 @@
   "main": "lib/index.js",
   "scripts": {
     "build": "tsc",
-    "test": "npm run build && node --test lib/__tests__/*.test.js",
+    "test": "npm run build && node --test lib/__tests__/*.test.js tools/manual-operator-tools.test.js",
     "serve": "npm run build && firebase emulators:start --only functions",
     "deploy": "firebase deploy --only functions",
     "migrate-railings-grills": "node tools/migrate-railings-grills-firestore.js",

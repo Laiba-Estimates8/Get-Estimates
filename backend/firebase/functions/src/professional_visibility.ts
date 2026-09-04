@@ -15,3 +15,22 @@ export interface ProjectionAuditOptions {
   dryRun?: boolean;
   onProjection?: (current: Record<string, unknown>, proposed: Record<string, unknown>) => void;
 }
+
+export function designerPublicIdentity(user: Record<string, unknown>): Record<string, unknown> {
+  const workspace = user.architectWorkspace && typeof user.architectWorkspace === "object" ?
+    user.architectWorkspace as Record<string, unknown> : {};
+  const first = (...values: unknown[]): string =>
+    values.filter((value): value is string => typeof value === "string")
+      .map((value) => value.trim()).find(Boolean) ?? "";
+  const profileName = [user.fullName, user.name, workspace.profileName]
+    .filter((value): value is string => typeof value === "string")
+    .map((value) => value.trim())
+    .find((value) => value.length > 0 && !/^\+?[\d\s()-]{7,}$/.test(value)) ?? "";
+  const profileLocation = first(user.city, workspace.profileLocation);
+  return {
+    profileName,
+    profileLocation,
+    profileBio: first(user.about, workspace.profileBio),
+    profileComplete: profileName.length > 0 && profileLocation.length > 0,
+  };
+}

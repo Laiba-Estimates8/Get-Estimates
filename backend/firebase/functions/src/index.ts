@@ -13,6 +13,8 @@ export {codebaseMemoryProxy} from "./codebase_memory_proxy";
 
 admin.initializeApp();
 
+export {cleanupOrphanDesignerKycUploads} from "./designer_kyc_upload_cleanup";
+
 export {
   syncDesignerPublicProjectionFromUser,
   syncDesignerPublicProjectionFromVerification,

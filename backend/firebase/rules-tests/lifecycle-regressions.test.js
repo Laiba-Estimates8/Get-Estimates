@@ -10,6 +10,7 @@ auth.deleteUser = async () => {};
 const {ensureFabricatorSubscriptionRecord, reviewFabricatorSubscriptionPaymentRequest} = require("../functions/lib/fabricator_subscription");
 const {cleanupScheduledAccountDeletions} = require("../functions/lib/account_deletion");
 const {syncDesignerPublicProfile} = require("../functions/lib/designer_public_projection");
+const mediaReview = require("../functions/tools/manual-media-holds");
 
 async function main() {
   const uid = "qa-trial-integrity";
@@ -50,16 +51,55 @@ async function main() {
   await inquiry.collection("messages").doc("private").set({text: "Private history"});
   const credential = admin.storage().bucket().file(`architects/credentials/${deleted}/proof.pdf`);
   await credential.save(Buffer.from([1]), {metadata: {contentType: "application/pdf"}});
+  const publication = db.collection("inspiration_gallery").doc("qa-retained-publication");
+  const publishedPath = `architect_projects/${deleted}/published.jpg`;
+  await publication.set({uid: deleted, type: "architect_design", imagePath: publishedPath});
+  const publishedFile = admin.storage().bucket().file(publishedPath);
+  await publishedFile.save(Buffer.from([1, 2]), {metadata: {contentType: "image/jpeg"}});
   await cleanupScheduledAccountDeletions.run({scheduleTime: new Date().toISOString()});
   assert.equal((await db.collection("users").doc(deleted).get()).exists, false);
   assert.equal((await inquiry.collection("messages").doc("private").get()).exists, false);
   assert.equal((await credential.exists())[0], false);
+  assert.equal((await publishedFile.exists())[0], true);
+  assert.equal((await publication.get()).data().imagePath, publishedPath);
+  const hold = db.collection("account_deletion_media_holds").doc(deleted);
+  assert.equal((await hold.get()).data().status, "manual_review");
+  assert.equal((await hold.collection("products").doc(publication.id).get()).data().productPath, publication.path);
   for (const collection of ["architect_verification", "architect_public_profiles", "architect_subscriptions"]) {
     assert.equal((await db.collection(collection).doc(deleted).get()).exists, false);
   }
   await syncDesignerPublicProfile(deleted);
   assert.equal((await db.collection("architect_public_profiles").doc(deleted).get()).exists, false);
   console.log("PASS actual deletion job purges private Designer data/history/evidence without recreating a profile");
+  console.log("PASS published media and canonical products survive account deletion with a private manual-review inventory");
+  const inventory = mediaReview.describe(await hold.get(), await hold.collection("products").get());
+  const reviewArgs = {"hold-hash": inventory.holdHash, "expected-revision": inventory.revision,
+    "operation-id": "f52481dc-9532-41ea-86ed-49e9c0518c9b", execute: false};
+  const timestamp = () => admin.firestore.FieldValue.serverTimestamp();
+  assert.equal((await mediaReview.review(db, hold, reviewArgs, timestamp)).outcome, "would_record_reviewed_retained");
+  assert.equal((await hold.collection("operator_reviews").get()).empty, true);
+  reviewArgs.execute = true;
+  assert.equal((await mediaReview.review(db, hold, reviewArgs, timestamp)).outcome, "reviewed_retained");
+  assert.equal((await mediaReview.review(db, hold, reviewArgs, timestamp)).outcome, "already_reviewed_retained");
+  assert.equal((await hold.collection("operator_reviews").get()).size, 1);
+  assert.equal((await hold.get()).data().status, "manual_review");
+  assert.equal((await publishedFile.exists())[0], true);
+  await hold.collection("products").doc(publication.id).update({newInventoryVersion: true});
+  await assert.rejects(mediaReview.review(db, hold, reviewArgs, timestamp), (error) => error.operatorCode === "operation_conflict");
+  console.log("PASS operator review transaction preserves media, is idempotent and rejects changed inventory");
+  const retryUid = 'qa-auth-delete-retry';
+  const retryUser = db.collection('users').doc(retryUid);
+  await retryUser.set({role: 'architect', accountStatus: 'pending_deletion',
+    accountDeletionScheduledFor: admin.firestore.Timestamp.fromMillis(0)});
+  auth.deleteUser = async () => {throw Object.assign(new Error('redacted'), {code: 'auth/internal-error'});};
+  await cleanupScheduledAccountDeletions.run({scheduleTime: new Date().toISOString()});
+  assert.equal((await retryUser.get()).exists, true);
+  assert.ok((await retryUser.get()).data().accountDeletionProcessingAt);
+  assert.equal((await retryUser.get()).data().accountDeletionLastError, 'auth/internal-error');
+  auth.deleteUser = async () => {};
+  await cleanupScheduledAccountDeletions.run({scheduleTime: new Date().toISOString()});
+  assert.equal((await retryUser.get()).exists, false);
+  console.log('PASS Auth deletion failure preserves claim and retry completes cleanup');
   await admin.app().delete();
 }
 main().catch((error) => {console.error(error); process.exitCode = 1;});

@@ -1191,11 +1191,25 @@ service cloud.firestore {
             'accountDeletionRequestedAt', 'accountDeletionScheduledFor',
             'accountStatus', 'updatedAt'
           ]) &&
+          resource.data.get('accountDeletionProcessingAt', null) == null &&
           request.resource.data.accountStatus == 'pending_deletion'
         )
       );
       allow delete: if isProjectAdminUid() ||
         isEmailSuperAdmin();
+
+      // Immutable owner-scoped retry receipts survive later project edits or
+      // deletion, preventing a replay from resurrecting an old upload.
+      match /designerProjectUploadReceipts/{operationId} {
+        allow read: if isSignedIn() && request.auth.uid == uid;
+        allow create: if isSignedIn() && request.auth.uid == uid && hasRole('architect') &&
+          request.resource.data.keys().hasOnly(['operationId', 'projectId', 'ownerUid', 'committedAt']) &&
+          request.resource.data.operationId == operationId &&
+          request.resource.data.ownerUid == uid &&
+          request.resource.data.projectId is string && request.resource.data.projectId.size() > 0 &&
+          request.resource.data.committedAt == request.time;
+        allow update, delete: if false;
+      }
     }
 
     // Public gallery. Only admin/support can curate gallery items.
@@ -1479,9 +1493,48 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Opt-in KYC ledger: pending -> attached OR server-only deleting. Never
+    // delete ledger records: attachment history and deletion fences are durable.
+    match /designer_kyc_upload_leases/{leaseId} {
+      allow get: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+      allow create: if isSignedIn() && leaseId.matches('[A-Za-z0-9]{20}') &&
+        request.resource.data.keys().hasOnly([
+          'schemaVersion', 'ownerUid', 'storagePath', 'state', 'createdAt'
+        ]) &&
+        request.resource.data.schemaVersion == 1 &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.storagePath == 'architects/credentials_leased/' + request.auth.uid + '/' + leaseId + '/document' &&
+        request.resource.data.state == 'pending' &&
+        request.resource.data.createdAt == request.time;
+      allow update: if isSignedIn() && resource.data.ownerUid == request.auth.uid &&
+        resource.data.state == 'pending' &&
+        request.time < resource.data.createdAt + duration.value(24, 'h') &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state', 'attachedAt', 'submissionRevision']) &&
+        request.resource.data.state == 'attached' &&
+        request.resource.data.attachedAt == request.time &&
+        getAfter(/databases/$(database)/documents/architect_verification/$(request.auth.uid)).data.credentialUploadLeaseId == leaseId &&
+        getAfter(/databases/$(database)/documents/architect_verification/$(request.auth.uid)).data.credentialStoragePath == resource.data.storagePath &&
+        getAfter(/databases/$(database)/documents/architect_verification/$(request.auth.uid)).data.submissionRevision == request.resource.data.submissionRevision &&
+        getAfter(/databases/$(database)/documents/architect_verification/$(request.auth.uid)).data.status == 'pending';
+      allow list, delete: if false;
+    }
+
     // Architect KYC submissions follow the same owner-to-reviewer pattern as
     // fabricator verification records.
     match /architect_verification/{uid} {
+      function validCredentialLease() {
+        let data = request.resource.data;
+        let leaseId = data.get('credentialUploadLeaseId', '');
+        let path = data.get('credentialStoragePath', '');
+        return leaseId == ''
+          ? (path == '' || path.matches('architects/credentials/.*'))
+          : leaseId is string && leaseId.matches('[A-Za-z0-9]{20}') &&
+            path == 'architects/credentials_leased/' + uid + '/' + leaseId + '/document' &&
+            getAfter(/databases/$(database)/documents/designer_kyc_upload_leases/$(leaseId)).data.state == 'attached' &&
+            getAfter(/databases/$(database)/documents/designer_kyc_upload_leases/$(leaseId)).data.ownerUid == uid &&
+            getAfter(/databases/$(database)/documents/designer_kyc_upload_leases/$(leaseId)).data.storagePath == path &&
+            getAfter(/databases/$(database)/documents/designer_kyc_upload_leases/$(leaseId)).data.submissionRevision == data.submissionRevision;
+      }
       function validOwnerSubmission() {
         return request.auth.uid == uid && request.resource.data.uid == uid &&
           request.resource.data.status == 'pending' &&
@@ -1491,12 +1544,12 @@ service cloud.firestore {
           request.resource.data.keys().hasOnly([
             'uid', 'architectId', 'role', 'fullName', 'studioName',
             'registrationNumber', 'qualification', 'experience', 'location',
-            'phone', 'credentialFileName', 'credentialStoragePath',
+            'phone', 'credentialFileName', 'credentialStoragePath', 'credentialUploadLeaseId',
             'status', 'verificationStatus', 'accountStatus', 'submittedAt',
             'updatedAt', 'createdAt', 'source', 'submissionRevision'
           ]);
       }
-      allow create: if isSignedIn() && (
+      allow create: if isSignedIn() && validCredentialLease() && (
         isAdminOrSupport() ||
         isEmailSuperAdmin() ||
         (
@@ -1508,7 +1561,7 @@ service cloud.firestore {
         isAdminOrSupport() ||
         isEmailSuperAdmin()
       );
-      allow update: if isSignedIn() && (
+      allow update: if isSignedIn() && validCredentialLease() && (
         isAdminOrSupport() ||
         isEmailSuperAdmin() ||
         (
@@ -2921,6 +2974,12 @@ service cloud.firestore {
         isOfficeSuperAdmin() ||
         hasAnyRole(['operationsmanager', 'admin'])
       );
+    }
+
+    // Server-only deletion inventory. Published media remains on manual hold;
+    // client accounts, including the former owner, cannot release that hold.
+    match /account_deletion_media_holds/{document=**} {
+      allow read, write: if false;
     }
 
     // Default deny for any future collection until rules are defined.

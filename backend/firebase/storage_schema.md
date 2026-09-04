@@ -1,5 +1,17 @@
 # Storage Schema
 
+## September 4 Completion Notes
+
+- Private account deletion includes `architects/credentials_leased/{uid}/`; the lease ledger and late-upload tombstones remain for safe cleanup retries. Attached/reviewed and legacy evidence is excluded from the orphan scheduler, not from the user's explicit account purge.
+- Homeowner payment-proof review uses the established `hasRole('admin')` predicate. The undefined helper was corrected without granting support access; cross-user denial and admin read are covered by root emulator tests.
+
+## Designer KYC Leased Uploads (Not Deployed)
+
+The opt-in `architects/credentials_leased/{uid}/{leaseId}/document` prefix requires
+a live pending Firestore lease and matching metadata. The legacy credentials
+prefix is unchanged. See [Designer KYC lease contract](designer_kyc_upload_leases.md)
+for expiry gating, permanent tombstones and generation-safe orphan cleanup.
+
 ## Immutable Professional Evidence (2026-09-04)
 
 - `architects/credentials/{uid}/**`: authenticated owner create only for a new object, PDF or image up to 10 MB. Owner/admin reads; updates denied; deletion is admin/support only. Rejected submissions use a new path and revision rather than overwrite reviewed evidence.

@@ -78,10 +78,28 @@ class ArchitectVerificationRepository {
       throw StateError('The verification document must be 10 MB or smaller.');
     }
     final storage = _configuredStorage();
-    final storagePath = 'architects/credentials/$uid/$fileName';
+    final leaseRef = FirebaseFirestore.instance
+        .collection('designer_kyc_upload_leases')
+        .doc();
+    final storagePath =
+        'architects/credentials_leased/$uid/${leaseRef.id}/document';
+    // A server-acknowledged lease must exist before any bytes leave the device.
+    // On interruption, leave it pending for the server; never delete on timeout.
+    await leaseRef.set({
+      'schemaVersion': 1,
+      'ownerUid': uid,
+      'storagePath': storagePath,
+      'state': 'pending',
+      'createdAt': FieldValue.serverTimestamp(),
+    });
     final metadata = SettableMetadata(
       contentType: _contentType(originalName),
-      customMetadata: {'ownerUid': uid, 'role': 'architect'},
+      customMetadata: {
+        'ownerUid': uid,
+        'role': 'architect',
+        'kycLeaseId': leaseRef.id,
+        'kycLeaseVersion': '1',
+      },
     );
     final upload = await _uploadCredential(
       user: activeUser,
@@ -107,6 +125,7 @@ class ArchitectVerificationRepository {
       'phone': phone.trim(),
       'credentialFileName': fileName,
       'credentialStoragePath': upload.ref.fullPath,
+      'credentialUploadLeaseId': leaseRef.id,
       'status': 'pending',
       'verificationStatus': 'pending',
       'accountStatus': 'verification_pending',
@@ -119,6 +138,10 @@ class ArchitectVerificationRepository {
     await FirebaseFirestore.instance
         .runTransaction((transaction) async {
           final latest = await transaction.get(verificationRef);
+          final lease = await transaction.get(leaseRef);
+          if (lease.data()?['state'] != 'pending') {
+            throw StateError('This upload expired. Select the document again.');
+          }
           if (auth.currentUser?.uid != uid ||
               latest.data()?['status'] != previousStatus ||
               ((latest.data()?['submissionRevision'] as num?)?.toInt() ?? 0) !=
@@ -130,6 +153,11 @@ class ArchitectVerificationRepository {
           // Replace to clear prior review metadata, but retain the immutable object
           // from the previous revision in Storage for reviewer audit access.
           transaction.set(verificationRef, verificationPayload);
+          transaction.update(leaseRef, {
+            'state': 'attached',
+            'attachedAt': now,
+            'submissionRevision': revision + 1,
+          });
         })
         .timeout(const Duration(seconds: 30));
   }

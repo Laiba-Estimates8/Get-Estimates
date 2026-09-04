@@ -14,8 +14,26 @@ typedef FabricatorOperationHandler =
 class FabricatorOperationOutbox {
   FabricatorOperationOutbox._();
 
+  @visibleForTesting
+  FabricatorOperationOutbox.testing({
+    required String boxName,
+    required Future<Directory> Function() supportDirectory,
+    Future<void> Function(PendingFabricatorOperation)? cleanupAssets,
+  }) : _name = boxName,
+       _supportDirectory = supportDirectory,
+       _cleanupAssets = cleanupAssets;
+
   static final instance = FabricatorOperationOutbox._();
   static const _boxName = 'pending_fabricator_operations_v1';
+  String _name = _boxName;
+  Future<Directory> Function() _supportDirectory =
+      getApplicationSupportDirectory;
+  Future<void>? _initializing;
+  Future<void> Function(PendingFabricatorOperation)? _cleanupAssets;
+  final Map<String, Future<void>> _inFlight = {};
+  final Set<String> _discarding = {};
+  final Map<String, bool Function(PendingFabricatorOperation)> _eligibility =
+      {};
 
   final ValueNotifier<List<PendingFabricatorOperation>> operations =
       ValueNotifier(const []);
@@ -26,12 +44,21 @@ class FabricatorOperationOutbox {
   bool _processAgain = false;
 
   Future<void> initialize() async {
-    _box ??= await Hive.openBox<dynamic>(_boxName);
+    await (_initializing ??= _open());
+  }
+
+  Future<void> _open() async {
+    _box = await Hive.openBox<dynamic>(_name);
     _publish();
   }
 
-  void registerHandler(String type, FabricatorOperationHandler handler) {
+  void registerHandler(
+    String type,
+    FabricatorOperationHandler handler, {
+    bool Function(PendingFabricatorOperation)? canRun,
+  }) {
     _handlers[type] = handler;
+    if (canRun != null) _eligibility[type] = canRun;
     unawaited(processDue(type: type));
     for (final operation in _readAll().where((item) => item.type == type)) {
       _scheduleRetry(operation);
@@ -49,30 +76,85 @@ class FabricatorOperationOutbox {
     required List<String> sourcePaths,
   }) async {
     if (sourcePaths.isEmpty) return const [];
-    final root = await getApplicationSupportDirectory();
+    if (!RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(operationId)) {
+      throw ArgumentError.value(operationId, 'operationId');
+    }
+    final root = await _supportDirectory();
     final directory = Directory(
       '${root.path}/pending_fabricator_operations/$operationId',
     );
-    await directory.create(recursive: true);
+    for (final path in sourcePaths) {
+      if (!await File(path).exists() || await File(path).length() == 0) {
+        throw StateError(
+          'A selected asset is missing or empty. Select it again.',
+        );
+      }
+    }
+    final temporary = Directory(
+      '${directory.path}.staging_${DateTime.now().microsecondsSinceEpoch}',
+    );
+    await temporary.create(recursive: true);
     final staged = <String>[];
-    for (var index = 0; index < sourcePaths.length; index += 1) {
-      final source = File(sourcePaths[index]);
-      if (!await source.exists()) continue;
-      final extension = _extension(source.path);
-      final target = '${directory.path}/asset_$index$extension';
-      await source.copy(target);
-      staged.add(target);
+    try {
+      for (var index = 0; index < sourcePaths.length; index += 1) {
+        final source = File(sourcePaths[index]);
+        if (!await source.exists()) {
+          throw StateError('A selected asset is missing. Select it again.');
+        }
+        final extension = _extension(source.path);
+        final name = 'asset_$index$extension';
+        final size = await source.length();
+        final copied = await source.copy('${temporary.path}/$name');
+        if (size == 0 || await copied.length() != size) {
+          throw StateError('The selected asset changed during staging.');
+        }
+        staged.add('${directory.path}/$name');
+      }
+      if (await directory.exists()) {
+        throw StateError('These assets are already staged.');
+      }
+      await temporary.rename(directory.path);
+    } catch (_) {
+      // Only unpublished temporary copies are removed on staging failure.
+      if (await temporary.exists()) await temporary.delete(recursive: true);
+      rethrow;
     }
     return staged;
   }
 
   Future<void> enqueue(PendingFabricatorOperation operation) async {
     await initialize();
+    if (_read(operation.id) != null) return;
     await _box!.put(operation.id, operation.toJson());
     _publish();
   }
 
-  Future<void> runNow(PendingFabricatorOperation operation) async {
+  bool _canRun(PendingFabricatorOperation operation) =>
+      _eligibility[operation.type]?.call(operation) ?? true;
+
+  Future<void> runNow(PendingFabricatorOperation operation) {
+    if (_discarding.contains(operation.id)) return Future<void>.value();
+    final running = _inFlight[operation.id];
+    if (running != null) return running;
+    final completer = Completer<void>();
+    _inFlight[operation.id] = completer.future;
+    () async {
+      try {
+        await _run(operation);
+        completer.complete();
+      } catch (error, stack) {
+        completer.completeError(error, stack);
+      } finally {
+        _inFlight.remove(operation.id);
+      }
+    }();
+    return completer.future;
+  }
+
+  Future<void> _run(PendingFabricatorOperation requested) async {
+    await initialize();
+    final operation = _read(requested.id);
+    if (operation == null || !_canRun(operation)) return;
     final handler = _handlers[operation.type];
     if (handler == null) return;
     await _set(
@@ -99,6 +181,7 @@ class FabricatorOperationOutbox {
       final due = _readAll().where(
         (operation) =>
             (type == null || operation.type == type) &&
+            _canRun(operation) &&
             !operation.nextRetryAt.isAfter(now) &&
             _handlers.containsKey(operation.type),
       );
@@ -120,7 +203,13 @@ class FabricatorOperationOutbox {
 
   Future<void> retryNow(String type) async {
     await initialize();
-    final matching = _readAll().where((operation) => operation.type == type);
+    final matching = _readAll().where(
+      (operation) =>
+          operation.type == type &&
+          _canRun(operation) &&
+          !_inFlight.containsKey(operation.id) &&
+          !_discarding.contains(operation.id),
+    );
     for (final operation in matching) {
       await _set(
         operation.copyWith(
@@ -149,7 +238,7 @@ class FabricatorOperationOutbox {
     FabricatorLogger.warning('operation_pending_sync', {
       'feature': 'offline_sync',
       'operationType': operation.type,
-      'operationId': operation.id,
+      'traceId': FabricatorLogger.traceId('pending-sync'),
       'attempts': attempts,
       'errorCode': errorCode,
     });
@@ -159,6 +248,7 @@ class FabricatorOperationOutbox {
     _retryTimers.remove(operationId)?.cancel();
     final operation = _read(operationId);
     if (operation != null) {
+      await _cleanupAssets?.call(operation);
       for (final path in operation.stagedAssetPaths) {
         final file = File(path);
         if (await file.exists()) await file.delete();
@@ -174,8 +264,34 @@ class FabricatorOperationOutbox {
     _publish();
   }
 
+  Future<void> discard(String operationId) async {
+    await initialize();
+    if (_inFlight.containsKey(operationId)) {
+      throw StateError('Wait for the current upload before discarding.');
+    }
+    if (!_discarding.add(operationId)) return;
+    try {
+      await complete(operationId);
+    } finally {
+      _discarding.remove(operationId);
+    }
+  }
+
+  @visibleForTesting
+  Future<void> close() async {
+    await Future.wait(_inFlight.values.map((f) => f.catchError((_) {})));
+    for (final timer in _retryTimers.values) {
+      timer.cancel();
+    }
+    await _box?.close();
+    operations.dispose();
+  }
+
   Future<void> _set(PendingFabricatorOperation operation) async {
     await initialize();
+    if (_read(operation.id) == null || _discarding.contains(operation.id)) {
+      return;
+    }
     await _box!.put(operation.id, operation.toJson());
     _publish();
   }
@@ -199,6 +315,7 @@ class FabricatorOperationOutbox {
   void _scheduleRetry(PendingFabricatorOperation operation) {
     if (!_handlers.containsKey(operation.type)) return;
     _retryTimers.remove(operation.id)?.cancel();
+    if (!_canRun(operation)) return;
     final delay = operation.nextRetryAt.difference(DateTime.now());
     _retryTimers[operation.id] = Timer(
       delay.isNegative ? Duration.zero : delay,
@@ -210,6 +327,6 @@ class FabricatorOperationOutbox {
     final index = path.lastIndexOf('.');
     if (index < 0) return '';
     final extension = path.substring(index).toLowerCase();
-    return extension.length <= 8 ? extension : '';
+    return RegExp(r'^\.[a-z0-9]{1,7}$').hasMatch(extension) ? extension : '';
   }
 }

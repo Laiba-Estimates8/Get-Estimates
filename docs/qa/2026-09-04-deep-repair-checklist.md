@@ -9,7 +9,9 @@ This is an implementation and local QA pass on the professional repair findings,
 not a whole-product production certification. The repair pass was followed by the
 user-authorized backend/web deployment, profile migration, commit and push recorded
 in [the production deployment report](2026-09-04-production-deployment.md).
-No new mobile APK/IPA was exported or distributed during that deployment.
+No new mobile APK/IPA was exported during that initial deployment. The subsequent
+mobile builds and backend follow-up are recorded in the
+[completion receipt](2026-09-04-completion-rollout.md).
 
 ## Repair Checklist
 
@@ -92,15 +94,16 @@ corrected and retested. Permission-denied logs are expected for negative cases.
 
 - [x] Deploy root indexes, 13 affected Functions, final rules, Admin Panel and Office Suite web; verify active Functions and live rule content.
 - [x] Run the production profile migration dry run, execute reviewed repairs and verify zero remaining projection differences.
-- [ ] Distribute new Homeowner and Fabricator/Designer builds. Older clients can be denied by the new rules.
-- [ ] Backfill ownership links for publications whose draft was deleted by the old publisher. The new publishing flow prevents further loss; it does not reconstruct old records automatically.
-- [ ] Add a user-facing multi-device conflict resolution flow. Conflicts now preserve pending local data and refuse overwrites, but automatic merging is intentionally not performed.
-- [ ] Verify app-kill/restart during multi-file upload, account switch during upload, and local project edit retries on devices. The editor retains data while open; staged pre-upload assets are not yet a restart-durable outbox.
-- [ ] Add scheduled cleanup for orphaned unsubmitted KYC uploads. Immutable reviewed evidence is retained; a failed post-upload submission may leave an unattached object.
+- [x] Export new Homeowner and Fabricator/Designer debug APKs and install both on Medium_Phone_QA. Older clients can be denied by the new rules; physical-phone/store distribution remains separate.
+- [x] Audit historical publication ownership links: September 4 live scan found no eligible Designer publications. An opt-in recovery tool now exists; no backfill writes were needed.
+- [x] Add a user-facing multi-device conflict resolution flow: explicit device/cloud choices with revision checks and local backup. Automated tests pass; real two-device acceptance remains outstanding.
+- [x] Implement restart-durable Designer uploads: app-managed asset copies, persisted outbox, owner/session isolation, immutable server receipts and retry/discard UI. Automated restart/replay cases pass.
+- [ ] Verify app-kill/restart during multi-file upload, account switch during upload, and local project edit retries on physical devices.
+- [x] Add scheduled cleanup for orphaned unsubmitted KYC uploads. Leased uploads expire after 24 hours; attached/reviewed and legacy evidence is not collected. Late-upload tombstones and generation preconditions are tested.
 - [ ] Exercise OTP/new Designer completion, rejection/resubmission, Office stale-review denial, published-product navigation, avatar removal and two-device read receipts on real devices.
-- [ ] Validate existing payment requests against the new proof contract; requests without valid ownership/operation metadata must be manually reconciled, not automatically approved.
-- [ ] Reconcile existing trial/entitlement records that may have been manipulated before the new rules. New initialization is protected; historical records are not silently rewritten.
-- [ ] Confirm published/paid design retention and anonymization policy during account deletion. Private Designer records are purged; commercial `architect_designs` media is deliberately not blanket-deleted while published products may reference it.
+- [x] Audit existing payment requests against the proof contract: September 4 live scan found zero requests. No automatic approvals or financial mutations were performed.
+- [x] Investigate the one historical trial-anchor mismatch: a 1.134-second legacy timestamp difference exceeded the audit tolerance; initialization event and trial dates agree. No financial mutation was warranted or performed.
+- [x] Confirm and deploy retention policy: retain all published Designer media for manual review. Private review inventories, conservative legacy media preservation and revision/idempotency-checked operator acknowledgement are implemented. Canonical products/purchaser references remain unchanged; release/anonymization requires manual review.
 - [ ] Profile physical-device scrolling, frame times and network behavior. Unit tests are not proof of production performance.
 - [ ] Address the Admin bundle-size warning separately.
 
@@ -112,8 +115,10 @@ graph coverage is not claimed.
 
 This repair retains the existing Designer ChangeNotifier/compatibility store and
 legacy chat rendering structure. New review persistence is in the data layer.
-Full Cubit/use-case migration, restart-durable outbox and conflict-resolution UI
-remain follow-up work rather than being hidden in a broad unrelated rewrite.
+Full migration of the legacy compatibility store remains follow-up work. New
+restart-durable uploads use a repository, use cases and Cubit.
+The follow-up conflict-resolution UI uses a repository contract, use cases and
+Cubit, while preserving the existing compatibility store.
 
 ## Rollout Notes
 

@@ -1,6 +1,6 @@
 import * as admin from "firebase-admin";
 import {onDocumentWritten} from "firebase-functions/v2/firestore";
-import {designerPublicStatus, ProjectionAuditOptions} from "./professional_visibility";
+import {designerPublicIdentity, designerPublicStatus, ProjectionAuditOptions} from "./professional_visibility";
 
 const db = admin.firestore();
 
@@ -41,6 +41,7 @@ export async function syncDesignerPublicProfile(uid: string, options: Projection
     for (const key of ["portfolio", "projects", "designs", "additionalServices"]) {
       patch[key] = Array.isArray(workspace[key]) ? workspace[key] : [];
     }
+    Object.assign(patch, designerPublicIdentity(user));
     // Root photo fields are authoritative, including an explicit removal.
     patch.profilePhotoUrl = user.photoUrl ?? user.profileImageUrl ?? patch.profilePhotoUrl;
     options.onProjection?.(publicSnap.data() ?? {}, patch);

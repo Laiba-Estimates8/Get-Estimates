@@ -1,5 +1,12 @@
 # Firestore Schema
 
+## Designer KYC Upload Leases (Not Deployed)
+
+New opt-in uploads use the durable `designer_kyc_upload_leases` ledger and atomic
+verification attachment. See [Designer KYC lease contract](designer_kyc_upload_leases.md)
+for fields, indexes, race handling, retention and compatibility. Legacy credentials
+without leases remain outside orphan cleanup.
+
 ## Professional Workflow Integrity (2026-09-04)
 
 This section supersedes the affected owner-write and review behavior described
@@ -443,6 +450,23 @@ Contract notes:
 - mirrored public-safe entitlement fields are projected into `fabricators/{uid}` and summarized into `users/{uid}` by shared backend functions
 - homeowners do not read raw private subscription records directly
 - `fabricator_public_threads` allows homeowner first-message creation while fabricator reply remains rule-gated by private entitlement state
+
+## Published Media Retention On Account Deletion
+
+- `account_deletion_media_holds/{uid}` and its `products/{productId}` subcollection are server-only, including for Office/Admin clients.
+- Account cleanup inventories all canonical `inspiration_gallery` records owned by the deleted UID before removing private data. The product snapshot retains media references and publication provenance for manual review.
+- Policy: `retain_all_published_media`; status: `manual_review`. No automatic expiry or automatic release is defined.
+- Canonical publications remain unchanged. Existing purchaser references are not revoked or replaced.
+- Designer design storage is never blanket-deleted. When a publication or prior hold exists, legacy portfolio/project roots are also preserved conservatively until manual review; unpublished files sharing those roots can consequently remain on hold.
+- KYC evidence and private profile/account data remain subject to the existing deletion flow. Failure to write an inventory prevents destructive cleanup. No new composite index is needed for the owner/document-ID query.
+- Designer public `profileComplete` is derived from a non-phone display name and city, with current `users` identity fields taking priority over legacy workspace fields. Completion never grants verification approval.
+
+## Designer Upload Receipts And Deletion Coordination
+
+- `users/{uid}/designerProjectUploadReceipts/{operationId}` is an immutable, owner-readable retry receipt for Designer project uploads. An authenticated architect owner may create exactly `operationId`, `projectId`, `ownerUid`, and server-time `committedAt`; clients cannot update/delete receipts. The workspace transaction writes the receipt with the project so a later replay cannot recreate a deliberately deleted project. It does not grant an entitlement.
+- `account_deletion_media_holds/{uid}/operator_reviews/{operationId}` records idempotent operator acknowledgements. The IAM-authorized tool checks inventory revision/fingerprint; all client access remains denied. Acknowledgement retains media and never changes canonical products or releases Storage objects.
+- Scheduled deletion transactionally claims due pending users. OTP cannot cancel a claimed/expired deletion; the user processing marker survives Auth deletion failures for retry. Owner clients cannot postpone a claimed deletion deadline.
+- Account deletion marks leased KYC ownership deleted but retains cleanup tombstones. Private objects are purged separately; late pending uploads remain eligible for safe cleanup.
 
 ## Deny-By-Default Rule
 

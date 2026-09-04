@@ -7,22 +7,40 @@ import 'package:app/features/architect_workspace/presentation/pages/architect_mo
 import 'package:app/features/architect_workspace/presentation/pages/architect_action_sheets.dart';
 import 'package:app/features/architect_workspace/presentation/widgets/architect_form_widgets.dart';
 import 'package:image_picker/image_picker.dart';
+import '../widgets/workspace_recovery_panel.dart';
+import '../../data/project_upload_repository.dart';
+import '../../application/project_upload_use_cases.dart';
+import '../../domain/project_uploads.dart';
+import '../cubit/project_upload_cubit.dart';
+import '../widgets/project_upload_panel.dart';
 
 class ArchitectProjectsPage extends StatefulWidget {
-  const ArchitectProjectsPage({super.key});
+  const ArchitectProjectsPage({super.key, this.workspace, this.uploadActions});
+
+  final ArchitectWorkspaceStore? workspace;
+  final ProjectUploadUseCases? uploadActions;
 
   @override
   State<ArchitectProjectsPage> createState() => _ArchitectProjectsPageState();
 }
 
 class _ArchitectProjectsPageState extends State<ArchitectProjectsPage> {
-  final _store = ArchitectWorkspaceStore.instance;
+  late final ArchitectWorkspaceStore _store;
   int _selectedTab = 0;
+  late final ProjectUploadCubit _uploads;
 
   @override
   void initState() {
     super.initState();
+    _store = widget.workspace ?? ArchitectWorkspaceStore.instance;
+    _uploads = ProjectUploadCubit(widget.uploadActions ?? ProjectUploadUseCases(ProjectUploadRepository.instance));
     _store.load();
+  }
+
+  @override
+  void dispose() {
+    _uploads.close();
+    super.dispose();
   }
 
   @override
@@ -39,6 +57,7 @@ class _ArchitectProjectsPageState extends State<ArchitectProjectsPage> {
               padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
               children: [
                 _ProjectsHeader(onAdd: _addProject),
+                ProjectUploadPanel(cubit: _uploads),
                 const SizedBox(height: 18),
                 const ArchitectWorkspaceSearch(hint: 'Search projects...'),
                 const SizedBox(height: 18),
@@ -61,7 +80,10 @@ class _ArchitectProjectsPageState extends State<ArchitectProjectsPage> {
                   );
                 }),
                 if (_store.syncError != null)
-                  Text(_store.syncError!)
+                  ...[
+                    Text(_store.syncError!),
+                    WorkspaceRecoveryPanel(repository: _store),
+                  ]
                 else if (_store.pendingChanges)
                   const Text('Pending sync')
                 else if (_filteredProjects.isEmpty)
@@ -86,19 +108,20 @@ class _ArchitectProjectsPageState extends State<ArchitectProjectsPage> {
   }
 
   Future<void> _addProject() async {
+    final sessionKey = _uploads.captureSession();
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       isDismissible: false,
       backgroundColor: Colors.transparent,
       builder: (_) => _ProjectEditorSheet(
-        onSave: (result) => _store.saveProjectWithAssets(
+        onSave: (result) => _uploads.queue(ProjectUploadDraft(
+          sessionKey: sessionKey,
           operationId: result.operationId,
-          title: result.title,
-          client: result.client,
-          description: result.description,
-          assets: result.assets,
-        ),
+          project: {'id': '', 'title': result.title, 'client': result.client,
+            'description': result.description, 'status': 'Planning', 'assetUrls': <String>[]},
+          assetPaths: result.assets.map((asset) => asset.path).toList(),
+        )),
       ),
     );
   }
@@ -109,6 +132,7 @@ class _ArchitectProjectsPageState extends State<ArchitectProjectsPage> {
       return;
     }
     final project = _store.projects[index];
+    final sessionKey = _uploads.captureSession();
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -116,13 +140,14 @@ class _ArchitectProjectsPageState extends State<ArchitectProjectsPage> {
       backgroundColor: Colors.transparent,
       builder: (_) => _ProjectEditorSheet(
         project: project,
-        onSave: (result) => _store.updateProjectWithAssets(
-          index: index,
-          title: result.title,
-          client: result.client,
-          description: result.description,
-          newAssets: result.assets,
-        ),
+        onSave: (result) => _uploads.queue(ProjectUploadDraft(
+          sessionKey: sessionKey,
+          operationId: result.operationId,
+          baseProject: Map<String, dynamic>.from(project.toJson()),
+          project: {...project.toJson(), 'title': result.title,
+            'client': result.client, 'description': result.description},
+          assetPaths: result.assets.map((asset) => asset.path).toList(),
+        )),
       ),
     );
   }
@@ -178,7 +203,7 @@ class _ProjectEditorSheetState extends State<_ProjectEditorSheet> {
   List<XFile> _assets = const [];
   String? _error;
   bool _saving = false;
-  final _operationId = DateTime.now().microsecondsSinceEpoch.toString();
+  final _operationId = newProjectUploadId();
 
   bool get _editing => widget.project != null;
 
@@ -247,11 +272,12 @@ class _ProjectEditorSheetState extends State<_ProjectEditorSheet> {
         ),
       );
       if (mounted) Navigator.pop(context);
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
         setState(
           () => _error =
-              'Could not sync the project. Your text and selected images are retained; check the connection and retry.',
+              error is StateError ? error.message.toString() :
+              'Could not save the upload on this device. Check that the selected images are available and retry.',
         );
       }
     } finally {
