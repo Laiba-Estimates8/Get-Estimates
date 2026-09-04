@@ -7,7 +7,7 @@
 - Both create rules require `resource == null` explicitly. Emulator regressions cover overwrite denial, metadata mismatch and cross-user access.
 - Approval Functions recheck proof existence, ownership, operation, MIME type and byte size. Existing proofs missing this metadata need manual compatibility review.
 - Private Designer deletion includes credential, profile, portfolio and project prefixes. Published/paid `architect_designs` media is not blanket-deleted while catalog records may reference it.
-- Failed post-upload KYC submissions may leave an unattached immutable object; scheduled orphan cleanup remains outstanding. No production policy deployment was performed in this pass.
+- Failed post-upload KYC submissions may leave an unattached immutable object; scheduled orphan cleanup remains outstanding. This policy was deployed on September 4 and the live ruleset content was verified against the root file.
 
 This document describes the shared Storage contract exposed by the root [storage.rules](/E:/Get-Estimates/storage.rules).
 

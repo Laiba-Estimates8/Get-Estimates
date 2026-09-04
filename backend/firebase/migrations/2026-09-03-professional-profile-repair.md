@@ -1,5 +1,15 @@
 # Professional Profile Repair QA And Rollout
 
+## September 4 Superseding Release
+
+The deeper September 4 repair supersedes the earlier owner-write, review and
+deployment-order notes below. Backend Functions, indexes, final rules, Admin and
+Office web are deployed. Production profile dry run/execution completed; the
+follow-up dry run found zero differences. Mobile builds still need distribution.
+See [the deployment record](../../../docs/qa/2026-09-04-production-deployment.md)
+and [current QA checklist](../../../docs/qa/2026-09-04-deep-repair-checklist.md).
+The remainder of this document records the earlier September 3 repair state.
+
 ## Scope
 
 Implements the supplied 18-page report, dated session 2026-09-03. The report numbers are 01, 02, 03, 04, 06, 07, 08 and 09. Existing unrelated carousel/media work is not part of this repair.

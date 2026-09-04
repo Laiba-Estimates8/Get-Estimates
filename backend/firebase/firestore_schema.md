@@ -3,9 +3,10 @@
 ## Professional Workflow Integrity (2026-09-04)
 
 This section supersedes the affected owner-write and review behavior described
-in the September 3 professional repair below. It is a coordinated, not-yet-deployed contract.
+in the September 3 professional repair below. The backend/web contract was deployed
+on September 4; updated mobile builds still require distribution.
 
-- `architect_public_profiles/{uid}` is a full server-authored allow-listed projection. Public readers require `verificationStatus == approved`, `profileComplete == true` and `accountStatus == approved`. The directory applies all three filters before its limit; the root composite index includes account status.
+- `architect_public_profiles/{uid}` is a full server-authored allow-listed projection. Public readers require `verificationStatus == approved`, `profileComplete == true` and `accountStatus == approved`. The directory applies all three filters before its limit; the root composite index includes account status. The previous two-field index is retained for rollback safety, not as an access-policy exception.
 - Root user photo fields are authoritative, including an explicit empty string for removal. A missing user removes the projection rather than recreating a phantom profile. Fabricator slugs remain stable.
 - `users/{uid}.architectWorkspace.revision` is an integer concurrency token. Project-array writes must advance it by one; clients compare the stored revision transactionally and preserve local pending snapshots on conflict. Identity completion writes one nested map atomically.
 - `architect_verification/{uid}` uses integer `submissionRevision` starting at 1. Owners may submit a replacement only from rejected/not_submitted, advance the revision, and reset review state to pending. Pending and approved evidence is not owner-editable. Credential references use Storage paths, not public download URLs.

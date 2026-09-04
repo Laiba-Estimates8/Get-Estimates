@@ -399,6 +399,14 @@
       ]
     },
     {
+      "collectionGroup": "architect_public_profiles",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "verificationStatus", "order": "ASCENDING" },
+        { "fieldPath": "profileComplete", "order": "ASCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "product_drafts",
       "queryScope": "COLLECTION",
       "fields": [

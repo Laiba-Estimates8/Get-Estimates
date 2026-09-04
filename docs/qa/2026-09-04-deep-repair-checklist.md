@@ -6,8 +6,10 @@ Checkout: `/Volumes/ExternalDisk/Development/Get-Estimates-main-sync-20260902`, 
 Existing work was preserved. The older sibling checkout was not modified.
 
 This is an implementation and local QA pass on the professional repair findings,
-not a whole-product production certification. No Firebase deployment, production
-migration, APK export, Git commit or push was performed.
+not a whole-product production certification. The repair pass was followed by the
+user-authorized backend/web deployment, profile migration, commit and push recorded
+in [the production deployment report](2026-09-04-production-deployment.md).
+No new mobile APK/IPA was exported or distributed during that deployment.
 
 ## Repair Checklist
 
@@ -88,8 +90,9 @@ corrected and retested. Permission-denied logs are expected for negative cases.
 
 ## Outstanding Acceptance And Limitations
 
-- [ ] Deploy the new index, Functions/projections and coordinated app builds before enforcing the final stricter rules on live clients.
-- [ ] Run the production migration dry run, inspect changes and then execute the approved migration. The successful QA dry run uses demo fixtures only.
+- [x] Deploy root indexes, 13 affected Functions, final rules, Admin Panel and Office Suite web; verify active Functions and live rule content.
+- [x] Run the production profile migration dry run, execute reviewed repairs and verify zero remaining projection differences.
+- [ ] Distribute new Homeowner and Fabricator/Designer builds. Older clients can be denied by the new rules.
 - [ ] Backfill ownership links for publications whose draft was deleted by the old publisher. The new publishing flow prevents further loss; it does not reconstruct old records automatically.
 - [ ] Add a user-facing multi-device conflict resolution flow. Conflicts now preserve pending local data and refuse overwrites, but automatic merging is intentionally not performed.
 - [ ] Verify app-kill/restart during multi-file upload, account switch during upload, and local project edit retries on devices. The editor retains data while open; staged pre-upload assets are not yet a restart-durable outbox.

@@ -10,7 +10,7 @@
 - Made Designer credentials and Fabricator payment proofs create-only, with payment owner/operation metadata and post-submission delete restrictions.
 - Expanded private Designer account-deletion coverage while preserving published/paid media pending retention policy.
 - Added baseline and four focused emulator regression scripts, including real Admin publishing, compiled Functions and migration dry-run execution.
-- No production deployment or migration was performed. Older clients require coordinated upgrade before final rules enforcement; see the September 4 QA checklist for remaining acceptance and recovery work.
+- Production backend/web deployment and profile migration completed on September 4. Root rules match the live releases, the new index is READY, and 13 affected Functions are ACTIVE. The previous directory index is retained for rollback safety. Updated mobile builds still need distribution; see the September 4 QA/deployment reports for remaining acceptance and recovery work.
 
 ## 2026-09-03 - Professional Discovery, Profile And Messaging Repair
 
