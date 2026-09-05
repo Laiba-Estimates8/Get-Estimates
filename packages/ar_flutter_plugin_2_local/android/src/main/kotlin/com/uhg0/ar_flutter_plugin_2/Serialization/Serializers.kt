@@ -9,10 +9,10 @@ import kotlin.math.sqrt
 
 fun serializeHitResult(hit: Map<String, Any>): HashMap<String, Any> {
     val serializedHit = HashMap<String, Any>()
-
+    
     serializedHit["type"] = hit["type"] as Int
     serializedHit["distance"] = hit["distance"] as Double
-
+    
     val position = hit["position"] as Map<String, Double>
     val pose = Pose(
         floatArrayOf(
@@ -22,7 +22,7 @@ fun serializeHitResult(hit: Map<String, Any>): HashMap<String, Any> {
         ),
         floatArrayOf(0f, 0f, 0f, 1f)
     )
-
+    
     serializedHit["worldTransform"] = serializePose(pose)
     return serializedHit
 }
@@ -31,4 +31,4 @@ fun serializePose(pose: Pose): DoubleArray {
     val serializedPose = FloatArray(16)
     pose.toMatrix(serializedPose, 0)
     return DoubleArray(16) { serializedPose[it].toDouble() }
-}
+} 

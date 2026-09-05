@@ -1,16 +1,13 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
-import 'package:app/core/router/app_router.dart';
 import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/architect_workspace/data/architect_workspace_store.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_action_sheets.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_motion.dart';
-import 'package:app/features/inspiration_gallery/domain/support/inspiration_description_html.dart';
 
-enum _DesignLibraryFilter { approved, pending, rejected }
+enum _DesignLibraryFilter { approved, pending }
 
 class ArchitectDesignLibraryPage extends StatefulWidget {
   const ArchitectDesignLibraryPage({
@@ -77,7 +74,9 @@ class _ArchitectDesignLibraryPageState
                 const SizedBox(height: 18),
                 if (filtered.isEmpty)
                   _EmptyLibrary(
-                    title: 'No ${_filter.name} designs yet',
+                    title: _filter == _DesignLibraryFilter.approved
+                        ? 'No approved designs yet'
+                        : 'No pending designs yet',
                     detail: _filter == _DesignLibraryFilter.approved
                         ? 'Approved designs will appear here after Admin review.'
                         : 'Upload a design to send it to the Admin approval queue.',
@@ -101,18 +100,16 @@ class _ArchitectDesignLibraryPageState
                       final path = (data['assetPath'] ?? name).toString();
                       final url = (data['assetUrl'] ?? '').toString();
                       return _DesignCard(
-                        documentId: entry.value.id,
-                        publishedProductId: (data['publishedProductId'] ?? '')
-                            .toString(),
                         index: index,
                         name: name,
                         path: path,
                         status: status,
                         url: url,
-                        description: inspirationDescriptionPlainText(
-                          (data['description'] ?? data['descriptionText'] ?? '')
-                              .toString(),
-                        ),
+                        description:
+                            (data['description'] ??
+                                    data['descriptionText'] ??
+                                    '')
+                                .toString(),
                         createdAt: _time(entry.value),
                       );
                     }).toList(),
@@ -167,7 +164,6 @@ class _ArchitectDesignLibraryPageState
         children: [
           _filterButton('Approved', _DesignLibraryFilter.approved),
           _filterButton('Pending', _DesignLibraryFilter.pending),
-          _filterButton('Rejected', _DesignLibraryFilter.rejected),
         ],
       ),
     ),
@@ -218,15 +214,9 @@ class _ArchitectDesignLibraryPageState
 
   bool _matchesFilter(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
     final status = _normalizedStatus(doc.data()['status']);
-    return switch (_filter) {
-      _DesignLibraryFilter.approved => status == 'approved',
-      _DesignLibraryFilter.rejected => status == 'rejected',
-      _DesignLibraryFilter.pending => ![
-        'approved',
-        'rejected',
-        'trash',
-      ].contains(status),
-    };
+    return _filter == _DesignLibraryFilter.approved
+        ? status == 'approved'
+        : status != 'approved' && status != 'rejected';
   }
 
   static String _normalizedStatus(Object? raw) {
@@ -240,8 +230,6 @@ class _ArchitectDesignLibraryPageState
 
 class _DesignCard extends StatelessWidget {
   const _DesignCard({
-    required this.documentId,
-    required this.publishedProductId,
     required this.index,
     required this.name,
     required this.path,
@@ -252,8 +240,6 @@ class _DesignCard extends StatelessWidget {
   });
 
   final String name;
-  final String documentId;
-  final String publishedProductId;
   final String path;
   final int index;
   final String status;
@@ -286,19 +272,7 @@ class _DesignCard extends StatelessWidget {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () {
-            if (approved && publishedProductId.isNotEmpty) {
-              context.push(
-                AppRouter.fabricatorInspirationProductDetails,
-                extra: {
-                  'designId': 'gallery_$publishedProductId',
-                  'title': name,
-                },
-              );
-            } else {
-              _preview(context, color);
-            }
-          },
+          onTap: () => _preview(context, color),
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -371,23 +345,22 @@ class _DesignCard extends StatelessWidget {
                           ),
                         ),
                       ),
-                      if (!approved)
-                        PopupMenuButton<String>(
-                          onSelected: (value) {
-                            if (value == 'edit') _editDescription(context);
-                            if (value == 'delete') _delete(context);
-                          },
-                          itemBuilder: (context) => const [
-                            PopupMenuItem(
-                              value: 'edit',
-                              child: Text('Edit description'),
-                            ),
-                            PopupMenuItem(
-                              value: 'delete',
-                              child: Text('Delete design'),
-                            ),
-                          ],
-                        ),
+                      PopupMenuButton<String>(
+                        onSelected: (value) {
+                          if (value == 'edit') _editDescription(context);
+                          if (value == 'delete') _delete(context);
+                        },
+                        itemBuilder: (context) => const [
+                          PopupMenuItem(
+                            value: 'edit',
+                            child: Text('Edit description'),
+                          ),
+                          PopupMenuItem(
+                            value: 'delete',
+                            child: Text('Delete design'),
+                          ),
+                        ],
+                      ),
                     ],
                   ),
                 ),
@@ -583,14 +556,17 @@ class _DesignCard extends StatelessWidget {
   }
 
   Future<void> _editDescription(BuildContext context) async {
-    await showArchitectEditorSheet(
+    final result = await showArchitectEditorSheet(
       context,
       title: 'Refine design story',
       label: 'Design description',
       initialValue: description,
       hint: 'Describe style, materials, and project context',
-      onSave: (value) => ArchitectWorkspaceStore.instance
-          .updateDesignDescription(documentId, value),
+    );
+    if (result == null || result.trim().isEmpty) return;
+    await ArchitectWorkspaceStore.instance.updateDesignDescription(
+      path,
+      result,
     );
   }
 
@@ -601,7 +577,7 @@ class _DesignCard extends StatelessWidget {
       message: 'This removes the design from your approval queue and library.',
     );
     if (confirmed) {
-      await ArchitectWorkspaceStore.instance.deleteDesign(documentId);
+      await ArchitectWorkspaceStore.instance.deleteDesign(path);
     }
   }
 }

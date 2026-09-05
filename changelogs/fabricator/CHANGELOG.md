@@ -4,9 +4,6 @@ This folder tracks day-wise changes for `apps/fabricator-app`.
 
 ## Latest Entries
 
-- [2026-09-04](./2026-09-04.md) - Reliable Designer editing, canonical publications, KYC and session-bound persistence.
-- [2026-09-03](./2026-09-03.md) - Restrict Fabricator and Designer homepage carousels to verified thumbnails without original-image fallback.
-- [2026-09-02](./2026-09-02.md) - Completed monitored Android artifacts and Apple Distribution signing with production APNs and App Attest entitlements.
 - [2026-09-01](./2026-09-01.md) - Unified Fabricator and Designer inspiration images behind a persistent thumbnail-first cache.
 - [2026-08-29](./2026-08-29.md) - Simplified Fabricator and Designer launch profiles to Debug, Profile, and Release.
 - [2026-08-29](./2026-08-29.md) - Distinguished WhatsApp code delivery from completed verification and made Fabricator/Designer number editing abandon stale OTP sessions.

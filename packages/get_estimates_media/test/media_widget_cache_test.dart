@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:typed_data';
-import 'package:cached_network_image/cached_network_image.dart';
 
 import 'package:file/file.dart' as fs;
 import 'package:flutter/material.dart';
@@ -90,53 +89,6 @@ class _CachedOnlyManager implements BaseCacheManager {
 }
 
 void main() {
-  for (final explicit in [false, true]) {
-    testWidgets('decode dimensions respect tile bounds (override: $explicit)', (
-      tester,
-    ) async {
-      final file = await MemoryCacheSystem().createFile('tile.png');
-      await file.writeAsBytes(base64Decode(_pngBytesBase64));
-      const url = 'https://offline.invalid/tile.png';
-      final manager = _CachedOnlyManager(
-        FileInfo(
-          file,
-          FileSource.Cache,
-          DateTime.now().add(const Duration(days: 1)),
-          url,
-        ),
-      );
-      await tester.pumpWidget(
-        MaterialApp(
-          home: MediaQuery(
-            data: const MediaQueryData(
-              size: Size(400, 800),
-              devicePixelRatio: 3,
-            ),
-            child: Center(
-              child: SizedBox(
-                width: 80,
-                height: 60,
-                child: FirestoreImage(
-                  uri: url,
-                  cacheManager: manager,
-                  memCacheWidth: explicit ? 120 : null,
-                  memCacheHeight: explicit ? 90 : null,
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-      final image = tester.widget<CachedNetworkImage>(
-        find.byType(CachedNetworkImage),
-      );
-      expect(image.memCacheWidth, explicit ? 120 : 240);
-      expect(image.memCacheHeight, explicit ? 90 : 180);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 250));
-      expect(manager.networkRequests, 0);
-    });
-  }
   testWidgets('a persisted cached image renders without a network response', (
     tester,
   ) async {

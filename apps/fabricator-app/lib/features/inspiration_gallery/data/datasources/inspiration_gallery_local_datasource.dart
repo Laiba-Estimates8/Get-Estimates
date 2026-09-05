@@ -4,8 +4,6 @@ import 'dart:convert';
 import 'package:app/features/inspiration_gallery/data/models/inspiration_gallery_item_model.dart';
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_feed_surface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:get_estimates_media/get_estimates_media.dart'
-    show isCarouselThumbnailUri;
 
 class CachedInspirationCarouselPage {
   const CachedInspirationCarouselPage({
@@ -33,7 +31,7 @@ class InspirationGalleryLocalDataSource {
   static const _cachedGallerySavedAtKey =
       'inspiration.cachedGalleryItems.savedAt.v4';
   static const _savedWishlistKey = 'inspiration.savedWishlist';
-  static const _carouselCacheVersion = 'v2';
+  static const _carouselCacheVersion = 'v1';
 
   final Duration cacheLifetime;
   final DateTime Function() _now;
@@ -98,10 +96,7 @@ class InspirationGalleryLocalDataSource {
               Map<String, dynamic>.from(item),
             ),
           )
-          .where(
-            (item) =>
-                item.id.isNotEmpty && isCarouselThumbnailUri(item.imageUrl),
-          )
+          .where((item) => item.id.isNotEmpty && item.imageUrl.isNotEmpty)
           .toList(growable: false);
       final savedAtMs = (data['savedAtMs'] as num?)?.toInt();
       if (items.isEmpty || savedAtMs == null) return null;

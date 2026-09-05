@@ -10,17 +10,13 @@ void main() {
     () async {
       final now = DateTime.now();
       SharedPreferences.setMockInitialValues(<String, Object>{
-        'inspiration.homeownerCarousel.v2': jsonEncode(<String, Object?>{
+        'inspiration.homeownerCarousel.v1': jsonEncode(<String, Object?>{
           'items': <Map<String, Object?>>[
-            <String, Object?>{
-              'id': 'cached-original',
-              'imageUrl': 'https://example.com/original.jpg',
-            },
             <String, Object?>{
               'id': 'cached-design',
               'title': 'Cached design',
-              'imageUrl': 'https://firebasestorage.googleapis.com/v0/b/get-estimates-pk.firebasestorage.app/o/carousel_thumbnails%2Fv1%2Faaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.webp?alt=media&token=test',
-              'fallbackImageUrl': '',
+              'imageUrl': 'https://example.com/tile.webp',
+              'fallbackImageUrl': 'https://example.com/original.jpg',
               'galleryImageUrls': <String>[],
               'architectureImageKinds': <String>[],
               'architectureLayoutLocked': <bool>[],
@@ -39,7 +35,7 @@ void main() {
       final page = await fetchHomeownerInspirationCarouselPage();
 
       expect(page.items.single.id, 'cached-design');
-      expect(page.items.single.imageUrl, contains('carousel_thumbnails'));
+      expect(page.items.single.imageUrl, 'https://example.com/tile.webp');
       expect(page.totalCount, 1);
     },
   );

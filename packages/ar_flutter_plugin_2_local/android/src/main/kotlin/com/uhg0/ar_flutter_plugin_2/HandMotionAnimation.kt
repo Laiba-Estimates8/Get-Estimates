@@ -29,7 +29,7 @@ class HandMotionAnimation(
 
         val handWidth = handImageView.width
         val handHeight = handImageView.height
-
+        
         val radius = (Math.min(containerView.width, containerView.height) / RADIUS_FACTOR) * MARGIN_FACTOR
 
         var xPos = radius * cos(currentAngle)

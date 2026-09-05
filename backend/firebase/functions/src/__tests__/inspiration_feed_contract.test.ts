@@ -29,18 +29,13 @@ test("role policies remain explicit for Homeowner, Fabricator, and Designer", ()
   assert.equal(inspirationFeedVisibilityField("designer_carousel"), "visibleToDesigner");
 });
 
-test("carousel DTO exposes only a verified thumbnail, never the original or preview", () => {
-  const path = `carousel_thumbnails/v1/${"a".repeat(64)}.webp`;
-  const url = `https://firebasestorage.googleapis.com/v0/b/get-estimates-pk.firebasestorage.app/o/${encodeURIComponent(path)}?alt=media&token=test`;
+test("carousel DTO prefers the optimized preview and stays lightweight", () => {
   const dto = lightweightInspirationFeedDto("feed-1", {
     sourceKind: "gallery",
-    carouselThumbnailReady: true,
-    carouselThumbnail: {url, storagePath: path, width: 400, height: 267},
     sourceId: "design-1",
     title: "Modern Gate",
     categoryId: "main_gate",
     thumbnailUrl: "https://cdn.example/tile.webp",
-    thumbnailStoragePath: "media/tile.webp",
     previewImageUrl: "https://cdn.example/preview.webp",
     previewStoragePath: "gallery/preview.webp",
     fallbackImageUrl: "https://cdn.example/original.jpg",
@@ -50,28 +45,12 @@ test("carousel DTO exposes only a verified thumbnail, never the original or prev
     allTags: ["internal"],
   });
 
-  assert.equal(dto.thumbnailUrl, url);
-  assert.equal(dto.tileThumbnailUrl, url);
-  assert.equal(dto.previewImageUrl, url);
-  assert.equal(dto.thumbnailStoragePath, path);
-  assert.equal(dto.fallbackImageUrl, "");
+  assert.equal(dto.thumbnailUrl, "https://cdn.example/preview.webp");
+  assert.equal(dto.tileThumbnailUrl, "https://cdn.example/tile.webp");
   assert.equal("description" in dto, false);
   assert.equal("galleryImageUrls" in dto, false);
   assert.equal("searchText" in dto, false);
   assert.equal("allTags" in dto, false);
-});
-
-test("unverified and forged carousel records cannot expose originals", () => {
-  for (const ready of [true, false]) {
-    const dto = lightweightInspirationFeedDto("bad", {
-      carouselThumbnailReady: ready,
-      carouselThumbnail: {url: "https://example.com/original.jpg", storagePath: "product_drafts/original.jpg"},
-      thumbnailUrl: "https://example.com/original.jpg",
-      previewImageUrl: "https://example.com/original.jpg",
-    });
-    assert.equal(dto.thumbnailUrl, "");
-    assert.equal(dto.fallbackImageUrl, "");
-  }
 });
 
 test("thumbnail and carousel WebP derivatives map to the same original", () => {

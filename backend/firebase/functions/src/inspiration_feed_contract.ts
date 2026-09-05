@@ -39,13 +39,8 @@ export function lightweightInspirationFeedDto(
   id: string,
   data: FeedRecord,
 ): FeedRecord {
-  const thumbnail = (data.carouselThumbnail ?? {}) as FeedRecord;
-  const path = String(thumbnail.storagePath ?? "");
-  const url = String(thumbnail.url ?? "");
-  const ready = data.carouselThumbnailReady === true &&
-    /^carousel_thumbnails\/v1\/[a-f0-9]{64}\.webp$/.test(path) &&
-    url.startsWith("https://firebasestorage.googleapis.com/v0/b/get-estimates-pk.firebasestorage.app/o/" + encodeURIComponent(path) + "?");
-  const thumbnailUrl = ready ? url : "";
+  const previewImageUrl = String(data.previewImageUrl ?? "").trim();
+  const thumbnailUrl = String(data.thumbnailUrl ?? "").trim();
   return {
     id,
     sourceKind: data.sourceKind,
@@ -56,16 +51,16 @@ export function lightweightInspirationFeedDto(
     categoryId: data.categoryId,
     subCategory: data.subCategory,
     subCategoryId: data.subCategoryId,
-    thumbnailUrl,
+    thumbnailUrl: previewImageUrl || thumbnailUrl,
     tileThumbnailUrl: thumbnailUrl,
-    thumbnailStoragePath: ready ? path : "",
-    previewImageUrl: thumbnailUrl,
-    previewStoragePath: ready ? path : "",
-    fallbackImageUrl: "",
-    contentVersion: thumbnail.contentVersion,
-    previewWidth: thumbnail.width,
-    previewHeight: thumbnail.height,
-    aspectRatio: Number(thumbnail.width) / Number(thumbnail.height) || 1,
+    thumbnailStoragePath: previewImageUrl ? data.previewStoragePath : data.thumbnailStoragePath,
+    previewImageUrl: previewImageUrl || thumbnailUrl,
+    previewStoragePath: data.previewStoragePath,
+    fallbackImageUrl: data.fallbackImageUrl,
+    contentVersion: data.contentVersion,
+    previewWidth: data.previewWidth,
+    previewHeight: data.previewHeight,
+    aspectRatio: data.aspectRatio,
     updatedAt: data.updatedAt,
   };
 }

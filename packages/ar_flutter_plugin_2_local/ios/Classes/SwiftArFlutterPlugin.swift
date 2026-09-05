@@ -6,7 +6,7 @@ public class SwiftArFlutterPlugin: NSObject, FlutterPlugin {
     let channel = FlutterMethodChannel(name: "ar_flutter_plugin_2", binaryMessenger: registrar.messenger())
     let instance = SwiftArFlutterPlugin()
     registrar.addMethodCallDelegate(instance, channel: channel)
-
+    
     let factory = IosARViewFactory(messenger: registrar.messenger())
     registrar.register(factory, withId: "ar_flutter_plugin_2")
   }

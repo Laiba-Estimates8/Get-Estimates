@@ -36,4 +36,4 @@ fun deserializeMatrix4(transform: ArrayList<Double>): Pair<ScenePosition, SceneR
     }
 
     return Pair(position, rotation)
-}
+} 

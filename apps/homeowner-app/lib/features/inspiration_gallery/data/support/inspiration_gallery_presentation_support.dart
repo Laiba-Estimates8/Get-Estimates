@@ -13,8 +13,6 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:get_estimates_media/get_estimates_media.dart'
-    show isCarouselThumbnailUri;
 
 class InspirationDocumentRecord {
   const InspirationDocumentRecord({required this.id, required this.data});
@@ -72,7 +70,7 @@ class HomeownerInspirationCarouselPage {
   final bool hasMore;
 }
 
-const _homeownerCarouselCacheKey = 'inspiration.homeownerCarousel.v2';
+const _homeownerCarouselCacheKey = 'inspiration.homeownerCarousel.v1';
 const _homeownerCarouselCacheTtl = Duration(minutes: 5);
 Future<void>? _homeownerCarouselRefresh;
 
@@ -117,9 +115,7 @@ _fetchRemoteHomeownerInspirationCarouselPage({
           return HomeownerInspirationCarouselItem(
             id: (row['id'] ?? '').toString(),
             title: (row['title'] ?? '').toString(),
-            imageUrl: (row['tileThumbnailUrl'] ?? row['thumbnailUrl'] ?? '')
-                .toString()
-                .trim(),
+            imageUrl: (row['thumbnailUrl'] ?? '').toString().trim(),
             fallbackImageUrl: (row['fallbackImageUrl'] ?? '').toString().trim(),
             galleryImageUrls: (row['galleryImageUrls'] as List? ?? const [])
                 .map((value) => value.toString())
@@ -131,7 +127,7 @@ _fetchRemoteHomeownerInspirationCarouselPage({
             productId: (row['productId'] ?? '').toString(),
           );
         })
-        .where((item) => isCarouselThumbnailUri(item.imageUrl))
+        .where((item) => item.imageUrl.isNotEmpty)
         .toList(growable: false);
     final page = HomeownerInspirationCarouselPage(
       items: items,
@@ -142,8 +138,20 @@ _fetchRemoteHomeownerInspirationCarouselPage({
     if (cursor.isEmpty) await _saveCachedHomeownerCarouselPage(page);
     return page;
   } catch (_) {
-    // A failed carousel feed must never fall back to full-size gallery images.
-    rethrow;
+    final all = await fetchHomeownerInspirationCarouselItems();
+    final offset = int.tryParse(cursor) ?? 0;
+    final end = (offset + pageSize).clamp(0, all.length);
+    final items = offset >= all.length
+        ? const <HomeownerInspirationCarouselItem>[]
+        : all.sublist(offset, end);
+    final page = HomeownerInspirationCarouselPage(
+      items: items,
+      totalCount: all.length,
+      nextCursor: end.toString(),
+      hasMore: end < all.length,
+    );
+    if (cursor.isEmpty) await _saveCachedHomeownerCarouselPage(page);
+    return page;
   }
 }
 
@@ -176,9 +184,7 @@ _loadCachedHomeownerCarouselPage() async {
     final items = (data['items'] as List? ?? const <Object>[])
         .whereType<Map>()
         .map((item) => _homeownerCarouselItemFromJson(item))
-        .where(
-          (item) => item.id.isNotEmpty && isCarouselThumbnailUri(item.imageUrl),
-        )
+        .where((item) => item.id.isNotEmpty && item.imageUrl.isNotEmpty)
         .toList(growable: false);
     final savedAtMs = (data['savedAtMs'] as num?)?.toInt();
     if (items.isEmpty || savedAtMs == null) return null;

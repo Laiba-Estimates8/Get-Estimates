@@ -9,7 +9,6 @@ import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/di/injector.dart';
 import 'package:app/core/router/app_router.dart';
 import 'package:app/features/architect_workspace/data/architect_workspace_store.dart';
-import 'package:app/features/architect_workspace/presentation/widgets/workspace_recovery_panel.dart';
 import 'package:app/features/inspiration_gallery/application/usecases/load_inspiration_carousel_page_usecase.dart';
 import 'package:app/features/inspiration_gallery/presentation/cubit/inspiration_gallery_cubit.dart';
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_feed_surface.dart';
@@ -178,9 +177,7 @@ class _ArchitectDashboardScreenState extends State<ArchitectDashboardScreen> {
                           ),
                           const Spacer(),
                           Text(
-                            _store.projects.isEmpty
-                                ? ''
-                                : 'Latest ${_store.projects.length.clamp(0, 2)}',
+                            'Latest 2',
                             style: TextStyle(
                               color: AppColors.mutedFor(context),
                               fontSize: data.sp(11).clamp(9, 11),
@@ -189,18 +186,10 @@ class _ArchitectDashboardScreenState extends State<ArchitectDashboardScreen> {
                         ],
                       ),
                       const SizedBox(height: 10),
-                      if (_store.syncError != null) ...[
-                        Text(_store.syncError!),
-                        WorkspaceRecoveryPanel(repository: _store),
-                      ],
-                      if (_store.pendingChanges && _store.syncError == null)
-                        const Text('Pending sync'),
-                      if (_store.syncError == null ||
-                          _store.projects.isNotEmpty)
-                        _DashboardProjectList(
-                          projects: _store.projects,
-                          onOpen: widget.onOpenProjects ?? () {},
-                        ),
+                      _DashboardProjectList(
+                        projects: _store.projects,
+                        onOpen: widget.onOpenProjects ?? () {},
+                      ),
                     ],
                   ),
                 ),

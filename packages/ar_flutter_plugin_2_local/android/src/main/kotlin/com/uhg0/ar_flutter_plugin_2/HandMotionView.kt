@@ -25,7 +25,7 @@ class HandMotionView @JvmOverloads constructor(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-
+        
         // Arrêter toute animation précédente
         clearAnimation()
 

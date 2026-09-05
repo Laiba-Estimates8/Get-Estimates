@@ -23,7 +23,7 @@ class ArFlutterPlugin: FlutterPlugin, ActivityAware {
     override fun onAttachedToActivity(binding: ActivityPluginBinding) {
         activity = binding.activity
         lifecycle = (activity as LifecycleOwner).lifecycle
-
+        
         // Enregistrer la factory une fois que nous avons l'activité et le lifecycle
         flutterPluginBinding?.let { flutterBinding ->
             flutterBinding.platformViewRegistry.registerViewFactory(
@@ -45,7 +45,7 @@ class ArFlutterPlugin: FlutterPlugin, ActivityAware {
     override fun onReattachedToActivityForConfigChanges(binding: ActivityPluginBinding) {
         activity = binding.activity
         lifecycle = (activity as LifecycleOwner).lifecycle
-
+        
         // Réenregistrer la factory après les changements de configuration
         flutterPluginBinding?.let { flutterBinding ->
             flutterBinding.platformViewRegistry.registerViewFactory(

@@ -4,9 +4,6 @@ This folder tracks day-wise changes for `apps/admin-panel`.
 
 ## Latest Entries
 
-- [2026-09-04](./2026-09-04.md) - Transactional, idempotent current and legacy draft publication with owner links.
-- [2026-09-03](./2026-09-03.md) - Audited draft publishing concurrency and Designer library linkage; documented remaining defects without runtime changes.
-
 - [2026-09-01](./2026-09-01.md) - Preserved real generated thumbnail metadata across Inspiration publishing and replacement flows.
 - [2026-09-01](./2026-09-01.md) - Loaded the complete Drafts review queue with accurate fetched and displayed totals.
 

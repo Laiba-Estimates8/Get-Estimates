@@ -21,7 +21,6 @@ The audited source paths are internally consistent and pass the repository's aut
 - Updated the Firebase Functions runtime and release tooling versions.
 - Verified production monitoring ingestion from an installed Fabricator release build through Cloud Run into Firestore.
 - Added company-team automatic signing and explicit APNs/App Attest entitlements to the Fabricator iOS target.
-- Removed a tracked Office Suite demo-credentials document and browser-extension private key from the repository tip; ignore rules now prevent accidental recommits.
 
 ## QA Matrix
 
@@ -44,8 +43,6 @@ The audited source paths are internally consistent and pass the repository's aut
 | Fabricator Android monitored APK and AAB | Pass |
 | Fabricator iOS release archive | Pass, company team and production App Attest entitlement |
 | Fabricator App Store IPA export | Pass, Apple Distribution signed with refreshed App Store profile |
-| Clean-checkout integrated production-readiness suite | Pass; Firebase rules rerun with JDK 21 |
-| Repository credential and signing-key static gate | Pass |
 
 ## External Release Gates
 
@@ -53,7 +50,5 @@ These are environment or account operations rather than source defects:
 
 - Validate Firebase App Check with production attestation on physical, store-recognized Android and iOS builds. Emulator release logs correctly reject unavailable production attestation.
 - Create Play Console and App Store records when release operations begin; those records remain intentionally outside this audit.
-- Rotate any account that still uses the historical Office demo password and replace the exposed browser-extension identity before its next packaged release.
-- Purge historical credential and private-key blobs only through a separately coordinated Git history rewrite; removing them from the repository tip does not erase prior commits.
 - Review the Admin production bundle's approximately 1.04 MB JavaScript chunk as a post-release performance improvement; it does not fail the build.
 - Track remaining third-party Flutter plugin warnings about legacy Kotlin Gradle application for future dependency upgrades.

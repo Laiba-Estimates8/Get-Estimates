@@ -72,24 +72,6 @@ void main() {
     expect(fabricator?.savedAt, now);
     expect(designer, isNull);
   });
-
-  test('rejects original images from both role carousel caches', () async {
-    final source = InspirationGalleryLocalDataSource(now: () => now);
-    final original = InspirationGalleryItemModel.fromJson({
-      ..._item.toJson(),
-      'imageUrl': 'https://example.com/original.jpg',
-    });
-    for (final surface in InspirationFeedSurface.values) {
-      await source.saveCachedCarouselPage(
-        surface,
-        items: [original],
-        totalCount: 1,
-        nextCursor: '',
-        hasMore: false,
-      );
-      expect(await source.loadCachedCarouselPage(surface), isNull);
-    }
-  });
 }
 
 const _item = InspirationGalleryItemModel(
@@ -104,7 +86,7 @@ const _item = InspirationGalleryItemModel(
   categoryId: 'windows',
   subCategory: 'Sliding',
   subCategoryId: 'sliding',
-  imageUrl: 'https://firebasestorage.googleapis.com/v0/b/get-estimates-pk.firebasestorage.app/o/carousel_thumbnails%2Fv1%2Faaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.webp?alt=media&token=test',
+  imageUrl: 'https://example.com/window.jpg',
   fallbackImageUrl: '',
   galleryImageUrls: <String>['https://example.com/window.jpg'],
   productId: 'product-1',

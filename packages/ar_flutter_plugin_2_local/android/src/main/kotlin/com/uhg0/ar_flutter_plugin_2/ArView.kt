@@ -87,7 +87,7 @@ class ArView(
     private var lastPointCloudTimestamp: Long? = null
     private var lastPointCloudFrame: Frame? = null
     private var pointCloudModelInstances = mutableListOf<ModelInstance>()
-    private var handlePans = false
+    private var handlePans = false  
     private var handleRotation = false
     private var isSessionPaused = false
 
@@ -179,7 +179,7 @@ class ArView(
                 }
             }
         )
-
+        
         rootLayout.addView(sceneView)
 
         sessionChannel.setMethodCallHandler(onSessionMethodCall)
@@ -187,7 +187,7 @@ class ArView(
         anchorChannel.setMethodCallHandler(onAnchorMethodCall)
     }
 
-
+    
 
     private suspend fun buildModelNode(nodeData: Map<String, Any>): ModelNode? {
         var fileLocation = nodeData["uri"] as? String ?: return null
@@ -211,7 +211,7 @@ class ArView(
                     return null
                 }
         }
-
+        
         if (fileLocation == null) {
             return null
         }
@@ -234,16 +234,16 @@ class ArView(
                             }
                     return false
                     }
-
+                    
                     override fun onMoveBegin(detector: MoveGestureDetector, e: MotionEvent): Boolean {
                         if (handlePans) {
                             val defaultResult = super.onMoveBegin(detector, e)
                             objectChannel.invokeMethod("onPanStart", name)
                             defaultResult
-                        }
+                        } 
                         return false
                     }
-
+                    
                     override fun onMoveEnd(detector: MoveGestureDetector, e: MotionEvent) {
                         if (handlePans) {
                             super.onMoveEnd(detector, e)
@@ -398,7 +398,7 @@ class ArView(
             }
 
             handleShowWorldOrigin(showWorldOrigin)
-
+            
             sceneView.apply {
                 environment = environmentLoader.createHDREnvironment(
                     assetFileLocation = "environments/evening_meadow_2k.hdr"
@@ -610,15 +610,15 @@ class ArView(
         try {
             val nodeData = call.arguments as? Map<String, Any>
             val nodeName = nodeData?.get("name") as? String
-
+            
             if (nodeName == null) {
                 result.error("INVALID_ARGUMENT", "Node name is required", null)
                 return
             }
-
+            
             Log.d(TAG, "Attempting to remove node with name: $nodeName")
             Log.d(TAG, "Current nodes in map: ${nodesMap.keys}")
-
+            
             nodesMap[nodeName]?.let { node ->
                 // Détacher d'abord le nœud de son parent s'il en a un
                 node.parent?.removeChildNode(node)
@@ -628,7 +628,7 @@ class ArView(
                 node.destroy()
                 // Enfin le retirer de notre Map
                 nodesMap.remove(nodeName)
-
+                
                 Log.d(TAG, "Node removed successfully and destroyed")
                 result.success(nodeName)
             } ?: run {
@@ -670,8 +670,8 @@ class ArView(
                             ),
                             rotation = SceneRotation(
                                 x = kotlin.math.atan2(transform[6].toFloat(), transform[10].toFloat()),
-                                y = kotlin.math.atan2(-transform[2].toFloat(),
-                                    kotlin.math.sqrt(transform[6].toFloat() * transform[6].toFloat() +
+                                y = kotlin.math.atan2(-transform[2].toFloat(), 
+                                    kotlin.math.sqrt(transform[6].toFloat() * transform[6].toFloat() + 
                                     transform[10].toFloat() * transform[10].toFloat())),
                                 z = kotlin.math.atan2(transform[1].toFloat(), transform[0].toFloat())
                             ),
@@ -994,7 +994,7 @@ class ArView(
         try {
             val anchorName = call.argument<String>("name")
             Log.d(TAG, "⚓ Début de l'upload de l'ancre: $anchorName")
-
+            
             // Vérifier si le mode Cloud Anchor est initialisé
             val session = sceneView.session
             if (session == null) {
@@ -1041,7 +1041,7 @@ class ArView(
 
             Log.d(TAG, "🔄 Création du CloudAnchorNode...")
             val cloudAnchorNode = CloudAnchorNode(sceneView.engine, anchorNode.anchor!!)
-
+            
             Log.d(TAG, "☁️ Début de l'hébergement de l'ancre cloud...")
             cloudAnchorNode.host(session) { cloudAnchorId, state ->
                 Log.d(TAG, "📡 État de l'hébergement: $state, ID: $cloudAnchorId")
@@ -1061,10 +1061,10 @@ class ArView(
                     }
                 }
             }
-
+            
             Log.d(TAG, "➕ Ajout du CloudAnchorNode à la scène...")
             sceneView.addChildNode(cloudAnchorNode)
-
+            
         } catch (e: Exception) {
             Log.e(TAG, "❌ Exception lors de l'upload de l'ancre", e)
             Log.e(TAG, "Stack trace:", e)
@@ -1248,14 +1248,14 @@ class ArView(
     private fun makeWorldOriginNode(context: Context): Node {
         val axisSize = 0.1f
         val axisRadius = 0.005f
-
+        
         // Utilisation de l'engine de sceneView
         val engine = sceneView.engine
         val materialLoader = MaterialLoader(engine, context)
-
+        
         // Création du noeud racine
         val rootNode = Node(engine = engine)
-
+        
         // Création des cylindres avec leurs matériaux respectifs
         val xNode = CylinderNode(
             engine = engine,
@@ -1267,7 +1267,7 @@ class ArView(
                 roughness = 0.4f
             )
         )
-
+        
         val yNode = CylinderNode(
             engine = engine,
             radius = axisRadius,
@@ -1278,7 +1278,7 @@ class ArView(
                 roughness = 0.4f
             )
         )
-
+        
         val zNode = CylinderNode(
             engine = engine,
             radius = axisRadius,
@@ -1327,5 +1327,5 @@ class ArView(
         }
     }
 
-
+    
 }

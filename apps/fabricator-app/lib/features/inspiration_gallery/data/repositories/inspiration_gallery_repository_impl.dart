@@ -217,6 +217,48 @@ class InspirationGalleryRepositoryImpl implements InspirationGalleryRepository {
     }
   }
 
+  InspirationCarouselPage _carouselPageFromCache(
+    CachedInspirationCarouselPage cached,
+  ) => InspirationCarouselPage(
+    items: cached.items.map((item) => item.toEntity()).toList(growable: false),
+    totalCount: cached.totalCount,
+    nextCursor: cached.nextCursor,
+    hasMore: cached.hasMore,
+  );
+
+  Future<void> _refreshCarouselPage(
+    InspirationFeedSurface surface,
+    int pageSize,
+  ) async {
+    final existing = _carouselRefreshes[surface];
+    if (existing != null) return existing;
+    final refresh = () async {
+      try {
+        final page = await _remote.loadCarouselPage(
+          pageSize: pageSize,
+          surface: surface,
+        );
+        await _local.saveCachedCarouselPage(
+          surface,
+          items: page.items,
+          totalCount: page.totalCount,
+          nextCursor: page.nextCursor,
+          hasMore: page.hasMore,
+        );
+      } catch (_) {
+        // A stale first page is still usable; the next request retries.
+      }
+    }();
+    _carouselRefreshes[surface] = refresh;
+    try {
+      await refresh;
+    } finally {
+      if (identical(_carouselRefreshes[surface], refresh)) {
+        _carouselRefreshes.remove(surface);
+      }
+    }
+  }
+
   Failure _mapFailure(Object error) {
     if (error is FirebaseException) {
       if (error.code == 'permission-denied' ||
