@@ -6,6 +6,7 @@ import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/architect_workspace/data/architect_workspace_store.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_action_sheets.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_motion.dart';
+import 'architect_design_preview_page.dart';
 
 enum _DesignLibraryFilter { approved, pending }
 
@@ -29,6 +30,7 @@ class ArchitectDesignLibraryPage extends StatefulWidget {
 class _ArchitectDesignLibraryPageState
     extends State<ArchitectDesignLibraryPage> {
   _DesignLibraryFilter _filter = _DesignLibraryFilter.pending;
+  String _search = '';
 
   @override
   Widget build(BuildContext context) {
@@ -58,11 +60,27 @@ class _ArchitectDesignLibraryPageState
               children: [
                 _buildChrome(),
                 const SizedBox(height: 18),
+                _buildFilterToggle(),
+                const SizedBox(height: 18),
                 Row(
                   children: [
-                    const Expanded(
-                      child: ArchitectWorkspaceSearch(
-                        hint: 'Search designs...',
+                    Expanded(
+                      child: TextField(
+                        onChanged: (value) => setState(
+                          () => _search = value.trim().toLowerCase(),
+                        ),
+                        decoration: InputDecoration(
+                          hintText: 'Search designs...',
+                          prefixIcon: const Icon(Icons.search_rounded),
+                          filled: true,
+                          fillColor: AppColors.surfaceFor(context),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(30),
+                            borderSide: BorderSide(
+                              color: AppColors.borderFor(context),
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -70,9 +88,15 @@ class _ArchitectDesignLibraryPageState
                   ],
                 ),
                 const SizedBox(height: 18),
-                _buildFilterToggle(),
-                const SizedBox(height: 18),
-                if (filtered.isEmpty)
+                if (snapshot.connectionState == ConnectionState.waiting &&
+                    !snapshot.hasData)
+                  const Center(child: CircularProgressIndicator())
+                else if (filtered.isEmpty && _search.isNotEmpty)
+                  const _EmptyLibrary(
+                    title: 'No matching designs',
+                    detail: 'Try a different title or description.',
+                  )
+                else if (filtered.isEmpty)
                   _EmptyLibrary(
                     title: _filter == _DesignLibraryFilter.approved
                         ? 'No approved designs yet'
@@ -88,15 +112,17 @@ class _ArchitectDesignLibraryPageState
                         : 2,
                     crossAxisSpacing: 14,
                     mainAxisSpacing: 14,
-                    childAspectRatio: .72,
+                    childAspectRatio: 1,
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
                     children: filtered.asMap().entries.map((entry) {
                       final index = entry.key;
                       final data = entry.value.data();
                       final status = _normalizedStatus(data['status']);
-                      final name = (data['fileName'] ?? 'Untitled design')
-                          .toString();
+                      final title = (data['title'] ?? '').toString().trim();
+                      final name = title.isNotEmpty
+                          ? title
+                          : (data['fileName'] ?? 'Untitled design').toString();
                       final documentId = entry.value.id;
                       final url = (data['assetUrl'] ?? '').toString();
                       return ArchitectDesignCard(
@@ -105,11 +131,18 @@ class _ArchitectDesignLibraryPageState
                         documentId: documentId,
                         status: status,
                         url: url,
+                        imageUrls:
+                            (data['assetUrls'] as List?)
+                                ?.whereType<String>()
+                                .toList() ??
+                            const [],
                         description:
                             (data['description'] ??
                                     data['descriptionText'] ??
                                     '')
                                 .toString(),
+                        descriptionHtml: (data['descriptionHtml'] ?? '')
+                            .toString(),
                         createdAt: _time(entry.value),
                       );
                     }).toList(),
@@ -130,7 +163,7 @@ class _ArchitectDesignLibraryPageState
   }
 
   Widget _buildChrome() => ArchitectWorkspaceChrome(
-    title: 'Design Library',
+    title: 'My Designs',
     selected: '',
     onBack: widget.onBack,
     onSectionSelected: widget.onSectionSelected ?? (_) {},
@@ -162,8 +195,8 @@ class _ArchitectDesignLibraryPageState
       ),
       child: Row(
         children: [
-          _filterButton('Approved', _DesignLibraryFilter.approved),
           _filterButton('Pending', _DesignLibraryFilter.pending),
+          _filterButton('Approved', _DesignLibraryFilter.approved),
         ],
       ),
     ),
@@ -213,10 +246,20 @@ class _ArchitectDesignLibraryPageState
   );
 
   bool _matchesFilter(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
-    final status = _normalizedStatus(doc.data()['status']);
+    final data = doc.data();
+    if (_search.isNotEmpty &&
+        ![
+          data['title'],
+          data['fileName'],
+          data['description'],
+          data['descriptionText'],
+        ].whereType<String>().join(' ').toLowerCase().contains(_search)) {
+      return false;
+    }
+    final status = _normalizedStatus(data['status']);
     return _filter == _DesignLibraryFilter.approved
         ? status == 'approved'
-        : status != 'approved' && status != 'rejected';
+        : status == 'pending';
   }
 
   static String _normalizedStatus(Object? raw) {
@@ -237,318 +280,150 @@ class ArchitectDesignCard extends StatelessWidget {
     required this.documentId,
     required this.status,
     required this.url,
+    this.imageUrls = const [],
     required this.description,
+    this.descriptionHtml = '',
     required this.createdAt,
   });
 
   final String name;
   final String documentId;
-  final Future<void> Function(String documentId, String description)? onSaveDescription;
+  final Future<void> Function(String documentId, String description)?
+  onSaveDescription;
   final int index;
   final String status;
   final String url;
+  final List<String> imageUrls;
+
+  List<String> get _images => {url, ...imageUrls}
+      .map((value) => value.trim())
+      .where((value) => value.isNotEmpty)
+      .toSet()
+      .toList();
   final String description;
+  final String descriptionHtml;
   final DateTime createdAt;
 
   @override
   Widget build(BuildContext context) {
-    final approved = status == 'approved';
-    final rejected = status == 'rejected';
-    final color = approved
+    final images = _images;
+    final color = status == 'approved'
         ? const Color(0xFF2F8C62)
-        : rejected
+        : status == 'rejected'
         ? const Color(0xFFC34E54)
         : const Color(0xFFB77B23);
-    return TweenAnimationBuilder<double>(
-      duration: Duration(milliseconds: 420 + (index.clamp(0, 5) * 70)),
-      curve: Curves.easeOutCubic,
-      tween: Tween(begin: 0.0, end: 1.0),
-      builder: (context, value, child) => Opacity(
-        opacity: value,
-        child: Transform.translate(
-          offset: Offset(0, 16 * (1 - value)),
-          child: child,
-        ),
-      ),
-      child: Card(
-        elevation: 0,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+    return Semantics(
+      label: 'Preview $name',
+      button: true,
+      child: Material(
+        color: AppColors.surfaceFor(context),
+        borderRadius: BorderRadius.circular(20),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => _preview(context, color),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Stack(
-                  children: [
-                    SizedBox(
-                      height: 154,
-                      width: double.infinity,
-                      child: url.isEmpty
-                          ? ColoredBox(
-                              color: color.withValues(alpha: .12),
-                              child: Icon(
-                                Icons.design_services_rounded,
-                                color: color,
-                                size: 42,
-                              ),
-                            )
-                          : FirestoreImage(
-                              uri: url,
-                              fit: BoxFit.cover,
-                              placeholder: ColoredBox(
-                                color: color.withValues(alpha: .12),
-                                child: Icon(
-                                  Icons.design_services_rounded,
-                                  color: color,
-                                  size: 42,
-                                ),
-                              ),
-                            ),
-                    ),
-                    Positioned(
-                      top: 10,
-                      left: 10,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: color,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          status.toUpperCase(),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: .5,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+          onTap: () => Navigator.of(context, rootNavigator: true).push<void>(
+            MaterialPageRoute(
+              builder: (_) => ArchitectDesignPreviewPage(
+                title: name,
+                description: description,
+                descriptionHtml: descriptionHtml,
+                imageUrls: images,
+                status: status,
+              ),
+            ),
+          ),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (images.isNotEmpty)
+                FirestoreImage(
+                  uri: images.first,
+                  fit: BoxFit.cover,
+                  placeholder: const Center(
+                    child: Icon(Icons.image_outlined, size: 40),
+                  ),
+                )
+              else
+                const Center(child: Icon(Icons.image_outlined, size: 40)),
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.transparent,
+                      Colors.transparent,
+                      Colors.black54,
+                    ],
+                  ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(13, 12, 6, 13),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          name,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w800,
-                            fontSize: 15,
-                          ),
-                        ),
+              ),
+              Positioned(
+                top: 6,
+                right: 6,
+                child: Material(
+                  color: Colors.white,
+                  shape: const CircleBorder(),
+                  child: PopupMenuButton<String>(
+                    tooltip: 'Design actions',
+                    onSelected: (value) {
+                      if (value == 'edit') _editDescription(context);
+                      if (value == 'delete') _delete(context);
+                    },
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(
+                        value: 'edit',
+                        child: Text('Edit description'),
                       ),
-                      PopupMenuButton<String>(
-                        onSelected: (value) {
-                          if (value == 'edit') _editDescription(context);
-                          if (value == 'delete') _delete(context);
-                        },
-                        itemBuilder: (context) => const [
-                          PopupMenuItem(
-                            value: 'edit',
-                            child: Text('Edit description'),
-                          ),
-                          PopupMenuItem(
-                            value: 'delete',
-                            child: Text('Delete design'),
-                          ),
-                        ],
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: Text('Delete design'),
                       ),
                     ],
                   ),
                 ),
-                if (description.trim().isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(13, 0, 13, 14),
-                    child: Text(
-                      description,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: AppColors.mutedFor(context),
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Future<void> _preview(BuildContext context, Color statusColor) async {
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-        clipBehavior: Clip.antiAlias,
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (url.isNotEmpty)
-                AspectRatio(
-                  aspectRatio: 1.25,
-                  child: FirestoreImage(
-                    uri: url,
-                    fit: BoxFit.cover,
-                    placeholder: const ColoredBox(
-                      color: Color(0xFFEAF4EF),
-                      child: Center(
-                        child: Icon(Icons.broken_image_outlined, size: 48),
-                      ),
-                    ),
-                  ),
-                )
-              else
-                const SizedBox(
-                  height: 170,
-                  child: ColoredBox(
-                    color: Color(0xFFEAF4EF),
-                    child: Center(
-                      child: Icon(Icons.image_not_supported_outlined, size: 48),
-                    ),
-                  ),
-                ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              ),
+              Positioned(
+                left: 10,
+                bottom: 10,
+                right: 10,
+                child: Row(
                   children: [
-                    Text(
-                      name,
-                      style: const TextStyle(
-                        fontSize: 21,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.verified_outlined,
-                          size: 17,
-                          color: statusColor,
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 5,
                         ),
-                        const SizedBox(width: 6),
-                        Text(
-                          status[0].toUpperCase() + status.substring(1),
-                          style: TextStyle(
-                            color: statusColor,
+                        decoration: BoxDecoration(
+                          color: color,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          status.toUpperCase(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    Text(
-                      description.trim().isEmpty
-                          ? 'No description provided.'
-                          : description,
-                      style: TextStyle(
-                        color: Colors.grey.shade700,
-                        height: 1.45,
                       ),
                     ),
-                    const SizedBox(height: 18),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: () => Navigator.pop(dialogContext),
-                            child: const Text('Close'),
-                          ),
-                        ),
-                        if (url.isNotEmpty) ...[
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: FilledButton.icon(
-                              onPressed: () async {
-                                Navigator.pop(dialogContext);
-                                await _showInAppPreview(context);
-                              },
-                              icon: const Icon(
-                                Icons.fullscreen_rounded,
-                                size: 18,
-                              ),
-                              label: const Text('View full'),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
+                    if (images.length > 1) ...[
+                      const Spacer(),
+                      const Icon(
+                        Icons.collections_outlined,
+                        color: Colors.white,
+                        size: 16,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        '${images.length}',
+                        style: const TextStyle(color: Colors.white),
+                      ),
+                    ],
                   ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Future<void> _showInAppPreview(BuildContext context) async {
-    await showDialog<void>(
-      context: context,
-      barrierColor: Colors.black,
-      builder: (previewContext) => Dialog.fullscreen(
-        backgroundColor: Colors.black,
-        child: SafeArea(
-          child: Stack(
-            children: [
-              Center(
-                child: InteractiveViewer(
-                  minScale: 0.8,
-                  maxScale: 4,
-                  child: FirestoreImage(
-                    uri: url,
-                    fit: BoxFit.contain,
-                    placeholder: const Icon(
-                      Icons.broken_image_outlined,
-                      color: Colors.white70,
-                      size: 64,
-                    ),
-                  ),
-                ),
-              ),
-              Positioned(
-                top: 12,
-                right: 12,
-                child: IconButton.filled(
-                  onPressed: () => Navigator.pop(previewContext),
-                  icon: const Icon(Icons.close_rounded),
-                  style: IconButton.styleFrom(
-                    backgroundColor: Colors.white24,
-                    foregroundColor: Colors.white,
-                  ),
-                ),
-              ),
-              Positioned(
-                left: 20,
-                right: 20,
-                bottom: 18,
-                child: Text(
-                  name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                  ),
                 ),
               ),
             ],
@@ -565,8 +440,14 @@ class ArchitectDesignCard extends StatelessWidget {
       label: 'Design description',
       initialValue: description,
       hint: 'Describe style, materials, and project context',
-      onSave: (value) => (onSaveDescription ??
-          ArchitectWorkspaceStore.instance.updateDesignDescription)(documentId, value),
+      initialHtml: descriptionHtml,
+      onSaveRich: (value, html) => onSaveDescription != null
+          ? onSaveDescription!(documentId, value)
+          : ArchitectWorkspaceStore.instance.updateDesignDescription(
+              documentId,
+              value,
+              descriptionHtml: html,
+            ),
     );
   }
 

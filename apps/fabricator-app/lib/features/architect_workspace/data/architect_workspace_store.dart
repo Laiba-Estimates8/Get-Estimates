@@ -56,6 +56,7 @@ class ArchitectProjectItem {
     required this.client,
     required this.status,
     this.description = '',
+    this.descriptionHtml = '',
     this.assetUrls = const [],
     this.id = '',
     this.uploadOperationId,
@@ -65,6 +66,7 @@ class ArchitectProjectItem {
   final String client;
   final String status;
   final String description;
+  final String descriptionHtml;
   final List<String> assetUrls;
   final String id;
   final String? uploadOperationId;
@@ -75,6 +77,7 @@ class ArchitectProjectItem {
     'client': client,
     'status': status,
     'description': description,
+    if (descriptionHtml.isNotEmpty) 'descriptionHtml': descriptionHtml,
     'assetUrls': assetUrls,
     if (uploadOperationId != null) 'uploadOperationId': uploadOperationId,
   };
@@ -87,6 +90,7 @@ class ArchitectProjectItem {
         client: json['client'] as String? ?? '',
         status: json['status'] as String? ?? 'Planning',
         description: json['description'] as String? ?? '',
+        descriptionHtml: json['descriptionHtml'] as String? ?? '',
         assetUrls:
             (json['assetUrls'] as List?)?.whereType<String>().toList() ??
             const [],
@@ -214,7 +218,8 @@ class ArchitectWorkspaceStore extends ChangeNotifier
       await _saveTail;
       await _loadWorkspace();
     } catch (_) {
-      syncError = 'Unable to load your workspace. Check your connection and retry.';
+      syncError =
+          'Unable to load your workspace. Check your connection and retry.';
     } finally {
       isLoading = false;
       notifyListeners();
@@ -422,13 +427,21 @@ class ArchitectWorkspaceStore extends ChangeNotifier
     required String client,
     required String description,
     required List<XFile> assets,
-  }) => ProjectUploadRepository.instance.enqueue(ProjectUploadDraft(
-    sessionKey: ProjectUploadRepository.instance.captureSession(),
-    operationId: operationId,
-    project: {'id': '', 'title': title.trim(), 'client': client.trim(),
-      'description': description.trim(), 'status': 'Planning', 'assetUrls': <String>[]},
-    assetPaths: assets.map((asset) => asset.path).toList(),
-  ));
+  }) => ProjectUploadRepository.instance.enqueue(
+    ProjectUploadDraft(
+      sessionKey: ProjectUploadRepository.instance.captureSession(),
+      operationId: operationId,
+      project: {
+        'id': '',
+        'title': title.trim(),
+        'client': client.trim(),
+        'description': description.trim(),
+        'status': 'Planning',
+        'assetUrls': <String>[],
+      },
+      assetPaths: assets.map((asset) => asset.path).toList(),
+    ),
+  );
 
   Future<void> updateProjectWithAssets({
     required int index,
@@ -441,14 +454,20 @@ class ArchitectWorkspaceStore extends ChangeNotifier
       throw StateError('This project is no longer available.');
     }
     final current = projects[index];
-    await ProjectUploadRepository.instance.enqueue(ProjectUploadDraft(
-      sessionKey: ProjectUploadRepository.instance.captureSession(),
-      operationId: newProjectUploadId(),
-      baseProject: Map<String, dynamic>.from(current.toJson()),
-      project: {...current.toJson(), 'title': title.trim(),
-        'client': client.trim(), 'description': description.trim()},
-      assetPaths: newAssets.map((asset) => asset.path).toList(),
-    ));
+    await ProjectUploadRepository.instance.enqueue(
+      ProjectUploadDraft(
+        sessionKey: ProjectUploadRepository.instance.captureSession(),
+        operationId: newProjectUploadId(),
+        baseProject: Map<String, dynamic>.from(current.toJson()),
+        project: {
+          ...current.toJson(),
+          'title': title.trim(),
+          'client': client.trim(),
+          'description': description.trim(),
+        },
+        assetPaths: newAssets.map((asset) => asset.path).toList(),
+      ),
+    );
   }
 
   Future<void> saveDesignSet({
@@ -457,13 +476,17 @@ class ArchitectWorkspaceStore extends ChangeNotifier
     required String categoryId,
     String? subcategoryId,
     required String description,
+    String descriptionHtml = '',
     required List<String> tags,
+    List<String> categoryTags = const [],
     required List<String> features,
   }) async {
     final session = _captureSession();
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) throw StateError('Sign in to upload architect designs.');
-    if (files.isEmpty) throw ArgumentError('Select at least one image.');
+    if (files.isEmpty || files.length > 12) {
+      throw ArgumentError('Choose 1 to 12 pictures.');
+    }
     final category = ArchitectDesignTaxonomy.categoryById(categoryId);
     if (category == null) {
       throw ArgumentError('Choose a valid design category.');
@@ -475,7 +498,9 @@ class ArchitectWorkspaceStore extends ChangeNotifier
         break;
       }
     }
-    if (category.hasSubcategories && subcategory == null) {
+    if ((category.requiredSubcategory ||
+            (subcategoryId?.isNotEmpty ?? false)) &&
+        subcategory == null) {
       throw ArgumentError('Choose a valid design subcategory.');
     }
 
@@ -545,9 +570,11 @@ class ArchitectWorkspaceStore extends ChangeNotifier
       'subCategory': subcategory?.label ?? '',
       'subCategoryLabel': subcategory?.label ?? '',
       'tags': cleanTags,
+      'categoryTags': categoryTags.toSet().toList(),
       'features': cleanFeatures,
       'description': description.trim(),
       'descriptionText': description.trim(),
+      'descriptionHtml': descriptionHtml,
       'status': 'pending',
       'source': 'architect_design_upload_workspace',
       'createdAt': FieldValue.serverTimestamp(),
@@ -560,8 +587,9 @@ class ArchitectWorkspaceStore extends ChangeNotifier
 
   Future<void> updateDesignDescription(
     String documentId,
-    String description,
-  ) async {
+    String description, {
+    String descriptionHtml = '',
+  }) async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) throw StateError('Sign in again before saving.');
     if (description.trim().isEmpty) {
@@ -574,7 +602,7 @@ class ArchitectWorkspaceStore extends ChangeNotifier
         .update({
           'description': description.trim(),
           'descriptionText': description.trim(),
-          'descriptionHtml': '',
+          'descriptionHtml': descriptionHtml,
           'updatedAt': FieldValue.serverTimestamp(),
         })
         .timeout(const Duration(seconds: 20));

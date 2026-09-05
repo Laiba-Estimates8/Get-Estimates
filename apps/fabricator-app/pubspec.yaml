@@ -83,6 +83,9 @@ dependencies:
   google_fonts: ^8.1.0
   syncfusion_flutter_pdfviewer: ^34.2.4
   firebase_app_check: ^0.4.5
+  flutter_quill: ^11.5.1
+  flutter_quill_delta_from_html: ^1.5.3
+  vsc_quill_delta_to_html: ^1.0.5
 
 dev_dependencies:
   bloc_test: ^10.0.0

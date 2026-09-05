@@ -1,3 +1,4 @@
+import 'package:app/features/architect_workspace/presentation/widgets/architect_description_editor.dart';
 import 'dart:async';
 import 'package:app/features/architect_workspace/presentation/pages/architect_design_library_page.dart';
 import 'package:flutter/material.dart';
@@ -24,17 +25,19 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Edit description'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'Updated design');
+    final editor = tester.widget<ArchitectDescriptionEditor>(find.byType(ArchitectDescriptionEditor));
+    editor.controller.quill.replaceText(0, editor.controller.quill.document.length - 1, 'Updated design', const TextSelection.collapsed(offset: 14));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Save changes'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Unable to save'), findsOneWidget);
-    expect(find.text('Updated design'), findsOneWidget);
+    expect(editor.controller.text, 'Updated design');
     await tester.tap(find.text('Save changes'));
     await tester.pump();
     expect(find.text('Saving...'), findsOneWidget);
     pending.complete();
     await tester.pumpAndSettle();
-    expect(find.byType(TextField), findsNothing);
+    expect(find.byType(ArchitectDescriptionEditor), findsNothing);
     expect(attempts, 2);
     expect(tester.takeException(), isNull);
   });

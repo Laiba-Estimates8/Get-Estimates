@@ -1,0 +1,108 @@
+{
+  "state": "preparation_only_not_uploaded",
+  "note": "All entries below are sample candidates. Locations are proposed settings, not verified commissions. Actual-work allocation and photographs are still required. Never present these as completed client work.",
+  "designs": [
+    {
+      "title": "Courtyard Line Main Gate",
+      "categoryId": "main_gate",
+      "subcategoryId": null,
+      "location": "DHA Phase 6, Lahore",
+      "description": "Sample design concept. A contemporary double-leaf gate concept with charcoal powder-coated steel, vertical timber-look inserts and a concealed pedestrian entrance. Three views should show the street elevation, the entrance in context and the joinery detail.",
+      "sample": true,
+      "minimumPhotos": 3,
+      "images": []
+    },
+    {
+      "title": "Warm Walnut Entrance",
+      "categoryId": "entrance_door",
+      "subcategoryId": null,
+      "location": "Bahria Town, Lahore",
+      "description": "Sample design concept. A recessed entrance concept combining a walnut-finish pivot door, fluted-glass sidelight and warm linear lighting. A sheltered threshold and a simple stone surround create a calm transition into the home.",
+      "sample": true,
+      "minimumPhotos": 3,
+      "images": []
+    },
+    {
+      "title": "Oak Frame Room Door",
+      "categoryId": "room_door",
+      "subcategoryId": null,
+      "location": "Gulberg, Lahore",
+      "description": "Sample design concept. An interior door concept with an oak veneer finish, slim recessed frame and understated dark hardware. The neutral palette is intended for bedrooms and study spaces.",
+      "sample": true,
+      "minimumPhotos": 3,
+      "images": []
+    },
+    {
+      "title": "Garden View Lounge",
+      "categoryId": "space_designer",
+      "subcategoryId": "living_room",
+      "location": "DHA Phase 5, Lahore",
+      "description": "Sample design concept. A living-room concept arranged around daylight and garden views. Low-profile seating, textured neutral upholstery and a timber media wall balance everyday comfort with a clear circulation route.",
+      "sample": true,
+      "minimumPhotos": 3,
+      "images": []
+    },
+    {
+      "title": "Soft Cove Ceiling",
+      "categoryId": "ceilings",
+      "subcategoryId": null,
+      "location": "Johar Town, Lahore",
+      "description": "Sample design concept. A residential ceiling concept using shallow gypsum levels, a continuous warm-light cove and carefully spaced downlights. The layout keeps the centre uncluttered and coordinates lighting with seating zones.",
+      "sample": true,
+      "minimumPhotos": 3,
+      "images": []
+    },
+    {
+      "title": "Courtyard Residence",
+      "categoryId": "architecture",
+      "subcategoryId": "10_marla",
+      "location": "Lake City, Lahore",
+      "description": "Sample design concept. A ten-marla residence concept with a shaded entrance, stone-and-plaster facade and a central daylight court. The proposal separates visitor circulation from family living and uses screened openings for privacy.",
+      "sample": true,
+      "minimumPhotos": 3,
+      "images": []
+    }
+  ],
+  "projects": [
+    {
+      "title": "Garden Court Residence",
+      "client": "DHA Phase 6, Lahore",
+      "status": "Active",
+      "description": "A sample residential design programme covering entrance planning, family lounge layout, facade studies and a coordinated material palette. The concept prioritises shaded outdoor space, privacy and daylight.",
+      "sample": true,
+      "assetUrls": []
+    },
+    {
+      "title": "Walnut Studio Apartment",
+      "client": "Gulberg III, Lahore",
+      "status": "Pending",
+      "description": "A sample compact-apartment brief combining an open living area, concealed storage and a practical home-working corner. Proposed finishes include warm timber, light stone and washable neutral wall treatments.",
+      "sample": true,
+      "assetUrls": []
+    },
+    {
+      "title": "Neighbourhood Cafe Interior",
+      "client": "Model Town, Lahore",
+      "status": "Active",
+      "description": "A sample cafe fit-out concept with a clear ordering route, a compact service counter and a mix of individual and group seating. Lighting and acoustic finishes are planned for a comfortable daytime setting.",
+      "sample": true,
+      "assetUrls": []
+    },
+    {
+      "title": "Family Lounge Refresh",
+      "client": "Bahria Town, Lahore",
+      "status": "Pending",
+      "description": "A sample interior renovation concept retaining the main room footprint while improving seating, media storage and lighting. The scope includes furniture planning, wall finishes and a restrained cove ceiling.",
+      "sample": true,
+      "assetUrls": []
+    },
+    {
+      "title": "Courtyard Office Studio",
+      "client": "Johar Town, Lahore",
+      "status": "Active",
+      "description": "A sample small-office concept with an entry reception, collaborative work area, private meeting room and planted break-out court. The proposal uses durable finishes and daylight-led furniture placement.",
+      "sample": true,
+      "assetUrls": []
+    }
+  ]
+}

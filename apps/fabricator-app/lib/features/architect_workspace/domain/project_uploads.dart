@@ -74,6 +74,7 @@ Map<String, dynamic> _projectSnapshot(Map<String, dynamic> project) => {
   'client': '',
   'status': 'Planning',
   'description': '',
+  'descriptionHtml': '',
   'assetUrls': <String>[],
   ...project,
 };
@@ -124,4 +125,21 @@ Map<String, dynamic>? mergeProjectUpload({
     'projects': projects,
     'revision': ((workspace['revision'] as num?)?.toInt() ?? 0) + 1,
   };
+}
+
+/// Compatibility labels are grouped without rewriting older cloud records.
+String architectProjectStatus(String value) {
+  switch (value.trim().toLowerCase()) {
+    case 'pending':
+    case 'planning':
+    case 'planned':
+    case 'draft':
+      return 'Pending';
+    case 'closed':
+    case 'completed':
+    case 'archived':
+      return 'Closed';
+    default:
+      return 'Active';
+  }
 }

@@ -1,3 +1,4 @@
+import '../widgets/architect_description_editor.dart';
 import 'package:flutter/material.dart';
 import 'package:app/shared/widgets/firestore_image.dart';
 
@@ -13,6 +14,7 @@ import '../../application/project_upload_use_cases.dart';
 import '../../domain/project_uploads.dart';
 import '../cubit/project_upload_cubit.dart';
 import '../widgets/project_upload_panel.dart';
+import 'architect_design_preview_page.dart';
 
 class ArchitectProjectsPage extends StatefulWidget {
   const ArchitectProjectsPage({super.key, this.workspace, this.uploadActions});
@@ -33,7 +35,10 @@ class _ArchitectProjectsPageState extends State<ArchitectProjectsPage> {
   void initState() {
     super.initState();
     _store = widget.workspace ?? ArchitectWorkspaceStore.instance;
-    _uploads = ProjectUploadCubit(widget.uploadActions ?? ProjectUploadUseCases(ProjectUploadRepository.instance));
+    _uploads = ProjectUploadCubit(
+      widget.uploadActions ??
+          ProjectUploadUseCases(ProjectUploadRepository.instance),
+    );
     _store.load();
   }
 
@@ -73,19 +78,17 @@ class _ArchitectProjectsPageState extends State<ArchitectProjectsPage> {
                     padding: const EdgeInsets.only(bottom: 14),
                     child: _ProjectVisualCard(
                       project: project,
-                      onTap: () => _editProject(originalIndex),
+                      onTap: () => _previewProject(project),
                       onEdit: () => _editProject(originalIndex),
                       onDelete: () => _deleteProject(originalIndex),
                     ),
                   );
                 }),
                 if (_store.isLoading) const LinearProgressIndicator(),
-                if (_store.syncError != null)
-                  ...[
-                    Text(_store.syncError!),
-                    WorkspaceRecoveryPanel(repository: _store),
-                  ]
-                else if (_store.pendingChanges)
+                if (_store.syncError != null) ...[
+                  Text(_store.syncError!),
+                  WorkspaceRecoveryPanel(repository: _store),
+                ] else if (_store.pendingChanges)
                   const Text('Pending sync')
                 else if (!_store.isLoading && _filteredProjects.isEmpty)
                   const _ProjectEmptyState(),
@@ -98,14 +101,27 @@ class _ArchitectProjectsPageState extends State<ArchitectProjectsPage> {
   }
 
   List<ArchitectProjectItem> get _filteredProjects {
-    final closed = {'completed', 'closed', 'archived'};
+    final selectedStatus = ['Active', 'Pending', 'Closed'][_selectedTab];
     return _store.projects
         .where(
-          (project) => _selectedTab == 1
-              ? closed.contains(project.status.toLowerCase())
-              : !closed.contains(project.status.toLowerCase()),
+          (project) => architectProjectStatus(project.status) == selectedStatus,
         )
         .toList(growable: false);
+  }
+
+  void _previewProject(ArchitectProjectItem project) {
+    Navigator.of(context, rootNavigator: true).push<void>(
+      MaterialPageRoute(
+        builder: (_) => ArchitectDesignPreviewPage(
+          title: project.title,
+          description: project.description,
+          descriptionHtml: project.descriptionHtml,
+          imageUrls: project.assetUrls,
+          status: architectProjectStatus(project.status),
+          backLabel: 'Back to My Projects',
+        ),
+      ),
+    );
   }
 
   Future<void> _addProject() async {
@@ -116,13 +132,23 @@ class _ArchitectProjectsPageState extends State<ArchitectProjectsPage> {
       isDismissible: false,
       backgroundColor: Colors.transparent,
       builder: (_) => _ProjectEditorSheet(
-        onSave: (result) => _uploads.queue(ProjectUploadDraft(
-          sessionKey: sessionKey,
-          operationId: result.operationId,
-          project: {'id': '', 'title': result.title, 'client': result.client,
-            'description': result.description, 'status': 'Planning', 'assetUrls': <String>[]},
-          assetPaths: result.assets.map((asset) => asset.path).toList(),
-        )),
+        onSave: (result) => _queueProject(
+          ProjectUploadDraft(
+            sessionKey: sessionKey,
+            operationId: result.operationId,
+            project: {
+              'id': '',
+              'title': result.title,
+              'client': result.client,
+              'description': result.description,
+              'descriptionHtml': result.descriptionHtml,
+              'status': result.status,
+              'assetUrls': <String>[],
+            },
+            assetPaths: result.assets.map((asset) => asset.path).toList(),
+          ),
+          result.status,
+        ),
       ),
     );
   }
@@ -141,16 +167,30 @@ class _ArchitectProjectsPageState extends State<ArchitectProjectsPage> {
       backgroundColor: Colors.transparent,
       builder: (_) => _ProjectEditorSheet(
         project: project,
-        onSave: (result) => _uploads.queue(ProjectUploadDraft(
-          sessionKey: sessionKey,
-          operationId: result.operationId,
-          baseProject: Map<String, dynamic>.from(project.toJson()),
-          project: {...project.toJson(), 'title': result.title,
-            'client': result.client, 'description': result.description},
-          assetPaths: result.assets.map((asset) => asset.path).toList(),
-        )),
+        onSave: (result) => _queueProject(
+          ProjectUploadDraft(
+            sessionKey: sessionKey,
+            operationId: result.operationId,
+            baseProject: Map<String, dynamic>.from(project.toJson()),
+            project: {
+              ...project.toJson(),
+              'title': result.title,
+              'client': result.client,
+              'description': result.description,
+              'descriptionHtml': result.descriptionHtml,
+              'status': result.status,
+            },
+            assetPaths: result.assets.map((asset) => asset.path).toList(),
+          ),
+          result.status,
+        ),
       ),
     );
+  }
+
+  Future<void> _queueProject(ProjectUploadDraft draft, String status) async {
+    await _uploads.queue(draft);
+    if (mounted) setState(() => _selectedTab = status == 'Pending' ? 1 : 0);
   }
 
   void _message(String message) {
@@ -176,14 +216,18 @@ class _ProjectEditorResult {
     required this.title,
     required this.client,
     required this.description,
+    required this.descriptionHtml,
     required this.assets,
+    required this.status,
   });
 
   final String title;
   final String operationId;
   final String client;
   final String description;
+  final String descriptionHtml;
   final List<XFile> assets;
+  final String status;
 }
 
 class _ProjectEditorSheet extends StatefulWidget {
@@ -200,9 +244,10 @@ class _ProjectEditorSheetState extends State<_ProjectEditorSheet> {
   final _picker = ImagePicker();
   late final TextEditingController _title;
   late final TextEditingController _client;
-  late final TextEditingController _description;
+  late final RichDescriptionController _description;
   List<XFile> _assets = const [];
   String? _error;
+  String? _status;
   bool _saving = false;
   final _operationId = newProjectUploadId();
 
@@ -211,9 +256,14 @@ class _ProjectEditorSheetState extends State<_ProjectEditorSheet> {
   @override
   void initState() {
     super.initState();
+    final initialStatus = widget.project == null
+        ? null
+        : architectProjectStatus(widget.project!.status);
+    _status = initialStatus == 'Closed' ? null : initialStatus;
     _title = TextEditingController(text: widget.project?.title ?? '');
     _client = TextEditingController(text: widget.project?.client ?? '');
-    _description = TextEditingController(
+    _description = RichDescriptionController(
+      html: widget.project?.descriptionHtml ?? '',
       text: widget.project?.description ?? '',
     );
   }
@@ -250,6 +300,10 @@ class _ProjectEditorSheetState extends State<_ProjectEditorSheet> {
     final title = _title.text.trim();
     final description = _description.text.trim();
     final existingCount = widget.project?.assetUrls.length ?? 0;
+    if (_status == null) {
+      setState(() => _error = 'Choose Active or Pending before saving.');
+      return;
+    }
     if (title.isEmpty || description.isEmpty) {
       setState(() => _error = 'Add a project title and description.');
       return;
@@ -269,16 +323,18 @@ class _ProjectEditorSheetState extends State<_ProjectEditorSheet> {
           title: title,
           client: _client.text.trim(),
           description: description,
+          descriptionHtml: _description.html,
           assets: _assets,
+          status: _status!,
         ),
       );
       if (mounted) Navigator.pop(context);
     } catch (error) {
       if (mounted) {
         setState(
-          () => _error =
-              error is StateError ? error.message.toString() :
-              'Could not save the upload on this device. Check that the selected images are available and retry.',
+          () => _error = error is StateError
+              ? error.message.toString()
+              : 'Could not save the upload on this device. Check that the selected images are available and retry.',
         );
       }
     } finally {
@@ -373,6 +429,33 @@ class _ProjectEditorSheetState extends State<_ProjectEditorSheet> {
                     title: 'Project details',
                     child: Column(
                       children: [
+                        const Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            'Project status *',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                        RadioGroup<String>(
+                          groupValue: _status,
+                          onChanged: (value) => setState(() => _status = value),
+                          child: Row(
+                            children: [
+                              for (final status in ['Active', 'Pending'])
+                                Expanded(
+                                  child: Material(
+                                    color: Colors.transparent,
+                                    child: RadioListTile<String>(
+                                      value: status,
+                                      contentPadding: EdgeInsets.zero,
+                                      title: Text(status),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
                         ArchitectFormField(
                           controller: _title,
                           label: 'Project title',
@@ -387,12 +470,9 @@ class _ProjectEditorSheetState extends State<_ProjectEditorSheet> {
                           textInputAction: TextInputAction.next,
                         ),
                         const SizedBox(height: 12),
-                        ArchitectFormField(
+                        ArchitectDescriptionEditor(
                           controller: _description,
                           label: 'Description',
-                          hint:
-                              'Briefly explain the project scope and outcome.',
-                          maxLines: 4,
                         ),
                       ],
                     ),
@@ -491,7 +571,7 @@ class _ProjectStatusTabs extends StatelessWidget {
       ),
       child: Row(
         children: [
-          for (final item in [(0, 'Active projects'), (1, 'Closed projects')])
+          for (final item in [(0, 'Active'), (1, 'Pending'), (2, 'Closed')])
             Expanded(
               child: GestureDetector(
                 onTap: () => onChanged(item.$1),
@@ -524,113 +604,49 @@ class _ProjectStatusTabs extends StatelessWidget {
   }
 }
 
-class _ProjectVisualCard extends StatefulWidget {
+class _ProjectVisualCard extends StatelessWidget {
   const _ProjectVisualCard({
     required this.project,
     required this.onTap,
     required this.onEdit,
     required this.onDelete,
   });
-
   final ArchitectProjectItem project;
-  final VoidCallback onTap;
-  final VoidCallback onEdit;
-  final VoidCallback onDelete;
-
-  @override
-  State<_ProjectVisualCard> createState() => _ProjectVisualCardState();
-}
-
-class _ProjectVisualCardState extends State<_ProjectVisualCard> {
-  final _controller = PageController();
-  int _page = 0;
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
+  final VoidCallback onTap, onEdit, onDelete;
 
   @override
   Widget build(BuildContext context) {
-    final assets = widget.project.assetUrls;
-    return Card(
-      margin: EdgeInsets.zero,
-      elevation: 0,
+    const green = Color(0xFF4F9672);
+    const placeholder = ColoredBox(
+      color: Color(0xFFEAF4EF),
+      child: Center(
+        child: Icon(Icons.architecture_rounded, color: green, size: 48),
+      ),
+    );
+    return Material(
+      color: AppColors.surfaceFor(context),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(22),
+        side: const BorderSide(color: green, width: 1),
+      ),
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       child: InkWell(
-        onTap: widget.onTap,
+        onDoubleTap: onTap,
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SizedBox(
               height: 188,
-              child: assets.isEmpty
-                  ? const ColoredBox(
-                      color: Color(0xFFEAF4EF),
-                      child: Center(
-                        child: Icon(
-                          Icons.architecture_rounded,
-                          color: Color(0xFF4F9672),
-                          size: 48,
-                        ),
-                      ),
-                    )
-                  : Stack(
-                      children: [
-                        PageView.builder(
-                          controller: _controller,
-                          itemCount: assets.length,
-                          onPageChanged: (value) =>
-                              setState(() => _page = value),
-                          itemBuilder: (context, index) => FirestoreImage(
-                            uri: assets[index],
-                            fit: BoxFit.cover,
-                            placeholder: const ColoredBox(
-                              color: Color(0xFFEAF4EF),
-                              child: Icon(
-                                Icons.broken_image_outlined,
-                                color: Color(0xFF4F9672),
-                              ),
-                            ),
-                          ),
-                        ),
-                        if (assets.length > 1)
-                          Positioned(
-                            bottom: 12,
-                            left: 0,
-                            right: 0,
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                for (
-                                  var index = 0;
-                                  index < assets.length;
-                                  index++
-                                )
-                                  AnimatedContainer(
-                                    duration: const Duration(milliseconds: 180),
-                                    margin: const EdgeInsets.symmetric(
-                                      horizontal: 3,
-                                    ),
-                                    width: _page == index ? 18 : 7,
-                                    height: 7,
-                                    decoration: BoxDecoration(
-                                      color: _page == index
-                                          ? Colors.white
-                                          : Colors.white54,
-                                      borderRadius: BorderRadius.circular(99),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                      ],
+              child: project.assetUrls.isEmpty
+                  ? placeholder
+                  : FirestoreImage(
+                      uri: project.assetUrls.first,
+                      fit: BoxFit.cover,
+                      placeholder: placeholder,
                     ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(15, 13, 8, 14),
+              padding: const EdgeInsets.fromLTRB(14, 10, 4, 4),
               child: Row(
                 children: [
                   Expanded(
@@ -638,42 +654,108 @@ class _ProjectVisualCardState extends State<_ProjectVisualCard> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          widget.project.title,
-                          maxLines: 1,
+                          project.title,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Color(0xFF16222A),
-                            fontWeight: FontWeight.w800,
+                          style: TextStyle(
+                            color: AppColors.textFor(context),
                             fontSize: 16,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '${widget.project.status} · ${widget.project.client}',
+                          [
+                            architectProjectStatus(project.status),
+                            if (project.client.trim().isNotEmpty)
+                              project.client.trim(),
+                          ].join(' · '),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Color(0xFF5F7380),
+                          style: TextStyle(
+                            color: AppColors.mutedFor(context),
                             fontSize: 12,
                           ),
                         ),
                       ],
                     ),
                   ),
+                  TextButton.icon(
+                    onPressed: onEdit,
+                    style: TextButton.styleFrom(
+                      foregroundColor: green,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                    ),
+                    icon: const Icon(Icons.edit_outlined, size: 16),
+                    label: const Text('Edit'),
+                  ),
                   PopupMenuButton<String>(
+                    tooltip: 'Project options',
+                    icon: const Icon(Icons.more_vert_rounded, color: green),
+                    position: PopupMenuPosition.under,
+                    color: AppColors.surfaceFor(context),
+                    surfaceTintColor: Colors.transparent,
+                    elevation: 6,
+                    shadowColor: Colors.black.withValues(alpha: .18),
+                    constraints: const BoxConstraints(minWidth: 210),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(18),
+                      side: BorderSide(color: AppColors.borderFor(context)),
+                    ),
                     onSelected: (value) {
-                      if (value == 'edit') widget.onEdit();
-                      if (value == 'delete') widget.onDelete();
+                      if (value == 'edit') onEdit();
+                      if (value == 'delete') onDelete();
                     },
-                    itemBuilder: (context) => const [
-                      PopupMenuItem(value: 'edit', child: Text('Edit project')),
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(
+                        value: 'edit',
+                        height: 56,
+                        child: Row(
+                          children: [
+                            Icon(Icons.edit_outlined, color: green, size: 21),
+                            SizedBox(width: 12),
+                            Text(
+                              'Edit project',
+                              style: TextStyle(fontWeight: FontWeight.w600),
+                            ),
+                          ],
+                        ),
+                      ),
+                      PopupMenuDivider(height: 1),
                       PopupMenuItem(
                         value: 'delete',
-                        child: Text('Delete project'),
+                        height: 56,
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.delete_outline_rounded,
+                              color: Color(0xFFC14D4D),
+                              size: 21,
+                            ),
+                            SizedBox(width: 12),
+                            Text(
+                              'Delete project',
+                              style: TextStyle(
+                                color: Color(0xFFC14D4D),
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
                 ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
+              child: Text(
+                'Double-tap to preview',
+                style: TextStyle(
+                  color: AppColors.mutedFor(context),
+                  fontSize: 11,
+                ),
               ),
             ),
           ],

@@ -1,3 +1,4 @@
+import '../widgets/architect_recent_projects.dart';
 import 'dart:math' as math;
 import 'dart:async';
 
@@ -19,15 +20,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../widgets/workspace_recovery_panel.dart';
 
-const _dashboardPrimary = Color(0xFF4F9672);
 const _dashboardPrimaryDark = Color(0xFF3F7F62);
 const _dashboardSurface = Color(0xFFFFFFFF);
 const _dashboardText = Color(0xFF16222A);
 const _dashboardMuted = Color(0xFF5F7380);
-
-List<ArchitectProjectItem> latestArchitectDashboardProjects(
-  Iterable<ArchitectProjectItem> projects,
-) => projects.toList(growable: false).reversed.take(2).toList(growable: false);
 
 class ArchitectDashboardScreen extends StatefulWidget {
   const ArchitectDashboardScreen({
@@ -144,17 +140,6 @@ class _ArchitectDashboardScreenState extends State<ArchitectDashboardScreen> {
                   ),
                 ),
               ),
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    horizontalPadding,
-                    14,
-                    horizontalPadding,
-                    0,
-                  ),
-                  child: _RecentProjectsCarousel(projects: _store.projects),
-                ),
-              ),
               SliverPadding(
                 padding: EdgeInsets.fromLTRB(
                   horizontalPadding,
@@ -166,38 +151,16 @@ class _ArchitectDashboardScreenState extends State<ArchitectDashboardScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        children: [
-                          Text(
-                            'Projects',
-                            style: TextStyle(
-                              color: AppColors.textFor(context),
-                              fontSize: data.sp(18).clamp(14, 18),
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const Spacer(),
-                          if (_store.projects.isNotEmpty) Text(
-                            'Latest ${latestArchitectDashboardProjects(_store.projects).length}',
-                            style: TextStyle(
-                              color: AppColors.mutedFor(context),
-                              fontSize: data.sp(11).clamp(9, 11),
-                            ),
-                          ),
-                        ],
+                      ArchitectRecentProjects(
+                        projects: _store.projects,
+                        loading: _store.isLoading || _store.syncError != null,
+                        onOpen: widget.onOpenProjects ?? () {},
                       ),
-                      const SizedBox(height: 10),
                       if (_store.isLoading) const LinearProgressIndicator(),
                       if (_store.syncError != null) ...[
                         Text(_store.syncError!),
                         WorkspaceRecoveryPanel(repository: _store),
                       ],
-                      if (_store.projects.isNotEmpty ||
-                          (!_store.isLoading && _store.syncError == null))
-                        _DashboardProjectList(
-                        projects: _store.projects,
-                        onOpen: widget.onOpenProjects ?? () {},
-                      ),
                     ],
                   ),
                 ),
@@ -1002,154 +965,6 @@ class _ArchitectTexturedAction extends StatelessWidget {
   }
 }
 
-class _DashboardProjectList extends StatelessWidget {
-  const _DashboardProjectList({required this.projects, required this.onOpen});
-
-  final List<ArchitectProjectItem> projects;
-  final VoidCallback onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    final recent = latestArchitectDashboardProjects(projects);
-    if (recent.isEmpty) {
-      return Card(
-        margin: EdgeInsets.zero,
-        child: InkWell(
-          onTap: onOpen,
-          borderRadius: BorderRadius.circular(18),
-          child: const Padding(
-            padding: EdgeInsets.all(18),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.add_circle_outline_rounded,
-                  color: _dashboardPrimary,
-                ),
-                SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'No projects yet. Add your first project.',
-                    style: TextStyle(color: _dashboardMuted),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Column(
-      children: [
-        for (var index = 0; index < recent.length; index++) ...[
-          _DashboardProjectCard(project: recent[index], onTap: onOpen),
-          if (index < recent.length - 1) const SizedBox(height: 10),
-        ],
-      ],
-    );
-  }
-}
-
-class _DashboardProjectCard extends StatelessWidget {
-  const _DashboardProjectCard({required this.project, required this.onTap});
-
-  final ArchitectProjectItem project;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final hasVisual = project.assetUrls.isNotEmpty;
-    return Card(
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
-        child: Padding(
-          padding: const EdgeInsets.all(10),
-          child: Row(
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(13),
-                child: SizedBox(
-                  width: 58,
-                  height: 58,
-                  child: hasVisual
-                      ? FirestoreImage(
-                          uri: project.assetUrls.first,
-                          width: 58,
-                          height: 58,
-                          fit: BoxFit.cover,
-                          placeholder: const _ProjectFallback(),
-                        )
-                      : const _ProjectFallback(),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      project.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: _dashboardText,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      project.client.trim().isEmpty
-                          ? '${project.assetUrls.length} visual assets'
-                          : project.client,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: _dashboardMuted,
-                        fontSize: 11.5,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFEAF4EF),
-                  borderRadius: BorderRadius.circular(99),
-                ),
-                child: Text(
-                  project.status,
-                  style: const TextStyle(
-                    color: _dashboardPrimaryDark,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ProjectFallback extends StatelessWidget {
-  const _ProjectFallback();
-
-  @override
-  Widget build(BuildContext context) {
-    return const ColoredBox(
-      color: Color(0xFFEAF4EF),
-      child: Icon(Icons.architecture_rounded, color: _dashboardPrimary),
-    );
-  }
-}
-
 class _ArchitectInspirationCarousel extends StatefulWidget {
   const _ArchitectInspirationCarousel({required this.onOpen});
 
@@ -1367,110 +1182,6 @@ class _ArchitectInspirationCarouselState
           ),
         ),
         const SizedBox(height: 10),
-      ],
-    );
-  }
-}
-
-class _RecentProjectsCarousel extends StatefulWidget {
-  const _RecentProjectsCarousel({required this.projects});
-
-  final List<ArchitectProjectItem> projects;
-
-  @override
-  State<_RecentProjectsCarousel> createState() =>
-      _RecentProjectsCarouselState();
-}
-
-class _RecentProjectsCarouselState extends State<_RecentProjectsCarousel> {
-  final _controller = PageController(viewportFraction: .88);
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final projects = widget.projects
-        .where((project) => project.assetUrls.isNotEmpty)
-        .take(6)
-        .toList(growable: false);
-    if (projects.isEmpty) return const SizedBox.shrink();
-    return Column(
-      children: [
-        SizedBox(
-          height: 206,
-          child: PageView.builder(
-            controller: _controller,
-            itemCount: projects.length,
-            itemBuilder: (context, index) {
-              final project = projects[index];
-              final image = project.assetUrls.first;
-              return Padding(
-                padding: const EdgeInsets.only(right: 12),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(24),
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      FirestoreImage(
-                        uri: image,
-                        fit: BoxFit.cover,
-                        placeholder: const ColoredBox(
-                          color: Color(0xFFEAF4EF),
-                          child: Icon(
-                            Icons.image_not_supported_outlined,
-                            color: _dashboardPrimary,
-                            size: 42,
-                          ),
-                        ),
-                      ),
-                      const DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [Colors.transparent, Color(0xCC101B17)],
-                          ),
-                        ),
-                      ),
-                      Positioned(
-                        left: 16,
-                        right: 16,
-                        bottom: 14,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              project.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 17,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              '${project.assetUrls.length} visual assets · ${project.status}',
-                              style: const TextStyle(
-                                color: Color(0xFFEAF4EF),
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
       ],
     );
   }
