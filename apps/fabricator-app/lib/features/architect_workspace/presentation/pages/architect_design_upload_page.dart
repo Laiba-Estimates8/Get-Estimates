@@ -1,6 +1,8 @@
+import '../widgets/architect_saved_dialog.dart';
 import '../widgets/architect_description_editor.dart';
 import '../widgets/architect_selection_field.dart';
 import 'dart:io';
+import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/architect_workspace/data/workspace_design_upload_repository.dart';
 import 'package:app/features/architect_workspace/domain/design_upload.dart';
@@ -16,10 +18,12 @@ class ArchitectDesignUploadPage extends StatefulWidget {
     required this.onBack,
     required this.onUploaded,
     this.submitDesign,
+    this.initial,
     super.key,
   });
   final VoidCallback onBack, onUploaded;
   final SubmitDesignUpload? submitDesign;
+  final DesignUploadDraft? initial;
   @override
   State<ArchitectDesignUploadPage> createState() =>
       _ArchitectDesignUploadPageState();
@@ -27,15 +31,21 @@ class ArchitectDesignUploadPage extends StatefulWidget {
 
 class _ArchitectDesignUploadPageState extends State<ArchitectDesignUploadPage> {
   final _title = TextEditingController();
-  final _description = RichDescriptionController();
+  late final _description = RichDescriptionController(
+    text: widget.initial?.description ?? '',
+    html: widget.initial?.descriptionHtml ?? '',
+  );
   final _keywords = TextEditingController();
   late final DesignUploadCubit _cubit;
   @override
   void initState() {
     super.initState();
+    _title.text = widget.initial?.title ?? '';
+    _keywords.text = widget.initial?.keywords.join(', ') ?? '';
     _cubit = DesignUploadCubit(
       widget.submitDesign ??
           const SubmitDesignUpload(WorkspaceDesignUploadRepository()),
+      initial: widget.initial,
     );
   }
 
@@ -71,12 +81,13 @@ class _ArchitectDesignUploadPageState extends State<ArchitectDesignUploadPage> {
     BuildContext context,
   ) => BlocConsumer<DesignUploadCubit, DesignUploadState>(
     bloc: _cubit,
-    listener: (context, state) {
+    listener: (context, state) async {
       if (state.complete) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Design submitted for approval.')),
+        await showArchitectSavedDialog(
+          context,
+          editing: widget.initial != null,
         );
-        widget.onUploaded();
+        if (mounted) widget.onUploaded();
       }
     },
     builder: (context, state) {
@@ -88,7 +99,7 @@ class _ArchitectDesignUploadPageState extends State<ArchitectDesignUploadPage> {
       return PopScope(
         canPop: !state.saving,
         child: ArchitectFormPage(
-          title: 'Upload design',
+          title: widget.initial == null ? 'Upload design' : 'Edit design',
           subtitle: 'Add pictures, categories and details for review.',
           onBack: state.saving ? () {} : widget.onBack,
           children: [
@@ -113,14 +124,21 @@ class _ArchitectDesignUploadPageState extends State<ArchitectDesignUploadPage> {
                         child: Stack(
                           fit: StackFit.expand,
                           children: [
-                            Image.file(
-                              File(state.paths[index]),
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) => const ColoredBox(
-                                color: Color(0xFFEAF0ED),
-                                child: Icon(Icons.image_outlined),
+                            if (Uri.tryParse(state.paths[index])?.scheme ==
+                                'https')
+                              FirestoreImage(
+                                uri: state.paths[index],
+                                fit: BoxFit.cover,
+                              )
+                            else
+                              Image.file(
+                                File(state.paths[index]),
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => const ColoredBox(
+                                  color: Color(0xFFEAF0ED),
+                                  child: Icon(Icons.image_outlined),
+                                ),
                               ),
-                            ),
                             Positioned(
                               top: 2,
                               right: 2,
@@ -330,7 +348,9 @@ class _ArchitectDesignUploadPageState extends State<ArchitectDesignUploadPage> {
               ),
             const SizedBox(height: 18),
             ArchitectPrimaryButton(
-              label: 'Submit for approval',
+              label: widget.initial == null
+                  ? 'Submit for approval'
+                  : 'Save changes',
               icon: Icons.cloud_upload_outlined,
               loading: state.saving,
               onPressed: () => _cubit.submit(

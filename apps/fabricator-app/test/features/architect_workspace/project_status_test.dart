@@ -139,6 +139,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(save);
       await tester.pumpAndSettle();
+      expect(find.text('Changes saved!'), findsOneWidget);
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
       expect(uploads.drafts.single.sessionKey, 'owner-session');
       expect(uploads.drafts.single.project['status'], 'Pending');
       expect(uploads.drafts.single.baseProject!['status'], 'Active');

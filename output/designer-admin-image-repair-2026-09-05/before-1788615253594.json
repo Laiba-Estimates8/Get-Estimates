@@ -1,0 +1,1019 @@
+[
+  {
+    "name": "projects/get-estimates-pk/databases/(default)/documents/product_drafts/sample-20260905-design-1",
+    "fields": {
+      "type": {
+        "stringValue": "architect_design"
+      },
+      "role": {
+        "stringValue": "architect"
+      },
+      "ownerRole": {
+        "stringValue": "architect"
+      },
+      "uid": {
+        "stringValue": "4JQl6U9FrHOnxPiwptk5pCNxPRX2"
+      },
+      "createdBy": {
+        "stringValue": "4JQl6U9FrHOnxPiwptk5pCNxPRX2"
+      },
+      "title": {
+        "stringValue": "Courtyard Line Main Gate"
+      },
+      "fileName": {
+        "stringValue": "portfolio_gate1.png"
+      },
+      "fileNames": {
+        "arrayValue": {
+          "values": [
+            {
+              "stringValue": "portfolio_gate1.png"
+            },
+            {
+              "stringValue": "gate2.png"
+            },
+            {
+              "stringValue": "gate3.png"
+            }
+          ]
+        }
+      },
+      "assetUrl": {
+        "stringValue": "https://firebasestorage.googleapis.com/v0/b/get-estimates-pk.firebasestorage.app/o/architect_designs%2F4JQl6U9FrHOnxPiwptk5pCNxPRX2%2Fdesigner-samples-20260905%2Fsample-20260905-design-1%2Fphoto-1.png?alt=media&token=a178a4e6-15ce-45e4-993b-44551bd5ce75"
+      },
+      "assetUrls": {
+        "arrayValue": {
+          "values": [
+            {
+              "stringValue": "https://firebasestorage.googleapis.com/v0/b/get-estimates-pk.firebasestorage.app/o/architect_designs%2F4JQl6U9FrHOnxPiwptk5pCNxPRX2%2Fdesigner-samples-20260905%2Fsample-20260905-design-1%2Fphoto-1.png?alt=media&token=a178a4e6-15ce-45e4-993b-44551bd5ce75"
+            },
+            {
+              "stringValue": "https://firebasestorage.googleapis.com/v0/b/get-estimates-pk.firebasestorage.app/o/architect_designs%2F4JQl6U9FrHOnxPiwptk5pCNxPRX2%2Fdesigner-samples-20260905%2Fsample-20260905-design-1%2Fphoto-2.png?alt=media&token=10d0cbcf-2fc4-4e34-85e4-dd1ac7c707de"
+            },
+            {
+              "stringValue": "https://firebasestorage.googleapis.com/v0/b/get-estimates-pk.firebasestorage.app/o/architect_designs%2F4JQl6U9FrHOnxPiwptk5pCNxPRX2%2Fdesigner-samples-20260905%2Fsample-20260905-design-1%2Fphoto-3.png?alt=media&token=76a97ad9-2737-4021-b20a-0a25050007d9"
+            }
+          ]
+        }
+      },
+      "assetPath": {
+        "stringValue": "architect_designs/4JQl6U9FrHOnxPiwptk5pCNxPRX2/designer-samples-20260905/sample-20260905-design-1/photo-1.png"
+      },
+      "assetPaths": {
+        "arrayValue": {
+          "values": [
+            {
+              "stringValue": "architect_designs/4JQl6U9FrHOnxPiwptk5pCNxPRX2/designer-samples-20260905/sample-20260905-design-1/photo-1.png"
+            },
+            {
+              "stringValue": "architect_designs/4JQl6U9FrHOnxPiwptk5pCNxPRX2/designer-samples-20260905/sample-20260905-design-1/photo-2.png"
+            },
+            {
+              "stringValue": "architect_designs/4JQl6U9FrHOnxPiwptk5pCNxPRX2/designer-samples-20260905/sample-20260905-design-1/photo-3.png"
+            }
+          ]
+        }
+      },
+      "category": {
+        "stringValue": "Main Gates"
+      },
+      "categoryId": {
+        "stringValue": "main_gate"
+      },
+      "categoryLabel": {
+        "stringValue": "Main Gates"
+      },
+      "subCategoryId": {
+        "stringValue": ""
+      },
+      "subCategory": {
+        "stringValue": ""
+      },
+      "subCategoryLabel": {
+        "stringValue": ""
+      },
+      "features": {
+        "arrayValue": {}
+      },
+      "description": {
+        "stringValue": "Sample design concept. A contemporary double-leaf gate concept with charcoal powder-coated steel, vertical timber-look inserts and a concealed pedestrian entrance. The views show the street elevation, the entrance in context and the joinery detail. Proposed setting: DHA Phase 6, Lahore. AI-generated concept imagery; this is not a completed client commission."
+      },
+      "descriptionText": {
+        "stringValue": "Sample design concept. A contemporary double-leaf gate concept with charcoal powder-coated steel, vertical timber-look inserts and a concealed pedestrian entrance. The views show the street elevation, the entrance in context and the joinery detail. Proposed setting: DHA Phase 6, Lahore. AI-generated concept imagery; this is not a completed client commission."
+      },
+      "descriptionHtml": {
+        "stringValue": "<p>Sample design concept. A contemporary double-leaf gate concept with charcoal powder-coated steel, vertical timber-look inserts and a concealed pedestrian entrance. The views show the street elevation, the entrance in context and the joinery detail. Proposed setting: DHA Phase 6, Lahore. AI-generated concept imagery; this is not a completed client commission.</p>"
+      },
+      "location": {
+        "stringValue": "DHA Phase 6, Lahore"
+      },
+      "status": {
+        "stringValue": "pending"
+      },
+      "source": {
+        "stringValue": "architect_design_upload_workspace"
+      },
+      "sample": {
+        "booleanValue": true
+      },
+      "batchId": {
+        "stringValue": "designer-samples-20260905"
+      },
+      "createdAt": {
+        "timestampValue": "2026-09-05T13:03:44.495Z"
+      },
+      "categoryTags": {
+        "arrayValue": {
+          "values": [
+            {
+              "stringValue": "Modern"
+            },
+            {
+              "stringValue": "Powder Coated"
+            },
+            {
+              "stringValue": "Mild Steel"
+            },
+            {
+              "stringValue": "Linear"
+            },
+            {
+              "stringValue": "Geometric"
+            },
+            {
+              "stringValue": "Wrought Iron"
+            }
+          ]
+        }
+      },
+      "tags": {
+        "arrayValue": {
+          "values": [
+            {
+              "stringValue": "Main Gates"
+            },
+            {
+              "stringValue": "DHA Phase 6"
+            },
+            {
+              "stringValue": "Lahore"
+            },
+            {
+              "stringValue": "concept"
+            }
+          ]
+        }
+      },
+      "updatedAt": {
+        "timestampValue": "2026-09-05T13:26:06.906Z"
+      }
+    },
+    "createTime": "2026-09-05T13:06:21.722255Z",
+    "updateTime": "2026-09-05T13:26:06.994316Z"
+  },
+  {
+    "name": "projects/get-estimates-pk/databases/(default)/documents/product_drafts/sample-20260905-design-2",
+    "fields": {
+      "type": {
+        "stringValue": "architect_design"
+      },
+      "role": {
+        "stringValue": "architect"
+      },
+      "ownerRole": {
+        "stringValue": "architect"
+      },
+      "uid": {
+        "stringValue": "4JQl6U9FrHOnxPiwptk5pCNxPRX2"
+      },
+      "createdBy": {
+        "stringValue": "4JQl6U9FrHOnxPiwptk5pCNxPRX2"
+      },
+      "title": {
+        "stringValue": "Warm Walnut Entrance"
+      },
+      "fileName": {
+        "stringValue": "entrance1.png"
+      },
+      "fileNames": {
+        "arrayValue": {
+          "values": [
+            {
+              "stringValue": "entrance1.png"
+            },
+            {
+              "stringValue": "entrance2.png"
+            },
+            {
+              "stringValue": "entrance3.png"
+            }
+          ]
+        }
+      },
+      "assetUrl": {
+        "stringValue": "https://firebasestorage.googleapis.com/v0/b/get-estimates-pk.firebasestorage.app/o/architect_designs%2F4JQl6U9FrHOnxPiwptk5pCNxPRX2%2Fdesigner-samples-20260905%2Fsample-20260905-design-2%2Fphoto-1.png?alt=media&token=bd04f12f-e61c-4904-a4a5-7a14c7220b9f"
+      },
+      "assetUrls": {
+        "arrayValue": {
+          "values": [
+            {
+              "stringValue": "https://firebasestorage.googleapis.com/v0/b/get-estimates-pk.firebasestorage.app/o/architect_designs%2F4JQl6U9FrHOnxPiwptk5pCNxPRX2%2Fdesigner-samples-20260905%2Fsample-20260905-design-2%2Fphoto-1.png?alt=media&token=bd04f12f-e61c-4904-a4a5-7a14c7220b9f"
+            },
+            {
+              "stringValue": "https://firebasestorage.googleapis.com/v0/b/get-estimates-pk.firebasestorage.app/o/architect_designs%2F4JQl6U9FrHOnxPiwptk5pCNxPRX2%2Fdesigner-samples-20260905%2Fsample-20260905-design-2%2Fphoto-2.png?alt=media&token=90b6ebe1-fa4e-4c36-ac36-59b76ac205d2"
+            },
+            {
+              "stringValue": "https://firebasestorage.googleapis.com/v0/b/get-estimates-pk.firebasestorage.app/o/architect_designs%2F4JQl6U9FrHOnxPiwptk5pCNxPRX2%2Fdesigner-samples-20260905%2Fsample-20260905-design-2%2Fphoto-3.png?alt=media&token=5dcbfba1-e89d-4599-8ad8-734813c607ca"
+            }
+          ]
+        }
+      },
+      "assetPath": {
+        "stringValue": "architect_designs/4JQl6U9FrHOnxPiwptk5pCNxPRX2/designer-samples-20260905/sample-20260905-design-2/photo-1.png"
+      },
+      "assetPaths": {
+        "arrayValue": {
+          "values": [
+            {
+              "stringValue": "architect_designs/4JQl6U9FrHOnxPiwptk5pCNxPRX2/designer-samples-20260905/sample-20260905-design-2/photo-1.png"
+            },
+            {
+              "stringValue": "architect_designs/4JQl6U9FrHOnxPiwptk5pCNxPRX2/designer-samples-20260905/sample-20260905-design-2/photo-2.png"
+            },
+            {
+              "stringValue": "architect_designs/4JQl6U9FrHOnxPiwptk5pCNxPRX2/designer-samples-20260905/sample-20260905-design-2/photo-3.png"
+            }
+          ]
+        }
+      },
+      "category": {
+        "stringValue": "Entrance Doors"
+      },
+      "categoryId": {
+        "stringValue": "entrance_door"
+      },
+      "categoryLabel": {
+        "stringValue": "Entrance Doors"
+      },
+      "subCategoryId": {
+        "stringValue": ""
+      },
+      "subCategory": {
+        "stringValue": ""
+      },
+      "subCategoryLabel": {
+        "stringValue": ""
+      },
+      "tags": {
+        "arrayValue": {
+          "values": [
+            {
+              "stringValue": "Entrance Doors"
+            },
+            {
+              "stringValue": "Bahria Town, Lahore"
+            },
+            {
+              "stringValue": "concept"
+            }
+          ]
+        }
+      },
+      "categoryTags": {
+        "arrayValue": {
+          "values": [
+            {
+              "stringValue": "Walnut"
+            },
+            {
+              "stringValue": "Modern"
+            },
+            {
+              "stringValue": "Fluted"
+            }
+          ]
+        }
+      },
+      "features": {
+        "arrayValue": {}
+      },
+      "description": {
+        "stringValue": "Sample design concept. A recessed entrance concept combining a walnut-finish pivot door, fluted-glass sidelight and warm linear lighting. A sheltered threshold and a simple stone surround create a calm transition into the home. Proposed setting: Bahria Town, Lahore. AI-generated concept imagery; this is not a completed client commission."
+      },
+      "descriptionText": {
+        "stringValue": "Sample design concept. A recessed entrance concept combining a walnut-finish pivot door, fluted-glass sidelight and warm linear lighting. A sheltered threshold and a simple stone surround create a calm transition into the home. Proposed setting: Bahria Town, Lahore. AI-generated concept imagery; this is not a completed client commission."
+      },
+      "descriptionHtml": {
+        "stringValue": "<p>Sample design concept. A recessed entrance concept combining a walnut-finish pivot door, fluted-glass sidelight and warm linear lighting. A sheltered threshold and a simple stone surround create a calm transition into the home. Proposed setting: Bahria Town, Lahore. AI-generated concept imagery; this is not a completed client commission.</p>"
+      },
+      "location": {
+        "stringValue": "Bahria Town, Lahore"
+      },
+      "status": {
+        "stringValue": "pending"
+      },
+      "source": {
+        "stringValue": "architect_design_upload_workspace"
+      },
+      "sample": {
+        "booleanValue": true
+      },
+      "batchId": {
+        "stringValue": "designer-samples-20260905"
+      },
+      "createdAt": {
+        "timestampValue": "2026-09-05T13:03:44.495Z"
+      },
+      "updatedAt": {
+        "timestampValue": "2026-09-05T13:03:44.495Z"
+      }
+    },
+    "createTime": "2026-09-05T13:06:21.722255Z",
+    "updateTime": "2026-09-05T13:06:21.722255Z"
+  },
+  {
+    "name": "projects/get-estimates-pk/databases/(default)/documents/product_drafts/sample-20260905-design-3",
+    "fields": {
+      "type": {
+        "stringValue": "architect_design"
+      },
+      "role": {
+        "stringValue": "architect"
+      },
+      "ownerRole": {
+        "stringValue": "architect"
+      },
+      "uid": {
+        "stringValue": "4JQl6U9FrHOnxPiwptk5pCNxPRX2"
+      },
+      "createdBy": {
+        "stringValue": "4JQl6U9FrHOnxPiwptk5pCNxPRX2"
+      },
+      "title": {
+        "stringValue": "Oak Frame Room Door"
+      },
+      "fileName": {
+        "stringValue": "room1.png"
+      },
+      "fileNames": {
+        "arrayValue": {
+          "values": [
+            {
+              "stringValue": "room1.png"
+            },
+            {
+              "stringValue": "room2.png"
+            },
+            {
+              "stringValue": "room3.png"
+            }
+          ]
+        }
+      },
+      "assetUrl": {
+        "stringValue": "https://firebasestorage.googleapis.com/v0/b/get-estimates-pk.firebasestorage.app/o/architect_designs%2F4JQl6U9FrHOnxPiwptk5pCNxPRX2%2Fdesigner-samples-20260905%2Fsample-20260905-design-3%2Fphoto-1.png?alt=media&token=e6754b5a-4753-4cdb-830a-f8535ef99ae3"
+      },
+      "assetUrls": {
+        "arrayValue": {
+          "values": [
+            {
+              "stringValue": "https://firebasestorage.googleapis.com/v0/b/get-estimates-pk.firebasestorage.app/o/architect_designs%2F4JQl6U9FrHOnxPiwptk5pCNxPRX2%2Fdesigner-samples-20260905%2Fsample-20260905-design-3%2Fphoto-1.png?alt=media&token=e6754b5a-4753-4cdb-830a-f8535ef99ae3"
+            },
+            {
+              "stringValue": "https://firebasestorage.googleapis.com/v0/b/get-estimates-pk.firebasestorage.app/o/architect_designs%2F4JQl6U9FrHOnxPiwptk5pCNxPRX2%2Fdesigner-samples-20260905%2Fsample-20260905-design-3%2Fphoto-2.png?alt=media&token=c35f32ca-0bec-4664-b283-2ba38e4e1d08"
+            },
+            {
+              "stringValue": "https://firebasestorage.googleapis.com/v0/b/get-estimates-pk.firebasestorage.app/o/architect_designs%2F4JQl6U9FrHOnxPiwptk5pCNxPRX2%2Fdesigner-samples-20260905%2Fsample-20260905-design-3%2Fphoto-3.png?alt=media&token=26b62b0a-2c55-4f14-9707-d3eb908c9618"
+            }
+          ]
+        }
+      },
+      "assetPath": {
+        "stringValue": "architect_designs/4JQl6U9FrHOnxPiwptk5pCNxPRX2/designer-samples-20260905/sample-20260905-design-3/photo-1.png"
+      },
+      "assetPaths": {
+        "arrayValue": {
+          "values": [
+            {
+              "stringValue": "architect_designs/4JQl6U9FrHOnxPiwptk5pCNxPRX2/designer-samples-20260905/sample-20260905-design-3/photo-1.png"
+            },
+            {
+              "stringValue": "architect_designs/4JQl6U9FrHOnxPiwptk5pCNxPRX2/designer-samples-20260905/sample-20260905-design-3/photo-2.png"
+            },
+            {
+              "stringValue": "architect_designs/4JQl6U9FrHOnxPiwptk5pCNxPRX2/designer-samples-20260905/sample-20260905-design-3/photo-3.png"
+            }
+          ]
+        }
+      },
+      "category": {
+        "stringValue": "Room Doors"
+      },
+      "categoryId": {
+        "stringValue": "room_door"
+      },
+      "categoryLabel": {
+        "stringValue": "Room Doors"
+      },
+      "subCategoryId": {
+        "stringValue": ""
+      },
+      "subCategory": {
+        "stringValue": ""
+      },
+      "subCategoryLabel": {
+        "stringValue": ""
+      },
+      "tags": {
+        "arrayValue": {
+          "values": [
+            {
+              "stringValue": "Room Doors"
+            },
+            {
+              "stringValue": "Gulberg, Lahore"
+            },
+            {
+              "stringValue": "concept"
+            }
+          ]
+        }
+      },
+      "categoryTags": {
+        "arrayValue": {
+          "values": [
+            {
+              "stringValue": "Modern"
+            },
+            {
+              "stringValue": "Veneer"
+            },
+            {
+              "stringValue": "Flush"
+            }
+          ]
+        }
+      },
+      "features": {
+        "arrayValue": {}
+      },
+      "description": {
+        "stringValue": "Sample design concept. An interior door concept with an oak veneer finish, slim recessed frame and understated dark hardware. The neutral palette is intended for bedrooms and study spaces. Proposed setting: Gulberg, Lahore. AI-generated concept imagery; this is not a completed client commission."
+      },
+      "descriptionText": {
+        "stringValue": "Sample design concept. An interior door concept with an oak veneer finish, slim recessed frame and understated dark hardware. The neutral palette is intended for bedrooms and study spaces. Proposed setting: Gulberg, Lahore. AI-generated concept imagery; this is not a completed client commission."
+      },
+      "descriptionHtml": {
+        "stringValue": "<p>Sample design concept. An interior door concept with an oak veneer finish, slim recessed frame and understated dark hardware. The neutral palette is intended for bedrooms and study spaces. Proposed setting: Gulberg, Lahore. AI-generated concept imagery; this is not a completed client commission.</p>"
+      },
+      "location": {
+        "stringValue": "Gulberg, Lahore"
+      },
+      "status": {
+        "stringValue": "pending"
+      },
+      "source": {
+        "stringValue": "architect_design_upload_workspace"
+      },
+      "sample": {
+        "booleanValue": true
+      },
+      "batchId": {
+        "stringValue": "designer-samples-20260905"
+      },
+      "createdAt": {
+        "timestampValue": "2026-09-05T13:03:44.495Z"
+      },
+      "updatedAt": {
+        "timestampValue": "2026-09-05T13:03:44.495Z"
+      }
+    },
+    "createTime": "2026-09-05T13:06:21.722255Z",
+    "updateTime": "2026-09-05T13:06:21.722255Z"
+  },
+  {
+    "name": "projects/get-estimates-pk/databases/(default)/documents/product_drafts/sample-20260905-design-4",
+    "fields": {
+      "type": {
+        "stringValue": "architect_design"
+      },
+      "role": {
+        "stringValue": "architect"
+      },
+      "ownerRole": {
+        "stringValue": "architect"
+      },
+      "uid": {
+        "stringValue": "4JQl6U9FrHOnxPiwptk5pCNxPRX2"
+      },
+      "createdBy": {
+        "stringValue": "4JQl6U9FrHOnxPiwptk5pCNxPRX2"
+      },
+      "title": {
+        "stringValue": "Garden View Lounge"
+      },
+      "fileName": {
+        "stringValue": "lounge1.png"
+      },
+      "fileNames": {
+        "arrayValue": {
+          "values": [
+            {
+              "stringValue": "lounge1.png"
+            },
+            {
+              "stringValue": "lounge2.png"
+            },
+            {
+              "stringValue": "lounge3.png"
+            }
+          ]
+        }
+      },
+      "assetUrl": {
+        "stringValue": "https://firebasestorage.googleapis.com/v0/b/get-estimates-pk.firebasestorage.app/o/architect_designs%2F4JQl6U9FrHOnxPiwptk5pCNxPRX2%2Fdesigner-samples-20260905%2Fsample-20260905-design-4%2Fphoto-1.png?alt=media&token=2355fd0f-5c29-4dd6-ba9d-3912e90bf212"
+      },
+      "assetUrls": {
+        "arrayValue": {
+          "values": [
+            {
+              "stringValue": "https://firebasestorage.googleapis.com/v0/b/get-estimates-pk.firebasestorage.app/o/architect_designs%2F4JQl6U9FrHOnxPiwptk5pCNxPRX2%2Fdesigner-samples-20260905%2Fsample-20260905-design-4%2Fphoto-1.png?alt=media&token=2355fd0f-5c29-4dd6-ba9d-3912e90bf212"
+            },
+            {
+              "stringValue": "https://firebasestorage.googleapis.com/v0/b/get-estimates-pk.firebasestorage.app/o/architect_designs%2F4JQl6U9FrHOnxPiwptk5pCNxPRX2%2Fdesigner-samples-20260905%2Fsample-20260905-design-4%2Fphoto-2.png?alt=media&token=f3ad6889-193d-4c7b-b4ca-daaa22a65b56"
+            },
+            {
+              "stringValue": "https://firebasestorage.googleapis.com/v0/b/get-estimates-pk.firebasestorage.app/o/architect_designs%2F4JQl6U9FrHOnxPiwptk5pCNxPRX2%2Fdesigner-samples-20260905%2Fsample-20260905-design-4%2Fphoto-3.png?alt=media&token=9cfeceb9-4712-4d75-a291-9a55e90d89a5"
+            }
+          ]
+        }
+      },
+      "assetPath": {
+        "stringValue": "architect_designs/4JQl6U9FrHOnxPiwptk5pCNxPRX2/designer-samples-20260905/sample-20260905-design-4/photo-1.png"
+      },
+      "assetPaths": {
+        "arrayValue": {
+          "values": [
+            {
+              "stringValue": "architect_designs/4JQl6U9FrHOnxPiwptk5pCNxPRX2/designer-samples-20260905/sample-20260905-design-4/photo-1.png"
+            },
+            {
+              "stringValue": "architect_designs/4JQl6U9FrHOnxPiwptk5pCNxPRX2/designer-samples-20260905/sample-20260905-design-4/photo-2.png"
+            },
+            {
+              "stringValue": "architect_designs/4JQl6U9FrHOnxPiwptk5pCNxPRX2/designer-samples-20260905/sample-20260905-design-4/photo-3.png"
+            }
+          ]
+        }
+      },
+      "category": {
+        "stringValue": "Space Designer"
+      },
+      "categoryId": {
+        "stringValue": "space_designer"
+      },
+      "categoryLabel": {
+        "stringValue": "Space Designer"
+      },
+      "subCategoryId": {
+        "stringValue": "living_room"
+      },
+      "subCategory": {
+        "stringValue": "Living Room"
+      },
+      "subCategoryLabel": {
+        "stringValue": "Living Room"
+      },
+      "categoryTags": {
+        "arrayValue": {
+          "values": [
+            {
+              "stringValue": "Contemporary"
+            },
+            {
+              "stringValue": "Cozy"
+            },
+            {
+              "stringValue": "Interior"
+            }
+          ]
+        }
+      },
+      "features": {
+        "arrayValue": {}
+      },
+      "description": {
+        "stringValue": "Sample design concept. A living-room concept arranged around daylight and garden views. Low-profile seating, textured neutral upholstery and a timber media wall balance everyday comfort with a clear circulation route. Proposed setting: DHA Phase 5, Lahore. AI-generated concept imagery; this is not a completed client commission."
+      },
+      "descriptionText": {
+        "stringValue": "Sample design concept. A living-room concept arranged around daylight and garden views. Low-profile seating, textured neutral upholstery and a timber media wall balance everyday comfort with a clear circulation route. Proposed setting: DHA Phase 5, Lahore. AI-generated concept imagery; this is not a completed client commission."
+      },
+      "descriptionHtml": {
+        "stringValue": "<p>Sample design concept. A living-room concept arranged around daylight and garden views. Low-profile seating, textured neutral upholstery and a timber media wall balance everyday comfort with a clear circulation route. Proposed setting: DHA Phase 5, Lahore. AI-generated concept imagery; this is not a completed client commission.</p>"
+      },
+      "location": {
+        "stringValue": "DHA Phase 5, Lahore"
+      },
+      "source": {
+        "stringValue": "architect_design_upload_workspace"
+      },
+      "sample": {
+        "booleanValue": true
+      },
+      "batchId": {
+        "stringValue": "designer-samples-20260905"
+      },
+      "createdAt": {
+        "timestampValue": "2026-09-05T13:03:44.495Z"
+      },
+      "searchKeywords": {
+        "arrayValue": {
+          "values": [
+            {
+              "stringValue": "Space Designer"
+            },
+            {
+              "stringValue": "DHA Phase 5"
+            },
+            {
+              "stringValue": "Lahore"
+            },
+            {
+              "stringValue": "concept"
+            }
+          ]
+        }
+      },
+      "displayTags": {
+        "arrayValue": {
+          "values": [
+            {
+              "stringValue": "Contemporary"
+            },
+            {
+              "stringValue": "Cozy"
+            },
+            {
+              "stringValue": "Interior"
+            }
+          ]
+        }
+      },
+      "tag": {
+        "stringValue": "Space Designer"
+      },
+      "tags": {
+        "arrayValue": {
+          "values": [
+            {
+              "stringValue": "Space Designer"
+            },
+            {
+              "stringValue": "DHA Phase 5"
+            },
+            {
+              "stringValue": "Lahore"
+            },
+            {
+              "stringValue": "concept"
+            },
+            {
+              "stringValue": "home_category:space_designer"
+            },
+            {
+              "stringValue": "space_room:living_room"
+            }
+          ]
+        }
+      },
+      "status": {
+        "stringValue": "draft"
+      },
+      "updatedAt": {
+        "timestampValue": "2026-09-05T13:20:31.717Z"
+      }
+    },
+    "createTime": "2026-09-05T13:06:21.722255Z",
+    "updateTime": "2026-09-05T13:20:31.768810Z"
+  },
+  {
+    "name": "projects/get-estimates-pk/databases/(default)/documents/product_drafts/sample-20260905-design-5",
+    "fields": {
+      "type": {
+        "stringValue": "architect_design"
+      },
+      "role": {
+        "stringValue": "architect"
+      },
+      "ownerRole": {
+        "stringValue": "architect"
+      },
+      "uid": {
+        "stringValue": "4JQl6U9FrHOnxPiwptk5pCNxPRX2"
+      },
+      "createdBy": {
+        "stringValue": "4JQl6U9FrHOnxPiwptk5pCNxPRX2"
+      },
+      "title": {
+        "stringValue": "Soft Cove Ceiling"
+      },
+      "fileName": {
+        "stringValue": "ceiling1.png"
+      },
+      "fileNames": {
+        "arrayValue": {
+          "values": [
+            {
+              "stringValue": "ceiling1.png"
+            },
+            {
+              "stringValue": "ceiling2.png"
+            },
+            {
+              "stringValue": "ceiling3.png"
+            }
+          ]
+        }
+      },
+      "assetUrl": {
+        "stringValue": "https://firebasestorage.googleapis.com/v0/b/get-estimates-pk.firebasestorage.app/o/architect_designs%2F4JQl6U9FrHOnxPiwptk5pCNxPRX2%2Fdesigner-samples-20260905%2Fsample-20260905-design-5%2Fphoto-1.png?alt=media&token=dbbd8308-79a0-41b8-8da0-71b72ab82c55"
+      },
+      "assetUrls": {
+        "arrayValue": {
+          "values": [
+            {
+              "stringValue": "https://firebasestorage.googleapis.com/v0/b/get-estimates-pk.firebasestorage.app/o/architect_designs%2F4JQl6U9FrHOnxPiwptk5pCNxPRX2%2Fdesigner-samples-20260905%2Fsample-20260905-design-5%2Fphoto-1.png?alt=media&token=dbbd8308-79a0-41b8-8da0-71b72ab82c55"
+            },
+            {
+              "stringValue": "https://firebasestorage.googleapis.com/v0/b/get-estimates-pk.firebasestorage.app/o/architect_designs%2F4JQl6U9FrHOnxPiwptk5pCNxPRX2%2Fdesigner-samples-20260905%2Fsample-20260905-design-5%2Fphoto-2.png?alt=media&token=dd132b8d-927e-4c72-af1d-073b12f860fc"
+            },
+            {
+              "stringValue": "https://firebasestorage.googleapis.com/v0/b/get-estimates-pk.firebasestorage.app/o/architect_designs%2F4JQl6U9FrHOnxPiwptk5pCNxPRX2%2Fdesigner-samples-20260905%2Fsample-20260905-design-5%2Fphoto-3.png?alt=media&token=b602eda2-ef23-4cb0-a2c4-c98e07209f20"
+            }
+          ]
+        }
+      },
+      "assetPath": {
+        "stringValue": "architect_designs/4JQl6U9FrHOnxPiwptk5pCNxPRX2/designer-samples-20260905/sample-20260905-design-5/photo-1.png"
+      },
+      "assetPaths": {
+        "arrayValue": {
+          "values": [
+            {
+              "stringValue": "architect_designs/4JQl6U9FrHOnxPiwptk5pCNxPRX2/designer-samples-20260905/sample-20260905-design-5/photo-1.png"
+            },
+            {
+              "stringValue": "architect_designs/4JQl6U9FrHOnxPiwptk5pCNxPRX2/designer-samples-20260905/sample-20260905-design-5/photo-2.png"
+            },
+            {
+              "stringValue": "architect_designs/4JQl6U9FrHOnxPiwptk5pCNxPRX2/designer-samples-20260905/sample-20260905-design-5/photo-3.png"
+            }
+          ]
+        }
+      },
+      "category": {
+        "stringValue": "Ceilings"
+      },
+      "categoryId": {
+        "stringValue": "ceilings"
+      },
+      "categoryLabel": {
+        "stringValue": "Ceilings"
+      },
+      "subCategoryId": {
+        "stringValue": "living_room"
+      },
+      "subCategory": {
+        "stringValue": "Living Room"
+      },
+      "subCategoryLabel": {
+        "stringValue": "Living Room"
+      },
+      "tags": {
+        "arrayValue": {
+          "values": [
+            {
+              "stringValue": "Ceilings"
+            },
+            {
+              "stringValue": "Johar Town, Lahore"
+            },
+            {
+              "stringValue": "concept"
+            }
+          ]
+        }
+      },
+      "categoryTags": {
+        "arrayValue": {
+          "values": [
+            {
+              "stringValue": "Cove"
+            },
+            {
+              "stringValue": "Gypsum"
+            },
+            {
+              "stringValue": "Tray Ceiling"
+            }
+          ]
+        }
+      },
+      "features": {
+        "arrayValue": {}
+      },
+      "description": {
+        "stringValue": "Sample design concept. A residential ceiling concept using shallow gypsum levels, a continuous warm-light cove and carefully spaced downlights. The layout keeps the centre uncluttered and coordinates lighting with seating zones. Proposed setting: Johar Town, Lahore. AI-generated concept imagery; this is not a completed client commission."
+      },
+      "descriptionText": {
+        "stringValue": "Sample design concept. A residential ceiling concept using shallow gypsum levels, a continuous warm-light cove and carefully spaced downlights. The layout keeps the centre uncluttered and coordinates lighting with seating zones. Proposed setting: Johar Town, Lahore. AI-generated concept imagery; this is not a completed client commission."
+      },
+      "descriptionHtml": {
+        "stringValue": "<p>Sample design concept. A residential ceiling concept using shallow gypsum levels, a continuous warm-light cove and carefully spaced downlights. The layout keeps the centre uncluttered and coordinates lighting with seating zones. Proposed setting: Johar Town, Lahore. AI-generated concept imagery; this is not a completed client commission.</p>"
+      },
+      "location": {
+        "stringValue": "Johar Town, Lahore"
+      },
+      "status": {
+        "stringValue": "pending"
+      },
+      "source": {
+        "stringValue": "architect_design_upload_workspace"
+      },
+      "sample": {
+        "booleanValue": true
+      },
+      "batchId": {
+        "stringValue": "designer-samples-20260905"
+      },
+      "createdAt": {
+        "timestampValue": "2026-09-05T13:03:44.495Z"
+      },
+      "updatedAt": {
+        "timestampValue": "2026-09-05T13:03:44.495Z"
+      }
+    },
+    "createTime": "2026-09-05T13:06:21.722255Z",
+    "updateTime": "2026-09-05T13:06:21.722255Z"
+  },
+  {
+    "name": "projects/get-estimates-pk/databases/(default)/documents/product_drafts/sample-20260905-design-6",
+    "fields": {
+      "type": {
+        "stringValue": "architect_design"
+      },
+      "role": {
+        "stringValue": "architect"
+      },
+      "ownerRole": {
+        "stringValue": "architect"
+      },
+      "uid": {
+        "stringValue": "4JQl6U9FrHOnxPiwptk5pCNxPRX2"
+      },
+      "createdBy": {
+        "stringValue": "4JQl6U9FrHOnxPiwptk5pCNxPRX2"
+      },
+      "title": {
+        "stringValue": "Courtyard Residence"
+      },
+      "fileName": {
+        "stringValue": "architecture1.png"
+      },
+      "fileNames": {
+        "arrayValue": {
+          "values": [
+            {
+              "stringValue": "architecture1.png"
+            },
+            {
+              "stringValue": "architecture2.png"
+            },
+            {
+              "stringValue": "architecture3.png"
+            }
+          ]
+        }
+      },
+      "assetUrl": {
+        "stringValue": "https://firebasestorage.googleapis.com/v0/b/get-estimates-pk.firebasestorage.app/o/architect_designs%2F4JQl6U9FrHOnxPiwptk5pCNxPRX2%2Fdesigner-samples-20260905%2Fsample-20260905-design-6%2Fphoto-1.png?alt=media&token=69726f78-2acc-4463-9227-d984e2668c5e"
+      },
+      "assetUrls": {
+        "arrayValue": {
+          "values": [
+            {
+              "stringValue": "https://firebasestorage.googleapis.com/v0/b/get-estimates-pk.firebasestorage.app/o/architect_designs%2F4JQl6U9FrHOnxPiwptk5pCNxPRX2%2Fdesigner-samples-20260905%2Fsample-20260905-design-6%2Fphoto-1.png?alt=media&token=69726f78-2acc-4463-9227-d984e2668c5e"
+            },
+            {
+              "stringValue": "https://firebasestorage.googleapis.com/v0/b/get-estimates-pk.firebasestorage.app/o/architect_designs%2F4JQl6U9FrHOnxPiwptk5pCNxPRX2%2Fdesigner-samples-20260905%2Fsample-20260905-design-6%2Fphoto-2.png?alt=media&token=20cefaca-7612-4731-b26c-fa9175bd5a68"
+            },
+            {
+              "stringValue": "https://firebasestorage.googleapis.com/v0/b/get-estimates-pk.firebasestorage.app/o/architect_designs%2F4JQl6U9FrHOnxPiwptk5pCNxPRX2%2Fdesigner-samples-20260905%2Fsample-20260905-design-6%2Fphoto-3.png?alt=media&token=b7ad1276-2fa6-436e-a12c-ad34d0f3b514"
+            }
+          ]
+        }
+      },
+      "assetPath": {
+        "stringValue": "architect_designs/4JQl6U9FrHOnxPiwptk5pCNxPRX2/designer-samples-20260905/sample-20260905-design-6/photo-1.png"
+      },
+      "assetPaths": {
+        "arrayValue": {
+          "values": [
+            {
+              "stringValue": "architect_designs/4JQl6U9FrHOnxPiwptk5pCNxPRX2/designer-samples-20260905/sample-20260905-design-6/photo-1.png"
+            },
+            {
+              "stringValue": "architect_designs/4JQl6U9FrHOnxPiwptk5pCNxPRX2/designer-samples-20260905/sample-20260905-design-6/photo-2.png"
+            },
+            {
+              "stringValue": "architect_designs/4JQl6U9FrHOnxPiwptk5pCNxPRX2/designer-samples-20260905/sample-20260905-design-6/photo-3.png"
+            }
+          ]
+        }
+      },
+      "category": {
+        "stringValue": "Architecture"
+      },
+      "categoryId": {
+        "stringValue": "architecture"
+      },
+      "categoryLabel": {
+        "stringValue": "Architecture"
+      },
+      "subCategoryId": {
+        "stringValue": "10_marla"
+      },
+      "subCategory": {
+        "stringValue": "10 Marla"
+      },
+      "subCategoryLabel": {
+        "stringValue": "10 Marla"
+      },
+      "tags": {
+        "arrayValue": {
+          "values": [
+            {
+              "stringValue": "Architecture"
+            },
+            {
+              "stringValue": "Lake City, Lahore"
+            },
+            {
+              "stringValue": "concept"
+            }
+          ]
+        }
+      },
+      "categoryTags": {
+        "arrayValue": {
+          "values": [
+            {
+              "stringValue": "Modern"
+            },
+            {
+              "stringValue": "House"
+            },
+            {
+              "stringValue": "Elevation"
+            }
+          ]
+        }
+      },
+      "features": {
+        "arrayValue": {}
+      },
+      "description": {
+        "stringValue": "Sample design concept. A ten-marla residence concept with a shaded entrance, stone-and-plaster facade and a central daylight court. The proposal separates visitor circulation from family living and uses screened openings for privacy. Proposed setting: Lake City, Lahore. AI-generated concept imagery; this is not a completed client commission."
+      },
+      "descriptionText": {
+        "stringValue": "Sample design concept. A ten-marla residence concept with a shaded entrance, stone-and-plaster facade and a central daylight court. The proposal separates visitor circulation from family living and uses screened openings for privacy. Proposed setting: Lake City, Lahore. AI-generated concept imagery; this is not a completed client commission."
+      },
+      "descriptionHtml": {
+        "stringValue": "<p>Sample design concept. A ten-marla residence concept with a shaded entrance, stone-and-plaster facade and a central daylight court. The proposal separates visitor circulation from family living and uses screened openings for privacy. Proposed setting: Lake City, Lahore. AI-generated concept imagery; this is not a completed client commission.</p>"
+      },
+      "location": {
+        "stringValue": "Lake City, Lahore"
+      },
+      "status": {
+        "stringValue": "pending"
+      },
+      "source": {
+        "stringValue": "architect_design_upload_workspace"
+      },
+      "sample": {
+        "booleanValue": true
+      },
+      "batchId": {
+        "stringValue": "designer-samples-20260905"
+      },
+      "createdAt": {
+        "timestampValue": "2026-09-05T13:03:44.495Z"
+      },
+      "updatedAt": {
+        "timestampValue": "2026-09-05T13:03:44.495Z"
+      }
+    },
+    "createTime": "2026-09-05T13:06:21.722255Z",
+    "updateTime": "2026-09-05T13:06:21.722255Z"
+  }
+]

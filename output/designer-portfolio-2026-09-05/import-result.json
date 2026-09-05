@@ -1,0 +1,35 @@
+{
+  "uid": "4JQl6U9FrHOnxPiwptk5pCNxPRX2",
+  "batchId": "designer-samples-20260905",
+  "createdAt": "2026-09-05T13:03:44.495Z",
+  "designIds": [
+    "sample-20260905-design-1",
+    "sample-20260905-design-2",
+    "sample-20260905-design-3",
+    "sample-20260905-design-4",
+    "sample-20260905-design-5",
+    "sample-20260905-design-6"
+  ],
+  "projectIds": [
+    "sample-20260905-project-1",
+    "sample-20260905-project-2",
+    "sample-20260905-project-3",
+    "sample-20260905-project-4",
+    "sample-20260905-project-5"
+  ],
+  "designImageCounts": [
+    3,
+    3,
+    3,
+    3,
+    3,
+    3
+  ],
+  "projectImageCounts": [
+    3,
+    1,
+    1,
+    3,
+    1
+  ]
+}

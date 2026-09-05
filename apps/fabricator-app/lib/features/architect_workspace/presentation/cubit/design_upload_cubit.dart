@@ -19,7 +19,16 @@ class DesignUploadState {
 }
 
 class DesignUploadCubit extends Cubit<DesignUploadState> {
-  DesignUploadCubit(this.submitDesign) : super(const DesignUploadState());
+  DesignUploadCubit(this.submitDesign, {this.initial})
+    : super(
+        DesignUploadState(
+          categoryId: initial?.categoryId ?? 'main_gate',
+          subcategoryId: initial?.subcategoryId,
+          paths: initial?.paths ?? const [],
+          tags: initial?.categoryTags ?? const [],
+        ),
+      );
+  final DesignUploadDraft? initial;
   final SubmitDesignUpload submitDesign;
   void _update({
     String? categoryId,
@@ -104,6 +113,7 @@ class DesignUploadCubit extends Cubit<DesignUploadState> {
     try {
       await submitDesign(
         DesignUploadDraft(
+          documentId: initial?.documentId,
           title: title.trim(),
           description: description.trim(),
           descriptionHtml: descriptionHtml,

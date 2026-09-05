@@ -1,0 +1,85 @@
+{
+  "uid": "4JQl6U9FrHOnxPiwptk5pCNxPRX2",
+  "verifiedAt": "2026-09-05T13:08:04.539Z",
+  "addedDesigns": [
+    {
+      "title": "Courtyard Line Main Gate",
+      "status": "pending",
+      "images": 3,
+      "category": "main_gate",
+      "subcategory": ""
+    },
+    {
+      "title": "Warm Walnut Entrance",
+      "status": "pending",
+      "images": 3,
+      "category": "entrance_door",
+      "subcategory": ""
+    },
+    {
+      "title": "Oak Frame Room Door",
+      "status": "pending",
+      "images": 3,
+      "category": "room_door",
+      "subcategory": ""
+    },
+    {
+      "title": "Garden View Lounge",
+      "status": "pending",
+      "images": 3,
+      "category": "space_designer",
+      "subcategory": "living_room"
+    },
+    {
+      "title": "Soft Cove Ceiling",
+      "status": "pending",
+      "images": 3,
+      "category": "ceilings",
+      "subcategory": "living_room"
+    },
+    {
+      "title": "Courtyard Residence",
+      "status": "pending",
+      "images": 3,
+      "category": "architecture",
+      "subcategory": "10_marla"
+    }
+  ],
+  "addedProjects": [
+    {
+      "title": "Garden Court Residence",
+      "location": "DHA Phase 6, Lahore",
+      "status": "Active",
+      "images": 3
+    },
+    {
+      "title": "Walnut Studio Apartment",
+      "location": "Gulberg III, Lahore",
+      "status": "Pending",
+      "images": 1
+    },
+    {
+      "title": "Neighbourhood Cafe Interior",
+      "location": "Model Town, Lahore",
+      "status": "Active",
+      "images": 1
+    },
+    {
+      "title": "Family Lounge Refresh",
+      "location": "Bahria Town, Lahore",
+      "status": "Pending",
+      "images": 3
+    },
+    {
+      "title": "Courtyard Office Studio",
+      "location": "Johar Town, Lahore",
+      "status": "Active",
+      "images": 1
+    }
+  ],
+  "existingProjectsPreserved": 1,
+  "totalProjects": 6,
+  "verifiedImageLinks": 27,
+  "receipts": 5,
+  "publicProjectsVerified": 5
+}

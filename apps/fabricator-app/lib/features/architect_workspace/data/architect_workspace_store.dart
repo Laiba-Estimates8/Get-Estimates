@@ -471,6 +471,7 @@ class ArchitectWorkspaceStore extends ChangeNotifier
   }
 
   Future<void> saveDesignSet({
+    String? documentId,
     required List<XFile> files,
     required String title,
     required String categoryId,
@@ -504,10 +505,51 @@ class ArchitectWorkspaceStore extends ChangeNotifier
       throw ArgumentError('Choose a valid design subcategory.');
     }
 
+    final draft = FirebaseFirestore.instance
+        .collection('product_drafts')
+        .doc(documentId);
+    final original = documentId == null ? null : (await draft.get()).data();
+    _checkSession(session);
+    if (documentId != null &&
+        (original == null ||
+            original['uid'] != user.uid ||
+            !['pending', 'draft', 'rejected'].contains(original['status']))) {
+      throw StateError('Only your unpublished designs can be edited.');
+    }
+    final existingUrls =
+        (original?['assetUrls'] as List? ?? [original?['assetUrl']])
+            .whereType<String>()
+            .toList();
+    final existingPaths =
+        (original?['assetPaths'] as List? ?? [original?['assetPath']])
+            .whereType<String>()
+            .toList();
+    final existingNames =
+        (original?['fileNames'] as List? ?? [original?['fileName']])
+            .whereType<String>()
+            .toList();
     final assetUrls = <String>[];
     final assetPaths = <String>[];
     final fileNames = <String>[];
     for (final file in files) {
+      final existingIndex = existingUrls.indexOf(file.path);
+      if (existingIndex >= 0) {
+        assetUrls.add(file.path);
+        assetPaths.add(
+          existingIndex < existingPaths.length
+              ? existingPaths[existingIndex]
+              : '',
+        );
+        fileNames.add(
+          existingIndex < existingNames.length
+              ? existingNames[existingIndex]
+              : 'design.jpg',
+        );
+        continue;
+      }
+      if (Uri.tryParse(file.path)?.scheme == 'https') {
+        throw StateError('Unknown picture.');
+      }
       final fileName = file.name.trim().isEmpty ? 'design.jpg' : file.name;
       final storagePath =
           'architect_designs/${user.uid}/${DateTime.now().microsecondsSinceEpoch}_$fileName';
@@ -549,8 +591,7 @@ class ArchitectWorkspaceStore extends ChangeNotifier
         .where((value) => value.isNotEmpty)
         .toSet()
         .toList();
-    final draft = FirebaseFirestore.instance.collection('product_drafts').doc();
-    await draft.set({
+    final payload = <String, dynamic>{
       'type': 'architect_design',
       'role': 'architect',
       'ownerRole': 'architect',
@@ -563,6 +604,12 @@ class ArchitectWorkspaceStore extends ChangeNotifier
       'assetUrls': assetUrls,
       'assetPath': assetPaths.first,
       'assetPaths': assetPaths,
+      // Shared admin/gallery contract; keep cover and ordering in sync.
+      'imageUrl': assetUrls.first,
+      'imageUrls': assetUrls,
+      'galleryImageUrls': assetUrls,
+      'thumbnailUrl': assetUrls.first,
+      'storagePath': assetPaths.first,
       'category': category.label,
       'categoryId': category.id,
       'categoryLabel': category.label,
@@ -575,11 +622,31 @@ class ArchitectWorkspaceStore extends ChangeNotifier
       'description': description.trim(),
       'descriptionText': description.trim(),
       'descriptionHtml': descriptionHtml,
-      'status': 'pending',
+      'status': original?['status'] ?? 'pending',
       'source': 'architect_design_upload_workspace',
-      'createdAt': FieldValue.serverTimestamp(),
+      if (documentId == null) 'createdAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
-    });
+    };
+    _checkSession(session);
+    if (documentId == null) {
+      await draft.set(payload);
+    } else {
+      for (final key in [
+        'type',
+        'role',
+        'ownerRole',
+        'uid',
+        'createdBy',
+        'status',
+        'source',
+        'features',
+      ]) {
+        payload.remove(key);
+      }
+      await draft.update(payload);
+      _checkSession(session);
+      return;
+    }
     _checkSession(session);
     designs.add(files.first.path);
     await _persist();

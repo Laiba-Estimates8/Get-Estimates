@@ -1,3 +1,6 @@
+import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
+import '../../domain/design_upload.dart';
+import 'architect_design_upload_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -56,7 +59,13 @@ class _ArchitectDesignLibraryPageState
               ..sort((a, b) => _time(b).compareTo(_time(a)));
             final filtered = sorted.where(_matchesFilter).toList();
             return ListView(
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(
+                20,
+                18,
+                20,
+                FabricatorBottomNav.height + 40,
+              ),
               children: [
                 _buildChrome(),
                 const SizedBox(height: 18),
@@ -126,6 +135,34 @@ class _ArchitectDesignLibraryPageState
                       final documentId = entry.value.id;
                       final url = (data['assetUrl'] ?? '').toString();
                       return ArchitectDesignCard(
+                        initial: DesignUploadDraft(
+                          documentId: documentId,
+                          title: name,
+                          description:
+                              (data['descriptionText'] ??
+                                      data['description'] ??
+                                      '')
+                                  .toString(),
+                          descriptionHtml: (data['descriptionHtml'] ?? '')
+                              .toString(),
+                          categoryId: (data['categoryId'] ?? 'main_gate')
+                              .toString(),
+                          subcategoryId:
+                              (data['subCategoryId'] ?? '').toString().isEmpty
+                              ? null
+                              : data['subCategoryId'].toString(),
+                          paths: {
+                            (data['assetUrl'] ?? '').toString(),
+                            ...(data['assetUrls'] as List? ?? [])
+                                .whereType<String>(),
+                          }.where((p) => p.isNotEmpty).toList(),
+                          categoryTags: (data['categoryTags'] as List? ?? [])
+                              .whereType<String>()
+                              .toList(),
+                          keywords: (data['tags'] as List? ?? [])
+                              .whereType<String>()
+                              .toList(),
+                        ),
                         index: index,
                         name: name,
                         documentId: documentId,
@@ -274,7 +311,8 @@ class _ArchitectDesignLibraryPageState
 class ArchitectDesignCard extends StatelessWidget {
   const ArchitectDesignCard({
     super.key,
-    this.onSaveDescription,
+    this.submitDesign,
+    this.initial,
     required this.index,
     required this.name,
     required this.documentId,
@@ -288,8 +326,8 @@ class ArchitectDesignCard extends StatelessWidget {
 
   final String name;
   final String documentId;
-  final Future<void> Function(String documentId, String description)?
-  onSaveDescription;
+  final SubmitDesignUpload? submitDesign;
+  final DesignUploadDraft? initial;
   final int index;
   final String status;
   final String url;
@@ -361,24 +399,15 @@ class ArchitectDesignCard extends StatelessWidget {
                 top: 6,
                 right: 6,
                 child: Material(
-                  color: Colors.white,
-                  shape: const CircleBorder(),
-                  child: PopupMenuButton<String>(
+                  color: Colors.transparent,
+                  child: IconButton(
                     tooltip: 'Design actions',
-                    onSelected: (value) {
-                      if (value == 'edit') _editDescription(context);
-                      if (value == 'delete') _delete(context);
-                    },
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(
-                        value: 'edit',
-                        child: Text('Edit description'),
-                      ),
-                      PopupMenuItem(
-                        value: 'delete',
-                        child: Text('Delete design'),
-                      ),
-                    ],
+                    icon: const Icon(
+                      Icons.more_horiz_rounded,
+                      color: Colors.white,
+                      shadows: [Shadow(color: Colors.black87, blurRadius: 5)],
+                    ),
+                    onPressed: () => _actions(context),
                   ),
                 ),
               ),
@@ -433,22 +462,90 @@ class ArchitectDesignCard extends StatelessWidget {
     );
   }
 
-  Future<void> _editDescription(BuildContext context) async {
-    await showArchitectEditorSheet(
-      context,
-      title: 'Refine design story',
-      label: 'Design description',
-      initialValue: description,
-      hint: 'Describe style, materials, and project context',
-      initialHtml: descriptionHtml,
-      onSaveRich: (value, html) => onSaveDescription != null
-          ? onSaveDescription!(documentId, value)
-          : ArchitectWorkspaceStore.instance.updateDesignDescription(
-              documentId,
-              value,
-              descriptionHtml: html,
+  Future<void> _actions(BuildContext context) async {
+    final editable = ['pending', 'draft', 'rejected'].contains(status);
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      useSafeArea: true,
+      backgroundColor: AppColors.surfaceFor(context),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (sheet) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              name,
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
             ),
+            const SizedBox(height: 16),
+            if (editable) ...[
+              ListTile(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                tileColor: const Color(0xFFEAF4EE),
+                leading: const Icon(
+                  Icons.edit_outlined,
+                  color: Color(0xFF4F9672),
+                ),
+                title: const Text('Edit design'),
+                subtitle: const Text('Photos, categories and all details'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => Navigator.pop(sheet, 'edit'),
+              ),
+              const SizedBox(height: 10),
+              ListTile(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                tileColor: const Color(0xFFFFF1F1),
+                leading: const Icon(
+                  Icons.delete_outline_rounded,
+                  color: Color(0xFFC34E54),
+                ),
+                title: const Text(
+                  'Delete design',
+                  style: TextStyle(color: Color(0xFFC34E54)),
+                ),
+                subtitle: const Text('Remove this design from your library'),
+                onTap: () => Navigator.pop(sheet, 'delete'),
+              ),
+            ] else
+              const Text(
+                'This design has been approved. Contact support to request changes.',
+              ),
+          ],
+        ),
+      ),
     );
+    if (!context.mounted) return;
+    if (action == 'edit') {
+      await Navigator.of(context, rootNavigator: true).push<void>(
+        MaterialPageRoute(
+          builder: (editorContext) => ArchitectDesignUploadPage(
+            initial:
+                initial ??
+                DesignUploadDraft(
+                  documentId: documentId,
+                  title: name,
+                  description: description,
+                  descriptionHtml: descriptionHtml,
+                  categoryId: 'main_gate',
+                  paths: _images,
+                ),
+            submitDesign: submitDesign,
+            onBack: () => Navigator.pop(editorContext),
+            onUploaded: () => Navigator.pop(editorContext),
+          ),
+        ),
+      );
+    }
+    if (action == 'delete' && context.mounted) await _delete(context);
   }
 
   Future<void> _delete(BuildContext context) async {
@@ -458,7 +555,17 @@ class ArchitectDesignCard extends StatelessWidget {
       message: 'This removes the design from your approval queue and library.',
     );
     if (confirmed) {
-      await ArchitectWorkspaceStore.instance.deleteDesign(documentId);
+      try {
+        await ArchitectWorkspaceStore.instance.deleteDesign(documentId);
+      } catch (_) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Unable to delete this design. Please retry.'),
+            ),
+          );
+        }
+      }
     }
   }
 }

@@ -1,0 +1,38 @@
+{
+  "uid": "4JQl6U9FrHOnxPiwptk5pCNxPRX2",
+  "scanned": 7,
+  "repairable": [
+    {
+      "id": "sample-20260905-design-1",
+      "title": "Courtyard Line Main Gate",
+      "images": 3
+    },
+    {
+      "id": "sample-20260905-design-2",
+      "title": "Warm Walnut Entrance",
+      "images": 3
+    },
+    {
+      "id": "sample-20260905-design-3",
+      "title": "Oak Frame Room Door",
+      "images": 3
+    },
+    {
+      "id": "sample-20260905-design-4",
+      "title": "Garden View Lounge",
+      "images": 3
+    },
+    {
+      "id": "sample-20260905-design-5",
+      "title": "Soft Cove Ceiling",
+      "images": 3
+    },
+    {
+      "id": "sample-20260905-design-6",
+      "title": "Courtyard Residence",
+      "images": 3
+    }
+  ],
+  "repaired": 6,
+  "verifiedAt": "2026-09-05T13:34:19.631Z"
+}

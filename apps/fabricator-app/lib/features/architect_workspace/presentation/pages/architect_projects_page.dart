@@ -1,3 +1,4 @@
+import '../widgets/architect_saved_dialog.dart';
 import '../widgets/architect_description_editor.dart';
 import 'package:flutter/material.dart';
 import 'package:app/shared/widgets/firestore_image.dart';
@@ -327,6 +328,12 @@ class _ProjectEditorSheetState extends State<_ProjectEditorSheet> {
           assets: _assets,
           status: _status!,
         ),
+      );
+      if (!mounted) return;
+      await showArchitectSavedDialog(
+        context,
+        editing: widget.project != null,
+        project: true,
       );
       if (mounted) Navigator.pop(context);
     } catch (error) {

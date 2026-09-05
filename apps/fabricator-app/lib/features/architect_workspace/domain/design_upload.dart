@@ -2,6 +2,7 @@ import 'architect_design_taxonomy.dart';
 
 class DesignUploadDraft {
   const DesignUploadDraft({
+    this.documentId,
     required this.title,
     required this.description,
     this.descriptionHtml = '',
@@ -11,6 +12,7 @@ class DesignUploadDraft {
     this.categoryTags = const [],
     this.keywords = const [],
   });
+  final String? documentId;
   final String title, description, categoryId;
   final String descriptionHtml;
   final String? subcategoryId;

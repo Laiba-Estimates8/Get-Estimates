@@ -7,6 +7,7 @@ class WorkspaceDesignUploadRepository implements DesignUploadRepository {
   @override
   Future<void> submit(DesignUploadDraft draft) =>
       ArchitectWorkspaceStore.instance.saveDesignSet(
+        documentId: draft.documentId,
         files: draft.paths.map((path) => XFile(path)).toList(),
         title: draft.title,
         categoryId: draft.categoryId,

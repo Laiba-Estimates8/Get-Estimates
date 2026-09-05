@@ -1,0 +1,58 @@
+{
+  "uid": "4JQl6U9FrHOnxPiwptk5pCNxPRX2",
+  "updateTime": "2026-09-05T12:44:29.579695Z",
+  "architectWorkspace": {
+    "mapValue": {
+      "fields": {
+        "projects": {
+          "arrayValue": {
+            "values": [
+              {
+                "mapValue": {
+                  "fields": {
+                    "assetUrls": {
+                      "arrayValue": {
+                        "values": [
+                          {
+                            "stringValue": "https://firebasestorage.googleapis.com/v0/b/get-estimates-pk.firebasestorage.app/o/architect_projects%2F4JQl6U9FrHOnxPiwptk5pCNxPRX2%2Fdesigner_38_NEpRbDZVOUZySE9ueFBpd3B0azVwQ054UFJYMg_fd845cb8f74cab8a6622191382cad493%2Fasset_0?alt=media&token=985d3498-00ed-48fb-a998-63f09ff7c589"
+                          },
+                          {
+                            "stringValue": "https://firebasestorage.googleapis.com/v0/b/get-estimates-pk.firebasestorage.app/o/architect_projects%2F4JQl6U9FrHOnxPiwptk5pCNxPRX2%2Fdesigner_38_NEpRbDZVOUZySE9ueFBpd3B0azVwQ054UFJYMg_fd845cb8f74cab8a6622191382cad493%2Fasset_1?alt=media&token=4bc5504c-c68d-423b-aafb-ab4c0a6aee4c"
+                          }
+                        ]
+                      }
+                    },
+                    "client": {
+                      "stringValue": "Lahore"
+                    },
+                    "description": {
+                      "stringValue": "Hi..."
+                    },
+                    "descriptionHtml": {
+                      "stringValue": "<p><strong>Hi</strong>...</p>"
+                    },
+                    "id": {
+                      "stringValue": "designer_38_NEpRbDZVOUZySE9ueFBpd3B0azVwQ054UFJYMg_fd845cb8f74cab8a6622191382cad493"
+                    },
+                    "title": {
+                      "stringValue": "test"
+                    },
+                    "uploadOperationId": {
+                      "stringValue": "designer_38_NEpRbDZVOUZySE9ueFBpd3B0azVwQ054UFJYMg_9330a044ce3273a16baf3145b4dfd41b"
+                    },
+                    "status": {
+                      "stringValue": "Active"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "revision": {
+          "integerValue": "5"
+        }
+      }
+    }
+  }
+}
