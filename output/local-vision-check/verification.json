@@ -1,0 +1,24 @@
+{
+  "model": "gemma3:4b",
+  "elapsedSeconds": 93,
+  "result": {
+    "description": "The image depicts a grand, classical-style main gate leading to a large, two-story residence. The gate is constructed of dark, vertical ribbed panels set within a black frame. A decorative balcony with a black metal railing is visible above the gate. The building facade is light beige with a steeply pitched roof and large windows. The surrounding landscape includes manicured hedges and a paved driveway.",
+    "features": [
+      "Dark ribbed gate panels",
+      "Black gate frame",
+      "Decorative balcony with black metal railing",
+      "Light beige building facade",
+      "Steeply pitched roof",
+      "Large windows",
+      "Manicured hedges",
+      "Paved driveway"
+    ],
+    "specifications": [
+      "Confirm the gate’s overall dimensions",
+      "Measure the balcony railing height",
+      "Verify the window sizes",
+      "Check the roof pitch angle",
+      "Confirm the driveway material type"
+    ]
+  }
+}

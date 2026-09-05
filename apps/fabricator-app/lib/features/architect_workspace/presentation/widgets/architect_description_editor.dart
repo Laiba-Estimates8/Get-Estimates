@@ -44,23 +44,32 @@ class ArchitectDescriptionEditor extends StatelessWidget {
     required this.controller,
     this.label = 'Description',
     this.enabled = true,
+    this.action,
   });
   final RichDescriptionController controller;
   final String label;
   final bool enabled;
+  final Widget? action;
   @override
   Widget build(BuildContext context) {
     controller.quill.readOnly = !enabled;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: TextStyle(
-            color: AppColors.mutedFor(context),
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-          ),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: AppColors.mutedFor(context),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            ?action,
+          ],
         ),
         const SizedBox(height: 8),
         Container(

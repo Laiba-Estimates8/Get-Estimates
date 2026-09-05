@@ -1,3 +1,4 @@
+import '../widgets/architect_description_ai_button.dart';
 import '../widgets/architect_saved_dialog.dart';
 import '../widgets/architect_description_editor.dart';
 import 'package:flutter/material.dart';
@@ -478,6 +479,15 @@ class _ProjectEditorSheetState extends State<_ProjectEditorSheet> {
                         ),
                         const SizedBox(height: 12),
                         ArchitectDescriptionEditor(
+                          action: ArchitectDescriptionAiButton(
+                            controller: _description,
+                            enabled: !_saving,
+                            pictures: () => [
+                              ..._assets.map((p) => p.path),
+                              ...?widget.project?.assetUrls,
+                            ],
+                            contextText: () => _title.text,
+                          ),
                           controller: _description,
                           label: 'Description',
                         ),

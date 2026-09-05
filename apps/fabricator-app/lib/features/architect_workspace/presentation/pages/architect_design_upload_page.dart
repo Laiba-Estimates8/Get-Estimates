@@ -1,3 +1,4 @@
+import '../widgets/architect_description_ai_button.dart';
 import '../widgets/architect_saved_dialog.dart';
 import '../widgets/architect_description_editor.dart';
 import '../widgets/architect_selection_field.dart';
@@ -316,6 +317,13 @@ class _ArchitectDesignUploadPageState extends State<ArchitectDesignUploadPage> {
                   ),
                   const SizedBox(height: 18),
                   ArchitectDescriptionEditor(
+                    action: ArchitectDescriptionAiButton(
+                      controller: _description,
+                      enabled: !state.saving,
+                      pictures: () => _cubit.state.paths,
+                      contextText: () =>
+                          '${_title.text}; ${_cubit.state.categoryId}; ${_cubit.state.subcategoryId ?? ''}',
+                    ),
                     controller: _description,
                     label: 'Description *',
                     enabled: !state.saving,
