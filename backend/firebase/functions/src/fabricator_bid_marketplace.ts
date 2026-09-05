@@ -22,7 +22,7 @@ function normalizeCity(value: unknown): string {
 function cityFromData(data: Record<string, unknown>): string {
   const homeownerCityNormalized = trimOrEmpty(data.homeownerCityNormalized);
   if (homeownerCityNormalized) {
-    return homeownerCityNormalized;
+    return normalizeCity(homeownerCityNormalized);
   }
 
   for (const key of ["homeownerCity", "city", "location", "address"]) {
@@ -193,84 +193,92 @@ export const listFabricatorOpenBidProjects = functions.https.onCall(
     const accessProfile = await loadAccessProfile(uid);
 
     if (!accessProfile.cityNormalized || !accessProfile.workCategoryCode) {
-      return {
-        cityNormalized: accessProfile.cityNormalized,
-        listings: [],
-      };
+      throw new functions.https.HttpsError(
+        "failed-precondition",
+        "Complete your city and work category in your profile, then refresh listings.",
+      );
     }
 
     const now = new Date();
     const homeownerCityCache = new Map<string, string>();
-    const querySnapshot = await db
+    const baseQuery = db
       .collection("bid_projects")
       .where("homeownerCityNormalized", "==", accessProfile.cityNormalized)
       .orderBy("createdAt", "desc")
-      .limit(queryLimit)
-      .get();
+      .limit(queryLimit);
 
     const listings: Array<Record<string, unknown>> = [];
+    let cursor: admin.firestore.QueryDocumentSnapshot | undefined;
+    let rawCount = 0;
+    while (listings.length < openBidLimit) {
+      const querySnapshot = await (cursor ? baseQuery.startAfter(cursor) : baseQuery).get();
+      rawCount += querySnapshot.size;
+      if (querySnapshot.empty) break;
+      for (const doc of querySnapshot.docs) {
+        const data = (doc.data() || {}) as Record<string, unknown>;
 
-    for (const doc of querySnapshot.docs) {
-      const data = (doc.data() || {}) as Record<string, unknown>;
+        if (trimOrEmpty(data.source) === "fabricator_app") {
+          continue;
+        }
 
-      if (trimOrEmpty(data.source) === "fabricator_app") {
-        continue;
+        if (trimOrEmpty(data.homeownerId) === uid) {
+          continue;
+        }
+
+        if (!isOpenBidProject(data, now)) {
+          continue;
+        }
+
+        const projectWorkCategoryCode = resolveWorkCategoryCode(data);
+        if (
+          !projectWorkCategoryCode ||
+          projectWorkCategoryCode !== accessProfile.workCategoryCode
+        ) {
+          continue;
+        }
+
+        const projectCityNormalized = await loadProjectCityNormalized(
+          data,
+          homeownerCityCache,
+        );
+        if (
+          !projectCityNormalized ||
+          projectCityNormalized !== accessProfile.cityNormalized
+        ) {
+          continue;
+        }
+
+        if (await vendorAlreadyResponded(doc.id, uid)) {
+          continue;
+        }
+
+        listings.push({
+          projectId: doc.id,
+          source: trimOrEmpty(data.source),
+          homeownerId: trimOrEmpty(data.homeownerId),
+          homeownerName: trimOrEmpty(data.homeownerName) || "Customer",
+          projectTitle: trimOrEmpty(data.projectTitle),
+          scope: trimOrEmpty(data.scope),
+          estimatePayload: asPlainMap(data.estimatePayload),
+          estimatedAmountByApp: bidBudgetPkr(data),
+          createdAtMillis: toMillis(data.createdAt),
+          expiresAtMillis: toMillis(data.expiresAt),
+        });
+
+        if (listings.length >= openBidLimit) {
+          break;
+        }
       }
 
-      if (trimOrEmpty(data.homeownerId) === uid) {
-        continue;
-      }
-
-      if (!isOpenBidProject(data, now)) {
-        continue;
-      }
-
-      const projectWorkCategoryCode = resolveWorkCategoryCode(data);
-      if (
-        !projectWorkCategoryCode ||
-        projectWorkCategoryCode !== accessProfile.workCategoryCode
-      ) {
-        continue;
-      }
-
-      const projectCityNormalized = await loadProjectCityNormalized(
-        data,
-        homeownerCityCache,
-      );
-      if (
-        !projectCityNormalized ||
-        projectCityNormalized !== accessProfile.cityNormalized
-      ) {
-        continue;
-      }
-
-      if (await vendorAlreadyResponded(doc.id, uid)) {
-        continue;
-      }
-
-      listings.push({
-        projectId: doc.id,
-        source: trimOrEmpty(data.source),
-        homeownerId: trimOrEmpty(data.homeownerId),
-        homeownerName: trimOrEmpty(data.homeownerName) || "Customer",
-        projectTitle: trimOrEmpty(data.projectTitle),
-        scope: trimOrEmpty(data.scope),
-        estimatePayload: asPlainMap(data.estimatePayload),
-        estimatedAmountByApp: bidBudgetPkr(data),
-        createdAtMillis: toMillis(data.createdAt),
-        expiresAtMillis: toMillis(data.expiresAt),
-      });
-
-      if (listings.length >= openBidLimit) {
-        break;
-      }
+      if (querySnapshot.size < queryLimit) break;
+      cursor = querySnapshot.docs[querySnapshot.docs.length - 1];
     }
 
     functions.logger.info("listFabricatorOpenBidProjects", {
       uid,
       cityNormalized: accessProfile.cityNormalized,
       workCategoryCode: accessProfile.workCategoryCode,
-      rawCount: querySnapshot.size,
+      rawCount,
       resultCount: listings.length,
     });
 

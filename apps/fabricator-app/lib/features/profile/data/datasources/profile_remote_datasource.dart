@@ -347,7 +347,11 @@ class ProfileRemoteDataSource {
     }
 
     await user.reload();
-    var activeUser = _auth.currentUser ?? user;
+    var activeUser = _auth.currentUser;
+    if (activeUser == null || activeUser.uid != user.uid) {
+      throw FirebaseAuthException(code: 'user-not-found',
+          message: 'Your session changed. Sign in again before saving.');
+    }
 
     if (input.wantsPasswordChange) {
       final newPassword = input.newPassword.trim();
@@ -422,6 +426,10 @@ class ProfileRemoteDataSource {
     }
 
     final phoneNumber = input.phoneNumber.trim();
+    if (_auth.currentUser?.uid != user.uid) {
+      throw FirebaseAuthException(code: 'user-not-found',
+          message: 'Your session changed. Sign in again before saving.');
+    }
     final traceId = FabricatorLogger.traceId('profile-update');
     final usersStopwatch = Stopwatch()..start();
     FabricatorLogger.info('firestore_write_start', {

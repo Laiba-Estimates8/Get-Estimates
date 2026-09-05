@@ -35,6 +35,7 @@ class FabricatorMyProfilePage extends StatelessWidget {
     this.showBack = true,
     this.showPastProjectsViewAll = true,
     this.additionalContent,
+    this.isDesigner = false,
   });
 
   final FabricatorProfile? profileOverride;
@@ -42,6 +43,7 @@ class FabricatorMyProfilePage extends StatelessWidget {
   final bool showBack;
   final bool showPastProjectsViewAll;
   final Widget? additionalContent;
+  final bool isDesigner;
 
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
@@ -62,6 +64,7 @@ class FabricatorMyProfilePage extends StatelessWidget {
           showBack: showBack,
           showPastProjectsViewAll: showPastProjectsViewAll,
           additionalContent: additionalContent,
+          isDesigner: isDesigner,
         );
       },
     );
@@ -76,6 +79,7 @@ class ProfilePage extends StatefulWidget {
     this.showBack = true,
     this.showPastProjectsViewAll = true,
     this.additionalContent,
+    this.isDesigner = false,
     super.key,
   });
 
@@ -85,6 +89,7 @@ class ProfilePage extends StatefulWidget {
   final bool showBack;
   final bool showPastProjectsViewAll;
   final Widget? additionalContent;
+  final bool isDesigner;
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
@@ -378,6 +383,7 @@ class _ProfilePageState extends State<ProfilePage> {
                                         onPrimaryAction: () {
                                           context.pushNamed(
                                             AppRouter.fabricatorEditProfile,
+                                            extra: {'professionalRole': widget.isDesigner ? 'architect' : 'fabricator'},
                                           );
                                         },
                                       );
@@ -385,6 +391,7 @@ class _ProfilePageState extends State<ProfilePage> {
                                     onEdit: () {
                                       context.pushNamed(
                                         AppRouter.fabricatorEditProfile,
+                                        extra: {'professionalRole': widget.isDesigner ? 'architect' : 'fabricator'},
                                       );
                                     },
                                   ),

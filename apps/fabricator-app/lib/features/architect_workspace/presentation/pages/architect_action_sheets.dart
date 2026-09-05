@@ -89,6 +89,8 @@ Future<String?> showArchitectEditorSheet(
   return showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
+    isDismissible: false,
+    enableDrag: false,
     showDragHandle: true,
     backgroundColor: Colors.transparent,
     builder: (_) => _ArchitectEditor(

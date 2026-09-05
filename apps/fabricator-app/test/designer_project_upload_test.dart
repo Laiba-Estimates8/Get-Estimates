@@ -35,6 +35,7 @@ class Harness {
   bool online = false;
   int uploads = 0;
   int commits = 0;
+  int refreshes = 0;
   bool failCleanup = false;
   Completer<void>? cleanupGate;
   bool cleanupStarted = false;
@@ -67,6 +68,7 @@ class Harness {
     await outbox.initialize();
     repository = ProjectUploadRepository(
       outbox: outbox,
+      onCompleted: () async { refreshes++; },
       currentUid: () => uid,
       sessions: sessions.stream,
       isCommitted: (uid, id) async {
@@ -484,6 +486,7 @@ void main() {
         expect(h.outbox.operations.value, isEmpty);
         expect(h.uploads, 1);
         expect(h.commits, 1);
+      await eventually(() => h.refreshes >= 1);
         expect(h.workspace['revision'], 1);
         expect(await File(staged).exists(), isFalse);
       },
@@ -558,6 +561,7 @@ void main() {
         h.switchTo('owner');
         await h.repository.retry(op.id);
         expect(h.commits, 1);
+      await eventually(() => h.refreshes >= 1);
       },
     );
 
@@ -599,10 +603,12 @@ void main() {
       await Future.wait([first, second, due]);
       expect(h.uploads, 1);
       expect(h.commits, 1);
+      await eventually(() => h.refreshes >= 1);
       await h.outbox.runNow(
         op,
       ); // Stale snapshots must not resurrect completion.
       expect(h.commits, 1);
+      await eventually(() => h.refreshes >= 1);
     });
 
     test(
@@ -618,6 +624,7 @@ void main() {
         );
         expect(h.receipts, contains('owner/${op.id}'));
         expect(h.commits, 1);
+      await eventually(() => h.refreshes >= 1);
         h.workspace = {
           'revision': 5,
           'projects': <dynamic>[],
@@ -626,6 +633,7 @@ void main() {
         await h.restart();
         await h.repository.retry(op.id);
         expect(h.commits, 1);
+      await eventually(() => h.refreshes >= 1);
         expect(h.uploads, 1);
         expect(h.workspace['projects'], isEmpty);
         expect(h.workspace['revision'], 5);

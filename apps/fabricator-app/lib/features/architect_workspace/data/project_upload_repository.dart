@@ -8,6 +8,7 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:app/core/sync/fabricator_operation_outbox.dart';
 import 'package:app/core/sync/pending_fabricator_operation.dart';
 import '../domain/project_uploads.dart';
+import 'architect_workspace_store.dart';
 
 typedef UploadProjectAsset =
     Future<String> Function(
@@ -64,6 +65,7 @@ class ProjectUploadRepository implements ProjectUploadsRepository {
         },
         uploadAsset: _upload,
         commit: _commit,
+        onCompleted: () => ArchitectWorkspaceStore.instance.refreshAfterProjectUpload(),
         isCommitted: (uid, id) async =>
             (await FirebaseFirestore.instance
                     .collection('users')
@@ -248,7 +250,10 @@ class ProjectUploadRepository implements ProjectUploadsRepository {
       op.id,
     ).timeout(const Duration(seconds: 20));
     check();
-    if (committed) return;
+    if (committed) {
+      _refreshWorkspace();
+      return;
+    }
     final project = Map<String, dynamic>.from(op.payload['project'] as Map);
     final base = op.payload['baseProject'] == null
         ? null
@@ -267,6 +272,7 @@ class ProjectUploadRepository implements ProjectUploadsRepository {
       // Upgrade a marker-only replay to an immutable receipt before cleanup.
       await commit(uid, project, base, op.id, check);
       check();
+      _refreshWorkspace();
       return;
     }
     if (op.stagedAssetPaths.length != op.payload['assetCount']) {
@@ -290,7 +296,13 @@ class ProjectUploadRepository implements ProjectUploadsRepository {
     await commit(uid, {...project, 'assetUrls': urls}, base, op.id, check);
     check();
     // A cache refresh is best effort; it must not determine remote completion.
-    unawaited(onCompleted?.call().catchError((_) {}) ?? Future<void>.value());
+    _refreshWorkspace();
+  }
+
+  void _refreshWorkspace() {
+    // A refresh failure must never turn a committed upload into a failed write.
+    unawaited(Future<void>.sync(() async => await onCompleted?.call())
+        .catchError((Object _) {}));
   }
 
   @override

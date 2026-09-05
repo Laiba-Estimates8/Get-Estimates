@@ -45,3 +45,5 @@ This folder tracks day-wise changes for `apps/fabricator-app`.
 - Update this folder whenever fabricator app code, UX, or behavior changes.
 - Add new day files in `YYYY-MM-DD.md` format.
 - Keep entries end-user first and include verification status.
+
+- [2026-09-05](./2026-09-05.md) - Consolidated bug report fixes and shared validation.

@@ -82,6 +82,7 @@ class _ArchitectDashboardProfilePageState
           );
         }
         return FabricatorMyProfilePage(
+          isDesigner: true,
           profileOverride: _architectProfile(),
           onBack: widget.onBack,
           showBack: true,

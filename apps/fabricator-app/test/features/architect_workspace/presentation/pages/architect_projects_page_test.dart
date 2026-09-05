@@ -15,6 +15,8 @@ class _Workspace extends Mock implements ArchitectWorkspaceStore {
   String? get syncError => null;
   @override
   bool get pendingChanges => false;
+  @override
+  bool get isLoading => false;
 }
 
 class _Uploads extends Mock implements ProjectUploadsRepository {

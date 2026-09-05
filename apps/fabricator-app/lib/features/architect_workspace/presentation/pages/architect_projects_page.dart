@@ -79,6 +79,7 @@ class _ArchitectProjectsPageState extends State<ArchitectProjectsPage> {
                     ),
                   );
                 }),
+                if (_store.isLoading) const LinearProgressIndicator(),
                 if (_store.syncError != null)
                   ...[
                     Text(_store.syncError!),
@@ -86,7 +87,7 @@ class _ArchitectProjectsPageState extends State<ArchitectProjectsPage> {
                   ]
                 else if (_store.pendingChanges)
                   const Text('Pending sync')
-                else if (_filteredProjects.isEmpty)
+                else if (!_store.isLoading && _filteredProjects.isEmpty)
                   const _ProjectEmptyState(),
               ],
             ),

@@ -17,6 +17,7 @@ import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import '../widgets/workspace_recovery_panel.dart';
 
 const _dashboardPrimary = Color(0xFF4F9672);
 const _dashboardPrimaryDark = Color(0xFF3F7F62);
@@ -176,8 +177,8 @@ class _ArchitectDashboardScreenState extends State<ArchitectDashboardScreen> {
                             ),
                           ),
                           const Spacer(),
-                          Text(
-                            'Latest 2',
+                          if (_store.projects.isNotEmpty) Text(
+                            'Latest ${latestArchitectDashboardProjects(_store.projects).length}',
                             style: TextStyle(
                               color: AppColors.mutedFor(context),
                               fontSize: data.sp(11).clamp(9, 11),
@@ -186,7 +187,14 @@ class _ArchitectDashboardScreenState extends State<ArchitectDashboardScreen> {
                         ],
                       ),
                       const SizedBox(height: 10),
-                      _DashboardProjectList(
+                      if (_store.isLoading) const LinearProgressIndicator(),
+                      if (_store.syncError != null) ...[
+                        Text(_store.syncError!),
+                        WorkspaceRecoveryPanel(repository: _store),
+                      ],
+                      if (_store.projects.isNotEmpty ||
+                          (!_store.isLoading && _store.syncError == null))
+                        _DashboardProjectList(
                         projects: _store.projects,
                         onOpen: widget.onOpenProjects ?? () {},
                       ),

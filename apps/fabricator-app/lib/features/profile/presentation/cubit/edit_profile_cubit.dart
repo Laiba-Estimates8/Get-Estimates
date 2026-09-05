@@ -91,17 +91,19 @@ class EditProfileCubit extends Cubit<EditProfileState> {
   }
 
   Future<void> save(UpdateFabricatorProfileInput input) async {
+    if (isClosed || state.saving) return;
     emit(
       state.copyWith(saving: true, clearError: true, clearSuccessAction: true),
     );
     final result = await _updateProfile(input);
-    result.when(
+    if (isClosed) return;
+    await result.when<Future<void>>(
       success: (_) async {
         await _refreshAfterSuccessfulAction(
           EditProfileSuccessAction.saveProfile,
         );
       },
-      failure: (failure) {
+      failure: (failure) async {
         emit(state.copyWith(saving: false, error: failure.message));
       },
     );
@@ -145,6 +147,7 @@ class EditProfileCubit extends Cubit<EditProfileState> {
     EditProfileSuccessAction action,
   ) async {
     final refreshed = await _loadProfile();
+    if (isClosed) return;
     refreshed.when(
       success: (profile) {
         emit(

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:app/core/logging/fabricator_logger.dart';
 import 'package:app/core/sync/fabricator_operation_outbox.dart';
 import 'package:app/core/sync/pending_fabricator_operation.dart';
+import 'package:app/core/sync/watch_account_polling.dart';
 import 'package:app/features/bid_projects/data/mappers/bid_project_listing_mapper.dart';
 import 'package:app/features/bid_projects/data/models/bid_project_listing_record.dart';
 import 'package:app/features/bid_projects/domain/policies/bid_project_access_policy.dart';
@@ -869,20 +870,15 @@ class FirestoreFabricatorBidProjectsRepository
 
   @override
   Stream<List<FabricatorBidProjectListing>> watchOpenBidListings() {
-    return _auth.authStateChanges().asyncExpand((user) {
-      if (user == null) {
-        return Stream.value(const <FabricatorBidProjectListing>[]);
-      }
-      final traceId = _traceId('watch_open_bid_listings');
-      final stopwatch = Stopwatch()..start();
-      return Stream.fromFuture(
-        _loadOpenBidListingsViaCallable(
-          uid: user.uid,
-          traceId: traceId,
-          stopwatch: stopwatch,
-        ),
-      );
-    });
+    return watchAccountPolling(
+      accounts: _auth.authStateChanges().map((user) => user?.uid),
+      empty: const <FabricatorBidProjectListing>[],
+      fetch: (uid) => _loadOpenBidListingsViaCallable(
+        uid: uid,
+        traceId: _traceId('watch_open_bid_listings'),
+        stopwatch: Stopwatch()..start(),
+      ).timeout(const Duration(seconds: 30)),
+    );
   }
 
   @override

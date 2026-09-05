@@ -4,6 +4,26 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('empty input is recoverable and multiline text saves without a crash', (tester) async {
+    String? saved;
+    await tester.pumpWidget(MaterialApp(home: Builder(builder: (context) =>
+      TextButton(onPressed: () => showArchitectEditorSheet(context,
+        title: 'Edit description', label: 'Description', initialValue: '',
+        onSave: (value) async { saved = value; }), child: const Text('Edit')))));
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save changes'));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter a description before saving.'), findsOneWidget);
+    final text = List.filled(50, 'Courtyard & kitchen <design> — لاہور').join('\n');
+    await tester.enterText(find.byType(TextField), text);
+    await tester.tap(find.text('Save changes'));
+    await tester.pumpAndSettle();
+    expect(saved, text);
+    expect(find.byType(TextField), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('stalled save times out and retains editable text', (
     tester,
   ) async {

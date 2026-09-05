@@ -110,6 +110,48 @@ async function main() {
     }));
     console.log("PASS stale workspace project revision denied");
 
+    await assertSucceeds(setDoc(doc(db, 'users', 'qa-designer'), {
+      fullName: 'Designer Profile', name: 'Designer Profile',
+      phoneNumber: '+923001112233', phone: '+923001112233',
+      contactEmail: 'designer@example.com', about: 'Homes & interiors', city: 'Lahore',
+      architectWorkspace: {profileName: 'Designer Profile', profileLocation: 'Lahore',
+        profileBio: 'Homes & interiors', profileRole: 'Designer', profileSpecialties: 'Interior design'},
+      updatedAt: serverTimestamp(),
+    }, {merge: true}));
+    const savedProfile = (await getDoc(doc(db, 'users', 'qa-designer'))).data();
+    if (savedProfile.architectWorkspace.projects[0].id !== 'one' ||
+        savedProfile.architectWorkspace.profileSpecialties !== 'Interior design' ||
+        savedProfile.role !== 'architect') throw new Error('Profile save lost role, specialty or projects');
+    await assertFails(setDoc(doc(outsider.firestore(), 'users', 'qa-designer'), {about: 'overwrite'}, {merge: true}));
+    console.log('PASS full Designer edit payload persists without losing projects or role');
+
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const seed = ctx.firestore();
+      await setDoc(doc(seed, 'users', 'qa-vendor'), {role: 'fabricator', city: ' Lahore ', workCategoryCode: 'FWC-1'});
+      await setDoc(doc(seed, 'bid_projects', 'qa-eligible-marketplace'), {
+        homeownerId: 'qa-homeowner', homeownerCityNormalized: 'LAHORE',
+        source: 'homeowner_app', workCategoryCode: 'FWC-1', scope: 'windows', status: 'Live',
+        projectTitle: 'Eligible window request', createdAt: new Date(2026, 0, 1),
+        expiresAt: new Date(Date.now() + 86400000), estimatePayload: {width: 4, height: 5, budgetPkr: 40000},
+      });
+      for (let i = 0; i < 81; i++) {
+        await setDoc(doc(seed, 'bid_projects', `qa-other-category-${i}`), {
+          homeownerId: 'qa-homeowner', homeownerCityNormalized: 'LAHORE',
+          source: 'homeowner_app', workCategoryCode: 'FWC-2', scope: 'main_gate', status: 'Live',
+          createdAt: new Date(2026, 0, 2, 0, i), expiresAt: new Date(Date.now() + 86400000),
+        });
+      }
+    });
+    const {listFabricatorOpenBidProjects} = require('../functions/lib/fabricator_bid_marketplace');
+    const feed = await listFabricatorOpenBidProjects.run({}, {auth: {uid: 'qa-vendor'}});
+    const eligible = feed.listings.find((item) => item.projectId === 'qa-eligible-marketplace');
+    if (!eligible || eligible.estimatePayload.width !== 4 || eligible.estimatedAmountByApp !== 40000)
+      throw new Error('Eligible marketplace project hidden behind first page or payload altered');
+    if (feed.listings.some((item) => item.projectId.startsWith('qa-other-category')))
+      throw new Error('Unrelated work category leaked into marketplace');
+    console.log('PASS marketplace paginates past 81 unrelated projects with intact estimate fields');
+
+
     await env.withSecurityRulesDisabled(async (ctx) => {
       for (let i = 0; i < 12; i++) {
         await setDoc(doc(ctx.firestore(), "architect_public_profiles", `qa-hidden-${i}`), {

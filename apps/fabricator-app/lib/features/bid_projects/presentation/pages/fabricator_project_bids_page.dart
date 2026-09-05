@@ -156,13 +156,18 @@ class FabricatorProjectBidsPage extends StatelessWidget {
   }
 
   Widget _buildTopBar(BuildContext context, ResponsivePageData data) {
-    return FabricatorBackTitleHeaderRow(
-      data: data,
-      title: 'Bid on Estimates',
-      onBack: () {
-        context.goNamed(AppRouter.fabricatorInterface);
-      },
-    );
+    return Row(children: [
+      Expanded(child: FabricatorBackTitleHeaderRow(
+        data: data,
+        title: 'Bid on Estimates',
+        onBack: () => context.goNamed(AppRouter.fabricatorInterface),
+      )),
+      IconButton(
+        tooltip: 'Refresh listings',
+        onPressed: () => context.read<FabricatorBidFeedCubit>().start(),
+        icon: const Icon(Icons.refresh_rounded),
+      ),
+    ]);
   }
 
   Widget _buildSearchBar(BuildContext context, ResponsivePageData data) {

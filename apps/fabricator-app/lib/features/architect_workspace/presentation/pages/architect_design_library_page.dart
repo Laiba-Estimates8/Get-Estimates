@@ -97,12 +97,12 @@ class _ArchitectDesignLibraryPageState
                       final status = _normalizedStatus(data['status']);
                       final name = (data['fileName'] ?? 'Untitled design')
                           .toString();
-                      final path = (data['assetPath'] ?? name).toString();
+                      final documentId = entry.value.id;
                       final url = (data['assetUrl'] ?? '').toString();
-                      return _DesignCard(
+                      return ArchitectDesignCard(
                         index: index,
                         name: name,
-                        path: path,
+                        documentId: documentId,
                         status: status,
                         url: url,
                         description:
@@ -228,11 +228,13 @@ class _ArchitectDesignLibraryPageState
   }
 }
 
-class _DesignCard extends StatelessWidget {
-  const _DesignCard({
+class ArchitectDesignCard extends StatelessWidget {
+  const ArchitectDesignCard({
+    super.key,
+    this.onSaveDescription,
     required this.index,
     required this.name,
-    required this.path,
+    required this.documentId,
     required this.status,
     required this.url,
     required this.description,
@@ -240,7 +242,8 @@ class _DesignCard extends StatelessWidget {
   });
 
   final String name;
-  final String path;
+  final String documentId;
+  final Future<void> Function(String documentId, String description)? onSaveDescription;
   final int index;
   final String status;
   final String url;
@@ -556,17 +559,14 @@ class _DesignCard extends StatelessWidget {
   }
 
   Future<void> _editDescription(BuildContext context) async {
-    final result = await showArchitectEditorSheet(
+    await showArchitectEditorSheet(
       context,
       title: 'Refine design story',
       label: 'Design description',
       initialValue: description,
       hint: 'Describe style, materials, and project context',
-    );
-    if (result == null || result.trim().isEmpty) return;
-    await ArchitectWorkspaceStore.instance.updateDesignDescription(
-      path,
-      result,
+      onSave: (value) => (onSaveDescription ??
+          ArchitectWorkspaceStore.instance.updateDesignDescription)(documentId, value),
     );
   }
 
@@ -577,7 +577,7 @@ class _DesignCard extends StatelessWidget {
       message: 'This removes the design from your approval queue and library.',
     );
     if (confirmed) {
-      await ArchitectWorkspaceStore.instance.deleteDesign(path);
+      await ArchitectWorkspaceStore.instance.deleteDesign(documentId);
     }
   }
 }

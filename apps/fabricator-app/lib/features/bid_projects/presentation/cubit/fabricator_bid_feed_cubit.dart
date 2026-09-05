@@ -44,15 +44,18 @@ class FabricatorBidFeedCubit extends Cubit<FabricatorBidFeedState> {
   StreamSubscription<List<FabricatorBidProjectListing>>? _subscription;
 
   void start() {
+    if (isClosed) return;
     _subscription?.cancel();
     emit(state.copyWith(loading: true, clearError: true));
     _subscription = _watchOpenBidListings().listen(
       (listings) {
+        if (isClosed) return;
         emit(
           state.copyWith(loading: false, listings: listings, clearError: true),
         );
       },
       onError: (Object error, StackTrace stackTrace) {
+        if (isClosed) return;
         emit(state.copyWith(loading: false, error: '$error'));
       },
     );

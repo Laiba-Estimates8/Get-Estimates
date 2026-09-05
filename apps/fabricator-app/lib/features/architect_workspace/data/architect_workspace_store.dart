@@ -173,6 +173,14 @@ class ArchitectWorkspaceStore extends ChangeNotifier
   int _sessionGeneration = 0;
   Future<void> _saveTail = Future.value();
   int _remoteRevision = 0;
+  Future<void>? _loadFuture;
+  bool isLoading = false;
+
+  Future<void> refreshAfterProjectUpload() async {
+    // A read already in flight may have started before the upload committed.
+    await _loadFuture;
+    await load();
+  }
 
   (String, int) _captureSession() {
     final uid = FirebaseAuth.instance.currentUser?.uid;
@@ -191,7 +199,29 @@ class ArchitectWorkspaceStore extends ChangeNotifier
 
   String _key(String base, String uid) => '$_cachePrefix.$uid.$base';
 
-  Future<void> load() async {
+  Future<void> load() {
+    return _loadFuture ??= _loadAndNotify().whenComplete(() {
+      _loadFuture = null;
+    });
+  }
+
+  Future<void> _loadAndNotify() async {
+    isLoading = true;
+    // Defer notification past initState/build of a newly opened workspace page.
+    await Future<void>.value();
+    notifyListeners();
+    try {
+      await _saveTail;
+      await _loadWorkspace();
+    } catch (_) {
+      syncError = 'Unable to load your workspace. Check your connection and retry.';
+    } finally {
+      isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _loadWorkspace() async {
     final preferences = await SharedPreferences.getInstance();
     await _clearLegacyCache(preferences);
     final uid = FirebaseAuth.instance.currentUser?.uid.trim() ?? '';
@@ -199,6 +229,11 @@ class ArchitectWorkspaceStore extends ChangeNotifier
       _resetActiveState();
       await preferences.remove(_activeUidKey);
       notifyListeners();
+      return;
+    }
+    if (_activeUid == uid) {
+      // Do not replace newer in-memory edits with an older device cache.
+      await _loadRemote();
       return;
     }
     if (_activeUid != uid) _resetActiveState();
@@ -279,7 +314,6 @@ class ArchitectWorkspaceStore extends ChangeNotifier
     }
     _checkSession(session);
     await _loadRemote();
-    lastSyncedAt = DateTime.now();
     notifyListeners();
   }
 
@@ -789,7 +823,8 @@ class ArchitectWorkspaceStore extends ChangeNotifier
       final snapshot = await FirebaseFirestore.instance
           .collection('users')
           .doc(user.uid)
-          .get();
+          .get(const GetOptions(source: Source.server))
+          .timeout(const Duration(seconds: 20));
       final userData = snapshot.data() ?? const <String, dynamic>{};
       if (FirebaseAuth.instance.currentUser?.uid != user.uid ||
           _activeUid != user.uid ||
@@ -798,6 +833,7 @@ class ArchitectWorkspaceStore extends ChangeNotifier
         return;
       }
       syncError = null;
+      lastSyncedAt = DateTime.now();
       final rawWorkspace = userData['architectWorkspace'];
       final workspace = rawWorkspace is Map
           ? Map<String, dynamic>.from(rawWorkspace)
