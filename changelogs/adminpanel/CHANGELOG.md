@@ -4,6 +4,8 @@ This folder tracks day-wise changes for `apps/admin-panel`.
 
 ## Latest Entries
 
+- [2026-09-05](./2026-09-05.md) - Simplified Aluminum base pricing by removing brand controls while preserving brand-specific discounts and compatibility rows.
+
 - [2026-09-01](./2026-09-01.md) - Preserved real generated thumbnail metadata across Inspiration publishing and replacement flows.
 - [2026-09-01](./2026-09-01.md) - Loaded the complete Drafts review queue with accurate fetched and displayed totals.
 

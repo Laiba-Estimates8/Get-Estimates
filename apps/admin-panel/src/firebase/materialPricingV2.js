@@ -58,6 +58,52 @@ export const BRAND_ROWS = [
   { id: "pak_altech", label: "PAK - Altech" },
 ];
 
+export const CANONICAL_ALUMINUM_BRAND_ID = "chawla";
+
+const ALUMINUM_SECTION_IDENTITY_FIELDS = [
+  "glazing",
+  "gauge",
+  "operation",
+  "sectionName",
+  "sectionRole",
+  "formulaRule",
+  "formulaType",
+  "panelConfiguration",
+  "requiresUserInput",
+];
+
+const ALUMINUM_COLOR_ADDON_IDENTITY_FIELDS = [
+  "addonId",
+  "frameColorAddOn",
+  "addonType",
+  "priceType",
+];
+
+function normalizedIdentityValue(value) {
+  return value == null ? "" : String(value).trim().toLowerCase();
+}
+
+function rowIdentity(row, fields) {
+  return fields.map((field) => [field, normalizedIdentityValue(row?.[field])]);
+}
+
+export function aluminumSectionRowIdentity(row) {
+  return JSON.stringify(rowIdentity(row, ALUMINUM_SECTION_IDENTITY_FIELDS));
+}
+
+export function aluminumColorAddonRowIdentity(row) {
+  return JSON.stringify(rowIdentity(row, ALUMINUM_COLOR_ADDON_IDENTITY_FIELDS));
+}
+
+export function updateEquivalentAluminumRows(rows, targetRow, patch, identityFn) {
+  if (!Array.isArray(rows) || !targetRow || typeof targetRow !== "object") return rows;
+  const getIdentity = identityFn ?? aluminumSectionRowIdentity;
+  const targetIdentity = getIdentity(targetRow);
+  return rows.map((row) => (
+    getIdentity(row) === targetIdentity ? { ...row, ...patch } : row
+  ));
+}
+
 export const SINGLE_GAUGES = ["0.9mm", "1.2mm", "1.6mm", "2.0mm"];
 export const DOUBLE_GAUGES = ["1.6mm", "2.0mm"];
 export const OPERATIONS = ["Sliding", "Fixed", "Hinged"];
