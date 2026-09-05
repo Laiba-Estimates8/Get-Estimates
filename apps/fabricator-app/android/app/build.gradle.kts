@@ -1,4 +1,6 @@
+import com.android.build.api.dsl.ApplicationExtension
 import java.util.Properties
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     id("com.android.application")
@@ -24,8 +26,17 @@ val hasReleaseSigningCredentials =
     releaseSigningPropertyNames.all { propertyName ->
         !keystoreProperties.getProperty(propertyName).isNullOrBlank()
     }
+val isReleaseTask = gradle.startParameter.taskNames.any { taskName ->
+    taskName.contains("Release", ignoreCase = true)
+}
+if (isReleaseTask && !hasReleaseSigningCredentials) {
+    throw GradleException(
+        "Fabricator release builds require apps/fabricator-app/android/key.properties " +
+            "and the configured upload keystore.",
+    )
+}
 
-android {
+extensions.configure<ApplicationExtension> {
     namespace = "app.getestimates.fb"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
@@ -47,10 +58,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_17.toString()
-    }
-
     defaultConfig {
         applicationId = "app.getestimates.fb"
         minSdk = flutter.minSdkVersion
@@ -67,18 +74,14 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            signingConfig =
-                if (hasReleaseSigningCredentials) {
-                    signingConfigs.getByName("release")
-                } else {
-                    logger.warn(
-                        "Fabricator release signing credentials are missing. " +
-                            "Using debug signing for local release verification only; " +
-                            "this artifact must not be uploaded to a store.",
-                    )
-                    signingConfigs.getByName("debug")
-                }
+            signingConfig = signingConfigs.getByName("release")
         }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
     }
 }
 

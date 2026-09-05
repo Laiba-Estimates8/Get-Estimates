@@ -136,4 +136,4 @@ jobs:
         run: |
           flutter clean
           flutter pub get
-          flutter build apk --release --split-per-abi --no-pub
+          flutter build apk --release --target-platform android-arm64 --no-pub

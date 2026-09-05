@@ -1,6 +1,7 @@
 import 'package:app/core/result/result.dart';
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_gallery_item.dart';
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_carousel_page.dart';
+import 'package:app/features/inspiration_gallery/domain/entities/inspiration_feed_surface.dart';
 
 abstract class InspirationGalleryRepository {
   Stream<List<InspirationGalleryItem>> watchGalleryItems();
@@ -18,5 +19,6 @@ abstract class InspirationGalleryRepository {
   Future<Result<InspirationCarouselPage>> loadCarouselPage({
     String cursor = '',
     int pageSize = 10,
+    InspirationFeedSurface surface = InspirationFeedSurface.fabricator,
   });
 }

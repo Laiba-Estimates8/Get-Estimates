@@ -22,7 +22,6 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:app/core/di/injector.dart';
-import 'package:app/core/router/route_payloads.dart';
 import 'package:app/features/inspiration_gallery/presentation/cubit/inspiration_gallery_cubit.dart';
 import 'package:app/shared/widgets/app_coming_soon_sheet.dart';
 
@@ -41,85 +40,6 @@ class _ArchitectWorkspaceShellPageState
   @override
   Widget build(BuildContext context) {
     final navData = _navData(context);
-    final pages = <Widget>[
-      BlocProvider<InspirationGalleryCubit>(
-        create: (_) =>
-            getIt<InspirationGalleryCubit>()
-              ..initialize(const InspirationGalleryRoutePayload()),
-        child: ArchitectDashboardScreen(
-          onMenuTap: () => _scaffoldKey.currentState?.openDrawer(),
-          onOpenDesigns: () => _openProtectedIndex(
-            5,
-            title: 'Log in to open catalogue',
-            message:
-                'Enter your phone number to manage approved and pending designs.',
-          ),
-          onOpenInspiration: () => setState(() => _selectedIndex = 9),
-          onOpenProjects: () => _openProtectedIndex(
-            2,
-            title: 'Log in to view projects',
-            message: 'Enter your phone number to open your Designer projects.',
-          ),
-          onOpenProfile: () => _openProtectedIndex(
-            10,
-            title: 'Log in to view profile',
-            message: 'Enter your phone number to open your Designer profile.',
-          ),
-          onOpenMessages: () => _openProtectedIndex(
-            1,
-            title: 'Log in to view messages',
-            message: 'Enter your phone number to open your homeowner messages.',
-          ),
-          onOpenServices: () => showComingSoonSheet(
-            context,
-            title: 'Coming soon',
-            message: "Let's Calculate will be available soon.",
-          ),
-        ),
-      ),
-      _ArchitectLeadsPage(
-        onBack: () => setState(() => _selectedIndex = 0),
-        onSectionSelected: (section) {
-          if (section == 'My Designs') setState(() => _selectedIndex = 5);
-          if (section == 'Portfolio') setState(() => _selectedIndex = 4);
-        },
-      ),
-      const ArchitectProjectsPage(),
-      ArchitectProfilePage(
-        onUploadDesign: () => setState(() => _selectedIndex = 8),
-        onSignOut: _signOut,
-      ),
-      ArchitectPortfolioStudioPage(
-        onBack: () => setState(() => _selectedIndex = 0),
-        onSectionSelected: (section) {
-          if (section == 'My Leads') setState(() => _selectedIndex = 1);
-          if (section == 'My Designs') setState(() => _selectedIndex = 5);
-        },
-      ),
-      ArchitectDesignLibraryPage(
-        onBack: () => setState(() => _selectedIndex = 0),
-        onUpload: () => setState(() => _selectedIndex = 8),
-        onSectionSelected: (section) {
-          if (section == 'My Leads') setState(() => _selectedIndex = 1);
-          if (section == 'Portfolio') setState(() => _selectedIndex = 4);
-        },
-      ),
-      ArchitectServicesRatesPage(
-        onBack: () => setState(() => _selectedIndex = 0),
-      ),
-      ArchitectProfilePage(onSignOut: _signOut),
-      ArchitectDesignUploadPage(
-        onBack: () => setState(() => _selectedIndex = 5),
-        onUploaded: () => setState(() => _selectedIndex = 5),
-      ),
-      ArchitectInspirationGalleryPage(
-        onBack: () => setState(() => _selectedIndex = 0),
-      ),
-      ArchitectDashboardProfilePage(
-        onBack: () => setState(() => _selectedIndex = 0),
-        onOpenServices: () => setState(() => _selectedIndex = 6),
-      ),
-    ];
 
     return Scaffold(
       key: _scaffoldKey,
@@ -153,7 +73,7 @@ class _ArchitectWorkspaceShellPageState
                 child: ArchitectReveal(
                   duration: const Duration(milliseconds: 480),
                   distance: 12,
-                  child: IndexedStack(index: _selectedIndex, children: pages),
+                  child: _buildSelectedPage(),
                 ),
               ),
             ),
@@ -180,6 +100,87 @@ class _ArchitectWorkspaceShellPageState
         ],
       ),
     );
+  }
+
+  Widget _buildSelectedPage() {
+    return switch (_selectedIndex) {
+      0 => BlocProvider<InspirationGalleryCubit>(
+        create: (_) => getIt<InspirationGalleryCubit>(),
+        child: ArchitectDashboardScreen(
+          onMenuTap: () => _scaffoldKey.currentState?.openDrawer(),
+          onOpenDesigns: () => _openProtectedIndex(
+            5,
+            title: 'Log in to open catalogue',
+            message:
+                'Enter your phone number to manage approved and pending designs.',
+          ),
+          onOpenInspiration: () => setState(() => _selectedIndex = 9),
+          onOpenProjects: () => _openProtectedIndex(
+            2,
+            title: 'Log in to view projects',
+            message: 'Enter your phone number to open your Designer projects.',
+          ),
+          onOpenProfile: () => _openProtectedIndex(
+            10,
+            title: 'Log in to view profile',
+            message: 'Enter your phone number to open your Designer profile.',
+          ),
+          onOpenMessages: () => _openProtectedIndex(
+            1,
+            title: 'Log in to view messages',
+            message: 'Enter your phone number to open your homeowner messages.',
+          ),
+          onOpenServices: () => showComingSoonSheet(
+            context,
+            title: 'Coming soon',
+            message: "Let's Calculate will be available soon.",
+          ),
+        ),
+      ),
+      1 => _ArchitectLeadsPage(
+        onBack: () => setState(() => _selectedIndex = 0),
+        onSectionSelected: (section) {
+          if (section == 'My Designs') setState(() => _selectedIndex = 5);
+          if (section == 'Portfolio') setState(() => _selectedIndex = 4);
+        },
+      ),
+      2 => const ArchitectProjectsPage(),
+      3 => ArchitectProfilePage(
+        onUploadDesign: () => setState(() => _selectedIndex = 8),
+        onSignOut: _signOut,
+      ),
+      4 => ArchitectPortfolioStudioPage(
+        onBack: () => setState(() => _selectedIndex = 0),
+        onSectionSelected: (section) {
+          if (section == 'My Leads') setState(() => _selectedIndex = 1);
+          if (section == 'My Designs') setState(() => _selectedIndex = 5);
+        },
+      ),
+      5 => ArchitectDesignLibraryPage(
+        onBack: () => setState(() => _selectedIndex = 0),
+        onUpload: () => setState(() => _selectedIndex = 8),
+        onSectionSelected: (section) {
+          if (section == 'My Leads') setState(() => _selectedIndex = 1);
+          if (section == 'Portfolio') setState(() => _selectedIndex = 4);
+        },
+      ),
+      6 => ArchitectServicesRatesPage(
+        onBack: () => setState(() => _selectedIndex = 0),
+      ),
+      7 => ArchitectProfilePage(onSignOut: _signOut),
+      8 => ArchitectDesignUploadPage(
+        onBack: () => setState(() => _selectedIndex = 5),
+        onUploaded: () => setState(() => _selectedIndex = 5),
+      ),
+      9 => ArchitectInspirationGalleryPage(
+        onBack: () => setState(() => _selectedIndex = 0),
+      ),
+      10 => ArchitectDashboardProfilePage(
+        onBack: () => setState(() => _selectedIndex = 0),
+        onOpenServices: () => setState(() => _selectedIndex = 6),
+      ),
+      _ => const SizedBox.shrink(),
+    };
   }
 
   ResponsivePageData _navData(BuildContext context) {

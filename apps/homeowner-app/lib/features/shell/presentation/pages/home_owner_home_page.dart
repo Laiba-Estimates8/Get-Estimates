@@ -32,6 +32,7 @@ import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
+
 // Deferred for future release: homeowner story UI is temporarily disabled.
 // import 'package:get_estimates_stories/get_estimates_stories.dart';
 
@@ -3638,7 +3639,7 @@ class _EstimatorCard extends StatefulWidget {
 
 class _EstimatorCardState extends State<_EstimatorCard>
     with WidgetsBindingObserver {
-  static const int _carouselPrefetchCount = 8;
+  static const int _carouselPrefetchCount = 2;
 
   late PageController _pageController;
   Timer? _timer;

@@ -6,6 +6,7 @@
   "main": "lib/index.js",
   "scripts": {
     "build": "tsc",
+    "test": "npm run build && node --test lib/__tests__/*.test.js",
     "serve": "npm run build && firebase emulators:start --only functions",
     "deploy": "firebase deploy --only functions",
     "migrate-railings-grills": "node tools/migrate-railings-grills-firestore.js",
@@ -21,10 +22,12 @@
     "migrate-fabricator-payments-dry-run": "node tools/migrate-fabricator-payment-requests.js --dry-run",
     "migrate-fabricator-payments-execute": "node tools/migrate-fabricator-payment-requests.js --execute",
     "migrate-user-roles-dry-run": "node tools/migrate-user-role-normalization.js --dry-run",
-    "migrate-user-roles-execute": "node tools/migrate-user-role-normalization.js --execute"
+    "migrate-user-roles-execute": "node tools/migrate-user-role-normalization.js --execute",
+    "migrate-inspiration-media-dry-run": "node tools/migrate-inspiration-media-v2.js",
+    "migrate-inspiration-media-execute": "node tools/migrate-inspiration-media-v2.js --execute"
   },
   "engines": {
-    "node": "20"
+    "node": "22"
   },
   "dependencies": {
     "firebase-admin": "^13.0.2",

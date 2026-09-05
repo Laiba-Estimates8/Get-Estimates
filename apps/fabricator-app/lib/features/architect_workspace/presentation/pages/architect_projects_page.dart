@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:app/shared/widgets/firestore_image.dart';
 
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/architect_workspace/data/architect_workspace_store.dart';
@@ -140,7 +141,7 @@ class _ArchitectProjectsPageState extends State<ArchitectProjectsPage> {
       context,
       title: 'Delete this project?',
       message:
-          'The project and its presentation entry will be removed from your architect workspace.',
+          'The project and its presentation entry will be removed from your designer workspace.',
     );
     if (shouldDelete) await _store.deleteProject(index);
   }
@@ -526,17 +527,16 @@ class _ProjectVisualCardState extends State<_ProjectVisualCard> {
                           itemCount: assets.length,
                           onPageChanged: (value) =>
                               setState(() => _page = value),
-                          itemBuilder: (context, index) => Image.network(
-                            assets[index],
+                          itemBuilder: (context, index) => FirestoreImage(
+                            uri: assets[index],
                             fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) =>
-                                const ColoredBox(
-                                  color: Color(0xFFEAF4EF),
-                                  child: Icon(
-                                    Icons.broken_image_outlined,
-                                    color: Color(0xFF4F9672),
-                                  ),
-                                ),
+                            placeholder: const ColoredBox(
+                              color: Color(0xFFEAF4EF),
+                              child: Icon(
+                                Icons.broken_image_outlined,
+                                color: Color(0xFF4F9672),
+                              ),
+                            ),
                           ),
                         ),
                         if (assets.length > 1)

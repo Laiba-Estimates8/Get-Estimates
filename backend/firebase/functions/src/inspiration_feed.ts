@@ -1,6 +1,12 @@
 import * as admin from "firebase-admin";
 import {HttpsError, onCall} from "firebase-functions/v2/https";
 import {onDocumentWritten} from "firebase-functions/v2/firestore";
+import {
+  InspirationFeedSurface,
+  inspirationFeedVisibility,
+  inspirationFeedVisibilityField,
+  lightweightInspirationFeedDto,
+} from "./inspiration_feed_contract";
 
 const FEED_COLLECTION = "inspiration_feed";
 const DEFAULT_PAGE_SIZE = 8;
@@ -101,13 +107,14 @@ function buildFeedRecord(
   const explicitRatio = numeric(data, ["aspectRatio", "previewAspectRatio", "imageAspectRatio"]);
   const aspectRatio = explicitRatio ?? (width && height ? width / height : 1);
   const productId = kind === "product" ? sourceId : text(data.productId);
+  const visibility = inspirationFeedVisibility(data.targetApps);
   const searchText = [title, description, categoryId, subCategoryId, ...allTags]
     .join(" ").toLowerCase();
   const updatedAt = data.updatedAt instanceof admin.firestore.Timestamp ?
     data.updatedAt : admin.firestore.Timestamp.now();
 
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     sourceKind: kind,
     sourceId,
     productId,
@@ -121,7 +128,13 @@ function buildFeedRecord(
     allTags,
     searchText,
     status: "active",
+    ...visibility,
     thumbnailUrl: thumbnailUrl || fallbackImageUrl,
+    thumbnailStoragePath: text(data.thumbnailStoragePath),
+    previewImageUrl: firstString(data, ["previewImageUrl", "thumbnailUrl"]),
+    previewStoragePath: text(data.previewStoragePath),
+    originalStoragePath: firstString(data, ["originalStoragePath", "storagePath"]),
+    contentVersion: firstString(data, ["contentVersion", "sourceUpdatedAt"]),
     fallbackImageUrl,
     galleryImageUrls: urls,
     previewWidth: width ?? 400,
@@ -210,29 +223,45 @@ export const listInspirationFeed = onCall(async (request) => {
   const subCategoryId = normalized(input.subCategoryId);
   const tags = stringList(input.tags).map((tag) => tag.toLowerCase());
   const cursor = decodeCursor(input.cursor);
-  const snapshot = await admin.firestore().collection(FEED_COLLECTION)
-    .where("status", "==", "active").get();
+  const supportedSurfaces = new Set<InspirationFeedSurface>([
+    "homeowner_carousel",
+    "fabricator_carousel",
+    "designer_carousel",
+  ]);
+  if (!supportedSurfaces.has(surface as InspirationFeedSurface)) {
+    throw new HttpsError("invalid-argument", "Unsupported inspiration surface.");
+  }
+  if (query || tags.length > 0 || categoryId || subCategoryId) {
+    throw new HttpsError(
+      "invalid-argument",
+      "Carousel filtering is not supported by this endpoint.",
+    );
+  }
 
-  const matching = snapshot.docs.filter((doc) => {
-    const data = doc.data();
-    if (!text(data.thumbnailUrl)) return false;
-    if (surface === "homeowner_carousel" && data.isArchitecture === true) return false;
-    if (categoryId && text(data.categoryId) !== categoryId) return false;
-    if (subCategoryId && text(data.subCategoryId) !== subCategoryId) return false;
-    const rowTags = stringList(data.allTags).map((tag) => tag.toLowerCase());
-    if (tags.some((tag) => !rowTags.includes(tag))) return false;
-    return !query || text(data.searchText).includes(query);
-  }).sort((a, b) => {
-    const aMs = (a.data().updatedAt as admin.firestore.Timestamp | undefined)?.toMillis() ?? 0;
-    const bMs = (b.data().updatedAt as admin.firestore.Timestamp | undefined)?.toMillis() ?? 0;
-    return bMs - aMs || b.id.localeCompare(a.id);
-  });
-
-  const afterCursor = cursor ? matching.filter((doc) => {
-    const ms = (doc.data().updatedAt as admin.firestore.Timestamp | undefined)?.toMillis() ?? 0;
-    return ms < cursor.updatedAtMs || (ms === cursor.updatedAtMs && doc.id.localeCompare(cursor.id) < 0);
-  }) : matching;
-  const pageDocs = afterCursor.slice(0, pageSize);
+  const typedSurface = surface as InspirationFeedSurface;
+  const visibilityField = inspirationFeedVisibilityField(typedSurface);
+  let baseQuery: FirebaseFirestore.Query = admin.firestore()
+    .collection(FEED_COLLECTION)
+    .where("status", "==", "active")
+    .where(visibilityField, "==", true);
+  if (typedSurface === "homeowner_carousel") {
+    baseQuery = baseQuery.where("isArchitecture", "==", false);
+  }
+  let pageQuery = baseQuery
+    .orderBy("updatedAt", "desc")
+    .orderBy(admin.firestore.FieldPath.documentId(), "desc");
+  if (cursor) {
+    pageQuery = pageQuery.startAfter(
+      admin.firestore.Timestamp.fromMillis(cursor.updatedAtMs),
+      cursor.id,
+    );
+  }
+  const [pageSnapshot, countSnapshot] = await Promise.all([
+    pageQuery.limit(pageSize + 1).get(),
+    baseQuery.count().get(),
+  ]);
+  const hasMore = pageSnapshot.docs.length > pageSize;
+  const pageDocs = pageSnapshot.docs.slice(0, pageSize);
   const last = pageDocs.at(-1);
   const nextCursor = last ? encodeCursor(
     (last.data().updatedAt as admin.firestore.Timestamp | undefined)?.toMillis() ?? 0,
@@ -240,11 +269,11 @@ export const listInspirationFeed = onCall(async (request) => {
   ) : "";
 
   return {
-    schemaVersion: 1,
-    items: pageDocs.map((doc) => ({id: doc.id, ...doc.data()})),
-    totalCount: matching.length,
+    schemaVersion: 2,
+    items: pageDocs.map((doc) => lightweightInspirationFeedDto(doc.id, doc.data())),
+    totalCount: countSnapshot.data().count,
     nextCursor,
-    hasMore: afterCursor.length > pageDocs.length,
+    hasMore,
   };
 });
 

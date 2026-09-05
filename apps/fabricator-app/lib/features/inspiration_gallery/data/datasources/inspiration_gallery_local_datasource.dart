@@ -1,7 +1,25 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:app/features/inspiration_gallery/data/models/inspiration_gallery_item_model.dart';
+import 'package:app/features/inspiration_gallery/domain/entities/inspiration_feed_surface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+class CachedInspirationCarouselPage {
+  const CachedInspirationCarouselPage({
+    required this.items,
+    required this.totalCount,
+    required this.nextCursor,
+    required this.hasMore,
+    required this.savedAt,
+  });
+
+  final List<InspirationGalleryItemModel> items;
+  final int totalCount;
+  final String nextCursor;
+  final bool hasMore;
+  final DateTime savedAt;
+}
 
 class InspirationGalleryLocalDataSource {
   InspirationGalleryLocalDataSource({
@@ -13,6 +31,7 @@ class InspirationGalleryLocalDataSource {
   static const _cachedGallerySavedAtKey =
       'inspiration.cachedGalleryItems.savedAt.v4';
   static const _savedWishlistKey = 'inspiration.savedWishlist';
+  static const _carouselCacheVersion = 'v1';
 
   final Duration cacheLifetime;
   final DateTime Function() _now;
@@ -59,6 +78,63 @@ class InspirationGalleryLocalDataSource {
       );
     }
   }
+
+  Future<CachedInspirationCarouselPage?> loadCachedCarouselPage(
+    InspirationFeedSurface surface,
+  ) async {
+    final preferences = await SharedPreferences.getInstance();
+    final raw = preferences.getString(_carouselKey(surface));
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return null;
+      final data = Map<String, dynamic>.from(decoded);
+      final items = (data['items'] as List? ?? const <Object>[])
+          .whereType<Map>()
+          .map(
+            (item) => InspirationGalleryItemModel.fromJson(
+              Map<String, dynamic>.from(item),
+            ),
+          )
+          .where((item) => item.id.isNotEmpty && item.imageUrl.isNotEmpty)
+          .toList(growable: false);
+      final savedAtMs = (data['savedAtMs'] as num?)?.toInt();
+      if (items.isEmpty || savedAtMs == null) return null;
+      return CachedInspirationCarouselPage(
+        items: items,
+        totalCount: (data['totalCount'] as num?)?.toInt() ?? items.length,
+        nextCursor: (data['nextCursor'] ?? '').toString(),
+        hasMore: data['hasMore'] == true,
+        savedAt: DateTime.fromMillisecondsSinceEpoch(savedAtMs),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> saveCachedCarouselPage(
+    InspirationFeedSurface surface, {
+    required List<InspirationGalleryItemModel> items,
+    required int totalCount,
+    required String nextCursor,
+    required bool hasMore,
+  }) async {
+    if (items.isEmpty) return;
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString(
+      _carouselKey(surface),
+      jsonEncode(<String, Object?>{
+        'items': items.map((item) => item.toJson()).toList(growable: false),
+        'totalCount': totalCount,
+        'nextCursor': nextCursor,
+        'hasMore': hasMore,
+        'savedAtMs': _now().millisecondsSinceEpoch,
+      }),
+    );
+  }
+
+  String _carouselKey(InspirationFeedSurface surface) =>
+      'inspiration.carousel.${surface.wireValue}.$_carouselCacheVersion';
 
   Future<Map<String, String>> loadWishlist() async {
     final preferences = await SharedPreferences.getInstance();

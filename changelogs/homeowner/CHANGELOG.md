@@ -3,8 +3,8 @@
 This folder tracks day-wise changes for `apps/homeowner-app`.
 
 ## Latest Entries
-- [2026-09-01](./2026-09-01.md) - Routed successful marketplace posts to My Projects through the new Find your fabricator action.
 
+- [2026-09-01](./2026-09-01.md) - Added cache-first inspiration media and routed successful marketplace posts to My Projects through the new Find your fabricator action.
 - [2026-08-31](./2026-08-31.md) - Aligned the Homeowner chatbot with the website, preserved support tickets and WhatsApp handoff, and restored Android OTP verification.
 - [2026-08-29](./2026-08-29.md) - Added shared AI transcript and WhatsApp support handoff behavior, and simplified Homeowner launch profiles.
 - [2026-08-27](./2026-08-27.md) - Registered the Homeowner debug app with Firebase App Check and verified protected OTP access for every public role.
