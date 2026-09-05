@@ -29,8 +29,9 @@ Wardrobe Panel posts preserve `panelCount`, `panelDrafts`, total `areaSqFt`, and
 
 ## Windows V2 Fields
 
-- `aluminumSectionPricesV2`: Aluminum section rows keyed by brand, glazing, gauge, and operation.
-- `aluminumColorAddonRowsV2`: Aluminum finish add-ons keyed by brand and frame color.
+- `aluminumSectionPricesV2`: Aluminum section rows stored by brand, glazing, gauge, and operation. The Admin Panel presents base section prices as one shared Aluminum price list and fans edits out to equivalent rows for every stored brand; the brand keys remain for compatibility with existing estimate readers.
+- `aluminumColorAddonRowsV2`: Aluminum finish add-ons stored by brand and frame color. The Admin Panel presents base add-on prices as one shared Aluminum price list and fans edits out to equivalent rows for every stored brand; the brand keys remain for compatibility with existing estimate readers.
+- `aluminumBrandDiscounts`: Brand-specific aluminum discounts remain separate because discount percentages may differ by brand.
 - `glassRateRowsV2`: Glass rates keyed by glazing, tempered status, thickness/build-up, and color.
 - `georgianBarRateRowsV2`: Georgian bar rows keyed by Aluminum brand and design ID. Each row stores a locked formula and editable `pricePerRft`.
 - `meshSlidingPkrSqft`: Standard Sliding Window mesh add-on in PKR per square foot.
