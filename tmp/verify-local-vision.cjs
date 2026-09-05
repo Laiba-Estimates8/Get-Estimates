@@ -11,7 +11,7 @@ const out=path.resolve('output/local-vision-check');fs.mkdirSync(out,{recursive:
  console.log('Vision model ready; analyzing sample gate photo.');
  const source=fs.readFileSync('apps/fabricator-app/lib/features/architect_workspace/data/ollama_image_analysis_repository.dart','utf8');
  const prompt=source.match(/'role': 'system',\s*'content':\s*'([^']+)'/)[1];
- const image=fs.readFileSync('output/designer-portfolio-2026-09-05/images/portfolio_gate1.png').toString('base64');
+ const image=fs.readFileSync('output/local-vision-check/photo.png').toString('base64');
  const start=Date.now();
  const r=await fetch('http://127.0.0.1:11434/api/chat',{method:'POST',signal:AbortSignal.timeout(300000),headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'gemma3:4b',stream:false,format:'json',options:{temperature:.2,num_predict:650,num_ctx:4096},messages:[{role:'system',content:prompt},{role:'user',content:'Draft a description, visible features and specifications to confirm for this Main Gate design.',images:[image]}]})});
  const data=await r.json();if(!r.ok)throw Error(data.error||'Inference failed');
