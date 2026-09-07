@@ -1,0 +1,7 @@
+@media print {
+  body:has(#instant-estimate-print) * { visibility: hidden; position: static !important; overflow: visible !important; }
+  #instant-estimate-print, #instant-estimate-print * { visibility: visible; }
+  #instant-estimate-print { position: absolute !important; inset: 0 auto auto 0; width: 100%; color: #152a24; background: white; border: 0; padding: 24px; }
+  #instant-estimate-print .instant-no-print { display: none; }
+  #instant-estimate-print li { break-inside: avoid; }
+}

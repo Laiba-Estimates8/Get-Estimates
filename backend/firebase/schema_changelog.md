@@ -1087,3 +1087,7 @@ Existing notifications collection gains optional createdBy/campaignId audit fiel
 - Token selection combines current and legacy fields; invalid-token cleanup preserves concurrently refreshed legacy tokens. Transient per-device failures receive bounded retries without resending accepted devices.
 - Admin reads individual records using existing get permissions. Delivery fields are diagnostic only under existing ownership rules, not an authorization/billing signal. No new collection, index, Storage policy, or rules deployment is needed.
 - Root Firebase configuration, rules, indexes and Storage rules were reviewed. Unrelated existing rules changes remain outside this release.
+
+## 2026-09-07 - Admin instant-estimate drafts
+
+Added admin_instant_estimates as an admin/support-only draft snapshot collection. Customer association does not grant homeowner read access or publish into saved_estimates. Root rules preserve creation identity/timestamp and enforce nonempty bounded item lists and positive totals. Existing products and app_config/material_pricing remain pricing authorities; no new index, storage policy or migration. See admin-instant-estimation.md.

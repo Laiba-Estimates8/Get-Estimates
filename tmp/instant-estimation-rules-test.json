@@ -1,0 +1,27 @@
+{
+  "firestore": {
+    "rules": "C:\\Users\\laiba\\OneDrive\\Desktop\\Get-Estimates\\firestore.rules",
+    "indexes": "C:\\Users\\laiba\\OneDrive\\Desktop\\Get-Estimates\\firestore.indexes.json"
+  },
+  "storage": {
+    "rules": "storage.rules"
+  },
+  "emulators": {
+    "firestore": {
+      "host": "127.0.0.1",
+      "port": 8281
+    },
+    "storage": {
+      "host": "127.0.0.1",
+      "port": 9299
+    },
+    "hub": {
+      "host": "127.0.0.1",
+      "port": 4501
+    },
+    "logging": {
+      "host": "127.0.0.1",
+      "port": 4601
+    }
+  }
+}

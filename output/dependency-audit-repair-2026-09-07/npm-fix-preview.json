@@ -1,0 +1,132 @@
+add @img/sharp-win32-ia32 0.35.4
+add @img/sharp-win32-arm64 0.35.4
+add @img/sharp-webcontainers-wasm32 0.35.4
+add @img/sharp-linuxmusl-x64 0.35.4
+add @img/sharp-linuxmusl-arm64 0.35.4
+add @img/sharp-linux-x64 0.35.4
+add @img/sharp-linux-s390x 0.35.4
+add @img/sharp-linux-riscv64 0.35.4
+add @img/sharp-linux-ppc64 0.35.4
+add @img/sharp-linux-arm64 0.35.4
+add @img/sharp-linux-arm 0.35.4
+add @img/sharp-libvips-linuxmusl-x64 1.3.3
+add @img/sharp-libvips-linuxmusl-arm64 1.3.3
+add @img/sharp-libvips-linux-x64 1.3.3
+add @img/sharp-libvips-linux-s390x 1.3.3
+add @img/sharp-libvips-linux-riscv64 1.3.3
+add @img/sharp-libvips-linux-ppc64 1.3.3
+add @img/sharp-libvips-linux-arm64 1.3.3
+add @img/sharp-libvips-linux-arm 1.3.3
+add @img/sharp-libvips-darwin-x64 1.3.3
+add @img/sharp-libvips-darwin-arm64 1.3.3
+add @img/sharp-freebsd-wasm32 0.35.4
+add @img/sharp-darwin-x64 0.35.4
+add @img/sharp-darwin-arm64 0.35.4
+{
+  "added": 24,
+  "removed": 0,
+  "changed": 0,
+  "audited": 282,
+  "funding": 65,
+  "audit": {
+    "auditReportVersion": 2,
+    "vulnerabilities": {
+      "body-parser": {
+        "name": "body-parser",
+        "severity": "moderate",
+        "isDirect": false,
+        "via": [
+          "qs"
+        ],
+        "effects": [],
+        "range": "1.20.5 - 1.20.6",
+        "nodes": [
+          "node_modules/body-parser"
+        ],
+        "fixAvailable": true
+      },
+      "express": {
+        "name": "express",
+        "severity": "moderate",
+        "isDirect": false,
+        "via": [
+          "body-parser",
+          "qs"
+        ],
+        "effects": [],
+        "range": "4.22.2",
+        "nodes": [
+          "node_modules/express"
+        ],
+        "fixAvailable": true
+      },
+      "qs": {
+        "name": "qs",
+        "severity": "moderate",
+        "isDirect": false,
+        "via": [
+          {
+            "source": 1158506,
+            "name": "qs",
+            "dependency": "qs",
+            "title": "qs array-limit bypass via bracket-key comma parsing",
+            "url": "https://github.com/advisories/GHSA-x5fp-wj9c-mxmx",
+            "severity": "moderate",
+            "cwe": [
+              "CWE-770"
+            ],
+            "cvss": {
+              "score": 3.7,
+              "vectorString": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:L"
+            },
+            "range": ">=6.14.2 <=6.15.3"
+          },
+          {
+            "source": 1158507,
+            "name": "qs",
+            "dependency": "qs",
+            "title": "qs: Denial of Service via Attacker Controlled isBuffer",
+            "url": "https://github.com/advisories/GHSA-4mjr-xmp4-gh2g",
+            "severity": "moderate",
+            "cwe": [
+              "CWE-248",
+              "CWE-703"
+            ],
+            "cvss": {
+              "score": 5.3,
+              "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L"
+            },
+            "range": ">=2.2.5 <6.16.0"
+          }
+        ],
+        "effects": [
+          "body-parser",
+          "express"
+        ],
+        "range": "2.2.5 - 6.15.3",
+        "nodes": [
+          "node_modules/qs"
+        ],
+        "fixAvailable": true
+      }
+    },
+    "metadata": {
+      "vulnerabilities": {
+        "info": 0,
+        "low": 0,
+        "moderate": 3,
+        "high": 0,
+        "critical": 0,
+        "total": 3
+      },
+      "dependencies": {
+        "prod": 165,
+        "dev": 1,
+        "optional": 116,
+        "peer": 0,
+        "peerOptional": 0,
+        "total": 281
+      }
+    }
+  }
+}

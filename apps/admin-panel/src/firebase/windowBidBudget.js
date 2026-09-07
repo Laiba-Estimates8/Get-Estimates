@@ -180,8 +180,8 @@ function readGlassPricing(glassPricing, path, fallback = 0) {
 
 function isGlassTempered(glassTypeRaw) {
   const s = String(glassTypeRaw ?? "").toLowerCase();
-  if (s.includes("non") && s.includes("tamper")) return false;
-  return s.includes("tamper");
+  if (s.includes("non")) return false;
+  return s.includes("tamper") || s.includes("temper");
 }
 
 function createDocHelpers(merged) {

@@ -9,6 +9,7 @@ import LoginPage from "./pages/LoginPage";
 
 const DashboardPage = lazy(() => import("./pages/DashboardPage"));
 const PushNotificationsPage = lazy(() => import("./pages/PushNotificationsPage"));
+const InstantEstimationPage = lazy(() => import("./pages/InstantEstimationPage"));
 const InspirationGalleryManagePage = lazy(() => import("./pages/InspirationGalleryManagePage"));
 const HomeownerCategoryModulePage = lazy(() => import("./pages/HomeownerCategoryModulePage"));
 const PricingsPage = lazy(() => import("./pages/PricingsPage"));
@@ -213,6 +214,14 @@ function App() {
           element={
             <FullAdminRoute user={user} userProfile={userProfile}>
               <TrashPage />
+            </FullAdminRoute>
+          }
+        />
+        <Route
+          path="instant-estimation"
+          element={
+            <FullAdminRoute user={user} userProfile={userProfile}>
+              <InstantEstimationPage />
             </FullAdminRoute>
           }
         />

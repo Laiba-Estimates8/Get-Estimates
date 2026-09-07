@@ -1,0 +1,59 @@
+{
+  "results": [
+    {
+      "name": "Support rejects unauthenticated caller",
+      "pass": true,
+      "evidence": {
+        "denied": true
+      }
+    },
+    {
+      "name": "Support fetch includes newest persisted message",
+      "pass": false,
+      "evidence": {
+        "stored": 205,
+        "returned": 200,
+        "first": "message-0",
+        "last": "message-199"
+      }
+    },
+    {
+      "name": "Reading support preserves closed status",
+      "pass": false,
+      "evidence": {
+        "before": "closed",
+        "after": "open"
+      }
+    },
+    {
+      "name": "Selected Designer role routes to Designer support",
+      "pass": false,
+      "evidence": {
+        "selectedRole": "architect",
+        "actualThread": "fabricator_support_hard-audit-support-owner"
+      }
+    },
+    {
+      "name": "Newly sent support message appears after reload",
+      "pass": false,
+      "evidence": {
+        "persisted": true,
+        "returned": 200,
+        "present": false
+      }
+    },
+    {
+      "name": "Deleted provider private support data is purged",
+      "pass": false,
+      "evidence": {
+        "accountRemoved": true,
+        "retained": [
+          "support_threads/architect_support_hard-audit-delete-provider",
+          "support_threads/architect_support_hard-audit-delete-provider/messages/private",
+          "support_threads/fabricator_support_hard-audit-delete-provider",
+          "support_threads/fabricator_support_hard-audit-delete-provider/messages/private"
+        ]
+      }
+    }
+  ]
+}

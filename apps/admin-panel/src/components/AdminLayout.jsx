@@ -368,6 +368,7 @@ function LogOffIcon() {
 }
 
 const mainNav = [
+  { to: "/instant-estimation", label: "Instant Estimation", iconType: "currency" },
   { to: "/push-notifications", label: "Push Notifications", iconType: "bidMessages" },
   { to: "/", label: "Dashboard", iconType: "home" },
   {
