@@ -2,6 +2,7 @@ import 'package:app/core/navigation/route_args.dart';
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/architects/data/architect_inquiry_service.dart';
+import 'package:app/features/architects/data/architect_project_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
@@ -353,8 +354,7 @@ class HomeownerArchitectProfilePage extends StatelessWidget {
                 '${map['detail'] ?? map['description'] ?? map['summary'] ?? ''}',
             'documentUrl': '${map['documentUrl'] ?? ''}',
             'fileName': '${map['fileName'] ?? ''}',
-            'imageUrl':
-                '${map['imageUrl'] ?? map['coverImageUrl'] ?? map['image'] ?? ''}',
+            'imageUrl': architectProjectImage(map),
             'location': '${map['location'] ?? map['locationLabel'] ?? ''}',
             'date': '${map['completedOn'] ?? map['date'] ?? ''}',
             'price': '${map['priceLabel'] ?? map['budget'] ?? ''}',

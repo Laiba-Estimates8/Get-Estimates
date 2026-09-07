@@ -7,6 +7,6 @@ class HomeownerAuthNotificationInitializer {
       HomeownerAuthNotificationInitializer._();
 
   Future<void> initialize() {
-    return NotificationService.instance.initialize();
+    return NotificationService.instance.initialize(requestPermissions: true);
   }
 }

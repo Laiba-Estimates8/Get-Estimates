@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/firebase_options.dart';
+import 'package:app/features/notifications/domain/notification_permission_policy.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -73,6 +74,9 @@ Future<void> homeownerFirebaseMessagingBackgroundHandler(
     'dataKeys': message.data.keys.toList(),
   });
   try {
+    // FCM already displays notification payloads while the app is backgrounded.
+    // Only data-only messages need a local alert here.
+    if (message.notification != null) return;
     final plugin = FlutterLocalNotificationsPlugin();
     await NotificationService.bootstrapLocalNotificationsForIsolate(plugin);
     await NotificationService.showRemoteMessageAsLocalNotification(
@@ -116,6 +120,8 @@ class NotificationService {
   StreamSubscription<User?>? _authSubscription;
   StreamSubscription<String>? _tokenRefreshSubscription;
   bool _initialized = false;
+  Future<void>? _initialization;
+  bool _requestPermissionsOnSignIn = false;
   bool _permissionRequestAttempted = false;
   HomeownerNotificationPayloadRouter? _routeFromPayload;
   VoidCallback? _ensureMessagingCenterStarted;
@@ -242,7 +248,11 @@ class NotificationService {
     await plugin.initialize(
       settings: const InitializationSettings(
         android: AndroidInitializationSettings('@mipmap/ic_launcher'),
-        iOS: DarwinInitializationSettings(),
+        iOS: DarwinInitializationSettings(
+          requestAlertPermission: false,
+          requestBadgePermission: false,
+          requestSoundPermission: false,
+        ),
       ),
     );
     await _createAndroidChannel(plugin);
@@ -315,12 +325,14 @@ class NotificationService {
     final payload = _payloadForMessage(message);
     final id = _notificationIdForMessage(message);
 
-    const androidDetails = AndroidNotificationDetails(
+    final androidDetails = AndroidNotificationDetails(
       kHomeownerFcmAndroidChannelId,
       _kHomeownerFcmAndroidChannelName,
       channelDescription: _kHomeownerFcmAndroidChannelDescription,
       importance: Importance.high,
       priority: Priority.high,
+      styleInformation: BigTextStyleInformation(body),
+      largeIcon: const DrawableResourceAndroidBitmap('@mipmap/ic_launcher'),
       icon: '@mipmap/ic_launcher',
     );
     const iosDetails = DarwinNotificationDetails(
@@ -328,7 +340,7 @@ class NotificationService {
       presentBadge: true,
       presentSound: true,
     );
-    const details = NotificationDetails(
+    final details = NotificationDetails(
       android: androidDetails,
       iOS: iosDetails,
     );
@@ -514,31 +526,20 @@ class NotificationService {
     final currentSettings = await FirebaseMessaging.instance
         .getNotificationSettings();
     final currentStatus = currentSettings.authorizationStatus;
-    if (currentStatus == AuthorizationStatus.authorized ||
-        currentStatus == AuthorizationStatus.provisional) {
-      return currentSettings;
-    }
-    if (_permissionRequestAttempted ||
-        currentStatus == AuthorizationStatus.denied) {
+    if (!shouldRequestNotificationPermission(
+      alreadyAllowed:
+          currentStatus == AuthorizationStatus.authorized ||
+          currentStatus == AuthorizationStatus.provisional,
+      attemptedThisSession: _permissionRequestAttempted,
+      isAndroid: defaultTargetPlatform == TargetPlatform.android,
+      denied: currentStatus == AuthorizationStatus.denied,
+    )) {
       return currentSettings;
     }
 
     _permissionRequestAttempted = true;
 
-    if (defaultTargetPlatform == TargetPlatform.android) {
-      final android = _local
-          .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin
-          >();
-      await android?.requestNotificationsPermission();
-    }
-
-    final iosPlugin = _local
-        .resolvePlatformSpecificImplementation<
-          IOSFlutterLocalNotificationsPlugin
-        >();
-    await iosPlugin?.requestPermissions(alert: true, badge: true, sound: true);
-
+    // One permission owner avoids two prompts after an Android denial.
     final settings = await FirebaseMessaging.instance.requestPermission(
       alert: true,
       announcement: false,
@@ -558,6 +559,37 @@ class NotificationService {
   }
 
   Future<void> initialize({bool requestPermissions = false}) async {
+    if (!_supported) return;
+    _requestPermissionsOnSignIn |= requestPermissions;
+    try {
+      await (_initialization ??= _initializeService());
+    } catch (_) {
+      _initialization = null;
+      rethrow;
+    }
+    if (requestPermissions) await _prepareSignedInDevice();
+  }
+
+  Future<void> _prepareSignedInDevice() async {
+    if (FirebaseAuth.instance.currentUser == null) return;
+    try {
+      if (_requestPermissionsOnSignIn) await requestPermissionsIfNeeded();
+    } catch (error, stackTrace) {
+      HomeownerLogger.error(
+        'notification_permission_request_failed',
+        {
+          'feature': _kNotificationFeature,
+          'route': _kNotificationRoute,
+          'errorType': error.runtimeType.toString(),
+        },
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+    await _syncFcmTokenForSignedInUser();
+  }
+
+  Future<void> _initializeService() async {
     if (!_supported) {
       HomeownerLogger.info('notification_init_skipped_unsupported_platform', {
         'feature': _kNotificationFeature,
@@ -576,7 +608,11 @@ class NotificationService {
       await _local.initialize(
         settings: const InitializationSettings(
           android: AndroidInitializationSettings('@mipmap/ic_launcher'),
-          iOS: DarwinInitializationSettings(),
+          iOS: DarwinInitializationSettings(
+            requestAlertPermission: false,
+            requestBadgePermission: false,
+            requestSoundPermission: false,
+          ),
         ),
         onDidReceiveNotificationResponse: (response) {
           unawaited(_onLocalNotificationResponse(response));
@@ -585,12 +621,20 @@ class NotificationService {
 
       await _createAndroidChannel(_local);
 
+      final launch = await _local.getNotificationAppLaunchDetails();
+      if (launch?.didNotificationLaunchApp == true) {
+        final payload = launch?.notificationResponse?.payload;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          unawaited(_routeFromPayloadString(payload));
+        });
+      }
+
       await _syncFcmTokenForSignedInUser();
       _ensureFcmTokenRefreshListener();
 
       await _authSubscription?.cancel();
       _authSubscription = FirebaseAuth.instance.authStateChanges().listen((_) {
-        unawaited(_syncFcmTokenForSignedInUser());
+        unawaited(_prepareSignedInDevice());
       });
 
       await _onMessageSubscription?.cancel();
@@ -621,10 +665,6 @@ class NotificationService {
         'route': _kNotificationRoute,
         'traceId': HomeownerLogger.ensureTraceId('notify'),
       });
-    }
-
-    if (requestPermissions) {
-      await requestPermissionsIfNeeded();
     }
   }
 
@@ -687,5 +727,7 @@ class NotificationService {
     _authSubscription = null;
     _tokenRefreshSubscription = null;
     _initialized = false;
+    _initialization = null;
+    _requestPermissionsOnSignIn = false;
   }
 }

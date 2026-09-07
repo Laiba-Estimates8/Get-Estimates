@@ -11,7 +11,6 @@ import 'package:office_suite/theme/breakpoints.dart';
 import 'package:office_suite/utils/payroll_attendance_backend.dart';
 import 'package:office_suite/utils/pakistan_calendar.dart';
 import 'package:office_suite/utils/payroll_attendance_metrics.dart';
-import 'package:office_suite/utils/fbr_salary_tax.dart';
 import 'package:office_suite/utils/salary_calculation.dart';
 
 class SalaryLogsScreen extends StatefulWidget {
@@ -75,13 +74,7 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
   DateTime get _endOfMonth =>
       DateTime(_month.year, _month.month + 1, 0, 23, 59, 59);
 
-  bool _isCommissionRole(String role) {
-    final key = role.trim().toLowerCase();
-    return key == 'mag' ||
-        key == 'magmanager' ||
-        key == 'salesmanager' ||
-        key == 'fse';
-  }
+  bool _isCommissionRole(String role) => isPayrollCommissionRole(role);
 
   String _roleKey(String role) {
     final key = role.trim().toLowerCase();
@@ -158,8 +151,6 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
       final userId = u.id;
       final role = (user['role'] ?? '').toString();
       final roleTiming = officeByRole[_roleKey(role)] ?? const {};
-      final canHaveCommission = _isCommissionRole(role);
-      final joined = joiningDateFromUser(user);
       final attendance = attendanceByUser[userId] ?? const [];
       final attendanceMetrics = calculatePayrollAttendanceMetrics(
         month: _month,
@@ -170,31 +161,20 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
       );
 
       final log = logsByUserId[userId] ?? const {};
-      final salary = resolvedMonthlySalary(
+      final payroll = resolvePayrollAmounts(
         user: user,
         log: log,
         month: _month,
-        parseNum: _num,
-        hasSavedOverride: log['salaryManualOverride'] == true,
-      );
-      final commission = canHaveCommission ? _num(log['commission']) : 0.0;
-      final lateFee = log.containsKey('lateFee')
-          ? _num(log['lateFee'])
-          : resolvedLateFine(lateCount: attendanceMetrics.late);
-      final leaveFine = _num(log['leaveFine']);
-      final breakFine = log.containsKey('breakFine')
-          ? _num(log['breakFine'])
-          : attendanceMetrics.recordedBreakFine;
-      final absentDeduction = resolvedAbsentDeduction(
-        log: log,
-        monthlySalary: salary,
+        lateCount: attendanceMetrics.late,
         absentCount: attendanceMetrics.absent,
-        month: _month,
-        joined: joined,
+        recordedBreakFine: attendanceMetrics.recordedBreakFine,
         parseNum: _num,
-        hasSavedOverride: log['absentDeductionManualOverride'] == true,
       );
-      final totalFine = lateFee + breakFine + leaveFine;
+      final salary = payroll.salary;
+      final lateFee = payroll.lateFine;
+      final leaveFine = payroll.leaveFine;
+      final breakFine = payroll.breakFine;
+      final absentDeduction = payroll.absentDeduction;
       final expectedLateFine = resolvedLateFine(
         lateCount: attendanceMetrics.late,
       );
@@ -203,16 +183,9 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
       final hasMissingBreakFine =
           attendanceMetrics.breakLate > 0 && breakFine <= 0;
       final hasTamperedRisk = hasMissingLateFine || hasMissingBreakFine;
-      final savedTamperedFine = _num(log['tamperedDataFine']);
-      final tamperedDataFine = savedTamperedFine > 0 ? savedTamperedFine : 0.0;
-      final incomeTax = monthlySalariedIncomeTax(salary + commission);
-      final netPay =
-          salary +
-          commission -
-          totalFine -
-          absentDeduction -
-          tamperedDataFine -
-          incomeTax;
+      final tamperedDataFine = payroll.tamperedDataFine;
+      final incomeTax = payroll.incomeTax;
+      final netPay = payroll.netPay;
 
       return _SalaryExcelRow(
         userId: userId,
@@ -2161,8 +2134,6 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                                                       const {};
                                                   final canHaveCommission =
                                                       _isCommissionRole(role);
-                                                  final joined =
-                                                      joiningDateFromUser(user);
                                                   final attendance =
                                                       attendanceByUser[userId] ??
                                                       const [];
@@ -2178,68 +2149,38 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen>
                                                   final log =
                                                       logsByUserId[userId] ??
                                                       const {};
-                                                  final salary =
-                                                      resolvedMonthlySalary(
+                                                  final payroll =
+                                                      resolvePayrollAmounts(
                                                         user: user,
                                                         log: log,
                                                         month: _month,
-                                                        parseNum: _num,
-                                                        hasSavedOverride:
-                                                            log['salaryManualOverride'] ==
-                                                            true,
-                                                      );
-                                                  final commission =
-                                                      canHaveCommission
-                                                      ? _num(log['commission'])
-                                                      : 0.0;
-                                                  final lateFee =
-                                                      log.containsKey('lateFee')
-                                                      ? _num(log['lateFee'])
-                                                      : resolvedLateFine(
-                                                          lateCount:
-                                                              attendanceMetrics
-                                                                  .late,
-                                                        );
-                                                  final leaveFine = _num(
-                                                    log['leaveFine'],
-                                                  );
-                                                  final breakFine =
-                                                      log.containsKey(
-                                                        'breakFine',
-                                                      )
-                                                      ? _num(log['breakFine'])
-                                                      : attendanceMetrics
-                                                            .recordedBreakFine;
-                                                  final absentDeduction =
-                                                      resolvedAbsentDeduction(
-                                                        log: log,
-                                                        monthlySalary: salary,
+                                                        lateCount:
+                                                            attendanceMetrics
+                                                                .late,
                                                         absentCount:
                                                             attendanceMetrics
                                                                 .absent,
-                                                        month: _month,
-                                                        joined: joined,
+                                                        recordedBreakFine:
+                                                            attendanceMetrics
+                                                                .recordedBreakFine,
                                                         parseNum: _num,
-                                                        hasSavedOverride:
-                                                            log['absentDeductionManualOverride'] ==
-                                                            true,
                                                       );
-                                                  final tamperedDataFine = _num(
-                                                    log['tamperedDataFine'],
-                                                  );
+                                                  final salary = payroll.salary;
+                                                  final commission =
+                                                      payroll.commission;
+                                                  final lateFee =
+                                                      payroll.lateFine;
+                                                  final leaveFine =
+                                                      payroll.leaveFine;
+                                                  final breakFine =
+                                                      payroll.breakFine;
+                                                  final absentDeduction =
+                                                      payroll.absentDeduction;
+                                                  final tamperedDataFine =
+                                                      payroll.tamperedDataFine;
                                                   final incomeTax =
-                                                      monthlySalariedIncomeTax(
-                                                        salary + commission,
-                                                      );
-                                                  final netPay =
-                                                      salary +
-                                                      commission -
-                                                      lateFee -
-                                                      breakFine -
-                                                      leaveFine -
-                                                      absentDeduction -
-                                                      tamperedDataFine -
-                                                      incomeTax;
+                                                      payroll.incomeTax;
+                                                  final netPay = payroll.netPay;
 
                                                   final name =
                                                       (user['name'] ??

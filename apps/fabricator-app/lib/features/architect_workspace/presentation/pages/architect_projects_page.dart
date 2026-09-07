@@ -3,6 +3,7 @@ import '../widgets/architect_saved_dialog.dart';
 import '../widgets/architect_description_editor.dart';
 import 'package:flutter/material.dart';
 import 'package:app/shared/widgets/firestore_image.dart';
+import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
 
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/architect_workspace/data/architect_workspace_store.dart';
@@ -61,7 +62,12 @@ class _ArchitectProjectsPageState extends State<ArchitectProjectsPage> {
             color: AppColors.primaryGrStart,
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
+              padding: const EdgeInsets.fromLTRB(
+                20,
+                18,
+                20,
+                FabricatorBottomNav.height + 40,
+              ),
               children: [
                 _ProjectsHeader(onAdd: _addProject),
                 ProjectUploadPanel(cubit: _uploads),

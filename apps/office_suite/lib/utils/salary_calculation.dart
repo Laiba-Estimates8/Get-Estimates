@@ -174,7 +174,15 @@ class PayrollAmounts {
   double get netPay => salary + commission - totalDeductions;
 }
 
-/// Resolves the single payroll amount contract shared by payslips and finance.
+bool isPayrollCommissionRole(String role) {
+  final key = role.trim().toLowerCase();
+  return key == 'mag' ||
+      key == 'magmanager' ||
+      key == 'salesmanager' ||
+      key == 'fse';
+}
+
+/// Shared amounts for salary logs, exports, payslips, and finance.
 PayrollAmounts resolvePayrollAmounts({
   required Map<String, dynamic> user,
   required Map<String, dynamic> log,
@@ -192,11 +200,16 @@ PayrollAmounts resolvePayrollAmounts({
     hasSavedOverride: log['salaryManualOverride'] == true,
   );
 
-  final commission = parseNum(log['commission']);
+  final commission =
+      isPayrollCommissionRole((user['role'] ?? log['role'] ?? '').toString())
+      ? parseNum(log['commission'])
+      : 0.0;
   return PayrollAmounts(
     salary: salary,
     commission: commission,
-    lateFine: resolvedLateFine(lateCount: lateCount),
+    lateFine: log.containsKey('lateFee')
+        ? parseNum(log['lateFee'])
+        : resolvedLateFine(lateCount: lateCount),
     breakFine: log.containsKey('breakFine')
         ? parseNum(log['breakFine'])
         : recordedBreakFine,

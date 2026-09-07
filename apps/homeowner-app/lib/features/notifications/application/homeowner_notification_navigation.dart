@@ -71,6 +71,7 @@ Future<void> navigateFromHomeOwnerNotificationPayload(
   }
 
   WidgetsBinding.instance.addPostFrameCallback((_) => attempt());
+  WidgetsBinding.instance.ensureVisualUpdate();
 }
 
 Future<void> navigateFromHomeOwnerNotificationData(
@@ -82,6 +83,10 @@ Future<void> navigateFromHomeOwnerNotificationData(
 
   final payload = HomeownerNotificationPayload.fromMap(data);
   final action = payload.action;
+  if (data['action'] == 'announcement') {
+    await AppRouter.push(context, AppRouter.homeOwnerNotification);
+    return;
+  }
   final titleLower = (data['title'] ?? '').toString().toLowerCase();
   HomeownerLogger.info('notification_navigation_resolved_action', {
     'feature': 'notifications',

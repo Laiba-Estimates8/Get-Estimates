@@ -8,6 +8,7 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import LoginPage from "./pages/LoginPage";
 
 const DashboardPage = lazy(() => import("./pages/DashboardPage"));
+const PushNotificationsPage = lazy(() => import("./pages/PushNotificationsPage"));
 const InspirationGalleryManagePage = lazy(() => import("./pages/InspirationGalleryManagePage"));
 const HomeownerCategoryModulePage = lazy(() => import("./pages/HomeownerCategoryModulePage"));
 const PricingsPage = lazy(() => import("./pages/PricingsPage"));
@@ -236,6 +237,14 @@ function App() {
           element={
             <FullAdminRoute user={user} userProfile={userProfile}>
               <BidsPage />
+            </FullAdminRoute>
+          }
+        />
+        <Route
+          path="push-notifications"
+          element={
+            <FullAdminRoute user={user} userProfile={userProfile}>
+              <PushNotificationsPage />
             </FullAdminRoute>
           }
         />

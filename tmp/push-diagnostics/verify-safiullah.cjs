@@ -1,0 +1,8 @@
+const fs=require('fs'),path=require('path'),{createRequire}=require('module');const req=createRequire(path.join(process.cwd(),'backend/firebase/functions/package.json'));const{OAuth2Client}=req('google-auth-library');
+(async()=>{const cfg=JSON.parse(fs.readFileSync(path.join(require('os').homedir(),'.config/configstore/firebase-tools.json'),'utf8'));const c=new OAuth2Client();c.setCredentials({access_token:cfg.tokens.access_token});const plan=JSON.parse(fs.readFileSync('tmp/push-diagnostics/safiullah-notification.json','utf8'));
+const doc=(await c.request({url:'https://firestore.googleapis.com/v1/projects/get-estimates-pk/databases/(default)/documents/notifications/'+plan.id,timeout:20000})).data;
+console.log('INBOX_VERIFIED',doc.fields.targetUserId.stringValue===plan.uid, 'READ',doc.fields.isRead.booleanValue,'SERVER_CREATED',doc.createTime);
+const since=new Date(Date.parse(doc.createTime)-30000).toISOString();
+const{data}=await c.request({url:'https://logging.googleapis.com/v2/entries:list',method:'POST',timeout:20000,data:{resourceNames:['projects/get-estimates-pk'],filter:'resource.labels.service_name="sendpushonnotificationcreate" AND timestamp>="'+since+'" AND (jsonPayload.message="dispatchFcm: messaging.sendEachForMulticast" OR jsonPayload.message="dispatchFcm: messaging.send (single token)" OR severity>=ERROR)',orderBy:'timestamp desc',pageSize:10}});
+console.log('PUSH_RESULT',JSON.stringify((data.entries||[]).map(e=>({time:e.timestamp,severity:e.severity,...e.jsonPayload}))));
+})().catch(e=>{console.log('VERIFY_ERROR',e.response?.status,e.response?.data?.error?.message||e.message);process.exitCode=1;});

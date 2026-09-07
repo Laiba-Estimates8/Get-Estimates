@@ -3,6 +3,7 @@
 // [AppTheme] [PageTransitionsTheme] still applies to any explicit route that
 // opts into theme-driven transitions. See app_router.dart.
 import 'package:app/app/app.dart';
+import 'package:app/app/startup/homeowner_notification_bootstrap.dart';
 import 'package:app/features/checkout/data/stores/cart_store.dart';
 import 'package:app/features/checkout/data/stores/user_purchased_assets_store.dart';
 import 'package:app/core/persistence/homeowner_offline_bootstrap.dart';
@@ -134,6 +135,7 @@ Future<void> main() async {
 
       // Start heavy async initialization in background after the first frame.
       WidgetsBinding.instance.addPostFrameCallback((_) {
+        unawaited(initializeHomeownerNotifications());
         unawaited(_startBackgroundInitialization());
       });
     },

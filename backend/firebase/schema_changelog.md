@@ -1077,3 +1077,6 @@ Why:
 - Protected account deletion claims against OTP cancellation and owner deadline changes; preserve the user processing marker until Auth deletion succeeds.
 - Preserve KYC cleanup tombstones through account deletion and purge private leased objects separately.
 - Deployed root policy/indexes and six affected Functions; verified live rule equality, ACTIVE Functions, READY cleanup indexes and ENABLED scheduler. All six Firebase emulator suites pass.
+
+## 2026-09-07 - Admin promotional notification contract
+Existing notifications collection gains optional createdBy/campaignId audit fields and announcement action. No rules, indexes, backfill, or breaking change. See [contract](./admin-promotional-notifications.md). Existing clients remain compatible.

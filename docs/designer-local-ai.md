@@ -15,3 +15,7 @@ The endpoint is fixed at `http://127.0.0.1:11434/api/chat`. Only the Android deb
 AnalyzeDesignPictures validates photos; DesignImageAnalysisCubit owns busy/result/error state; OllamaImageAnalysisRepository owns file loading, resizing and HTTP. ArchitectDescriptionAiButton displays a review dialog and explicitly applies user-accepted text to the existing rich editor. Failures, cancel and timeout do not alter the original description. Requests time out after five minutes; local CPU inference can take time. No Firebase schema, rules, admin code or production server changes.
 
 References: https://docs.ollama.com/capabilities/vision and https://ollama.com/library/gemma3
+
+## Verification status — 7 September 2026
+
+The UI, validation/review tests and APK installation passed. Gemma 3 4B is installed, and an earlier real-image test returned in 93 seconds, with a background-description error. Refined-prompt repeat tests and a shorter four-thread test timed out at five minutes. The local feature is not yet reliably usable on this PC. Experimental shorter settings were not applied to app source. Existing descriptions remain intact on failure.

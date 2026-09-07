@@ -43,7 +43,7 @@ void main() {
 
     test('shared payroll amounts include every saved deduction in net pay', () {
       final payroll = resolvePayrollAmounts(
-        user: const <String, dynamic>{'baseSalary': 50000},
+        user: const <String, dynamic>{'baseSalary': 50000, 'role': 'mag'},
         log: const <String, dynamic>{
           'salary': 50000,
           'commission': 5000,
@@ -65,6 +65,57 @@ void main() {
       expect(payroll.totalDeductions, 10050);
       expect(payroll.netPay, 44950);
     });
+
+    for (final savedLateFee in [0, 450, 1350]) {
+      test(
+        'saved late fine $savedLateFee is used even when attendance differs',
+        () {
+          final payroll = resolvePayrollAmounts(
+            user: const {'baseSalary': 50000, 'role': 'hr'},
+            log: {'lateFee': savedLateFee},
+            month: DateTime(2026, 8),
+            lateCount: 2,
+            absentCount: 0,
+            recordedBreakFine: 0,
+            parseNum: (value) => value is num ? value.toDouble() : 0,
+          );
+
+          expect(payroll.lateFine, savedLateFee);
+          expect(payroll.netPay, 50000 - savedLateFee);
+        },
+      );
+    }
+
+    for (final role in [
+      'mag',
+      'magmanager',
+      'salesmanager',
+      'fse',
+      'hr',
+      'qc',
+    ]) {
+      test('commission and tax follow salary log eligibility for $role', () {
+        final eligible = [
+          'mag',
+          'magmanager',
+          'salesmanager',
+          'fse',
+        ].contains(role);
+        final payroll = resolvePayrollAmounts(
+          user: {'baseSalary': 50000, 'role': role},
+          log: const {'commission': 5000},
+          month: DateTime(2026, 8),
+          lateCount: 0,
+          absentCount: 0,
+          recordedBreakFine: 0,
+          parseNum: (value) => value is num ? value.toDouble() : 0,
+        );
+
+        expect(payroll.commission, eligible ? 5000 : 0);
+        expect(payroll.incomeTax, eligible ? 50 : 0);
+        expect(payroll.netPay, eligible ? 54950 : 50000);
+      });
+    }
 
     test(
       'joined employee divisor starts from join date and excludes Sundays',

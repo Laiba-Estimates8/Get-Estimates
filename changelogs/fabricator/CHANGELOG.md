@@ -4,6 +4,8 @@ This folder tracks day-wise changes for `apps/fabricator-app`.
 
 ## Latest Entries
 
+- [2026-09-07](./2026-09-07.md) - Added Projects scroll clearance above the navigation bar; rechecked local image AI, which remains unreliable.
+
 - [2026-09-01](./2026-09-01.md) - Unified Fabricator and Designer inspiration images behind a persistent thumbnail-first cache.
 - [2026-08-29](./2026-08-29.md) - Simplified Fabricator and Designer launch profiles to Debug, Profile, and Release.
 - [2026-08-29](./2026-08-29.md) - Distinguished WhatsApp code delivery from completed verification and made Fabricator/Designer number editing abandon stale OTP sessions.

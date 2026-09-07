@@ -368,6 +368,7 @@ function LogOffIcon() {
 }
 
 const mainNav = [
+  { to: "/push-notifications", label: "Push Notifications", iconType: "bidMessages" },
   { to: "/", label: "Dashboard", iconType: "home" },
   {
     to: "/homeowner/main_gate",
