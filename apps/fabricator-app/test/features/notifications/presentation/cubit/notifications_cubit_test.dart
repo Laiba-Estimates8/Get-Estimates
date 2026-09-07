@@ -5,6 +5,7 @@ import 'package:app/features/notifications/domain/entities/fabricator_notificati
 import 'package:app/features/notifications/domain/entities/notifications_snapshot.dart';
 import 'package:app/features/notifications/domain/repositories/notifications_repository.dart';
 import 'package:app/features/notifications/presentation/cubit/notifications_cubit.dart';
+import 'package:app/features/notifications/application/usecases/mark_notification_read_usecase.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -45,7 +46,10 @@ void main() {
         ),
       );
 
-      final cubit = NotificationsCubit(WatchNotificationsUseCase(repository));
+      final cubit = NotificationsCubit(
+        WatchNotificationsUseCase(repository),
+        MarkNotificationReadUseCase(repository),
+      );
       await cubit.start();
       await Future<void>.delayed(Duration.zero);
 
@@ -68,7 +72,10 @@ void main() {
         ),
       );
 
-      final cubit = NotificationsCubit(WatchNotificationsUseCase(repository));
+      final cubit = NotificationsCubit(
+        WatchNotificationsUseCase(repository),
+        MarkNotificationReadUseCase(repository),
+      );
       await cubit.start();
       await Future<void>.delayed(Duration.zero);
 
@@ -81,4 +88,32 @@ void main() {
       await cubit.close();
     },
   );
+  test(
+    'opening a notification persists its read state through the use case',
+    () async {
+      when(
+        () => repository.markRead('n1'),
+      ).thenAnswer((_) async => const Success<void>(null));
+      final cubit = NotificationsCubit(
+        WatchNotificationsUseCase(repository),
+        MarkNotificationReadUseCase(repository),
+      );
+      await cubit.markRead('n1');
+      verify(() => repository.markRead('n1')).called(1);
+      expect(cubit.state.error, isNull);
+      await cubit.close();
+    },
+  );
+  test('read-state failures are visible without clearing the inbox', () async {
+    when(() => repository.markRead('n1')).thenAnswer(
+      (_) async => const ResultFailure<void>(UnknownFailure('Please retry')),
+    );
+    final cubit = NotificationsCubit(
+      WatchNotificationsUseCase(repository),
+      MarkNotificationReadUseCase(repository),
+    );
+    await cubit.markRead('n1');
+    expect(cubit.state.error, 'Please retry');
+    await cubit.close();
+  });
 }

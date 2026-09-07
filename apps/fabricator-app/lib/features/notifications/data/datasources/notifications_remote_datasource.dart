@@ -12,6 +12,19 @@ class NotificationsRemoteDataSource {
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
 
+  String? get currentUserId => _auth.currentUser?.uid;
+
+  Future<void> markRead(String id) async {
+    final uid = currentUserId;
+    if (uid == null) throw FirebaseAuthException(code: 'requires-sign-in');
+    final ref = _firestore.collection('notifications').doc(id);
+    final snapshot = await ref.get();
+    if (snapshot.data()?['targetUserId'] != uid || currentUserId != uid) {
+      throw FirebaseAuthException(code: 'permission-denied');
+    }
+    await ref.update({'isRead': true});
+  }
+
   String _traceId(String operation) {
     return FabricatorLogger.traceId('notifications.$operation');
   }

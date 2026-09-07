@@ -461,6 +461,12 @@ class AppRouter {
         path: fabricatorNotification,
         builder: (state) => FabricatorProtectedRouteGate(
           routeName: fabricatorNotification,
+          allowArchitect: true,
+          allowVerificationRequired: true,
+          allowApprovalPending: true,
+          allowApprovalRejected: true,
+          title: 'Sign in to view notifications',
+          message: 'Sign in with your Get Estimates+ account.',
           routeArguments: _args(state),
           child: FabricatorNotificationPage(
             payload: FabricatorOriginRoutePayload.fromObject(state.extra),
@@ -670,6 +676,12 @@ class AppRouter {
         path: fabricatorNotifications,
         builder: (state) => FabricatorProtectedRouteGate(
           routeName: fabricatorNotifications,
+          allowArchitect: true,
+          allowVerificationRequired: true,
+          allowApprovalPending: true,
+          allowApprovalRejected: true,
+          title: 'Sign in to view notifications',
+          message: 'Sign in with your Get Estimates+ account.',
           routeArguments: _args(state),
           child: FabricatorNotificationPage(
             payload: FabricatorOriginRoutePayload.fromObject(state.extra),

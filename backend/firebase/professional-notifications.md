@@ -1,0 +1,13 @@
+# Get Estimates+ admin notifications
+
+The admin `/professional-notifications` module sends announcements to Get Estimates+ users. `users/{uid}.role` and `roles[]` identify fabricators and designers/architects. The canonical designer backend role is `architect`; legacy `designer` is also accepted. Staff accounts are excluded. A multi-role professional appears once. Signup date and device filters do not select recipients automatically.
+
+The existing shared `notifications/{id}` contract and deployed `sendPushOnNotificationCreate` sender are reused. One create-only `promotion_{campaignId}_{uid}` record per selected account stores `targetUserId`, `title`, `message`, `body`, `action: announcement`, `type: info`, `isRead: false`, timestamps, creator, campaign ID, and additive `audience: professional`. Homeowner campaigns use `audience: homeowner`; legacy records without this metadata remain valid. Audience is audit metadata, not an authorization boundary. No extra collections, indexes or rule changes are required.
+
+Existing root rules authorize admin creation and recipient reads/read-state updates. Device registration continues to use `users/{uid}.fcmTokens` and `fcmTokenLastUpdatedAt`. The shared sender also supports legacy `fcmToken`, records `pushDelivery` counts and errors, and sends high-priority notification payloads. Firebase acceptance is not a receipt proving phone display. Accounts without registered devices still get inbox records.
+
+Get Estimates+ registers on authentication, token refresh, app resume and periodic retry. System-rendered background FCM notifications are not rendered a second time locally. Foreground notifications use the existing high-importance Android channel. Announcement taps and notifications without a supported destination open the shared inbox, including cold starts from local notifications. Designers and fabricators can access this inbox while awaiting verification; it only queries the signed-in user's notifications. The inbox displays message bodies and supports marking a notification read when opening it.
+
+The app notification service now belongs to `features/notifications/data/services`. Presentation uses Cubit and use cases for read-state updates. Firestore's local cache remains available; the in-memory repository snapshot is checked against the current UID before being shown.
+
+An updated mobile build is needed for the new tap behavior, expanded inbox and registration retries. Existing builds with a registered token can already receive shared-server pushes. USB is not part of delivery. No real notification is sent as part of installing or deploying this feature.

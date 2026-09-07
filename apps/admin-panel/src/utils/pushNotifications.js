@@ -1,15 +1,36 @@
-export function isHomeownerRecipient(data) {
+export function recipientRoles(data) {
   const normalize = (value) => String(value ?? '').toLowerCase().replace(/[_\s-]/g, '');
-  const roles = [data.role, ...(Array.isArray(data.roles) ? data.roles : [])].map(normalize).filter(Boolean);
-  const excluded = ['admin', 'superadmin', 'support', 'fabricator', 'architect', 'operationsmanager', 'mag', 'magmanager', 'salesmanager', 'fse', 'qc', 'vettingofficer', 'cx', 'hr', 'financeaccounts', 'socialreporter'];
-  if (data.isAdmin || data.employeeId || String(data.email ?? '').endsWith('@crm.pk') || roles.some((role) => excluded.includes(role))) return false;
+  return [data.role, ...(Array.isArray(data.roles) ? data.roles : [])].map(normalize).filter(Boolean);
+}
+
+function isStaffRecipient(data, roles) {
+  const staff = ['admin', 'superadmin', 'support', 'operationsmanager', 'mag', 'magmanager', 'salesmanager', 'fse', 'qc', 'vettingofficer', 'cx', 'hr', 'financeaccounts', 'socialreporter'];
+  return Boolean(data.isAdmin || data.employeeId || String(data.email ?? '').toLowerCase().endsWith('@crm.pk') || roles.some((role) => staff.includes(role)));
+}
+
+export function professionalRecipientRoles(data) {
+  const roles = recipientRoles(data);
+  if (isStaffRecipient(data, roles)) return [];
+  return [...new Set(roles.filter((role) => ['fabricator', 'architect', 'designer'].includes(role))
+    .map((role) => role === 'designer' ? 'architect' : role))];
+}
+
+export function isHomeownerRecipient(data) {
+  const roles = recipientRoles(data);
+  if (isStaffRecipient(data, roles) || roles.some((role) => ['fabricator', 'architect', 'designer'].includes(role))) return false;
   return roles.includes('homeowner') || (!roles.length && Boolean(data.phoneNumber || data.phone));
+}
+
+export function isPushRecipient(data, audience = 'homeowner') {
+  if (audience === 'professional') return professionalRecipientRoles(data).length > 0;
+  if (audience === 'homeowner') return isHomeownerRecipient(data);
+  return false;
 }
 
 export function validatePushNotification(title, message, recipients) {
   if (!title.trim() || title.trim().length > 80) throw new Error('Enter a title of 1–80 characters.');
   if (!message.trim() || message.trim().length > 300) throw new Error('Enter a message of 1–300 characters.');
-  if (!recipients.length) throw new Error('Select at least one homeowner.');
+  if (!recipients.length) throw new Error('Select at least one recipient.');
 }
 
 export const PUSH_RECIPIENT_GROUPS = [

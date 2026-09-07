@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:app/core/result/result.dart';
+import 'package:app/features/notifications/application/usecases/mark_notification_read_usecase.dart';
 import 'package:app/features/notifications/application/usecases/watch_notifications_usecase.dart';
 import 'package:app/features/notifications/domain/entities/notifications_snapshot.dart';
 import 'package:flutter/foundation.dart';
@@ -38,10 +39,22 @@ class NotificationsState {
 }
 
 class NotificationsCubit extends Cubit<NotificationsState> {
-  NotificationsCubit(this._watchNotificationsUseCase)
+  NotificationsCubit(this._watchNotificationsUseCase, this._markReadUseCase)
     : super(const NotificationsState.initial());
 
   final WatchNotificationsUseCase _watchNotificationsUseCase;
+  final MarkNotificationReadUseCase _markReadUseCase;
+
+  Future<void> markRead(String id) async {
+    final result = await _markReadUseCase(id);
+    if (isClosed) return;
+    result.when(
+      success: (_) {},
+      failure: (failure) {
+        emit(state.copyWith(error: failure.message));
+      },
+    );
+  }
 
   StreamSubscription<Result<NotificationsSnapshot>>? _subscription;
 

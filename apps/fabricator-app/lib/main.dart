@@ -1,5 +1,5 @@
 import 'package:app/bootstrap.dart';
-import 'package:app/core/services/fabricator_notification_service.dart';
+import 'package:app/features/notifications/data/services/fabricator_notification_service.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/widgets.dart';
 

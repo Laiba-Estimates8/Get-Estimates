@@ -369,7 +369,8 @@ function LogOffIcon() {
 
 const mainNav = [
   { to: "/instant-estimation", label: "Instant Estimation", iconType: "currency" },
-  { to: "/push-notifications", label: "Push Notifications", iconType: "bidMessages" },
+  { to: "/push-notifications", label: "Homeowner Notifications", iconType: "bidMessages" },
+  { to: "/professional-notifications", label: "Get Estimates+ Notifications", iconType: "bidMessages" },
   { to: "/", label: "Dashboard", iconType: "home" },
   {
     to: "/homeowner/main_gate",

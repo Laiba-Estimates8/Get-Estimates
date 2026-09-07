@@ -5,8 +5,6 @@ import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/notifications/domain/entities/fabricator_notification_item.dart';
 import 'package:app/features/notifications/domain/entities/notifications_snapshot.dart';
 import 'package:app/features/notifications/presentation/cubit/notifications_cubit.dart';
-import 'package:app/features/shell/presentation/widgets/fabricator_back_title_header_row.dart';
-import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -36,57 +34,32 @@ class FabricatorNotificationPage extends StatelessWidget {
             backgroundColor: AppColors.pageBackground(context),
             statusBarForegroundColor: isDark ? Colors.white : Colors.black,
             builder: (context, data) {
-              return FabricatorStackedRouteWithBottomChrome(
-                backdrop: AppColors.pageBackground(context),
-                main: Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    data.sx(16),
-                    data.sy(59),
-                    data.sx(16),
-                    0,
-                  ),
-                  child: Column(
-                    children: [
-                      _buildTopBar(context, data),
-                      SizedBox(height: data.sy(30)),
-                      Expanded(
-                        child:
-                            BlocBuilder<NotificationsCubit, NotificationsState>(
-                              builder: (context, state) {
-                                return _NotificationBody(
-                                  data: data,
-                                  state: state,
-                                );
-                              },
-                            ),
-                      ),
-                    ],
+              return Scaffold(
+                backgroundColor: AppColors.pageBackground(context),
+                appBar: AppBar(
+                  title: const Text('Notifications'),
+                  leading: BackButton(
+                    onPressed: () {
+                      if (context.canPop()) {
+                        context.pop();
+                      } else {
+                        context.goNamed(AppRouter.roleSelection);
+                      }
+                    },
                   ),
                 ),
-                bottom: FabricatorBottomNav(
-                  data: data,
-                  activeTab: FabricatorNavTab.home,
-                  disableActiveState: true,
+                body: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: BlocBuilder<NotificationsCubit, NotificationsState>(
+                    builder: (context, state) =>
+                        _NotificationBody(data: data, state: state),
+                  ),
                 ),
               );
             },
           );
         },
       ),
-    );
-  }
-
-  Widget _buildTopBar(BuildContext context, ResponsivePageData data) {
-    return FabricatorBackTitleHeaderRow(
-      data: data,
-      title: 'Notification',
-      onBack: () {
-        if (context.canPop()) {
-          context.pop();
-          return;
-        }
-        context.goNamed(payload.popRoute ?? AppRouter.fabricatorInterface);
-      },
     );
   }
 }
@@ -100,10 +73,10 @@ class _NotificationBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final snapshot = state.snapshot;
-    final padding = FabricatorStackedNavLayout.scrollBottomOnly(
-      context,
-      data,
-    ).add(EdgeInsets.only(bottom: data.sy(14)));
+    final padding = EdgeInsets.only(
+      top: 12,
+      bottom: MediaQuery.paddingOf(context).bottom + 24,
+    );
 
     if (state.loading && snapshot.items.isEmpty) {
       return const Center(
@@ -133,13 +106,21 @@ class _NotificationBody extends StatelessWidget {
       );
     }
 
-    return ListView.separated(
-      physics: const ClampingScrollPhysics(),
-      padding: padding,
-      itemCount: snapshot.items.length,
-      separatorBuilder: (_, _) => SizedBox(height: data.sy(20)),
-      itemBuilder: (context, index) =>
-          _NotificationCard(data: data, item: snapshot.items[index]),
+    return Column(
+      children: [
+        if (state.error != null)
+          Padding(padding: const EdgeInsets.all(8), child: Text(state.error!)),
+        Expanded(
+          child: ListView.separated(
+            physics: const ClampingScrollPhysics(),
+            padding: padding,
+            itemCount: snapshot.items.length,
+            separatorBuilder: (_, _) => SizedBox(height: data.sy(20)),
+            itemBuilder: (context, index) =>
+                _NotificationCard(data: data, item: snapshot.items[index]),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -158,17 +139,32 @@ class _NotificationCard extends StatelessWidget {
     return InkWell(
       borderRadius: BorderRadius.circular(data.sr(20)),
       onTap: () {
+        context.read<NotificationsCubit>().markRead(item.id);
         if (item.action == 'story_reply' || item.action == 'story_reaction') {
           PendingStoryLaunch.schedule(
             storyId: item.storyId,
             ownerId: item.ownerId,
           );
           context.goNamed(AppRouter.fabricatorInterface);
+        } else {
+          showDialog<void>(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: Text(item.title),
+              content: SingleChildScrollView(child: Text(item.body)),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Close'),
+                ),
+              ],
+            ),
+          );
         }
       },
       child: Container(
-        height: data.sy(100).clamp(92.0, 108.0),
-        padding: EdgeInsets.symmetric(horizontal: data.sx(14)),
+        constraints: const BoxConstraints(minHeight: 110),
+        padding: EdgeInsets.symmetric(horizontal: data.sx(14), vertical: 14),
         decoration: BoxDecoration(
           color: isDark
               ? AppColors.darkSurface.withValues(alpha: 0.92)
@@ -212,6 +208,18 @@ class _NotificationCard extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
+                  if (item.body.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      item.body,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: AppColors.textFor(context),
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
                   SizedBox(height: data.sy(8)),
                   Text(
                     _formatTimeAgo(item.createdAt),

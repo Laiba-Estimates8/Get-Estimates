@@ -3,8 +3,6 @@ import 'dart:math' as math;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/di/injector.dart';
@@ -19,11 +17,6 @@ import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../widgets/workspace_recovery_panel.dart';
-
-const _dashboardPrimaryDark = Color(0xFF3F7F62);
-const _dashboardSurface = Color(0xFFFFFFFF);
-const _dashboardText = Color(0xFF16222A);
-const _dashboardMuted = Color(0xFF5F7380);
 
 class ArchitectDashboardScreen extends StatefulWidget {
   const ArchitectDashboardScreen({
@@ -173,81 +166,7 @@ class _ArchitectDashboardScreenState extends State<ArchitectDashboardScreen> {
   }
 
   Future<void> _showNotifications(BuildContext context) async {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) return;
-    await showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      backgroundColor: _dashboardSurface,
-      builder: (_) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        stream: FirebaseFirestore.instance
-            .collection('notifications')
-            .where('targetUserId', isEqualTo: uid)
-            .snapshots(),
-        builder: (context, snapshot) {
-          final docs = [...?snapshot.data?.docs]
-            ..sort(
-              (a, b) => _notificationTime(b).compareTo(_notificationTime(a)),
-            );
-          return SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Notifications',
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                      color: _dashboardText,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  if (snapshot.hasError)
-                    const Text('Notifications are temporarily unavailable.'),
-                  if (!snapshot.hasError && docs.isEmpty)
-                    const Text(
-                      'No notifications yet.',
-                      style: TextStyle(color: _dashboardMuted),
-                    ),
-                  ...docs.take(5).map((doc) {
-                    final data = doc.data();
-                    return ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const CircleAvatar(
-                        backgroundColor: Color(0xFFEAF4EF),
-                        child: Icon(
-                          Icons.verified,
-                          color: _dashboardPrimaryDark,
-                        ),
-                      ),
-                      title: Text(
-                        (data['title'] ?? 'Account update').toString(),
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                      subtitle: Text(
-                        (data['body'] ?? data['message'] ?? '').toString(),
-                      ),
-                    );
-                  }),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  static DateTime _notificationTime(
-    QueryDocumentSnapshot<Map<String, dynamic>> doc,
-  ) {
-    final value = doc.data()['createdAt'];
-    return value is Timestamp
-        ? value.toDate()
-        : DateTime.fromMillisecondsSinceEpoch(0);
+    await context.pushNamed(AppRouter.fabricatorNotifications);
   }
 }
 

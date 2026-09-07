@@ -3,4 +3,5 @@ import 'package:app/features/notifications/domain/entities/notifications_snapsho
 
 abstract class NotificationsRepository {
   Stream<Result<NotificationsSnapshot>> watchNotifications();
+  Future<Result<void>> markRead(String id);
 }

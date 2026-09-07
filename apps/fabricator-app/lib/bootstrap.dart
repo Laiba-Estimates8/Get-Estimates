@@ -1,11 +1,12 @@
 import 'dart:async';
 
 import 'package:app/app.dart';
+import 'package:app/features/notifications/application/notification_destination.dart';
 import 'package:app/core/di/injector.dart';
 import 'package:app/core/logging/fabricator_logger.dart';
 import 'package:app/core/services/error_monitoring_bootstrap.dart';
 import 'package:app/core/services/firebase_app_bootstrap.dart';
-import 'package:app/core/services/fabricator_notification_service.dart';
+import 'package:app/features/notifications/data/services/fabricator_notification_service.dart';
 import 'package:app/core/router/app_router.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_theme_controller.dart';
@@ -68,12 +69,29 @@ Future<void> _initializeNotifications() async {
     await FabricatorNotificationService.instance
         .initialize(
           router: (payload) {
-            final route = (payload['route'] ?? payload['deepLink'] ?? '')
-                .toString()
-                .trim();
-            if (route.startsWith('/role/fabricator') ||
-                route.startsWith('/public/fabricator/')) {
-              AppRouter.router.go(route);
+            final destination = notificationDestination(payload);
+            if (AppRouter.router.routeInformationProvider.value.uri.path ==
+                AppRouter.splash) {
+              // Let startup finish before opening the alert above its target.
+              // Otherwise the splash/auth redirect can cover the inbox.
+              void afterStartup() {
+                if (AppRouter.router.routeInformationProvider.value.uri.path ==
+                    AppRouter.splash) {
+                  return;
+                }
+                AppRouter.router.routeInformationProvider.removeListener(
+                  afterStartup,
+                );
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  AppRouter.router.push(destination);
+                });
+              }
+
+              AppRouter.router.routeInformationProvider.addListener(
+                afterStartup,
+              );
+            } else {
+              AppRouter.router.push(destination);
             }
           },
         )

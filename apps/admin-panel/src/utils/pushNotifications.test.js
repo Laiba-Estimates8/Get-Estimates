@@ -25,6 +25,25 @@ test('notification requires bounded copy and recipients', () => {
 });
 
 import { matchesPushRecipient, signupTime } from './pushNotifications.js';
+import { isPushRecipient, professionalRecipientRoles } from './pushNotifications.js';
+
+test('professional audience supports both app roles and deduplicates designer aliases', () => {
+  for (const role of ['fabricator', 'Architect', 'designer']) {
+    assert.equal(isPushRecipient({ role }, 'professional'), true);
+    assert.equal(isHomeownerRecipient({ role, phone: '123' }), false);
+  }
+  assert.deepEqual(professionalRecipientRoles({ roles: ['architect', 'designer', 'fabricator'] }), ['architect', 'fabricator']);
+  assert.equal(isPushRecipient({ role: 'homeowner' }, 'professional'), false);
+  assert.equal(isPushRecipient({ phone: '123' }, 'professional'), false);
+  assert.equal(isPushRecipient({ role: 'fabricator' }, 'unknown'), false);
+});
+
+test('professional sends exclude staff even when their roles contain a trade', () => {
+  for (const profile of [{ role: 'fabricator', isAdmin: true }, { roles: ['architect', 'admin'] }, { role: 'designer', employeeId: 'staff' }, { role: 'fabricator', email: 'STAFF@CRM.PK' }]) {
+    assert.equal(isPushRecipient(profile, 'professional'), false);
+  }
+  assert.equal(isPushRecipient({ roles: ['homeowner', 'fabricator'] }, 'professional'), true);
+});
 
 test('signup dates support Firestore and legacy formats without inventing missing dates', () => {
   const time = Date.parse('2026-09-07T00:00:00Z');

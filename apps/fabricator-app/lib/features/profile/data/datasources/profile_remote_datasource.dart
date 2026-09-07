@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:app/core/fabricator/fabricator_account_state.dart';
 import 'package:app/core/logging/fabricator_logger.dart';
-import 'package:app/core/services/fabricator_notification_service.dart';
+import 'package:app/features/notifications/data/services/fabricator_notification_service.dart';
 import 'package:app/features/auth/data/mappers/synthetic_auth_email.dart';
 import 'package:app/features/profile/data/models/fabricator_profile_remote_model.dart';
 import 'package:app/features/profile/domain/entities/update_fabricator_profile_input.dart';

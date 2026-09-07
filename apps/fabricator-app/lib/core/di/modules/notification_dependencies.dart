@@ -1,4 +1,5 @@
 import 'package:app/features/notifications/application/usecases/watch_notifications_usecase.dart';
+import 'package:app/features/notifications/application/usecases/mark_notification_read_usecase.dart';
 import 'package:app/features/notifications/data/datasources/notifications_local_datasource.dart';
 import 'package:app/features/notifications/data/datasources/notifications_remote_datasource.dart';
 import 'package:app/features/notifications/data/repositories/notifications_repository_impl.dart';
@@ -37,7 +38,10 @@ void registerNotificationDependencies(GetIt getIt) {
   }
   if (!getIt.isRegistered<NotificationsCubit>()) {
     getIt.registerFactory<NotificationsCubit>(
-      () => NotificationsCubit(getIt<WatchNotificationsUseCase>()),
+      () => NotificationsCubit(
+        getIt<WatchNotificationsUseCase>(),
+        MarkNotificationReadUseCase(getIt<NotificationsRepository>()),
+      ),
     );
   }
 }

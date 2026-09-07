@@ -250,10 +250,18 @@ function App() {
           }
         />
         <Route
+          path="professional-notifications"
+          element={
+            <FullAdminRoute user={user} userProfile={userProfile}>
+              <PushNotificationsPage key="professional" audience="professional" />
+            </FullAdminRoute>
+          }
+        />
+        <Route
           path="push-notifications"
           element={
             <FullAdminRoute user={user} userProfile={userProfile}>
-              <PushNotificationsPage />
+              <PushNotificationsPage key="homeowner" />
             </FullAdminRoute>
           }
         />

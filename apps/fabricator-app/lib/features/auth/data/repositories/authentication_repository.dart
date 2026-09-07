@@ -1,6 +1,6 @@
 import 'package:app/core/logging/fabricator_logger.dart';
 import 'package:app/core/services/firebase_app_check_service.dart';
-import 'package:app/core/services/fabricator_notification_service.dart';
+import 'package:app/features/notifications/data/services/fabricator_notification_service.dart';
 import 'package:app/features/auth/data/mappers/synthetic_auth_email.dart';
 import 'package:app/features/auth/application/models/hybrid_otp_request_result.dart';
 import 'package:app/features/auth/application/models/hybrid_otp_verification_result.dart';

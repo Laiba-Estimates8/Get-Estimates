@@ -20,6 +20,8 @@ typedef FabricatorNotificationRouter =
 Future<void> fabricatorFirebaseMessagingBackgroundHandler(
   RemoteMessage message,
 ) async {
+  // FCM already displays notification payloads in the background.
+  if (message.notification != null) return;
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   final plugin = FlutterLocalNotificationsPlugin();
@@ -27,7 +29,7 @@ Future<void> fabricatorFirebaseMessagingBackgroundHandler(
   await FabricatorNotificationService.showMessage(plugin, message);
 }
 
-class FabricatorNotificationService {
+class FabricatorNotificationService with WidgetsBindingObserver {
   FabricatorNotificationService._();
 
   static final instance = FabricatorNotificationService._();
@@ -40,6 +42,7 @@ class FabricatorNotificationService {
   StreamSubscription<User?>? _authSubscription;
   FabricatorNotificationRouter? _router;
   bool _initialized = false;
+  Timer? _tokenRetry;
 
   static bool get _isSupported =>
       !kIsWeb &&
@@ -54,7 +57,6 @@ class FabricatorNotificationService {
       _local,
       onResponse: (response) => _routeEncodedPayload(response.payload),
     );
-    await _requestPermission();
 
     _refreshSubscription = FirebaseMessaging.instance.onTokenRefresh.listen(
       (token) => unawaited(_persistToken(token)),
@@ -69,7 +71,27 @@ class FabricatorNotificationService {
       (message) => unawaited(_routePayload(message.data)),
     );
     _initialized = true;
+    WidgetsBinding.instance.addObserver(this);
+    _tokenRetry = Timer.periodic(
+      const Duration(minutes: 5),
+      (_) => unawaited(_syncCurrentToken()),
+    );
     unawaited(_syncCurrentToken());
+    unawaited(
+      _requestPermission().catchError((Object error) {
+        FabricatorLogger.warning('notification_permission_failed', {
+          'errorCode': error.runtimeType.toString(),
+        });
+      }),
+    );
+    final localLaunch = await _local.getNotificationAppLaunchDetails();
+    if (localLaunch?.didNotificationLaunchApp == true) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => unawaited(
+          _routeEncodedPayload(localLaunch?.notificationResponse?.payload),
+        ),
+      );
+    }
 
     final initialMessage = await FirebaseMessaging.instance
         .getInitialMessage()
@@ -88,7 +110,11 @@ class FabricatorNotificationService {
     await plugin.initialize(
       settings: const InitializationSettings(
         android: AndroidInitializationSettings('@mipmap/ic_launcher'),
-        iOS: DarwinInitializationSettings(),
+        iOS: DarwinInitializationSettings(
+          requestAlertPermission: false,
+          requestBadgePermission: false,
+          requestSoundPermission: false,
+        ),
       ),
       onDidReceiveNotificationResponse: onResponse,
     );
@@ -111,7 +137,10 @@ class FabricatorNotificationService {
     RemoteMessage message,
   ) async {
     final title = message.notification?.title ?? message.data['title'];
-    final body = message.notification?.body ?? message.data['body'];
+    final body =
+        message.notification?.body ??
+        message.data['body'] ??
+        message.data['message'];
     if ((title ?? '').toString().trim().isEmpty &&
         (body ?? '').toString().trim().isEmpty) {
       return;
@@ -120,7 +149,7 @@ class FabricatorNotificationService {
       id: message.messageId.hashCode,
       title: title?.toString(),
       body: body?.toString(),
-      notificationDetails: const NotificationDetails(
+      notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
           kFabricatorNotificationChannelId,
           'Alerts and updates',
@@ -128,8 +157,9 @@ class FabricatorNotificationService {
               'Project, bid, message, and account notifications.',
           importance: Importance.high,
           priority: Priority.high,
+          styleInformation: BigTextStyleInformation(body?.toString() ?? ''),
         ),
-        iOS: DarwinNotificationDetails(),
+        iOS: const DarwinNotificationDetails(),
       ),
       payload: jsonEncode(message.data),
     );
@@ -149,12 +179,13 @@ class FabricatorNotificationService {
   }
 
   Future<void> _syncCurrentToken() async {
-    if (FirebaseAuth.instance.currentUser == null) return;
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
     try {
       final token = await FirebaseMessaging.instance.getToken().timeout(
         const Duration(seconds: 3),
       );
-      if (token != null) await _persistToken(token);
+      if (token != null) await _persistToken(token, expectedUid: uid);
     } on TimeoutException {
       FabricatorLogger.warning('notification_token_lookup_timeout', {
         'feature': 'notifications',
@@ -170,10 +201,14 @@ class FabricatorNotificationService {
     }
   }
 
-  Future<void> _persistToken(String token) async {
+  Future<void> _persistToken(String token, {String? expectedUid}) async {
     final user = FirebaseAuth.instance.currentUser;
     final normalized = token.trim();
-    if (user == null || normalized.isEmpty) return;
+    if (user == null ||
+        normalized.isEmpty ||
+        (expectedUid != null && user.uid != expectedUid)) {
+      return;
+    }
     try {
       await FirebaseFirestore.instance
           .collection('users')
@@ -219,7 +254,12 @@ class FabricatorNotificationService {
 
   Future<void> _routeEncodedPayload(String? encoded) async {
     if (encoded == null || encoded.trim().isEmpty) return;
-    final decoded = jsonDecode(encoded);
+    Object? decoded;
+    try {
+      decoded = jsonDecode(encoded);
+    } on FormatException {
+      return;
+    }
     if (decoded is Map) {
       await _routePayload(
         decoded.map((key, value) => MapEntry(key.toString(), value)),
@@ -231,7 +271,14 @@ class FabricatorNotificationService {
     await _router?.call(payload);
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(_syncCurrentToken());
+  }
+
   Future<void> dispose() async {
+    _tokenRetry?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     await _foregroundSubscription?.cancel();
     await _openedSubscription?.cancel();
     await _refreshSubscription?.cancel();

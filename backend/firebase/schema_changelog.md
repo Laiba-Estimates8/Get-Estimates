@@ -1091,3 +1091,7 @@ Existing notifications collection gains optional createdBy/campaignId audit fiel
 ## 2026-09-07 - Admin instant-estimate drafts
 
 Added admin_instant_estimates as an admin/support-only draft snapshot collection. Customer association does not grant homeowner read access or publish into saved_estimates. Root rules preserve creation identity/timestamp and enforce nonempty bounded item lists and positive totals. Existing products and app_config/material_pricing remain pricing authorities; no new index, storage policy or migration. See admin-instant-estimation.md.
+
+## 2026-09-07 - Professional announcement audiences
+
+Admin notifications now support `audience: professional` for fabricator and designer/architect recipients, alongside `audience: homeowner`. This is additive campaign audit metadata; existing targetUserId ownership, fcmTokens registration and pushDelivery contracts remain unchanged. See [professional notifications](professional-notifications.md). Root rules/indexes/Storage require no deployment for this extension.

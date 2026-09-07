@@ -16,7 +16,8 @@ class NotificationsRepositoryImpl implements NotificationsRepository {
   @override
   Stream<Result<NotificationsSnapshot>> watchNotifications() async* {
     final cached = _localDataSource.loadSnapshot();
-    if (cached != null) {
+    if (cached != null &&
+        cached.currentUserId == _remoteDataSource.currentUserId) {
       yield Success(cached);
     }
 
@@ -54,5 +55,15 @@ class NotificationsRepositoryImpl implements NotificationsRepository {
       );
     }
     return const UnknownFailure('Could not load notifications right now.');
+  }
+
+  @override
+  Future<Result<void>> markRead(String id) async {
+    try {
+      await _remoteDataSource.markRead(id);
+      return const Success(null);
+    } catch (error) {
+      return ResultFailure(_mapFailure(error));
+    }
   }
 }
