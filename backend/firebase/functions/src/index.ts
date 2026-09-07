@@ -4,6 +4,7 @@
  * or legacy `fcmToken` (single string) — matches homeowner app NotificationService.
  */
 import * as admin from "firebase-admin";
+
 import {createHash} from "node:crypto";
 import {logger} from "firebase-functions";
 import {defineSecret} from "firebase-functions/params";
@@ -849,124 +850,13 @@ export const trackSocialQr = onRequest(
 );
 
 const db = admin.firestore();
-const messaging = admin.messaging();
+
 
 function toDataString(value: unknown): string {
   if (value === null || value === undefined) return "";
   if (typeof value === "string") return value;
   if (typeof value === "number" || typeof value === "boolean") return String(value);
   return "";
-}
-
-/** Collect FCM registration tokens from `users/{uid}` doc. */
-function collectTokens(data: admin.firestore.DocumentData | undefined): string[] {
-  if (!data) return [];
-  const arr = data.fcmTokens;
-  if (Array.isArray(arr)) {
-    const out = arr.filter((t): t is string => typeof t === "string" && t.trim().length > 0);
-    return [...new Set(out.map((t) => t.trim()))];
-  }
-  const single = data.fcmToken;
-  if (typeof single === "string" && single.trim().length > 0) {
-    return [single.trim()];
-  }
-  return [];
-}
-
-function chunk<T>(items: T[], size: number): T[][] {
-  const out: T[][] = [];
-  for (let i = 0; i < items.length; i += size) {
-    out.push(items.slice(i, i + size));
-  }
-  return out;
-}
-
-/** FCM `data` payload values must be strings. */
-function buildDataPayload(n: Record<string, unknown>): Record<string, string> {
-  return {
-    action: toDataString(n.action),
-    savedEstimateDocId: toDataString(n.savedEstimateDocId),
-    designId: toDataString(n.designId),
-    title: toDataString(n.title),
-    message: toDataString(n.message),
-    body: toDataString(n.body),
-    type: toDataString(n.type),
-    productId: toDataString(n.productId),
-    estimateSessionId: toDataString(n.estimateSessionId),
-    estimateDesignId: toDataString(n.estimateDesignId),
-    bidProjectId: toDataString(n.bidProjectId),
-    vendorId: toDataString(n.vendorId),
-    peerTitle: toDataString(n.peerTitle),
-  };
-}
-
-/**
- * One device: `admin.messaging().send(...)`.
- * Multiple devices: `admin.messaging().sendEachForMulticast(...)` (max 500 tokens per call).
- */
-async function dispatchFcm(
-  tokens: string[],
-  title: string,
-  body: string,
-  data: Record<string, string>,
-): Promise<string[]> {
-  if (tokens.length === 0) return [];
-
-  const android = {priority: "high" as const};
-  const notification = {title, body};
-  const invalidTokens: string[] = [];
-  const isInvalidTokenCode = (code: string) =>
-    code === "messaging/registration-token-not-registered" ||
-    code === "messaging/invalid-registration-token" ||
-    code === "messaging/invalid-argument";
-
-  if (tokens.length === 1) {
-    try {
-      const messageId = await messaging.send({
-        token: tokens[0]!,
-        notification,
-        data,
-        android,
-      });
-      logger.info("dispatchFcm: messaging.send (single token)", {messageId});
-    } catch (error) {
-      const code = toDataString((error as {code?: unknown}).code);
-      if (isInvalidTokenCode(code)) {
-        invalidTokens.push(tokens[0]!);
-      } else {
-        throw error;
-      }
-    }
-    return invalidTokens;
-  }
-
-  const batches = chunk(tokens, 500);
-  for (const batch of batches) {
-    const res = await messaging.sendEachForMulticast({
-      tokens: batch,
-      notification,
-      data,
-      android,
-    });
-    logger.info("dispatchFcm: messaging.sendEachForMulticast", {
-      batchSize: batch.length,
-      success: res.successCount,
-      failure: res.failureCount,
-    });
-    res.responses.forEach((r, i) => {
-      if (!r.success) {
-        const code = toDataString(r.error?.code);
-        if (isInvalidTokenCode(code) && batch[i]) {
-          invalidTokens.push(batch[i]!);
-        }
-        logger.warn("FCM send failed", {
-          tokenSuffix: batch[i]?.slice(-8),
-          errorCode: code || "unknown",
-        });
-      }
-    });
-  }
-  return invalidTokens;
 }
 
 /**
@@ -1044,55 +934,4 @@ export const notifyHomeownerOnFabricatorBid = onDocumentCreated(
   },
 );
 
-export const sendPushOnNotificationCreate = onDocumentCreated(
-  "notifications/{notificationId}",
-  async (event) => {
-    const snap = event.data;
-    if (!snap) {
-      logger.warn("sendPushOnNotificationCreate: missing snapshot");
-      return;
-    }
-
-    const n = snap.data() as Record<string, unknown>;
-    const targetUserId = toDataString(n.targetUserId);
-    if (!targetUserId) {
-      logger.warn("sendPushOnNotificationCreate: no targetUserId", {
-        id: snap.id,
-      });
-      return;
-    }
-
-    const userSnap = await db.doc(`users/${targetUserId}`).get();
-    const tokens = collectTokens(userSnap.data());
-    if (tokens.length === 0) {
-      logger.info("sendPushOnNotificationCreate: no FCM tokens for user", {
-        targetUserId,
-      });
-      return;
-    }
-
-    const title = toDataString(n.title) || "Get Estimates";
-    const body =
-      toDataString(n.message) ||
-      toDataString(n.body) ||
-      "You have a new notification.";
-
-    const data = buildDataPayload(n);
-
-    try {
-      const invalidTokens = await dispatchFcm(tokens, title, body, data);
-      if (invalidTokens.length > 0) {
-        await userSnap.ref.set({
-          fcmTokens: admin.firestore.FieldValue.arrayRemove(...invalidTokens),
-          fcmTokenLastPrunedAt: admin.firestore.FieldValue.serverTimestamp(),
-        }, {merge: true});
-      }
-    } catch (err) {
-      logger.error("sendPushOnNotificationCreate: FCM dispatch error", {
-        errorType: err instanceof Error ? err.name : typeof err,
-        errorCode: toDataString((err as {code?: unknown}).code) || "unknown",
-      });
-      throw err;
-    }
-  },
-);
+export {sendPushOnNotificationCreate} from "./notification_push";

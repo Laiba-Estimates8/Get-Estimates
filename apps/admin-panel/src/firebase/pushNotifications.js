@@ -1,6 +1,18 @@
-import { collection, doc, documentId, getDocs, limit, orderBy, query, runTransaction, serverTimestamp, startAfter } from 'firebase/firestore';
+import { collection, doc, documentId, getDocs, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp, startAfter } from 'firebase/firestore';
 import { auth, db } from './config';
 import { isHomeownerRecipient, signupTime, validatePushNotification } from '../utils/pushNotifications';
+
+export function watchPushDelivery(draft, onChange, onError) {
+  const records = {};
+  const stops = [...new Set(draft.recipients)].map((id) => onSnapshot(
+    doc(db, 'notifications', `promotion_${draft.campaignId}_${id}`),
+    (snapshot) => {
+      records[id] = snapshot.exists() ? snapshot.data().pushDelivery || { status: 'pending' } : { status: 'pending' };
+      onChange({ ...records });
+    }, onError,
+  ));
+  return () => stops.forEach((stop) => stop());
+}
 
 export async function loadPushRecipients() {
   const recipients = [];

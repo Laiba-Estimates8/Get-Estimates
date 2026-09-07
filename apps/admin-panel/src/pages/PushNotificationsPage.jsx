@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { loadPushRecipients, queuePushNotifications } from '../firebase/pushNotifications';
-import { matchesPushRecipient, PUSH_RECIPIENT_GROUPS, validatePushNotification } from '../utils/pushNotifications';
+import { loadPushRecipients, queuePushNotifications, watchPushDelivery } from '../firebase/pushNotifications';
+import { matchesPushRecipient, PUSH_RECIPIENT_GROUPS, pushDeliveryLabel, validatePushNotification } from '../utils/pushNotifications';
 import logo from '../../../homeowner-app/assets/images/ls_page_3_logo.png';
 
 export default function PushNotificationsPage() {
@@ -21,6 +21,12 @@ export default function PushNotificationsPage() {
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
+  const [delivery, setDelivery] = useState({});
+  const [deliveryError, setDeliveryError] = useState('');
+  useEffect(() => {
+    if (!started || !draft) return undefined;
+    return watchPushDelivery(draft, setDelivery, () => setDeliveryError('Could not read delivery results. Check Firebase notification service logs.'));
+  }, [started, draft]);
   const sending = useRef(false);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 60000);
@@ -42,6 +48,7 @@ export default function PushNotificationsPage() {
     setError('');
     try {
       validatePushNotification(title, message, selected);
+      setDelivery({}); setDeliveryError('');
       setDraft({ campaignId: crypto.randomUUID(), title, message, recipients: [...selected] });
     } catch (err) { setError(err.message); }
   };
@@ -60,10 +67,12 @@ export default function PushNotificationsPage() {
           <label className="block font-medium">Notification title<input className={`${inputClass} mt-2`} value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} placeholder="Fresh ideas for your dream home" required /><span className="text-xs">{title.length}/80</span></label>
           <label className="block font-medium">Message<textarea className={`${inputClass} mt-2`} rows={4} value={message} maxLength={300} onChange={(e) => setMessage(e.target.value)} placeholder="Explore our latest gate designs and find your perfect match." required /><span className="text-xs">{message.length}/300</span></label>
           <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-semibold">Recipients · {selected.length} selected</h2><button type="button" className="text-sm underline" disabled={!selected.length} onClick={() => setSelected([])}>Clear selection</button></div>
+          <button type="button" disabled={loading || Boolean(loadError) || !users.length} className="w-full rounded-xl bg-[var(--admin-accent)] px-4 py-3 font-semibold text-white disabled:opacity-50" onClick={() => { setGroup('all'); setDevice('all'); setSearch(''); setSelected(users.map((user) => user.id)); }}>Select every homeowner ({users.length})</button>
+          <p className="text-sm text-[var(--admin-text-muted)]">Only checked recipients receive this message. Select every homeowner includes all signup dates and accounts without a registered phone.</p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label="Signup categories">
             {PUSH_RECIPIENT_GROUPS.map((category) => <button key={category.id} type="button" aria-pressed={group === category.id} title={category.description || category.label} disabled={loading || Boolean(loadError)} onClick={() => { setGroup(category.id); setSelected([]); }} className={`rounded-xl border p-3 text-left disabled:opacity-50 ${group === category.id ? 'border-[var(--admin-accent)] bg-[var(--admin-accent)] text-white' : 'border-[var(--admin-border)]'}`}><span className="block text-sm font-medium">{category.label}</span><span className="mt-1 block text-lg font-semibold">{loading || loadError ? '—' : users.filter((user) => matchesPushRecipient(user, category.id, device, now)).length}</span></button>)}
           </div>
-          <p className="text-xs text-[var(--admin-text-muted)]">{PUSH_RECIPIENT_GROUPS.find((category) => category.id === group)?.description || 'Choose homeowners by signup date.'} Switching a category or delivery filter clears the selection. Recent signup groups overlap.</p>
+          <p className="text-xs text-[var(--admin-text-muted)]">{PUSH_RECIPIENT_GROUPS.find((category) => category.id === group)?.description || 'Filter homeowners by signup date.'} Filters do not select recipients. Switching a category or delivery filter clears the selection. Recent signup groups overlap.</p>
           <label className="block text-sm font-medium">Delivery category<select className={`${inputClass} mt-2`} value={device} onChange={(event) => { setDevice(event.target.value); setSelected([]); }}><option value="all">All delivery types</option><option value="registered">Device registered</option><option value="inbox">Inbox only</option></select></label>
           <input aria-label="Search homeowners" className={inputClass} placeholder="Search name or phone" value={search} onChange={(e) => setSearch(e.target.value)} />
           <div className="flex flex-wrap items-center justify-between gap-3 text-sm"><span>{visible.length} matching homeowners</span><button type="button" className="rounded-lg border border-[var(--admin-accent)] px-3 py-2 font-semibold text-[var(--admin-accent)] disabled:opacity-50" disabled={loading || Boolean(loadError) || !visible.length} onClick={() => setSelected(visible.map((user) => user.id))}>Select all matching</button></div>
@@ -78,7 +87,8 @@ export default function PushNotificationsPage() {
       </form>
       <div className="space-y-5">
         <div className="rounded-3xl bg-gradient-to-br from-slate-700 via-teal-900 to-slate-900 p-6 pb-16 text-white sm:p-10"><p className="text-xs uppercase tracking-widest text-white/70">Phone preview</p><p className="mt-8 text-5xl font-light">10:08</p><p className="mt-2 text-sm text-white/70">Your next home idea starts here</p><div className="mt-8 flex items-start gap-3 rounded-3xl bg-white/90 p-5 text-slate-900 shadow-xl"><img src={logo} alt="Get Estimates" className="h-12 w-12 rounded-xl bg-white object-contain p-1" /><div className="min-w-0"><p className="text-xs text-slate-600">Get Estimates · now</p><p className="mt-2 break-words font-semibold">{title.trim() || 'Your notification title'}</p><p className="mt-1 whitespace-pre-wrap break-words text-sm">{message.trim() || 'Your message will appear here.'}</p></div></div><p className="mt-5 text-xs text-white/60">Appearance varies by phone and notification settings. Tap opens the app’s notification inbox.</p></div>
-        {draft && <div className="space-y-4 rounded-2xl border border-[var(--admin-border)] p-6" aria-live="polite"><h2 className="text-xl font-semibold">{done ? 'Notifications queued' : `Send to ${draft.recipients.length} homeowners?`}</h2><p>{done ? `${progress} inbox messages queued. Push delivery is handled by the notification service; this is not a device-delivery receipt.` : 'This sends a real notification to the selected homeowners.'}</p>{started && <p>{progress} / {draft.recipients.length} queued</p>}{!done && <div className="flex gap-3"><button type="button" disabled={busy} onClick={send} className="rounded-xl bg-[var(--admin-accent)] px-5 py-3 font-semibold text-white disabled:opacity-50">{busy ? 'Sending…' : started ? 'Retry remaining' : 'Send notification'}</button>{!started && <button type="button" onClick={() => setDraft(null)} className="px-4 underline">Edit</button>}</div>}{done && <button type="button" className="underline" onClick={() => { setDraft(null); setDone(false); setStarted(false); setProgress(0); setTitle(''); setMessage(''); }}>Create another notification</button>}</div>}
+        {draft && <div className="space-y-4 rounded-2xl border border-[var(--admin-border)] p-6" aria-live="polite"><h2 className="text-xl font-semibold">{done ? 'Inbox messages saved' : `Send to ${draft.recipients.length} homeowners?`}</h2><p>{done ? `${progress} inbox messages saved. See the live push results below. Firebase acceptance does not confirm display on a phone.` : 'This sends a real notification to the selected homeowners.'}</p>{started && <p>{progress} / {draft.recipients.length} queued</p>}{!done && <div className="flex gap-3"><button type="button" disabled={busy} onClick={send} className="rounded-xl bg-[var(--admin-accent)] px-5 py-3 font-semibold text-white disabled:opacity-50">{busy ? 'Sending…' : started ? 'Retry remaining' : 'Send notification'}</button>{!started && <button type="button" onClick={() => setDraft(null)} className="px-4 underline">Edit</button>}</div>}{done && <button type="button" className="underline" onClick={() => { setDraft(null); setDone(false); setStarted(false); setProgress(0); setTitle(''); setMessage(''); }}>Create another notification</button>}</div>}
+        {started && draft && <div className="space-y-3 rounded-2xl border border-[var(--admin-border)] p-6" aria-live="polite"><h2 className="text-xl font-semibold">Phone alert results</h2><p className="text-sm text-[var(--admin-text-muted)]">{Object.values(delivery).filter((item) => ['accepted', 'partial'].includes(item.status)).length} / {draft.recipients.length} homeowners have a push accepted by Firebase. Missing device registrations require opening the updated app. Notification permission is controlled on each phone.</p>{deliveryError && <p role="alert">{deliveryError}</p>}<ul className="max-h-72 divide-y divide-[var(--admin-border)] overflow-auto">{draft.recipients.map((id) => <li key={id} className="py-3"><p className="font-medium">{users.find((user) => user.id === id)?.name || 'Homeowner'}</p><p className="text-sm">{pushDeliveryLabel(delivery[id])}</p></li>)}</ul></div>}
         {error && <p role="alert" className="rounded-xl border border-red-400 p-4 text-red-600">{error}</p>}
       </div>
     </div>

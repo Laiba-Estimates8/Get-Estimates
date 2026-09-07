@@ -23,6 +23,7 @@ class ArchitectPortfolioStudioPage extends StatefulWidget {
 class _ArchitectPortfolioStudioPageState
     extends State<ArchitectPortfolioStudioPage> {
   final store = ArchitectWorkspaceStore.instance;
+  String _search = '';
 
   @override
   void initState() {
@@ -57,7 +58,11 @@ class _ArchitectPortfolioStudioPageState
                     onSectionSelected: widget.onSectionSelected,
                   ),
                   const SizedBox(height: 18),
-                  const ArchitectWorkspaceSearch(hint: 'Search portfolio...'),
+                  ArchitectWorkspaceSearch(
+                    hint: 'Search portfolio...',
+                    onChanged: (value) =>
+                        setState(() => _search = value.trim().toLowerCase()),
+                  ),
                   const SizedBox(height: 22),
                   const _PortfolioEmptyState(),
                 ],
@@ -73,61 +78,80 @@ class _ArchitectPortfolioStudioPageState
                       onSectionSelected: widget.onSectionSelected,
                     ),
                     const SizedBox(height: 18),
-                    const ArchitectWorkspaceSearch(hint: 'Search portfolio...'),
+                    ArchitectWorkspaceSearch(
+                      hint: 'Search portfolio...',
+                      onChanged: (value) =>
+                          setState(() => _search = value.trim().toLowerCase()),
+                    ),
                     const SizedBox(height: 22),
-                    ...store.portfolio.asMap().entries.map<Widget>((entry) {
-                      final index = entry.key;
-                      final item = entry.value;
-                      return Card(
-                        margin: const EdgeInsets.only(bottom: 12),
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(22),
-                        ),
-                        child: ListTile(
-                          contentPadding: const EdgeInsets.all(14),
-                          onTap: item.documentUrl == null
-                              ? null
-                              : () => _openPortfolio(context, item),
-                          leading: const CircleAvatar(
-                            radius: 26,
-                            backgroundColor: Color(0xFFEAF4EF),
-                            child: Icon(
-                              Icons.picture_as_pdf_rounded,
-                              color: Color(0xFF3F7F62),
+                    ...store.portfolio
+                        .asMap()
+                        .entries
+                        .where(
+                          (entry) =>
+                              '${entry.value.title} ${entry.value.detail} ${entry.value.fileName ?? ''}'
+                                  .toLowerCase()
+                                  .contains(_search),
+                        )
+                        .map<Widget>((entry) {
+                          final index = entry.key;
+                          final item = entry.value;
+                          return Card(
+                            margin: const EdgeInsets.only(bottom: 12),
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(22),
                             ),
-                          ),
-                          title: Text(
-                            item.title,
-                            style: const TextStyle(fontWeight: FontWeight.w800),
-                          ),
-                          subtitle: Padding(
-                            padding: const EdgeInsets.only(top: 5),
-                            child: Text(
-                              item.fileName ?? 'Portfolio document',
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
+                            child: ListTile(
+                              contentPadding: const EdgeInsets.all(14),
+                              onTap: item.documentUrl == null
+                                  ? null
+                                  : () => _openPortfolio(context, item),
+                              leading: const CircleAvatar(
+                                radius: 26,
+                                backgroundColor: Color(0xFFEAF4EF),
+                                child: Icon(
+                                  Icons.picture_as_pdf_rounded,
+                                  color: Color(0xFF3F7F62),
+                                ),
+                              ),
+                              title: Text(
+                                item.title,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              subtitle: Padding(
+                                padding: const EdgeInsets.only(top: 5),
+                                child: Text(
+                                  item.fileName ?? 'Portfolio document',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              trailing: PopupMenuButton<String>(
+                                onSelected: (value) {
+                                  if (value == 'edit') {
+                                    _editPortfolio(index, item);
+                                  }
+                                  if (value == 'delete') {
+                                    _deletePortfolio(index);
+                                  }
+                                },
+                                itemBuilder: (context) => const [
+                                  PopupMenuItem(
+                                    value: 'edit',
+                                    child: Text('Edit portfolio'),
+                                  ),
+                                  PopupMenuItem(
+                                    value: 'delete',
+                                    child: Text('Delete portfolio'),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                          trailing: PopupMenuButton<String>(
-                            onSelected: (value) {
-                              if (value == 'edit') _editPortfolio(index, item);
-                              if (value == 'delete') _deletePortfolio(index);
-                            },
-                            itemBuilder: (context) => const [
-                              PopupMenuItem(
-                                value: 'edit',
-                                child: Text('Edit portfolio'),
-                              ),
-                              PopupMenuItem(
-                                value: 'delete',
-                                child: Text('Delete portfolio'),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    }),
+                          );
+                        }),
                   ],
                 ),
               ),

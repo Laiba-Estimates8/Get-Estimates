@@ -1240,6 +1240,10 @@ service cloud.firestore {
 
     // Admin design drafts pending review/publish.
     match /product_drafts/{draftId} {
+      // Retry preflight may check an allocated ID before its first commit.
+      // Existing drafts still require the owner/staff read checks below.
+      allow get: if isSignedIn() &&
+        !exists(/databases/$(database)/documents/product_drafts/$(draftId));
       function ownerDraftSubmission() {
         return request.resource.data.status == 'pending' &&
           !request.resource.data.keys().hasAny([

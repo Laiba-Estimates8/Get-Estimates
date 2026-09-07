@@ -32,6 +32,7 @@ class ArchitectProjectsPage extends StatefulWidget {
 class _ArchitectProjectsPageState extends State<ArchitectProjectsPage> {
   late final ArchitectWorkspaceStore _store;
   int _selectedTab = 0;
+  String _search = '';
   late final ProjectUploadCubit _uploads;
 
   @override
@@ -72,7 +73,11 @@ class _ArchitectProjectsPageState extends State<ArchitectProjectsPage> {
                 _ProjectsHeader(onAdd: _addProject),
                 ProjectUploadPanel(cubit: _uploads),
                 const SizedBox(height: 18),
-                const ArchitectWorkspaceSearch(hint: 'Search projects...'),
+                ArchitectWorkspaceSearch(
+                  hint: 'Search projects...',
+                  onChanged: (value) =>
+                      setState(() => _search = value.trim().toLowerCase()),
+                ),
                 const SizedBox(height: 18),
                 _ProjectStatusTabs(
                   selected: _selectedTab,
@@ -112,7 +117,11 @@ class _ArchitectProjectsPageState extends State<ArchitectProjectsPage> {
     final selectedStatus = ['Active', 'Pending', 'Closed'][_selectedTab];
     return _store.projects
         .where(
-          (project) => architectProjectStatus(project.status) == selectedStatus,
+          (project) =>
+              architectProjectStatus(project.status) == selectedStatus &&
+              '${project.title} ${project.client} ${project.description}'
+                  .toLowerCase()
+                  .contains(_search),
         )
         .toList(growable: false);
   }

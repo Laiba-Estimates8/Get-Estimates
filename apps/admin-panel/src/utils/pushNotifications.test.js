@@ -1,6 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isHomeownerRecipient, validatePushNotification } from './pushNotifications.js';
+import { isHomeownerRecipient, pushDeliveryLabel, validatePushNotification } from './pushNotifications.js';
+
+test('push reporting distinguishes inbox-only, pending, acceptance and failures', () => {
+  assert.match(pushDeliveryLabel({ status: 'no_device' }), /No registered device/);
+  assert.match(pushDeliveryLabel(undefined), /Waiting/);
+  assert.match(pushDeliveryLabel({ status: 'accepted', accepted: 2 }), /accepted by Firebase/);
+  assert.match(pushDeliveryLabel({ status: 'failed', errors: { 'messaging/third-party-auth-error': 1 } }), /credentials/);
+  assert.match(pushDeliveryLabel({ status: 'failed', errors: { 'messaging/registration-token-not-registered': 1 } }), /expired/);
+});
 
 test('homeowner audience includes canonical and legacy phone profiles', () => {
   assert.equal(isHomeownerRecipient({ role: 'homeOwner' }), true);

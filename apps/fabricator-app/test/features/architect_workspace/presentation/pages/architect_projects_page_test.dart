@@ -7,10 +7,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 class _Workspace extends Mock implements ArchitectWorkspaceStore {
+  _Workspace([this.items = const []]);
+  final List<ArchitectProjectItem> items;
   @override
   Future<void> load() async {}
   @override
-  List<ArchitectProjectItem> get projects => const [];
+  List<ArchitectProjectItem> get projects => items;
   @override
   String? get syncError => null;
   @override
@@ -25,6 +27,52 @@ class _Uploads extends Mock implements ProjectUploadsRepository {
 }
 
 void main() {
+  testWidgets('search matches location and retains status filtering', (
+    tester,
+  ) async {
+    final store = _Workspace(const [
+      ArchitectProjectItem(
+        title: 'Courtyard',
+        client: 'Lahore',
+        status: 'Active',
+      ),
+      ArchitectProjectItem(
+        title: 'Apartment',
+        client: 'Karachi',
+        status: 'Active',
+      ),
+      ArchitectProjectItem(
+        title: 'Studio',
+        client: 'Lahore',
+        status: 'Pending',
+      ),
+    ]);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ArchitectProjectsPage(
+            workspace: store,
+            uploadActions: ProjectUploadUseCases(_Uploads()),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'LAHORE');
+    await tester.pumpAndSettle();
+    expect(find.text('Courtyard'), findsOneWidget);
+    expect(find.text('Apartment'), findsNothing);
+    expect(find.text('Studio'), findsNothing);
+    await tester.tap(find.text('Pending'));
+    await tester.pumpAndSettle();
+    expect(find.text('Studio'), findsOneWidget);
+    expect(find.text('Courtyard'), findsNothing);
+    await tester.enterText(find.byType(TextField), '');
+    await tester.tap(find.text('Active'));
+    await tester.pumpAndSettle();
+    expect(find.text('Courtyard'), findsOneWidget);
+    expect(find.text('Apartment'), findsOneWidget);
+  });
   testWidgets('My Projects title is centered and black on a phone screen', (
     tester,
   ) async {

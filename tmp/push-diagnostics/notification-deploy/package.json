@@ -1,0 +1,43 @@
+{
+  "name": "get-estimates-functions",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Firebase Cloud Functions and Firestore maintenance scripts.",
+  "main": "lib/index.js",
+  "scripts": {
+    "build": "tsc",
+    "test": "npm run build && node --test lib/__tests__/*.test.js",
+    "serve": "npm run build && firebase emulators:start --only functions",
+    "deploy": "firebase deploy --only functions",
+    "migrate-railings-grills": "node tools/migrate-railings-grills-firestore.js",
+    "migrate-railings-grills-dry-run": "node tools/migrate-railings-grills-firestore.js --dry-run",
+    "migrate-bid-taxonomy": "npm run build && node tools/migrate-bid-project-taxonomy.js --remote",
+    "migrate-bid-taxonomy-dry-run": "npm run build && node tools/migrate-bid-project-taxonomy.js --dry-run --remote",
+    "migrate-bid-taxonomy-delete-legacy-callable": "firebase functions:delete backfillBidProjectTaxonomy --region us-central1 --force",
+    "office-delete-users-dry-run": "node tools/delete-office-suite-users.js --dry-run",
+    "office-delete-users-execute": "node tools/delete-office-suite-users.js --execute",
+    "migrate-fabricator-privacy-dry-run": "node tools/migrate-fabricator-public-profile-privacy.js --dry-run",
+    "migrate-fabricator-privacy-execute": "node tools/migrate-fabricator-public-profile-privacy.js --execute",
+    "migrate-fabricator-privacy-enable-public-reads": "node tools/migrate-fabricator-public-profile-privacy.js --enable-public-reads",
+    "migrate-fabricator-payments-dry-run": "node tools/migrate-fabricator-payment-requests.js --dry-run",
+    "migrate-fabricator-payments-execute": "node tools/migrate-fabricator-payment-requests.js --execute",
+    "migrate-user-roles-dry-run": "node tools/migrate-user-role-normalization.js --dry-run",
+    "migrate-user-roles-execute": "node tools/migrate-user-role-normalization.js --execute",
+    "migrate-inspiration-media-dry-run": "node tools/migrate-inspiration-media-v2.js",
+    "migrate-inspiration-media-execute": "node tools/migrate-inspiration-media-v2.js --execute"
+  },
+  "engines": {
+    "node": "22"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.2",
+    "firebase-functions": "^6.3.0",
+    "sharp": "^0.35.4"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2"
+  },
+  "overrides": {
+    "uuid": "^11.1.1"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "functions": {
+    "ignore": [
+      "node_modules",
+      ".git",
+      "firebase-debug.log"
+    ],
+    "codebase": "getestimates-backend",
+    "source": "C:\\Users\\laiba\\OneDrive\\Desktop\\Get-Estimates\\tmp\\push-diagnostics\\notification-deploy"
+  }
+}

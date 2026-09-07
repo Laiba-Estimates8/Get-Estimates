@@ -13,7 +13,7 @@ export function validatePushNotification(title, message, recipients) {
 }
 
 export const PUSH_RECIPIENT_GROUPS = [
-  { id: 'all', label: 'All homeowners' },
+  { id: 'all', label: 'All signup dates' },
   { id: 'new', label: 'Just signed up', description: 'Signed up in the last 24 hours' },
   { id: 'week', label: 'Last 7 days', description: 'Signed up in the last 7 days' },
   { id: 'month', label: 'Last 30 days', description: 'Signed up in the last 30 days' },
@@ -30,6 +30,21 @@ export function signupTime(value) {
   else if (typeof value === 'number') milliseconds = value;
   else milliseconds = Date.parse(value);
   return Number.isFinite(milliseconds) && milliseconds > 0 ? milliseconds : null;
+}
+
+export function pushDeliveryLabel(delivery) {
+  switch (delivery?.status) {
+    case 'accepted': return `Push accepted by Firebase (${delivery.accepted} devices)`;
+    case 'partial': return `Push accepted on ${delivery.accepted} devices; ${delivery.failed} failed`;
+    case 'no_device': return 'Inbox saved · No registered device';
+    case 'failed': {
+      const errors = delivery.errors || {};
+      if (errors['messaging/third-party-auth-error']) return 'Push failed · Check Apple/Web push credentials';
+      if (errors['messaging/registration-token-not-registered'] || errors['messaging/invalid-registration-token']) return 'Push failed · Device registration expired; open the updated app';
+      return 'Push failed · Check notification service logs';
+    }
+    default: return 'Waiting for notification service result';
+  }
 }
 
 export function matchesPushRecipient(user, group, device, now) {

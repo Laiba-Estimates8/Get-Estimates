@@ -1080,3 +1080,10 @@ Why:
 
 ## 2026-09-07 - Admin promotional notification contract
 Existing notifications collection gains optional createdBy/campaignId audit fields and announcement action. No rules, indexes, backfill, or breaking change. See [contract](./admin-promotional-notifications.md). Existing clients remain compatible.
+
+## 2026-09-07 - Homeowner broadcast audience and push diagnostics
+
+- The notification sender now writes optional `notifications/{id}.pushDelivery` with status, attempted/accepted/failed device counts, FCM error-code counts, and server updatedAt. Old records are not backfilled or resent.
+- Token selection combines current and legacy fields; invalid-token cleanup preserves concurrently refreshed legacy tokens. Transient per-device failures receive bounded retries without resending accepted devices.
+- Admin reads individual records using existing get permissions. Delivery fields are diagnostic only under existing ownership rules, not an authorization/billing signal. No new collection, index, Storage policy, or rules deployment is needed.
+- Root Firebase configuration, rules, indexes and Storage rules were reviewed. Unrelated existing rules changes remain outside this release.

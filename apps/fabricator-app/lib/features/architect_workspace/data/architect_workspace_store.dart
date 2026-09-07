@@ -472,6 +472,7 @@ class ArchitectWorkspaceStore extends ChangeNotifier
 
   Future<void> saveDesignSet({
     String? documentId,
+    String? submissionId,
     required List<XFile> files,
     required String title,
     required String categoryId,
@@ -507,7 +508,19 @@ class ArchitectWorkspaceStore extends ChangeNotifier
 
     final draft = FirebaseFirestore.instance
         .collection('product_drafts')
-        .doc(documentId);
+        .doc(documentId ?? submissionId);
+    if (documentId == null && submissionId != null) {
+      final committed = await draft.get(
+        const GetOptions(source: Source.server),
+      );
+      _checkSession(session);
+      if (committed.exists) {
+        if (committed.data()?['uid'] != user.uid) {
+          throw StateError('This submission belongs to another account.');
+        }
+        return;
+      }
+    }
     final original = documentId == null ? null : (await draft.get()).data();
     _checkSession(session);
     if (documentId != null &&
@@ -551,9 +564,22 @@ class ArchitectWorkspaceStore extends ChangeNotifier
         throw StateError('Unknown picture.');
       }
       final fileName = file.name.trim().isEmpty ? 'design.jpg' : file.name;
-      final storagePath =
-          'architect_designs/${user.uid}/${DateTime.now().microsecondsSinceEpoch}_$fileName';
+      final storagePath = submissionId == null
+          ? 'architect_designs/${user.uid}/${DateTime.now().microsecondsSinceEpoch}_$fileName'
+          : 'architect_designs/${user.uid}/$submissionId/${files.indexOf(file)}_$fileName';
       final storageRef = FirebaseStorage.instance.ref(storagePath);
+      if (submissionId != null) {
+        try {
+          final uploadedUrl = await storageRef.getDownloadURL();
+          _checkSession(session);
+          assetUrls.add(uploadedUrl);
+          assetPaths.add(storagePath);
+          fileNames.add(fileName);
+          continue;
+        } on FirebaseException catch (error) {
+          if (error.code != 'object-not-found') rethrow;
+        }
+      }
       final bytes = await file.readAsBytes();
       _checkSession(session);
       final extension = fileName.split('.').last.toLowerCase();
@@ -629,7 +655,14 @@ class ArchitectWorkspaceStore extends ChangeNotifier
     };
     _checkSession(session);
     if (documentId == null) {
-      await draft.set(payload);
+      await FirebaseFirestore.instance.runTransaction((transaction) async {
+        final current = await transaction.get(draft);
+        _checkSession(session);
+        if (current.exists && current.data()?['uid'] != user.uid) {
+          throw StateError('This submission belongs to another account.');
+        }
+        if (!current.exists) transaction.set(draft, payload);
+      });
     } else {
       for (final key in [
         'type',
@@ -649,7 +682,9 @@ class ArchitectWorkspaceStore extends ChangeNotifier
     }
     _checkSession(session);
     designs.add(files.first.path);
-    await _persist();
+    // The draft is committed. Workspace sync has its own pending/error UI and
+    // must never cause the user to resubmit the successful design.
+    unawaited(_persist().catchError((Object _) {}));
   }
 
   Future<void> updateDesignDescription(

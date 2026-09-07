@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../data/ollama_image_analysis_repository.dart';
 import '../../domain/design_image_analysis.dart';
@@ -118,30 +119,33 @@ class _ArchitectDescriptionAiButtonState
   }
 
   @override
-  Widget build(BuildContext context) =>
-      BlocConsumer<DesignImageAnalysisCubit, DesignImageAnalysisState>(
-        bloc: cubit,
-        listener: (context, state) {
-          if (state.error != null) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text(state.error!)));
-          }
-          if (state.result != null && widget.enabled) review(state.result!);
-        },
-        builder: (context, state) => TextButton.icon(
-          onPressed: !widget.enabled || state.loading
-              ? null
-              : () => cubit.generate(widget.pictures(), widget.contextText()),
-          icon: state.loading
-              ? const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.auto_awesome, size: 18),
-          label: Text(state.loading ? 'Analyzing…' : 'AI'),
-          style: TextButton.styleFrom(foregroundColor: const Color(0xFF4F9672)),
-        ),
-      );
+  Widget build(BuildContext context) => !kDebugMode
+      ? const SizedBox.shrink()
+      : BlocConsumer<DesignImageAnalysisCubit, DesignImageAnalysisState>(
+          bloc: cubit,
+          listener: (context, state) {
+            if (state.error != null) {
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(SnackBar(content: Text(state.error!)));
+            }
+            if (state.result != null && widget.enabled) review(state.result!);
+          },
+          builder: (context, state) => TextButton.icon(
+            onPressed: !widget.enabled || state.loading
+                ? null
+                : () => cubit.generate(widget.pictures(), widget.contextText()),
+            icon: state.loading
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.auto_awesome, size: 18),
+            label: Text(state.loading ? 'Analyzing…' : 'AI'),
+            style: TextButton.styleFrom(
+              foregroundColor: const Color(0xFF4F9672),
+            ),
+          ),
+        );
 }

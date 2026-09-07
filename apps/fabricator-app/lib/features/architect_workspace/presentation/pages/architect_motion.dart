@@ -296,9 +296,14 @@ class ArchitectWorkspaceChrome extends StatelessWidget {
 }
 
 class ArchitectWorkspaceSearch extends StatelessWidget {
-  const ArchitectWorkspaceSearch({super.key, required this.hint});
+  const ArchitectWorkspaceSearch({
+    super.key,
+    required this.hint,
+    this.onChanged,
+  });
 
   final String hint;
+  final ValueChanged<String>? onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -310,10 +315,10 @@ class ArchitectWorkspaceSearch extends StatelessWidget {
         border: Border.all(color: AppColors.borderFor(context)),
       ),
       child: TextField(
+        onChanged: onChanged,
         decoration: InputDecoration(
           hintText: hint,
           prefixIcon: const Icon(Icons.search_rounded, size: 28),
-          suffixIcon: const Icon(Icons.tune_rounded),
           border: InputBorder.none,
           contentPadding: const EdgeInsets.symmetric(vertical: 17),
           hintStyle: TextStyle(color: AppColors.mutedFor(context)),

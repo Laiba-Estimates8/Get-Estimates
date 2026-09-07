@@ -1,0 +1,570 @@
+// Shared GetEstimates Storage rules.
+// Root file is authoritative.
+// Shared Storage policy is managed only at the repo root.
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Base auth gate reused across all shared Storage prefixes.
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Hard-coded project admin uid retained as an operational superuser.
+    function isProjectAdminUid() {
+      return isSignedIn() && request.auth.uid == 's2agUHKHhqgYRK8RVCRP60Axqvk2';
+    }
+
+    // Shared user-doc lookup path for role-based storage access helpers.
+    function userDocPath() {
+      return /databases/(default)/documents/users/$(request.auth.uid);
+    }
+
+    // Reads the signed-in caller's shared user profile once per rule evaluation.
+    function userDoc() {
+      return firestore.get(userDocPath());
+    }
+
+    // Lets downstream helpers test role fields safely.
+    function userExists() {
+      return isSignedIn() && firestore.exists(userDocPath());
+    }
+
+    // Canonical lowercased primary role from the shared user doc.
+    function userRole() {
+      return userExists() &&
+             'role' in userDoc().data &&
+             userDoc().data.role is string
+        ? userDoc().data.role.lower()
+        : '';
+    }
+
+    // Multi-role array from the shared user doc, used for office/admin/fabricator
+    // storage permissions where one employee can hold several roles.
+    function userRolesList() {
+      return userExists() &&
+             'roles' in userDoc().data &&
+             userDoc().data.roles is list
+        ? userDoc().data.roles
+        : [];
+    }
+
+    // Direct single-role membership helper for storage paths.
+    function hasRole(r) {
+      return userRole() == r || r in userRolesList() ||
+        (r in ['superadmin', 'super_admin'] &&
+          userRole() in ['superadmin', 'super_admin']);
+    }
+
+    // Multi-role membership helper for storage paths that accept several roles.
+    function hasAnyRole(roleList) {
+      return userRole() in roleList || userRolesList().hasAny(roleList) ||
+        (roleList.hasAny(['superadmin', 'super_admin']) &&
+          userRole() in ['superadmin', 'super_admin']);
+    }
+
+    // Historical admin flag still appears in some user docs and remains part of
+    // the storage-side elevated access decision.
+    function isAdminFlag() {
+      return userExists() &&
+        'isAdmin' in userDoc().data &&
+        userDoc().data.isAdmin == true;
+    }
+
+    // Office storage superusers mirror the Firestore office super-admin behavior.
+    function isOfficeSuperAdminStorage() {
+      return hasAnyRole(['superadmin', 'super_admin', 'cto']);
+    }
+
+    // Canonical elevated storage gate shared by support, admin, and office superusers.
+    function isAdminOrSupport() {
+      return isProjectAdminUid() ||
+        isAdminFlag() ||
+        hasAnyRole(['admin', 'super_admin', 'superadmin', 'support']) ||
+        isOfficeSuperAdminStorage();
+    }
+
+    // Social reporter storage access still supports older profile markers while
+    // the social tracking module transitions fully to normalized roles.
+    function isSocialReporterStorage() {
+      return userExists() && (
+        (
+          'role' in userDoc().data &&
+          userDoc().data.role is string &&
+          userDoc().data.role.lower() in [
+            'social_reporter',
+            'socialreporter',
+            'social reporter',
+            'social-reporter'
+          ]
+        ) ||
+        (
+          'adminPanelRole' in userDoc().data &&
+          userDoc().data.adminPanelRole is string &&
+          userDoc().data.adminPanelRole.lower() in [
+            'social_reporter',
+            'socialreporter',
+            'social reporter',
+            'social-reporter'
+          ]
+        ) ||
+        (
+          'roles' in userDoc().data &&
+          userDoc().data.roles is list &&
+          userDoc().data.roles.hasAny([
+            'social_reporter',
+            'socialreporter',
+            'social reporter',
+            'social-reporter',
+            'SocialReporter'
+          ])
+        )
+      );
+    }
+
+    // Emergency allowlist for known reporter auth identities.
+    function isKnownSocialReporterAuth() {
+      return isSignedIn() && (
+        request.auth.uid == 'niCZUUKZkUbCvqQFTu4EjPdcFhR2' ||
+        (
+          request.auth.token.email != null &&
+          request.auth.token.email.lower() == '123@getestimates.pk'
+        )
+      );
+    }
+
+    // Office Suite employee messaging attachments (`chat_media/...`).
+    function isOfficeStaffStorage() {
+      return isSignedIn() && hasAnyRole([
+        'cto',
+        'superadmin',
+        'super_admin',
+        'operationsmanager',
+        'admin',
+        'mag',
+        'magmanager',
+        'salesmanager',
+        'fse',
+        'qc',
+        'vettingofficer',
+        'cx',
+        'hr',
+        'financeaccounts',
+        'technologydevelopment'
+      ]);
+    }
+
+    // Fabricator storage manager override used for verification and curated
+    // vendor-facing assets that regular callers should not browse globally.
+    function canManageFabricatorStorage() {
+      return isAdminOrSupport() ||
+        hasAnyRole(['operationsmanager', 'admin', 'qc']);
+    }
+
+    function canReviewHomeownerPayments() {
+      return isProjectAdminUid() || hasRole('admin') || hasAnyRole([
+        'superadmin',
+        'super_admin',
+        'cto',
+        'operationsmanager',
+        'financeaccounts'
+      ]);
+    }
+
+    // Daily task attachments are owner-accessible with super-admin fallback.
+    function canAccessDailyTaskStorage(uid) {
+      return isSignedIn() && (
+        request.auth.uid == uid ||
+        isProjectAdminUid() ||
+        hasAnyRole(['superadmin', 'super_admin', 'cto'])
+      );
+    }
+
+    // Shared upload size guard for fabricator KYC/license files.
+    function isAllowedFabricatorLicenseSize() {
+      return request.resource != null &&
+        request.resource.size <= 5 * 1024 * 1024;
+    }
+
+    function isAllowedFabricatorRegistrationDocumentType() {
+      return request.resource != null &&
+        (
+          request.resource.contentType.matches('image/.*') ||
+          request.resource.contentType == 'application/pdf'
+        );
+    }
+
+    // Owner-only license upload helper reused by the dedicated KYC path.
+    function canWriteOwnFabricatorLicense(uid) {
+      return isSignedIn() &&
+        request.auth.uid == uid;
+    }
+
+    // MAG department catalog scope for homeowner/admin-panel category + gallery work.
+    function isMagCatalogStaff() {
+      return isSignedIn() && hasAnyRole(['mag', 'magmanager']);
+    }
+
+    // Published carousel derivatives only. Originals and draft media stay private.
+    match /carousel_thumbnails/{allPaths=**} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Publicly visible gallery assets (homeowner/fabricator read). Writes: admin-panel only.
+    match /inspiration_gallery/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAdminOrSupport() || isMagCatalogStaff();
+    }
+
+    // Product images from admin-panel uploadProduct (Firestore `products` + `inspiration_gallery`).
+    match /products/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAdminOrSupport() || isMagCatalogStaff();
+    }
+
+    // Support attachments: users upload/read their own, support/admin can read all.
+    match /support/{uid}/{allPaths=**} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isAdminOrSupport());
+      allow write: if isSignedIn() && request.auth.uid == uid;
+    }
+
+    // Fabricator license/KYC documents uploaded by the fabricator app or admin.
+    match /fabricators/licenses/{uid}/{allPaths=**} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isAdminOrSupport());
+      allow write: if isSignedIn() &&
+        (canWriteOwnFabricatorLicense(uid) || isAdminOrSupport()) &&
+        isAllowedFabricatorLicenseSize() &&
+        isAllowedFabricatorRegistrationDocumentType();
+    }
+
+    // Fabricator past-project media is owner-managed, unlike the broader
+    // manager-only `fabricators/**` fallback below.
+    match /fabricators/past_projects/{uid}/{projectId}/{allPaths=**} {
+      // Owner can read their own showcase images; managers keep oversight read.
+      allow read: if isSignedIn() && (
+        request.auth.uid == uid ||
+        canManageFabricatorStorage()
+      );
+      // Owner uploads must stay on their own path, be image files, and respect
+      // the shared 10 MB cap; managers can still intervene operationally.
+      allow create, update: if isSignedIn() && (
+        (
+          request.auth.uid == uid &&
+          request.resource != null &&
+          request.resource.size <= 10 * 1024 * 1024 &&
+          request.resource.contentType.matches('image/.*')
+        ) ||
+        canManageFabricatorStorage()
+      );
+      // Owner can remove their own showcase media; managers retain cleanup access.
+      allow delete: if isSignedIn() && (
+        request.auth.uid == uid ||
+        canManageFabricatorStorage()
+      );
+    }
+
+    // Homeowner profile-photo uploads are owner-managed profile assets.
+    match /homeowners/profile_photos/{uid}/{fileName} {
+      allow read: if isSignedIn() && (
+        request.auth.uid == uid ||
+        isAdminOrSupport()
+      );
+      allow create, update: if isSignedIn() &&
+        request.auth.uid == uid &&
+        request.resource != null &&
+        request.resource.size <= 10 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/.*');
+      allow delete: if isSignedIn() && (
+        request.auth.uid == uid ||
+        isAdminOrSupport()
+      );
+    }
+
+    // Fabricator profile-photo uploads are owner-managed profile assets with
+    // the same elevated manager override used for other vendor media.
+    match /fabricators/profile_photos/{uid}/{fileName} {
+      allow read: if isSignedIn() && (
+        request.auth.uid == uid ||
+        canManageFabricatorStorage()
+      );
+      allow create, update: if isSignedIn() && (
+        (
+          request.auth.uid == uid &&
+          request.resource != null &&
+          request.resource.size <= 10 * 1024 * 1024 &&
+          request.resource.contentType.matches('image/.*')
+        ) ||
+        canManageFabricatorStorage()
+      );
+      allow delete: if isSignedIn() && (
+        request.auth.uid == uid ||
+        canManageFabricatorStorage()
+      );
+    }
+
+    // Office-managed vendor documents use an explicit path so the broader
+    // Fabricator storage namespace remains denied by default.
+    match /fabricators/{uid}/docs/{allPaths=**} {
+      allow read: if isSignedIn() && canManageFabricatorStorage();
+      allow create, update: if isSignedIn() &&
+        canManageFabricatorStorage() &&
+        request.resource != null &&
+        request.resource.size <= 5 * 1024 * 1024 &&
+        (
+          request.resource.contentType.matches('image/.*') ||
+          request.resource.contentType == 'application/pdf'
+        );
+      allow delete: if isSignedIn() && canManageFabricatorStorage();
+    }
+
+    // Social calendar feasibility PDFs (admin Social Media Tracking).
+    match /admin_social_calendar/{designId}/{fileName} {
+      allow read, write, delete: if isSignedIn() && isAdminOrSupport();
+    }
+
+    // Planner media is restricted to the authenticated social-reporter role;
+    // custom-claim lag is covered by the normalized profile fallback.
+    match /social_content_planner/{allPaths=**} {
+      // Planner media is restricted to the authenticated social-reporter role.
+      allow read: if isSignedIn() && (
+        isKnownSocialReporterAuth() ||
+        isSocialReporterStorage()
+      );
+      allow create, update: if isSignedIn() && (
+        isKnownSocialReporterAuth() ||
+        isSocialReporterStorage()
+      ) && request.resource != null &&
+        request.resource.size <= 50 * 1024 * 1024 &&
+        (
+          request.resource.contentType.matches('image/.*') ||
+          request.resource.contentType.matches('video/.*') ||
+          request.resource.contentType == 'application/pdf'
+        );
+      allow delete: if isSignedIn() && (
+        isKnownSocialReporterAuth() ||
+        isSocialReporterStorage()
+      );
+    }
+
+    // Social reporter weekly/monthly PDFs (single combined PDF per report).
+    match /social_reporter_compliance/{uid}/{allPaths=**} {
+      allow read: if isSignedIn() && (
+        isKnownSocialReporterAuth() ||
+        isSocialReporterStorage()
+      );
+      allow create, update: if isSignedIn() && (
+        isKnownSocialReporterAuth() ||
+        isSocialReporterStorage()
+      ) && request.resource != null &&
+        request.resource.size <= 25 * 1024 * 1024 &&
+        request.resource.contentType == 'application/pdf';
+      allow delete: if isSignedIn() && (request.auth.uid == uid || isAdminOrSupport());
+    }
+
+    // Office Suite peer + HR chat images/videos.
+    match /chat_media/{allPaths=**} {
+      allow read: if isOfficeStaffStorage();
+      allow write: if isOfficeStaffStorage() &&
+        request.resource.size < 10 * 1024 * 1024;
+    }
+
+    // Office Suite task attachments and quotations.
+    match /tasks/{taskId}/{allPaths=**} {
+      allow read: if isSignedIn() && (isAdminOrSupport() || isOfficeStaffStorage());
+      allow write: if isSignedIn() &&
+        (isAdminOrSupport() || isOfficeStaffStorage()) &&
+        request.resource.size < 25 * 1024 * 1024;
+    }
+
+    // Office Suite employee profile photos.
+    match /profile_photos/{fileName} {
+      allow read: if isSignedIn() && (isAdminOrSupport() || isOfficeStaffStorage());
+      allow write: if isSignedIn() && (isAdminOrSupport() || isOfficeStaffStorage()) &&
+        request.resource.size < 10 * 1024 * 1024;
+    }
+
+    // Daily task attachments are employee-owned files rather than general
+    // office assets, so owner access is explicit in this narrower path.
+    match /daily_tasks/{uid}/{allPaths=**} {
+      allow read: if canAccessDailyTaskStorage(uid);
+      allow write: if isSignedIn() &&
+        request.auth.uid == uid &&
+        hasRole('technologydevelopment') &&
+        request.resource.size < 25 * 1024 * 1024;
+    }
+
+    match /fabricators/subscriptions/payment_proofs/{uid}/{requestId}/{allPaths=**} {
+      allow read: if isSignedIn() && (
+        request.auth.uid == uid ||
+        canManageFabricatorStorage() ||
+        isOfficeStaffStorage()
+      );
+      allow create: if isSignedIn() && resource == null &&
+        (
+          request.auth.uid == uid ||
+          canManageFabricatorStorage() ||
+          isOfficeStaffStorage()
+        ) &&
+        request.resource != null &&
+        request.resource.size <= 10 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/.*') &&
+        request.resource.metadata.ownerUid == uid &&
+        request.resource.metadata.clientOperationId == requestId;
+      allow update: if false;
+      allow delete: if isSignedIn() && (
+        (request.auth.uid == uid &&
+          !firestore.exists(/databases/(default)/documents/fabricator_subscription_payment_requests/$(uid + '_' + requestId))) ||
+        canManageFabricatorStorage() ||
+        isOfficeStaffStorage()
+      );
+    }
+
+    match /homeowners/purchase_orders/payment_proofs/{uid}/{requestId}/{fileName} {
+      allow read: if isSignedIn() && (
+        request.auth.uid == uid ||
+        canReviewHomeownerPayments()
+      );
+      allow create: if isSignedIn() &&
+        request.auth.uid == uid &&
+        request.resource != null &&
+        request.resource.size <= 10 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/.*') &&
+        request.resource.metadata.ownerUid == uid &&
+        request.resource.metadata.clientOperationId == requestId;
+      allow update: if false;
+      allow delete: if isSignedIn() && (
+        request.auth.uid == uid ||
+        canReviewHomeownerPayments()
+      );
+    }
+
+    match /stories/{ownerType}/{uid}/{fileName} {
+      allow read: if isSignedIn() && hasAnyRole(['homeowner', 'fabricator']);
+      allow create, update: if isSignedIn() &&
+        request.auth.uid == uid &&
+        hasRole(ownerType) &&
+        request.resource != null &&
+        request.resource.size <= 50 * 1024 * 1024 &&
+        (
+          request.resource.contentType.matches('image/.*') ||
+          request.resource.contentType.matches('video/.*')
+        );
+      allow delete: if isSignedIn() && (
+        request.auth.uid == uid ||
+        isAdminOrSupport()
+      );
+    }
+
+    // Architect design assets are owned by the authenticated architect and
+    // referenced by metadata documents in Firestore drafts/{draftId}.
+    match /architect_designs/{uid}/{allPaths=**} {
+      allow read: if isSignedIn() && (
+        request.auth.uid == uid ||
+        isAdminOrSupport()
+      );
+      allow create, update: if isSignedIn() &&
+        request.auth.uid == uid &&
+        request.resource != null &&
+        request.resource.size <= 20 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/.*');
+      allow delete: if isSignedIn() && (
+        request.auth.uid == uid ||
+        isAdminOrSupport()
+      );
+    }
+
+    // Architect profile photos are private to the architect and Office Suite,
+    // while the public profile stores the signed download URL for homeowners.
+    match /architect_profile_images/{uid}/{allPaths=**} {
+      allow read: if isSignedIn() && (
+        request.auth.uid == uid || isAdminOrSupport()
+      );
+      allow create, update: if isSignedIn() &&
+        request.auth.uid == uid &&
+        request.resource != null &&
+        request.resource.size <= 5 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/.*');
+      allow delete: if isSignedIn() && (
+        request.auth.uid == uid || isAdminOrSupport()
+      );
+    }
+
+    // Portfolio documents are owned by the architect. Homeowners open the
+    // signed download URL saved in the public profile.
+    match /architect_portfolio/{uid}/{allPaths=**} {
+      allow read: if isSignedIn() && (
+        request.auth.uid == uid || isAdminOrSupport()
+      );
+      allow create, update: if isSignedIn() &&
+        request.auth.uid == uid &&
+        hasRole('architect') &&
+        request.resource != null &&
+        request.resource.size <= 20 * 1024 * 1024 &&
+        (
+          request.resource.contentType.matches('application/pdf') ||
+          request.resource.contentType.matches('application/msword') ||
+          request.resource.contentType.matches('application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+        );
+      allow delete: if isSignedIn() && (
+        request.auth.uid == uid || isAdminOrSupport()
+      );
+    }
+
+    match /architect_projects/{uid}/{allPaths=**} {
+      allow read: if isSignedIn() && (
+        request.auth.uid == uid || isAdminOrSupport()
+      );
+      allow create, update: if isSignedIn() &&
+        request.auth.uid == uid &&
+        hasRole('architect') &&
+        request.resource != null &&
+        request.resource.size <= 10 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/.*');
+      allow delete: if isSignedIn() && (
+        request.auth.uid == uid || isAdminOrSupport()
+      );
+    }
+
+    match /architects/credentials_leased/{uid}/{leaseId}/document {
+      function validUploadLease() {
+        let lease = firestore.get(/databases/(default)/documents/designer_kyc_upload_leases/$(leaseId)).data;
+        return lease.schemaVersion == 1 && lease.ownerUid == uid &&
+          lease.state == 'pending' &&
+          lease.storagePath == 'architects/credentials_leased/' + uid + '/' + leaseId + '/document' &&
+          request.time < lease.createdAt + duration.value(24, 'h');
+      }
+      allow read: if isSignedIn() && (request.auth.uid == uid || isAdminOrSupport());
+      allow create: if isSignedIn() && request.auth.uid == uid &&
+        resource == null && validUploadLease() &&
+        request.resource.metadata.ownerUid == uid &&
+        request.resource.metadata.kycLeaseId == leaseId &&
+        request.resource.metadata.kycLeaseVersion == '1' &&
+        request.resource.size > 0 && request.resource.size <= 10 * 1024 * 1024 &&
+        (request.resource.contentType == 'application/pdf' || request.resource.contentType.matches('image/.*'));
+      allow update, delete: if false;
+    }
+
+    match /architects/credentials/{uid}/{allPaths=**} {
+      allow read: if isSignedIn() && (
+        request.auth.uid == uid || isAdminOrSupport()
+      );
+      allow create: if isSignedIn() &&
+        resource == null &&
+        request.auth.uid == uid &&
+        request.resource != null &&
+        request.resource.size <= 10 * 1024 * 1024 &&
+        (
+          request.resource.contentType.matches('application/pdf') ||
+          request.resource.contentType.matches('image/.*')
+        );
+      // Every submission uses a new object. Reviewed evidence is immutable.
+      allow update: if false;
+      allow delete: if isAdminOrSupport();
+    }
+
+    // Default deny
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
