@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'package:app/features/messaging/presentation/widgets/chat_product.dart';
+import 'package:app/features/messaging/data/support/chat_photo_picker.dart';
 import 'dart:typed_data';
 
 import 'package:app/core/di/injector.dart';
@@ -83,21 +85,40 @@ class _FabricatorPublicLeadChatPageState
     });
   }
 
-  Future<void> _send() async {
+  Future<void> _sendPhoto() async {
     if (_sending) return;
-    final text = _controller.text.trim();
+    setState(() => _sending = true);
+    String? image;
+    try {
+      image = await pickChatPhoto();
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('$error')));
+      }
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+    if (mounted && image != null) await _send(imageBase64: image);
+  }
+
+  Future<void> _send({String? imageBase64}) async {
+    if (_sending) return;
+    final text = imageBase64 == null ? _controller.text.trim() : 'Photo';
     if (text.isEmpty) return;
     setState(() => _sending = true);
     AppStatusSnackBar.showLoading(context, message: 'Sending message...');
     final result = await _repository.sendMessage(
       threadId: _threadId,
       text: text,
+      imageBase64: imageBase64,
     );
     if (!mounted) return;
     AppStatusSnackBar.dismiss(context);
     result.when(
       success: (_) {
-        _controller.clear();
+        if (imageBase64 == null) _controller.clear();
         AppStatusSnackBar.show(
           context,
           message: 'Message sent successfully.',
@@ -256,7 +277,16 @@ class _FabricatorPublicLeadChatPageState
                                 : message.text;
                             return Padding(
                               padding: EdgeInsets.only(bottom: data.sy(16)),
-                              child: isMe
+                              child: message.product != null
+                                  ? Align(
+                                      alignment: isMe
+                                          ? Alignment.centerRight
+                                          : Alignment.centerLeft,
+                                      child: ChatProduct(
+                                        product: message.product!,
+                                      ),
+                                    )
+                                  : isMe
                                   ? _rightBubble(
                                       data,
                                       text: visibleText,
@@ -553,6 +583,11 @@ class _FabricatorPublicLeadChatPageState
                   hintText: replyEnabled
                       ? 'Reply to homeowner'
                       : 'Subscription required to reply',
+                  prefixIcon: IconButton(
+                    tooltip: 'Send photo',
+                    onPressed: replyEnabled && !_sending ? _sendPhoto : null,
+                    icon: const Icon(Icons.attach_file_rounded),
+                  ),
                   hintStyle: TextStyle(
                     color: isDark
                         ? AppColors.darkMutedText

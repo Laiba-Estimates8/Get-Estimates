@@ -25,7 +25,8 @@ import {
 import { deleteObject, getDownloadURL, listAll, ref, uploadBytes, uploadBytesResumable } from "firebase/storage";
 import { deleteApp, initializeApp } from "firebase/app";
 import { createUserWithEmailAndPassword, getAuth, signOut, onAuthStateChanged } from "firebase/auth";
-import { auth, db, storage, resolvedFirebaseConfig } from "./config";
+import { auth, db, storage, functions, resolvedFirebaseConfig } from "./config";
+import { httpsCallable } from "firebase/functions";
 import { prepareProductImageFileForUpload } from "../utils/categoryImageUpload.js";
 import { collectAllFirestorePages } from "../utils/firestorePagination.js";
 import { computeWindowsBudgetPkrFromBidData } from "./windowBidBudget.js";
@@ -3305,22 +3306,15 @@ export async function uploadProductDraftImage({ draftId, file }) {
   if (!id) throw new Error("Missing draft id.");
   if (!(file instanceof File)) throw new Error("Please choose an image file.");
   const imageFile = prepareProductImageFileForUpload(file);
-  const ext = storageExtensionForImage(file, imageFile);
-  const originalBaseName = String(file.name ?? "")
-    .trim()
-    .replace(/\.[a-z0-9]+$/i, "")
-    .replace(/[^a-zA-Z0-9._-]/g, "_")
-    .replace(/^_+|_+$/g, "")
-    .slice(0, 60);
-  const namePart = originalBaseName || Math.random().toString(36).slice(2, 8);
-  const path = `inspiration_gallery/${id}/drafts/${Date.now()}-${namePart}${ext}`;
-  const { url, storagePath } = await uploadFileToStorage({
-    file: imageFile,
-    path,
-    timeoutMs: 120000,
-    contentType: imageFile.type || file.type || "image/jpeg",
+  if (imageFile.size > 10 * 1024 * 1024) throw new Error("Choose an image smaller than 10 MB.");
+  const imageBase64 = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",")[1]);
+    reader.onerror = () => reject(new Error("Could not read the image."));
+    reader.readAsDataURL(imageFile);
   });
-  return { imageUrl: url, storagePath };
+  const upload = httpsCallable(functions, "uploadCatalogDraftMedia", { timeout: 120000 });
+  return (await upload({draftId: id, imageBase64})).data;
 }
 
 /** Uploads the exact technical drawing used by dimensioned Windows estimate PDFs. */

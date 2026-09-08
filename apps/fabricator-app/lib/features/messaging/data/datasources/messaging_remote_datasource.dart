@@ -72,6 +72,7 @@ class MessagingRemoteDataSource {
     required String threadId,
     required String uid,
     required String text,
+    String? imageBase64,
   }) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty) {
@@ -87,7 +88,8 @@ class MessagingRemoteDataSource {
       'senderId': uid,
       'senderRole': 'fabricator',
       'text': trimmed,
-      'messageType': 'text',
+      'messageType': imageBase64 == null ? 'text' : 'image',
+      'imageBase64': ?imageBase64,
       'createdAt': FieldValue.serverTimestamp(),
     });
     batch.set(threadRef, <String, Object?>{

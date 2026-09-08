@@ -1,3 +1,10 @@
+export function designerProfessionLabel(value: unknown): string {
+  const role = String(value ?? "").trim().toLowerCase().replace(/_/g, " ");
+  if (role === "architect") return "Architect";
+  if (role === "interior designer" || role === "interiordesigner") return "Interior Designer";
+  return "Designer";
+}
+
 export function isProfessionalAccountRestricted(value: unknown): boolean {
   return ["suspended", "disabled", "deleted", "pending_deletion", "rejected",
     "verification_rejected", "verification_required"].includes(String(value ?? "").trim().toLowerCase());

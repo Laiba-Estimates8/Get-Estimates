@@ -276,7 +276,7 @@ class HomeOwnerCategoryMap {
   ];
 
   static const homeownerMainCategories = <HomeOwnerCategoryItem>[
-    mainGate,
+    homepageMainGate,
     entranceDoor,
     roomDoor,
     windowsMain,

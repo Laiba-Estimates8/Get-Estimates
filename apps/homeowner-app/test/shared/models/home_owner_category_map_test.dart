@@ -25,6 +25,10 @@ void main() {
           'architecture',
         ]),
       );
+      expect(
+        categories.first.pngAsset,
+        'assets/icons_260715/main_gate_homepage.png',
+      );
     },
   );
 

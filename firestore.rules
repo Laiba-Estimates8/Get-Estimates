@@ -10,6 +10,30 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function validProfessionalMessage(data) {
+      return data.text is string && data.text.size() > 0 && data.text.size() <= 16000 &&
+        (!data.keys().hasAny(['imageBase64']) || (
+          data.imageBase64 is string && data.imageBase64.size() > 20 &&
+          data.imageBase64.size() <= 800000 &&
+          data.messageType == 'image'
+        )) &&
+        (!data.keys().hasAny(['product']) || (
+          data.messageType == 'product' && data.product is map &&
+          data.product.keys().hasOnly(['id', 'designId', 'title', 'description', 'imageUrl']) &&
+          data.product.id is string && data.product.id.size() <= 256 &&
+          data.product.designId is string && data.product.designId.size() <= 256 &&
+          (data.product.id.size() > 0 || data.product.designId.size() > 0) &&
+          data.product.title is string && data.product.title.size() > 0 && data.product.title.size() <= 500 &&
+          data.product.description is string && data.product.description.size() <= 16000 &&
+          data.product.imageUrl is string && data.product.imageUrl.size() <= 4096 &&
+          (data.product.imageUrl == '' || data.product.imageUrl.matches('https://.*'))
+        )) &&
+        (!data.keys().hasAny(['messageType']) ||
+          data.messageType in ['text', 'image', 'product']) &&
+        (!data.keys().hasAny(['messageType']) || data.messageType != 'image' || data.keys().hasAll(['imageBase64'])) &&
+        (!data.keys().hasAny(['messageType']) || data.messageType != 'product' || data.keys().hasAll(['product']));
+    }
+
     function usersBlocked(leftUid, rightUid) {
       return exists(
           /databases/$(database)/documents/user_blocks/$(leftUid + '_' + rightUid)
@@ -69,6 +93,13 @@ service cloud.firestore {
              userDoc().data.roles is list
         ? userDoc().data.roles
         : [];
+    }
+
+    // Preserve legacy role casing without accepting a delimiter as a new role.
+    function roleListHasAnyIgnoreCase(allowed, assigned) {
+      let normalized = assigned.join('|').lower().split('[|]');
+      return assigned is list && assigned.size() > 0 &&
+        normalized.size() == assigned.size() && normalized.hasAny(allowed);
     }
 
     // Direct single-role check that respects both primary `role` and legacy
@@ -1487,7 +1518,7 @@ service cloud.firestore {
       }
 
       allow read: if inquiryParticipant() || isAdminOrSupport() || isEmailSuperAdmin();
-      allow create: if inquiryParticipant() &&
+      allow create: if inquiryParticipant() && validProfessionalMessage(request.resource.data) &&
         request.resource.data.senderId == request.auth.uid &&
         (
           (
@@ -2212,6 +2243,7 @@ service cloud.firestore {
         allow create: if isSignedIn() &&
           request.resource.data.senderId == request.auth.uid &&
           request.resource.data.threadId == threadId &&
+          validProfessionalMessage(request.resource.data) &&
           !usersBlocked(
             getAfter(/databases/$(database)/documents/fabricator_public_threads/$(threadId)).data.homeownerId,
             getAfter(/databases/$(database)/documents/fabricator_public_threads/$(threadId)).data.fabricatorId

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:app/shared/models/designer_profession_label.dart';
 
 import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
 import 'package:app/features/estimates/shared/domain/entities/saved_estimate.dart';
@@ -305,7 +306,7 @@ class HomeownerDashboardSupport {
     return HomeownerVerifiedArchitectRecord(
       architectUid: (map['uid'] ?? doc.id).toString().trim(),
       name: name,
-      role: 'Designer',
+      role: designerProfessionLabel(map['profileRole']),
       bio: _firstNonEmpty([
         map['profileBio'],
       ], fallback: 'Design thoughtful spaces for your next project.'),

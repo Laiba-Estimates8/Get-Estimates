@@ -1,8 +1,9 @@
-import 'dart:async';
+import 'package:app/features/messaging/data/support/chat_photo_picker.dart';
+import 'package:app/features/messaging/presentation/widgets/chat_photo.dart';
+import 'package:app/features/messaging/presentation/widgets/chat_product.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/architect_workspace/data/architect_inquiry.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:get_estimates_chat/get_estimates_chat.dart';
 import 'package:flutter/material.dart';
 
 Future<void> showArchitectInquiryChat(
@@ -25,7 +26,7 @@ class ArchitectInquiryChatPage extends StatefulWidget {
   });
 
   final ArchitectInquiry inquiry;
-  final Stream<QuerySnapshot<Map<String, dynamic>>>? messageSnapshots;
+  final Stream<ConversationState>? messageSnapshots;
 
   @override
   State<ArchitectInquiryChatPage> createState() =>
@@ -37,83 +38,67 @@ class _ArchitectInquiryChatPageState extends State<ArchitectInquiryChatPage> {
   final _scrollController = ScrollController();
   bool _sending = false;
   String? _lastMessageId;
-  DateTime? _peerReadAt;
-  StreamSubscription<DateTime?>? _receiptSubscription;
+  DateTime? _lastVisibleMessageAt;
+  bool _readMarked = false;
+  ConversationCubit? _chat;
 
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_markRead);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _markRead();
     });
     if (widget.messageSnapshots == null) {
-      _receiptSubscription = ArchitectInquiryRepository.instance
-          .watchHomeownerReadAt(widget.inquiry.id)
-          .listen((value) {
-            if (mounted) setState(() => _peerReadAt = value);
-          }, onError: (Object _) {});
+      _chat = ConversationCubit(
+        ConversationActions(
+          FirestoreDesignerConversation(
+            inquiryId: widget.inquiry.id,
+            senderRole: 'architect',
+          ),
+        ),
+      );
     }
   }
 
   Future<void> _markRead() async {
+    final seenAt = _lastVisibleMessageAt;
+    if (_readMarked ||
+        seenAt == null ||
+        !mounted ||
+        ModalRoute.of(context)?.isCurrent != true ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed ||
+        !_scrollController.hasClients ||
+        _scrollController.position.extentAfter > 1) {
+      return;
+    }
+    _readMarked = true;
     try {
-      await FirebaseFirestore.instance
-          .collection('architect_inquiries')
-          .doc(widget.inquiry.id)
-          .update({
-            'architectUnread': false,
-            'architectLastReadAt': FieldValue.serverTimestamp(),
-          });
-    } catch (_) {}
+      _readMarked = await _chat!.markRead(seenAt);
+    } catch (_) {
+      _readMarked = false;
+    }
   }
-
-  CollectionReference<Map<String, dynamic>> get _messages => FirebaseFirestore
-      .instance
-      .collection('architect_inquiries')
-      .doc(widget.inquiry.id)
-      .collection('messages');
 
   @override
   void dispose() {
-    _receiptSubscription?.cancel();
+    _chat?.close();
     _controller.dispose();
     _scrollController.dispose();
     super.dispose();
   }
 
-  Future<void> _send() async {
-    final text = _controller.text.trim();
-    final user = FirebaseAuth.instance.currentUser;
-    if (text.isEmpty || user == null || _sending) return;
+  Future<void> _send({bool photo = false}) async {
+    final text = photo ? 'Photo' : _controller.text.trim();
+    if (text.isEmpty || _chat == null || _sending) return;
     setState(() => _sending = true);
     try {
-      final now = FieldValue.serverTimestamp();
-      final message = _messages.doc();
-      final batch = FirebaseFirestore.instance.batch();
-      batch.set(message, {
-        'senderId': user.uid,
-        'senderRole': 'architect',
-        'text': text,
-        'createdAt': now,
-      });
-      batch.update(
-        FirebaseFirestore.instance
-            .collection('architect_inquiries')
-            .doc(widget.inquiry.id),
-        {
-          'status': 'responded',
-          'architectMessage': text,
-          'lastMessageSenderId': user.uid,
-          'lastMessageSenderRole': 'architect',
-          'homeownerUnread': true,
-          'architectUnread': false,
-          'lastMessageAt': now,
-          'updatedAt': now,
-        },
-      );
-      await batch.commit();
+      final image = photo ? await pickChatPhoto() : null;
+      if (photo && image == null) return;
       if (!mounted) return;
-      _controller.clear();
+      await _chat!.send(text: text, imageBase64: image);
+      if (!mounted) return;
+      if (!photo && _controller.text.trim() == text) _controller.clear();
       if (_scrollController.hasClients) {
         await _scrollController.animateTo(
           _scrollController.position.maxScrollExtent + 90,
@@ -226,13 +211,15 @@ class _ArchitectInquiryChatPageState extends State<ArchitectInquiryChatPage> {
             Expanded(
               child: Container(
                 color: const Color(0xFFEFE7DE),
-                child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                  stream:
-                      widget.messageSnapshots ??
-                      _messages.orderBy('createdAt').snapshots(),
+                child: StreamBuilder<ConversationState>(
+                  stream: widget.messageSnapshots ?? _chat!.stream,
+                  initialData: _chat?.state,
                   builder: (context, snapshot) {
-                    final docs = snapshot.data?.docs ?? const [];
-                    if (snapshot.hasError) {
+                    final state = snapshot.data ?? ConversationState();
+                    final docs = state.messages;
+                    final peerReadAt = state.peerReadAt;
+                    if (snapshot.hasError ||
+                        (state.error != null && docs.isEmpty)) {
                       return Center(
                         child: Text(
                           'Conversation could not be loaded.',
@@ -244,18 +231,23 @@ class _ArchitectInquiryChatPageState extends State<ArchitectInquiryChatPage> {
                         .trim()
                         .isNotEmpty;
                     final lastId = docs.isEmpty ? null : docs.last.id;
-                    if (lastId != _lastMessageId) {
+                    final lastAt = docs.isEmpty ? null : docs.last.createdAt;
+                    final receiptChanged = lastAt != _lastVisibleMessageAt;
+                    _lastVisibleMessageAt =
+                        docs.isNotEmpty && !docs.last.pending ? lastAt : null;
+                    if (lastId != _lastMessageId || receiptChanged) {
                       final nearBottom =
                           !_scrollController.hasClients ||
                           _scrollController.position.extentAfter < 120;
                       _lastMessageId = lastId;
+                      _readMarked = false;
                       WidgetsBinding.instance.addPostFrameCallback((_) {
                         if (!mounted) return;
-                        _markRead();
                         if (nearBottom && _scrollController.hasClients) {
                           _scrollController.jumpTo(
                             _scrollController.position.maxScrollExtent,
                           );
+                          _markRead();
                         }
                       });
                     }
@@ -270,31 +262,41 @@ class _ArchitectInquiryChatPageState extends State<ArchitectInquiryChatPage> {
                     return ListView.builder(
                       controller: _scrollController,
                       padding: const EdgeInsets.fromLTRB(14, 18, 14, 16),
-                      itemCount: docs.length + (hasBriefMessage ? 1 : 0),
-                      itemBuilder: (context, index) {
-                        final Map<String, dynamic> data = hasBriefMessage
-                            ? (index == 0
-                                  ? <String, dynamic>{
-                                      'senderId': inquiry.homeownerUid,
-                                      'senderRole': 'homeowner',
-                                      'text': inquiry.description,
-                                      'createdAt': inquiry.createdAt,
-                                    }
-                                  : docs[index - 1].data())
-                            : docs[index].data();
-                        final mine =
-                            data['senderId'] ==
-                            FirebaseAuth.instance.currentUser?.uid;
+                      itemCount:
+                          docs.length +
+                          (hasBriefMessage ? 1 : 0) +
+                          (state.hasEarlier ? 1 : 0),
+                      itemBuilder: (context, rowIndex) {
+                        final hasEarlier = state.hasEarlier;
+                        if (hasEarlier && rowIndex == 0) {
+                          return TextButton(
+                            onPressed: state.loadingEarlier
+                                ? null
+                                : () => _chat?.loadEarlier(),
+                            child: const Text('Load earlier messages'),
+                          );
+                        }
+                        final index = rowIndex - (hasEarlier ? 1 : 0);
+                        final data = hasBriefMessage && index == 0
+                            ? ConversationMessage(
+                                id: 'brief',
+                                senderId: inquiry.homeownerUid,
+                                text: inquiry.description,
+                                createdAt: inquiry.createdAt,
+                              )
+                            : docs[index - (hasBriefMessage ? 1 : 0)];
+                        final mine = data.senderId == _chat?.ownerId;
                         return _WhatsAppMessageBubble(
-                          text: '${data['text'] ?? ''}',
+                          product: data.product,
+                          text: data.text,
+                          imageBase64: data.imageBase64,
                           mine: mine,
-                          timestamp: _messageTime(context, data['createdAt']),
+                          timestamp: _messageTime(context, data.createdAt),
                           read:
-                              data['createdAt'] is Timestamp &&
-                              _peerReadAt != null &&
-                              !(data['createdAt'] as Timestamp)
-                                  .toDate()
-                                  .isAfter(_peerReadAt!),
+                              data.createdAt != null &&
+                              !data.pending &&
+                              peerReadAt != null &&
+                              !data.createdAt!.isAfter(peerReadAt),
                         );
                       },
                     );
@@ -319,9 +321,12 @@ class _ArchitectInquiryChatPageState extends State<ArchitectInquiryChatPage> {
                           hintText: 'Write to ${inquiry.homeownerName}',
                           filled: true,
                           fillColor: Colors.white,
-                          prefixIcon: const Icon(
-                            Icons.emoji_emotions_outlined,
-                            color: Color(0xFF667A82),
+                          prefixIcon: IconButton(
+                            tooltip: 'Send photo',
+                            onPressed: _sending
+                                ? null
+                                : () => _send(photo: true),
+                            icon: const Icon(Icons.attach_file_rounded),
                           ),
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(24),
@@ -361,11 +366,7 @@ class _ArchitectInquiryChatPageState extends State<ArchitectInquiryChatPage> {
   }
 
   String _messageTime(BuildContext context, Object? value) {
-    final date = value is Timestamp
-        ? value.toDate()
-        : value is DateTime
-        ? value
-        : null;
+    final date = value is DateTime ? value : null;
     if (date == null) return 'now';
     return MaterialLocalizations.of(
       context,
@@ -375,6 +376,8 @@ class _ArchitectInquiryChatPageState extends State<ArchitectInquiryChatPage> {
 
 class _WhatsAppMessageBubble extends StatelessWidget {
   const _WhatsAppMessageBubble({
+    this.imageBase64 = '',
+    this.product,
     required this.read,
     required this.text,
     required this.mine,
@@ -382,6 +385,8 @@ class _WhatsAppMessageBubble extends StatelessWidget {
   });
 
   final String text;
+  final String imageBase64;
+  final Map<String, dynamic>? product;
   final bool mine;
   final bool read;
   final String timestamp;
@@ -415,14 +420,18 @@ class _WhatsAppMessageBubble extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             Flexible(
-              child: Text(
-                text,
-                style: const TextStyle(
-                  color: Color(0xFF202C33),
-                  fontSize: 15,
-                  height: 1.28,
-                ),
-              ),
+              child: product != null
+                  ? ChatProduct(product: product!)
+                  : imageBase64.isNotEmpty
+                  ? ChatPhoto(encoded: imageBase64)
+                  : Text(
+                      text,
+                      style: const TextStyle(
+                        color: Color(0xFF202C33),
+                        fontSize: 15,
+                        height: 1.28,
+                      ),
+                    ),
             ),
             const SizedBox(width: 7),
             Text(

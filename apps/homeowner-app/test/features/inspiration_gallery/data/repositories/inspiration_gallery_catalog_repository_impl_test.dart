@@ -55,6 +55,11 @@ void main() {
       expect(cached, hasLength(1));
       expect(cached.single.localId, 'window-1');
       expect(cached.single.categoryId, 'windows');
+      expect(await localDatasource.itemCount(), 1);
+      final streamed = await repository.watchGalleryItems().first;
+      expect(streamed.single.localId, 'window-1');
+      expect(streamed.single.allTags, ['Windows', 'Sliding Window']);
+      expect(await repository.isCacheStale(), isFalse);
     });
   });
 }

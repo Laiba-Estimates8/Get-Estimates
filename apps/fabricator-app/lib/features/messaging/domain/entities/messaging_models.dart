@@ -82,6 +82,7 @@ class PublicLeadChatMessage {
     required this.createdAt,
     required this.messageType,
     required this.imageBase64,
+    this.product,
   });
 
   final String id;
@@ -90,6 +91,7 @@ class PublicLeadChatMessage {
   final DateTime? createdAt;
   final String messageType;
   final String imageBase64;
+  final Map<String, dynamic>? product;
 }
 
 class PublicLeadChatSnapshot {

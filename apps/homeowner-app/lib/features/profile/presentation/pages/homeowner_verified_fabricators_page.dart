@@ -290,7 +290,7 @@ class _HomeownerVerifiedFabricatorsPageState
                           ),
                           child: HomeOwnerBackTitleHeaderRow(
                             data: data,
-                            title: 'Verified Fabricators',
+                            title: 'Fabricators',
                             foregroundColor: isDark
                                 ? AppColors.darkText
                                 : const Color(0xFF17172D),

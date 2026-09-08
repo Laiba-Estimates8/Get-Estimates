@@ -731,6 +731,25 @@ async function main() {
     await assertFails(uploadBytes(ref(testEnv.authenticatedContext(ADMIN).storage(), carouselPath), validBytes));
     await assertFails(getBytes(ref(publicStorage, draftPath)));
     await assertFails(getBytes(ref(ownerStorage, draftPath)));
+    const reviewerStorage = testEnv.authenticatedContext(ADMIN).storage();
+    const reviewerDraftPath = 'catalog_draft_media/reviewer-draft/hero.webp';
+    await testEnv.withSecurityRulesDisabled(async context => {
+      await uploadBytes(ref(context.storage(), reviewerDraftPath), validBytes, {contentType: 'image/webp'});
+    });
+    await assertSucceeds(getBytes(ref(reviewerStorage, reviewerDraftPath)));
+    await assertFails(getBytes(ref(publicStorage, reviewerDraftPath)));
+    await assertFails(getBytes(ref(ownerStorage, reviewerDraftPath)));
+    await assertFails(uploadBytes(ref(reviewerStorage, 'catalog_draft_media/reviewer-draft/token.webp'), validBytes, {
+      contentType: 'image/webp', customMetadata: {firebaseStorageDownloadTokens: 'public-bearer-token'},
+    }));
+    await testEnv.withSecurityRulesDisabled(async context => {
+      await setDoc(doc(context.firestore(), 'inspiration_gallery', 'draft_product_drafts_reviewer-draft'), {status: 'active'});
+    });
+    await assertSucceeds(getBytes(ref(publicStorage, reviewerDraftPath)));
+    await testEnv.withSecurityRulesDisabled(async context => {
+      await updateDoc(doc(context.firestore(), 'inspiration_gallery', 'draft_product_drafts_reviewer-draft'), {status: 'trash'});
+    });
+    await assertFails(getBytes(ref(publicStorage, reviewerDraftPath)));
     const oversizedBytes = new Uint8Array((5 * 1024 * 1024) + 1);
     await assertSucceeds(uploadBytes(
       ref(ownerStorage, `fabricators/licenses/${OWNER}/registration.pdf`),
@@ -809,6 +828,24 @@ async function main() {
         customMetadata: {ownerUid: HOMEOWNER, clientOperationId: "wrong-operation"},
       },
     ));
+
+    // Exercise the legacy secondary-role path, not the primary-role shortcut.
+    for (const [id, roles, allowed] of [
+      ["legacy-finance", ["homeowner", "FinanceAccounts"], true],
+      ["legacy-hr", ["HR"], true],
+      ["empty-roles", [], false],
+      ["unknown-role", ["notfinanceaccounts"], false],
+      ["role-delimiter", ["homeowner|financeaccounts"], false],
+      ["malformed-roles", [null, 42], false],
+    ]) {
+      await testEnv.withSecurityRulesDisabled(async (context) => {
+        await setDoc(doc(context.firestore(), "users", id), {
+          role: "homeowner", roles,
+        });
+      });
+      const read = getDocs(collection(testEnv.authenticatedContext(id).firestore(), "salary_logs"));
+      await (allowed ? assertSucceeds(read) : assertFails(read));
+    }
 
     console.log("Fabricator Firestore and Storage security rules passed.");
   } finally {

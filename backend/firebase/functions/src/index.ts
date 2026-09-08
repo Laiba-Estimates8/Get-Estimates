@@ -13,6 +13,7 @@ import {onRequest} from "firebase-functions/v2/https";
 export {codebaseMemoryProxy} from "./codebase_memory_proxy";
 
 admin.initializeApp();
+export {uploadCatalogDraftMedia} from "./catalog_draft_media";
 
 export {changeOfficeEmployeePassword} from "./office_password_change";
 

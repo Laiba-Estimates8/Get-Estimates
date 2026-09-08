@@ -89,6 +89,11 @@ class PublicLeadChatRepository {
                     messageType: (doc.data()['messageType'] ?? 'text')
                         .toString(),
                     imageBase64: (doc.data()['imageBase64'] ?? '').toString(),
+                    product: doc.data()['product'] is Map
+                        ? Map<String, dynamic>.from(
+                            doc.data()['product'] as Map,
+                          )
+                        : null,
                   ),
                 )
                 .toList(growable: false);
@@ -110,6 +115,7 @@ class PublicLeadChatRepository {
   Future<Result<void>> sendMessage({
     required String threadId,
     required String text,
+    String? imageBase64,
   }) async {
     final uid = _remoteDataSource.currentUserId() ?? '';
     if (uid.isEmpty) {
@@ -126,6 +132,7 @@ class PublicLeadChatRepository {
         threadId: threadId,
         uid: uid,
         text: trimmed,
+        imageBase64: imageBase64,
       );
       return const Success<void>(null);
     } catch (error) {

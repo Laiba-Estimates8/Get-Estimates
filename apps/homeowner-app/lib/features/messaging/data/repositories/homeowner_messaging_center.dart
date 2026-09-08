@@ -142,6 +142,7 @@ class HomeownerMessagingCenter extends ChangeNotifier {
 
   bool _started = false;
   String? _uid;
+  int _session = 0;
 
   /// True after an inbound fabricator/support chat message until the user opens Messages.
   bool _chatHeaderUnread = false;
@@ -238,9 +239,10 @@ class HomeownerMessagingCenter extends ChangeNotifier {
     }
   }
 
-  Future<void> _loadFabricReadAcks(String uid) async {
+  Future<void> _loadFabricReadAcks(String uid, int session) async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      if (_session != session) return;
       final raw = prefs.getString(_fabricAckPrefsKey(uid));
       if (raw == null || raw.isEmpty) return;
       final decoded = jsonDecode(raw);
@@ -264,9 +266,10 @@ class HomeownerMessagingCenter extends ChangeNotifier {
     }
   }
 
-  Future<void> _loadCachedFabricRows(String uid) async {
+  Future<void> _loadCachedFabricRows(String uid, int session) async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      if (_session != session) return;
       final raw = prefs.getString(_fabricRowsPrefsKey(uid));
       if (raw == null || raw.isEmpty) return;
       final decoded = jsonDecode(raw);
@@ -328,6 +331,10 @@ class HomeownerMessagingCenter extends ChangeNotifier {
     final cur = HomeownerAuthSessionUseCase.instance.authenticatedUser;
     if (cur != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (HomeownerAuthSessionUseCase.instance.authenticatedUser?.uid !=
+            cur.uid) {
+          return;
+        }
         if (_uid == cur.uid) return;
         unawaited(_bindUser(cur.uid));
       });
@@ -339,6 +346,7 @@ class HomeownerMessagingCenter extends ChangeNotifier {
   }
 
   Future<void> _bindUser(String? uid) async {
+    final session = ++_session;
     _cancelListeners();
     _uid = uid;
     supportPreview = null;
@@ -357,8 +365,10 @@ class HomeownerMessagingCenter extends ChangeNotifier {
 
     if (uid == null || uid.isEmpty) return;
 
-    await _loadFabricReadAcks(uid);
-    await _loadCachedFabricRows(uid);
+    await _loadFabricReadAcks(uid, session);
+    if (_session != session) return;
+    await _loadCachedFabricRows(uid, session);
+    if (_session != session) return;
 
     try {
       await homeownerEnsureSupportThread(uid);
@@ -377,6 +387,7 @@ class HomeownerMessagingCenter extends ChangeNotifier {
       );
     }
 
+    if (_session != session) return;
     HomeownerLogger.debug('firestore_stream_subscribe', <String, Object?>{
       'feature': 'messaging',
       'route': 'homeowner_chat_threads',
@@ -391,7 +402,9 @@ class HomeownerMessagingCenter extends ChangeNotifier {
         .where('homeownerId', isEqualTo: uid)
         .snapshots()
         .listen(
-          _onProjectsSnapshot,
+          (snapshot) {
+            if (_session == session) _onProjectsSnapshot(snapshot);
+          },
           onError: (e) {
             HomeownerLogger.error('firestore_stream_error', <String, Object?>{
               'feature': 'messaging',
@@ -457,13 +470,16 @@ class HomeownerMessagingCenter extends ChangeNotifier {
 
   void _listenResponses(String projectId) {
     if (_responseSubs.containsKey(projectId)) return;
+    final session = _session;
     _responseSubs[projectId] = FirebaseFirestore.instance
         .collection('bid_projects')
         .doc(projectId)
         .collection('responses')
         .snapshots()
         .listen(
-          (snap) => _onResponsesSnapshot(projectId, snap),
+          (snap) {
+            if (_session == session) _onResponsesSnapshot(projectId, snap);
+          },
           onError: (e) {
             HomeownerLogger.error('firestore_stream_error', <String, Object?>{
               'feature': 'messaging',
@@ -553,12 +569,14 @@ class HomeownerMessagingCenter extends ChangeNotifier {
 
   void _listenFabricatorProfile(String vendorId) {
     if (_fabricatorProfileSubs.containsKey(vendorId)) return;
+    final session = _session;
     _fabricatorProfileSubs[vendorId] = FirebaseFirestore.instance
         .collection('fabricators')
         .doc(vendorId)
         .snapshots()
         .listen(
           (doc) {
+            if (_session != session) return;
             final data = doc.data();
             if (data == null) {
               _fabricatorProfilesById.remove(vendorId);
@@ -709,6 +727,7 @@ class HomeownerMessagingCenter extends ChangeNotifier {
   }) {
     final key = '$projectId::$vendorId';
     if (_fabricHomeownerGateSubs.containsKey(key)) return;
+    final session = _session;
     final uid = _uid;
     if (uid == null || uid.isEmpty) return;
 
@@ -723,6 +742,7 @@ class HomeownerMessagingCenter extends ChangeNotifier {
 
     _fabricHomeownerGateSubs[key] = q.snapshots().listen(
       (snap) {
+        if (_session != session) return;
         final wasOpen = _fabricThreadGateOpen[key] ?? false;
         final open = snap.docs.isNotEmpty;
         _fabricThreadGateOpen[key] = open;
@@ -817,6 +837,7 @@ class HomeownerMessagingCenter extends ChangeNotifier {
   }) {
     final key = '$projectId::$vendorId';
     if (_fabricLastMessageSubs.containsKey(key)) return;
+    final session = _session;
 
     final q = FirebaseFirestore.instance
         .collection('bid_projects')
@@ -829,6 +850,7 @@ class HomeownerMessagingCenter extends ChangeNotifier {
 
     _fabricLastMessageSubs[key] = q.snapshots().listen(
       (snap) {
+        if (_session != session) return;
         final uid = _uid;
         if (uid == null) return;
 
@@ -945,6 +967,7 @@ class HomeownerMessagingCenter extends ChangeNotifier {
   }
 
   void _listenSupportLastMessage(String uid) {
+    final session = _session;
     final tid = homeownerSupportThreadDocId(uid);
     _supportLastSub?.cancel();
     final q = FirebaseFirestore.instance
@@ -956,6 +979,7 @@ class HomeownerMessagingCenter extends ChangeNotifier {
 
     _supportLastSub = q.snapshots().listen(
       (snap) {
+        if (_session != session) return;
         String preview = 'Hello! How can we help you today?';
         DateTime? lastAt;
         if (snap.docs.isNotEmpty) {

@@ -1,6 +1,7 @@
 import 'dart:async' show unawaited;
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:app/shared/models/homeowner_subcategory_visibility.dart';
 
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/space_designer/space_designer_room_icons_base64.dart';
@@ -34,9 +35,15 @@ class HomeOwnerCeilingsPage extends StatefulWidget {
 
 class _HomeOwnerCeilingsPageState extends State<HomeOwnerCeilingsPage> {
   int _selectedIndex = -1;
-  List<_CeilingRoomItem> _rooms = List<_CeilingRoomItem>.from(
+  List<_CeilingRoomItem> _rooms = _visibleRooms(
     _defaultCeilingRoomItems,
   );
+
+  static List<_CeilingRoomItem> _visibleRooms(
+    Iterable<_CeilingRoomItem> rooms,
+  ) => rooms
+      .where((room) => isHomeownerSubcategoryVisible('ceilings', room.id))
+      .toList(growable: false);
 
   static const List<_CeilingRoomItem> _defaultCeilingRoomItems = [
     _CeilingRoomItem(
@@ -154,7 +161,7 @@ class _HomeOwnerCeilingsPageState extends State<HomeOwnerCeilingsPage> {
       final merged = _mergeCeilingRooms(config);
       if (!mounted) return;
       setState(() {
-        _rooms = merged;
+        _rooms = _visibleRooms(merged);
       });
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;

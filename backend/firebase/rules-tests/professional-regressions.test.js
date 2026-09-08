@@ -54,6 +54,19 @@ async function main() {
     await assertFails(getDoc(doc(outsider.firestore(), "architect_inquiries", "qa-inquiry", "messages", "private")));
     console.log("PASS conversation identities and histories stay private");
 
+    for (const parent of ['architect_inquiries/qa-inquiry', 'fabricator_public_threads/qa-thread']) {
+      const message = {senderId: 'qa-homeowner', senderRole: 'homeowner', threadId: 'qa-thread', text: 'Shared product', createdAt: serverTimestamp()};
+      const product = {id: 'sku', designId: 'gallery', title: 'Design', description: 'Details', imageUrl: 'https://example.com/image.jpg'};
+      await assertSucceeds(setDoc(doc(homeowner.firestore(), `${parent}/messages/product-valid`), {...message, messageType: 'product', product}));
+      await assertSucceeds(setDoc(doc(homeowner.firestore(), `${parent}/messages/photo-valid`), {...message, messageType: 'image', imageBase64: 'a'.repeat(100)}));
+      await assertFails(setDoc(doc(homeowner.firestore(), `${parent}/messages/photo-oversized`), {...message, messageType: 'image', imageBase64: 'a'.repeat(800001)}));
+      await assertFails(setDoc(doc(homeowner.firestore(), `${parent}/messages/product-invalid`), {...message, messageType: 'product', product: {...product, imageUrl: 'file:///private/image.jpg'}}));
+      await assertFails(setDoc(doc(homeowner.firestore(), `${parent}/messages/product-missing`), {...message, messageType: 'product'}));
+      await assertFails(setDoc(doc(homeowner.firestore(), `${parent}/messages/product-extra`), {...message, messageType: 'product', product: {...product, privateToken: 'forged'}}));
+      await assertFails(setDoc(doc(outsider.firestore(), `${parent}/messages/outsider`), {...message, senderId: 'qa-outsider', messageType: 'product', product}));
+    }
+    console.log('PASS professional chat photo/product schema and participant checks');
+
     await assertFails(setDoc(doc(db, "product_drafts", "qa-forged"), {...draft, status: "approved"}));
     await assertFails(setDoc(doc(db, "product_drafts", "qa-forged-review"), {...draft, approvedByUid: "qa-designer"}));
     await assertFails(updateDoc(doc(db, "product_drafts", "qa-draft"), {status: "approved"}));

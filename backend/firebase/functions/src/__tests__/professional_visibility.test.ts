@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {designerPublicIdentity, designerPublicStatus, isProfessionalAccountRestricted} from "../professional_visibility";
+import {designerProfessionLabel, designerPublicIdentity, designerPublicStatus, isProfessionalAccountRestricted} from "../professional_visibility";
+
+test("designer profession uses the saved role without guessing from the auth role", () => {
+  assert.equal(designerProfessionLabel("Architect"), "Architect");
+  assert.equal(designerProfessionLabel(" interior_designer "), "Interior Designer");
+  assert.equal(designerProfessionLabel("Interior Designer"), "Interior Designer");
+  assert.equal(designerProfessionLabel(undefined), "Designer");
+  assert.equal(designerProfessionLabel("Designer"), "Designer");
+});
 
 test("Office approval is authoritative and account restrictions override it", () => {
   assert.equal(designerPublicStatus({accountStatus: "approved"}, {status: "approved"}), "approved");

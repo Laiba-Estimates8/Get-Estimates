@@ -29,6 +29,7 @@ class HomeownerPublicFabricatorContactRepository {
     required String fabricatorName,
     required String companyName,
     required String avatarUrl,
+    int messageLimit = 50,
   }) {
     final homeownerId = currentUserId?.trim() ?? '';
     final normalizedFabricatorId = fabricatorId.trim();
@@ -88,6 +89,7 @@ class HomeownerPublicFabricatorContactRepository {
       final messageSub = threadRef
           .collection('messages')
           .orderBy('createdAt')
+          .limitToLast(messageLimit)
           .snapshots()
           .listen((snapshot) {
             messages = snapshot.docs
@@ -100,6 +102,11 @@ class HomeownerPublicFabricatorContactRepository {
                     messageType: (doc.data()['messageType'] ?? 'text')
                         .toString(),
                     imageBase64: (doc.data()['imageBase64'] ?? '').toString(),
+                    product: doc.data()['product'] is Map
+                        ? Map<String, dynamic>.from(
+                            doc.data()['product'] as Map,
+                          )
+                        : null,
                   ),
                 )
                 .toList(growable: false);
@@ -188,51 +195,59 @@ class HomeownerPublicFabricatorContactRepository {
       avatarUrl,
     ]);
 
-    final batch = _firestore.batch();
-    batch.set(threadRef, <String, Object?>{
-      'threadId': threadId,
-      'homeownerId': homeownerId,
-      'fabricatorId': normalizedFabricatorId,
-      'participants': <String>[homeownerId, normalizedFabricatorId],
-      'source': source.trim().isNotEmpty ? source.trim() : 'public_profile',
-      'sourceProjectId': sourceProjectId.trim(),
-      'homeownerName': homeownerName,
-      'homeownerAvatarUrl': homeownerAvatar,
-      'fabricatorName': resolvedFabricatorName,
-      'companyName': resolvedCompanyName,
-      'fabricatorAvatarUrl': resolvedAvatarUrl,
-      'homeownerMessageInitiationEnabled':
-          _boolFromAny(fabricatorData['homeownerMessageInitiationEnabled']) ??
-          true,
-      'fabricatorReplyEnabled':
-          _boolFromAny(fabricatorData['fabricatorReplyEnabled']) ?? false,
-      'subscriptionPublicStatus':
-          (fabricatorData['subscriptionPublicStatus'] ?? '').toString().trim(),
-      'subscriptionPlanLabel': (fabricatorData['subscriptionPlanLabel'] ?? '')
-          .toString()
-          .trim(),
-      'subscriptionContactAdminRequired':
-          _boolFromAny(fabricatorData['subscriptionContactAdminRequired']) ??
-          false,
-      'lastMessage': trimmedText.isNotEmpty ? trimmedText : 'Photo',
-      'lastMessageSenderId': homeownerId,
-      'lastMessageSenderRole': 'homeowner',
-      'lastMessageAt': FieldValue.serverTimestamp(),
-      'updatedAt': FieldValue.serverTimestamp(),
-      'createdAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
-    batch.set(messageRef, <String, Object?>{
-      'threadId': threadId,
-      'senderId': homeownerId,
-      'senderRole': 'homeowner',
-      'text': trimmedText.isNotEmpty ? trimmedText : 'Photo',
-      'messageType': normalizedType,
-      if (normalizedImageBase64.isNotEmpty)
-        'imageBase64': normalizedImageBase64,
-      if (normalizedImageBase64.isNotEmpty) 'imageMime': 'image/jpeg',
-      'createdAt': FieldValue.serverTimestamp(),
+    if (_auth.currentUser?.uid != homeownerId) {
+      throw StateError(
+        'Your account changed. Please reopen this conversation.',
+      );
+    }
+    await _firestore.runTransaction((transaction) async {
+      final existing = await transaction.get(threadRef);
+      transaction.set(threadRef, <String, Object?>{
+        'threadId': threadId,
+        'homeownerId': homeownerId,
+        'fabricatorId': normalizedFabricatorId,
+        'participants': <String>[homeownerId, normalizedFabricatorId],
+        'source': source.trim().isNotEmpty ? source.trim() : 'public_profile',
+        'sourceProjectId': sourceProjectId.trim(),
+        'homeownerName': homeownerName,
+        'homeownerAvatarUrl': homeownerAvatar,
+        'fabricatorName': resolvedFabricatorName,
+        'companyName': resolvedCompanyName,
+        'fabricatorAvatarUrl': resolvedAvatarUrl,
+        'homeownerMessageInitiationEnabled':
+            _boolFromAny(fabricatorData['homeownerMessageInitiationEnabled']) ??
+            true,
+        'fabricatorReplyEnabled':
+            _boolFromAny(fabricatorData['fabricatorReplyEnabled']) ?? false,
+        'subscriptionPublicStatus':
+            (fabricatorData['subscriptionPublicStatus'] ?? '')
+                .toString()
+                .trim(),
+        'subscriptionPlanLabel': (fabricatorData['subscriptionPlanLabel'] ?? '')
+            .toString()
+            .trim(),
+        'subscriptionContactAdminRequired':
+            _boolFromAny(fabricatorData['subscriptionContactAdminRequired']) ??
+            false,
+        'lastMessage': trimmedText.isNotEmpty ? trimmedText : 'Photo',
+        'lastMessageSenderId': homeownerId,
+        'lastMessageSenderRole': 'homeowner',
+        'lastMessageAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+        if (!existing.exists) 'createdAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+      transaction.set(messageRef, <String, Object?>{
+        'threadId': threadId,
+        'senderId': homeownerId,
+        'senderRole': 'homeowner',
+        'text': trimmedText.isNotEmpty ? trimmedText : 'Photo',
+        'messageType': normalizedType,
+        if (normalizedImageBase64.isNotEmpty)
+          'imageBase64': normalizedImageBase64,
+        if (normalizedImageBase64.isNotEmpty) 'imageMime': 'image/jpeg',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
     });
-    await batch.commit();
   }
 
   static String _firstNonEmpty(List<Object?> values) {

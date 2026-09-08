@@ -8,6 +8,7 @@ void main() {
   Future<GoRouter> mount(
     WidgetTester tester, {
     String initial = '/home',
+    TargetPlatform? platform,
   }) async {
     final router = GoRouter(
       initialLocation: initial,
@@ -23,6 +24,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp.router(
         routerConfig: router,
+        theme: ThemeData(platform: platform),
         builder: (_, child) => LaunchPromotionHost(
           router: router,
           homePath: '/home',
@@ -105,5 +107,67 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byTooltip('Close promotion').hitTestable(), findsOneWidget);
     expect(find.text('Explore designs').hitTestable(), findsOneWidget);
+  });
+
+  for (final size in [const Size(402, 874), const Size(411, 914)]) {
+    testWidgets('promotion keeps matching portrait proportions at $size', (
+      tester,
+    ) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await mount(tester);
+
+      final card = tester.getRect(
+        find.byKey(const ValueKey('launch-promotion-card')),
+      );
+      final action = tester.getRect(
+        find.widgetWithText(FilledButton, 'Explore designs'),
+      );
+      expect(card.width / card.height, closeTo(0.7, 0.001));
+      expect(action.top, greaterThan(card.bottom));
+      expect(action.bottom, lessThan(size.height - 20));
+      expect(find.text('Your dream\nhome\nstarts here.'), findsOneWidget);
+      expect(find.byTooltip('Close promotion').hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('Android matches iOS promotion size and vertical position', (
+    tester,
+  ) async {
+    Future<(Rect, Rect)> geometry(Size size, TargetPlatform platform) async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      await mount(tester, platform: platform);
+      final card = tester.getRect(
+        find.byKey(const ValueKey('launch-promotion-card')),
+      );
+      final action = tester.getRect(
+        find.widgetWithText(FilledButton, 'Explore designs'),
+      );
+      await tester.tap(find.byTooltip('Close promotion'));
+      await tester.pumpAndSettle();
+      return (card, action);
+    }
+
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final ios = await geometry(const Size(402, 874), TargetPlatform.iOS);
+    final android = await geometry(
+      const Size(411, 914),
+      TargetPlatform.android,
+    );
+
+    expect(android.$1.width, closeTo(ios.$1.width, 0.01));
+    expect(android.$1.height, closeTo(ios.$1.height, 0.01));
+    expect(android.$2.width, closeTo(ios.$2.width, 0.01));
+    expect(android.$2.height, closeTo(ios.$2.height, 0.01));
+    expect(android.$1.top, closeTo(ios.$1.top, 1));
+    expect(android.$2.top, closeTo(ios.$2.top, 1));
+    expect(tester.takeException(), isNull);
   });
 }

@@ -1,4 +1,5 @@
 import 'dart:async' show StreamSubscription, unawaited;
+import 'package:app/shared/models/homeowner_subcategory_visibility.dart';
 
 import 'package:app/app/router/app_router.dart';
 import 'package:app/app/router/homeowner_shell_route_names.dart';
@@ -236,36 +237,26 @@ class _HomeOwnerInspirationGalleryPageState
       return;
     }
     _gallerySubscription =
-        HomeownerInspirationGalleryFeatureAccess.watchGalleryItems().listen((
-          items,
-        ) {
-          final mapped = _galleryItemsFromEntities(items);
-          _applyLoadedItems(
-            mapped,
-            applyPending: !_hasAppliedPendingFromStream,
-          );
-          _hasAppliedPendingFromStream = true;
-        });
-
-    // Seed the UI from SQLite immediately without waiting for the next stream
-    // emission. The Drift stream only fires after a write completes, so on a
-    // warm cache (e.g. prefetched by the home page) the gallery would show a
-    // spinner until the next background write. Reading the current rows directly
-    // here fills the grid right away; the stream will still update it later.
-    if (_items.isEmpty) {
-      unawaited(
-        HomeownerInspirationGalleryFeatureAccess.getCachedGalleryItems().then((
-          cached,
-        ) {
-          if (!mounted || _items.isNotEmpty || cached.isEmpty) return;
-          _applyLoadedItems(
-            _galleryItemsFromEntities(cached),
-            applyPending: !_hasAppliedPendingFromStream,
-          );
-          _hasAppliedPendingFromStream = true;
-        }),
-      );
-    }
+        HomeownerInspirationGalleryFeatureAccess.watchGalleryItems().listen(
+          (items) {
+            final mapped = _galleryItemsFromEntities(items);
+            _applyLoadedItems(
+              mapped,
+              applyPending: !_hasAppliedPendingFromStream,
+            );
+            _hasAppliedPendingFromStream = true;
+          },
+          onError: (Object error, StackTrace stackTrace) {
+            if (!mounted) return;
+            setState(() {
+              _loading = false;
+              _refreshing = false;
+              if (_items.isEmpty) {
+                _error = 'Failed to load inspiration gallery.';
+              }
+            });
+          },
+        );
   }
 
   /// Seeds filter chips immediately from route arguments so the user sees
@@ -754,7 +745,9 @@ class _HomeOwnerInspirationGalleryPageState
         return _kWindowGallerySubCategoryOptions;
       case 'space_designer':
       case 'ceilings':
-        return _kRoomGallerySubCategoryOptions;
+        return _kRoomGallerySubCategoryOptions
+            .where((option) => isHomeownerSubcategoryVisible(categoryId, option.id))
+            .toList(growable: false);
       default:
         return const [];
     }
@@ -1303,11 +1296,13 @@ class _HomeOwnerInspirationGalleryPageState
       final cached =
           await HomeownerInspirationGalleryFeatureAccess.getCachedGalleryItems();
       if (cached.isNotEmpty && mounted) {
-        _applyLoadedItems(
-          _galleryItemsFromEntities(cached),
-          applyPending: !_hasAppliedPendingFromStream,
-        );
-        _hasAppliedPendingFromStream = true;
+        if (!_hasAppliedPendingFromStream) {
+          _applyLoadedItems(
+            _galleryItemsFromEntities(cached),
+            applyPending: true,
+          );
+          _hasAppliedPendingFromStream = true;
+        }
         if (forceRefresh) {
           // A user-requested refresh is complete only after every Firebase
           // page has been fetched and committed to the local catalog.
@@ -1367,11 +1362,6 @@ class _HomeOwnerInspirationGalleryPageState
           'isArchitectureGalleryRoute': _isArchitectureGalleryRoute,
         },
       );
-      await reportInspirationGalleryLoadError(
-        e,
-        st,
-        forceRefresh: forceRefresh,
-      );
       if (!mounted) return;
       setState(() {
         _loading = false;
@@ -1387,6 +1377,11 @@ class _HomeOwnerInspirationGalleryPageState
           _error = 'Failed to load inspiration gallery.';
         }
       });
+      await reportInspirationGalleryLoadError(
+        e,
+        st,
+        forceRefresh: forceRefresh,
+      );
     }
   }
 

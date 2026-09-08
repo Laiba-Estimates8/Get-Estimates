@@ -9,7 +9,6 @@ import 'package:app/core/sync/sync_scheduler.dart';
 import 'package:app/features/checkout/data/datasources/purchased_assets_local_datasource.dart';
 import 'package:app/features/checkout/data/local_models/homeowner_purchased_asset_local_model.dart';
 import 'package:app/features/checkout/data/services/purchased_assets_cloud_service.dart';
-import 'package:app/features/checkout/data/stores/architecture_layout_unlock_store.dart';
 import 'package:app/features/checkout/data/sync/purchased_asset_sync_handler.dart';
 import 'package:app/features/checkout/domain/entities/checkout_cart_item.dart';
 import 'package:app/features/checkout/domain/support/architecture_payment_terms.dart';
@@ -34,7 +33,9 @@ String? purchasedAssetTerm2RemainingLabel(PurchasedAssetMeta? meta) {
   return 'PKR ${_purchasedAssetPkrFormatter.format(amount)} Remaining';
 }
 
-List<Map<String, String?>> _parsePurchasedAssetRowsIsolate(List<String> strings) {
+List<Map<String, String?>> _parsePurchasedAssetRowsIsolate(
+  List<String> strings,
+) {
   final rows = <Map<String, String?>>[];
   for (final item in strings) {
     final trimmed = item.trim();
@@ -150,6 +151,17 @@ class PurchasedAssetsStore {
   bool _started = false;
   bool _syncHandlerRegistered = false;
   HomeownerOwnerScope? _activeScope;
+  int _scopeGeneration = 0;
+
+  bool get _isCurrentUserScope {
+    if (!_started || _activeScope?.isUser != true) return false;
+    final scope = HomeownerOfflineBootstrap
+        .instance
+        .ownerScopeResolver
+        .currentScopeNotifier
+        .value;
+    return scope?.isUser == true && scope?.id == _activeScope?.id;
+  }
 
   ValueListenable<Map<String, PurchasedAssetMeta>> get assetsListenable =>
       _assets;
@@ -159,7 +171,7 @@ class PurchasedAssetsStore {
     if (id.isEmpty) {
       return null;
     }
-    return _assets.value[id];
+    return _isCurrentUserScope ? _assets.value[id] : null;
   }
 
   bool ownsProduct(String productId) {
@@ -167,7 +179,7 @@ class PurchasedAssetsStore {
     if (id.isEmpty) {
       return false;
     }
-    return _assets.value.containsKey(id);
+    return _isCurrentUserScope && _assets.value.containsKey(id);
   }
 
   void ensureFirebaseSyncStarted() {
@@ -181,6 +193,11 @@ class PurchasedAssetsStore {
       final scope = resolver.currentScopeNotifier.value;
       if (scope != null) {
         unawaited(_bindScope(scope));
+      } else {
+        _scopeGeneration++;
+        _activeScope = null;
+        _assets.value = {};
+        unawaited(_localSubscription?.cancel());
       }
     };
     resolver.currentScopeNotifier.addListener(_scopeListener!);
@@ -208,10 +225,14 @@ class PurchasedAssetsStore {
       return;
     }
     _activeScope = scope;
+    final generation = ++_scopeGeneration;
+    _assets.value = {};
     await _localSubscription?.cancel();
+    if (generation != _scopeGeneration) return;
     _localSubscription = _localDatasource!.watchPurchasedAssets(scope).listen((
       rows,
     ) {
+      if (generation != _scopeGeneration) return;
       final next = <String, PurchasedAssetMeta>{};
       for (final row in rows) {
         next[row.productId] = PurchasedAssetMeta(
@@ -227,11 +248,6 @@ class PurchasedAssetsStore {
         );
       }
       _assets.value = next;
-      unawaited(
-        ArchitectureLayoutUnlockStore.instance.unlockAfterPaidCheckout(
-          next.keys,
-        ),
-      );
     });
     if (scope.isUser) {
       unawaited(refreshPurchasedAssetsForUser(scope.id));
@@ -281,7 +297,6 @@ class PurchasedAssetsStore {
     final scope = await HomeownerOfflineBootstrap.instance.ownerScopeResolver
         .resolveCurrentScope();
     final now = DateTime.now();
-    final changedProductIds = <String>[];
     for (final item in items) {
       final productId = item.id.trim();
       if (productId.isEmpty) {
@@ -328,7 +343,6 @@ class PurchasedAssetsStore {
         deletedAt: null,
       );
       await _localDatasource!.upsertPurchasedAsset(model);
-      changedProductIds.add(productId);
       if (scope.isUser) {
         await _replaceSyncTasksForAsset(
           ownerScope: scope,
@@ -339,11 +353,6 @@ class PurchasedAssetsStore {
               : SyncOperation.update,
         );
       }
-    }
-    if (changedProductIds.isNotEmpty) {
-      await ArchitectureLayoutUnlockStore.instance.unlockAfterPaidCheckout(
-        changedProductIds,
-      );
     }
   }
 
@@ -447,7 +456,9 @@ class PurchasedAssetsStore {
                 ]),
           ))
           .go();
-      await _database!.into(_database!.syncTaskRecords).insert(
+      await _database!
+          .into(_database!.syncTaskRecords)
+          .insert(
             SyncTaskRecordsCompanion.insert(
               id: _generateTaskId(),
               ownerScopeType: ownerScope.scopeTypeValue,

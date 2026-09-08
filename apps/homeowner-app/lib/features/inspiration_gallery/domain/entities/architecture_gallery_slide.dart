@@ -1,9 +1,8 @@
 /// One carousel image for inspiration product details (`products` /
 /// [`inspiration_gallery`] mirroring).
 ///
-/// Architecture listings may mark layout-plan uploads as blurred until checkout
-/// payment proof is captured for that [productId] (see
-/// [ArchitectureLayoutUnlockStore]).
+/// Layout previews stay blurred until the current account has a server-reviewed
+/// purchase. This presentation flag is not an original-file access boundary.
 class ArchitectureGallerySlide {
   const ArchitectureGallerySlide({
     required this.uri,
@@ -18,7 +17,6 @@ class ArchitectureGallerySlide {
   final String? fallbackUri;
 
   /// When true and layouts are gated, the homeowner sees a heavy blur overlay
-  /// until the shopper completes the payment-proof step for an order containing
-  /// this product.
+  /// until a reviewed purchase is associated with the current account.
   final bool blurUntilPurchase;
 }

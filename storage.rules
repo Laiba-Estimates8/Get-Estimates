@@ -210,6 +210,24 @@ service firebase.storage {
       allow write: if false;
     }
 
+    // Tokenless reviewer uploads become readable only with an active publication.
+    match /catalog_draft_media/{draftId}/{fileName} {
+      function publishedDraft(collectionName) {
+        let publication = 'draft_' + collectionName + '_' + draftId;
+        return firestore.exists(/databases/(default)/documents/inspiration_gallery/$(publication)) &&
+          firestore.get(/databases/(default)/documents/inspiration_gallery/$(publication)).data.status == 'active';
+      }
+      allow read: if isAdminOrSupport() || isMagCatalogStaff() ||
+        publishedDraft('product_drafts') || publishedDraft('drafts');
+      allow create, update: if false;
+      allow delete: if isAdminOrSupport() || isMagCatalogStaff();
+    }
+
+    match /private_catalog_quarantine/{allPaths=**} {
+      allow read: if isAdminOrSupport();
+      allow write: if false;
+    }
+
     // Publicly visible gallery assets (homeowner/fabricator read). Writes: admin-panel only.
     match /inspiration_gallery/{allPaths=**} {
       allow read: if true;

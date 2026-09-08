@@ -70,17 +70,46 @@ void main() {
     expect(product.productId, 'sku');
   });
 
-  test('missing linked SKU retains valid standalone gallery content', () async {
+  test(
+    'missing linked SKU cannot revive a removed product from gallery',
+    () async {
+      final repo = CarouselProductRepositoryImpl(
+        read: (collection, id) async => collection == 'products'
+            ? null
+            : {
+                'productId': 'removed-sku',
+                'description': 'Gallery details',
+                'originalImageUrl': 'https://example.com/original.jpg',
+              },
+      );
+      await expectLater(repo.load('gallery_design'), throwsStateError);
+    },
+  );
+
+  test('withdrawn linked SKU overrides the active gallery snapshot', () async {
     final repo = CarouselProductRepositoryImpl(
       read: (collection, id) async => collection == 'products'
-          ? null
+          ? {'status': 'archived', 'imageUrl': 'https://example.com/old.jpg'}
           : {
-              'productId': 'removed-sku',
-              'description': 'Gallery details',
-              'originalImageUrl': 'https://example.com/original.jpg',
+              'status': 'active',
+              'productId': 'sku',
+              'imageUrl': 'https://example.com/gallery.jpg',
             },
     );
-    expect((await repo.load('gallery_design')).description, 'Gallery details');
+    await expectLater(repo.load('gallery_design'), throwsStateError);
+  });
+
+  test('linked permission failures do not expose gallery snapshot', () async {
+    final repo = CarouselProductRepositoryImpl(
+      read: (collection, id) async {
+        if (collection == 'products') throw StateError('Access denied');
+        return {
+          'productId': 'sku',
+          'imageUrl': 'https://example.com/gallery.jpg',
+        };
+      },
+    );
+    await expectLater(repo.load('gallery_design'), throwsStateError);
   });
 
   test(

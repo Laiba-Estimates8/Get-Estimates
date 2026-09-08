@@ -7,16 +7,6 @@ class ArchitectInquiryService {
 
   static final instance = ArchitectInquiryService._();
 
-  Stream<DateTime?> watchDesignerReadAt(String inquiryId) => FirebaseFirestore
-      .instance
-      .collection('architect_inquiries')
-      .doc(inquiryId)
-      .snapshots()
-      .map((snapshot) {
-        final value = snapshot.data()?['architectLastReadAt'];
-        return value is Timestamp ? value.toDate() : null;
-      });
-
   static String directInquiryId({
     required String homeownerUid,
     required String architectUid,
@@ -53,26 +43,41 @@ class ArchitectInquiryService {
       if (error.code != 'permission-denied') rethrow;
     }
     if (!exists) {
-      await ref.set(<String, Object?>{
-        'architectUid': normalizedArchitectUid,
-        'architectName': architectName.trim().isEmpty
-            ? 'Designer'
-            : architectName.trim(),
-        'architectAvatarUrl': architectAvatarUrl.trim(),
-        'homeownerUid': user.uid,
-        'homeownerName': user.displayName?.trim().isNotEmpty == true
-            ? user.displayName!.trim()
-            : 'Homeowner',
-        'projectTitle': 'Architecture consultation',
-        'projectType': 'Architecture consultation',
-        'location': '',
-        'description': '',
-        'status': 'new',
-        'homeownerUnread': false,
-        'architectUnread': false,
-        'createdAt': FieldValue.serverTimestamp(),
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
+      if (FirebaseAuth.instance.currentUser?.uid != user.uid) {
+        throw StateError('Sign in again to continue.');
+      }
+      try {
+        await ref.set(<String, Object?>{
+          'architectUid': normalizedArchitectUid,
+          'architectName': architectName.trim().isEmpty
+              ? 'Designer'
+              : architectName.trim(),
+          'architectAvatarUrl': architectAvatarUrl.trim(),
+          'homeownerUid': user.uid,
+          'homeownerName': user.displayName?.trim().isNotEmpty == true
+              ? user.displayName!.trim()
+              : 'Homeowner',
+          'projectTitle': 'Architecture consultation',
+          'projectType': 'Architecture consultation',
+          'location': '',
+          'description': '',
+          'status': 'new',
+          'homeownerUnread': false,
+          'architectUnread': false,
+          'createdAt': FieldValue.serverTimestamp(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      } on FirebaseException catch (error) {
+        // Another device can create this deterministic conversation after the
+        // preflight. Rules reject replacement; return only the matching thread.
+        if (error.code != 'permission-denied') rethrow;
+        final existing = (await ref.get()).data();
+        if (FirebaseAuth.instance.currentUser?.uid != user.uid ||
+            existing?['homeownerUid'] != user.uid ||
+            existing?['architectUid'] != normalizedArchitectUid) {
+          rethrow;
+        }
+      }
     }
     return inquiryId;
   }

@@ -26,12 +26,11 @@ run() {
 
 check_no_tracked_secrets() {
   local matches
-  matches="$(git ls-files | while IFS= read -r path; do
-    [[ -e "$path" ]] || continue
+  matches="$(git ls-files -z | while IFS= read -r -d '' path; do
     if [[ "$path" =~ (^|/)(\.gcloud(/|$)|\.env($|\.)|key\.properties$|.*\.(jks|keystore|p8|p12)$|service[-_]?account.*\.json$|adc\.json$|access_tokens\.db$|credentials\.db$) ]] &&
        [[ ! "$path" =~ (^|/)\.env\.example$ ]] &&
        [[ ! "$path" =~ serviceAccount\.example\.json$ ]]; then
-      echo "$path"
+      [[ -e "$path" ]] && echo "$path"
     fi
   done)"
   if [[ -n "$matches" ]]; then
@@ -144,13 +143,14 @@ run "Fabricator Android privacy defaults" check_fabricator_android_privacy
 run "Cross-app category and pricing contract" node scripts/validate_cross_app_contracts.mjs
 
 if [[ "$mode" == "full" ]]; then
+  run "Shared conversation analysis and regression tests" bash -lc 'cd packages/get_estimates_chat && flutter pub get && flutter analyze --fatal-infos && flutter test'
   run "Admin panel unit tests" bash -lc 'cd apps/admin-panel && npm test'
   run "Admin panel production dependency audit" bash -lc 'cd apps/admin-panel && npm audit --omit=dev --audit-level=high'
   run "Admin panel lint" bash -lc 'cd apps/admin-panel && npm run lint'
   run "Admin panel production build" bash -lc 'cd apps/admin-panel && npm run build'
   run "Public website production build and SEO audit" bash -lc 'cd apps/website && npm run build'
   run "Cloud Functions production dependency audit" bash -lc 'cd backend/firebase/functions && npm audit --omit=dev --audit-level=high'
-  run "Cloud Functions TypeScript build" bash -lc 'cd backend/firebase/functions && npm run build'
+  run "Cloud Functions build and unit tests" bash -lc 'cd backend/firebase/functions && npm test'
   run "Cloudflare Worker production dependency audit" bash -lc 'cd apps/homeowner-app/cloudflare-whatchimp-bot && npm audit --omit=dev --audit-level=high'
   run "Cloudflare Worker TypeScript build" bash -lc 'cd apps/homeowner-app/cloudflare-whatchimp-bot && npm run typecheck'
   run "Firestore and Storage rules emulator tests" bash -lc 'cd backend/firebase/rules-tests && npm test'

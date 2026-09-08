@@ -56,11 +56,11 @@ jobs:
       - name: Functions dependencies
         working-directory: backend/firebase/functions
         run: npm ci
-      - name: Functions build
+      - name: Functions build and unit tests
         working-directory: backend/firebase/functions
         run: |
           npm audit --omit=dev --audit-level=high
-          npm run build
+          npm test
       - name: Cloudflare Worker dependencies
         working-directory: apps/homeowner-app/cloudflare-whatchimp-bot
         run: npm ci
@@ -105,6 +105,7 @@ jobs:
           - apps/homeowner-app
           - apps/fabricator-app
           - apps/office_suite
+          - packages/get_estimates_chat
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -123,6 +124,7 @@ jobs:
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: stable
+          flutter-version: '3.47.0'
           cache: true
       - name: Resolve dependencies
         working-directory: ${{ matrix.app }}

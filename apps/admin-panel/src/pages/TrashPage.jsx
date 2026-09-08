@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import DraftImage from "../components/DraftImage.jsx";
 import {
   countProductDrafts,
   deleteProductDraft,
@@ -138,7 +139,7 @@ export default function TrashPage() {
             return (
               <article key={item.id} className="overflow-hidden rounded-3xl border border-[var(--admin-border)] bg-white shadow-sm">
                 <div className="aspect-[16/10] bg-slate-100">
-                  {item.imageUrl ? <img src={item.imageUrl} alt="" className="h-full w-full object-cover" loading="lazy" /> : <div className="flex h-full items-center justify-center text-sm text-[var(--admin-text-muted)]">No image</div>}
+                  {item.imageUrl ? <DraftImage src={item.imageUrl} alt="" className="h-full w-full object-cover" loading="lazy" /> : <div className="flex h-full items-center justify-center text-sm text-[var(--admin-text-muted)]">No image</div>}
                 </div>
                 <div className="space-y-3 p-4">
                   <div>

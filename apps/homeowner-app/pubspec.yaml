@@ -92,6 +92,8 @@ dependencies:
     path: ../../packages/get_estimates_stories
   get_estimates_media:
     path: ../../packages/get_estimates_media
+  get_estimates_chat:
+    path: ../../packages/get_estimates_chat
   flutter_native_splash: ^2.4.7
   logger: ^2.7.0
   go_router: ^14.8.1

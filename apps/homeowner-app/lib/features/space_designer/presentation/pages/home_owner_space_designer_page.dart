@@ -1,6 +1,7 @@
 import 'dart:async' show unawaited;
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:app/shared/models/homeowner_subcategory_visibility.dart';
 
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/space_designer/space_designer_room_icons_base64.dart';
@@ -27,7 +28,11 @@ class HomeOwnerSpaceDesignerPage extends StatefulWidget {
 class _HomeOwnerSpaceDesignerPageState
     extends State<HomeOwnerSpaceDesignerPage> {
   int _selectedIndex = -1;
-  List<_RoomItem> _rooms = List<_RoomItem>.from(_defaultRoomItems);
+  List<_RoomItem> _rooms = _visibleRooms(_defaultRoomItems);
+
+  static List<_RoomItem> _visibleRooms(Iterable<_RoomItem> rooms) => rooms
+      .where((room) => isHomeownerSubcategoryVisible('space_designer', room.id))
+      .toList(growable: false);
 
   static const List<_RoomItem> _defaultRoomItems = [
     _RoomItem(
@@ -140,7 +145,7 @@ class _HomeOwnerSpaceDesignerPageState
       final merged = rooms.map(_roomItemFromEntity).toList(growable: false);
       if (!mounted) return;
       setState(() {
-        _rooms = merged;
+        _rooms = _visibleRooms(merged);
       });
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
@@ -149,7 +154,7 @@ class _HomeOwnerSpaceDesignerPageState
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _rooms = List<_RoomItem>.from(_defaultRoomItems);
+        _rooms = _visibleRooms(_defaultRoomItems);
       });
     }
   }

@@ -336,8 +336,10 @@ class _HomeOwnerChatThreadsPageState extends State<HomeOwnerChatThreadsPage> {
                                   'Architecture consultation')
                               .toString();
                       final brief =
-                          (inquiryData['homeownerMessage'] ??
-                                  inquiryData['architectMessage'] ??
+                          (inquiryData[inquiryData['lastMessageSenderRole'] ==
+                                          'architect'
+                                      ? 'architectMessage'
+                                      : 'homeownerMessage'] ??
                                   inquiryData['description'] ??
                                   'Conversation with your designer')
                               .toString();

@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'package:app/features/messaging/presentation/widgets/professional_chat_composer.dart';
 import 'dart:convert';
+import 'package:app/features/messaging/presentation/widgets/chat_product.dart';
 import 'dart:typed_data';
 
 import 'package:app/core/navigation/route_args.dart';
@@ -44,6 +46,8 @@ class _HomeownerPublicFabricatorChatPageState
   bool _routeParsed = false;
   bool _sending = false;
   bool _sendingPhoto = false;
+  int _messageLimit = 50;
+  String? _lastMessageId;
 
   @override
   void didChangeDependencies() {
@@ -235,8 +239,12 @@ class _HomeownerPublicFabricatorChatPageState
             final thread = snapshot.data;
             final messages =
                 thread?.messages ?? const <PublicFabricatorContactMessage>[];
-            if (messages.isNotEmpty) {
-              _scrollToBottom();
+            if (messages.isNotEmpty && messages.last.id != _lastMessageId) {
+              final nearBottom =
+                  !_scrollController.hasClients ||
+                  _scrollController.position.extentAfter < 120;
+              _lastMessageId = messages.last.id;
+              if (nearBottom) _scrollToBottom();
             }
             return Column(
               children: [
@@ -275,8 +283,27 @@ class _HomeownerPublicFabricatorChatPageState
                             data.sx(20),
                             data.sy(10),
                           ),
-                          itemCount: messages.length,
-                          itemBuilder: (context, index) {
+                          itemCount:
+                              messages.length +
+                              (messages.length >= _messageLimit ? 1 : 0),
+                          itemBuilder: (context, rowIndex) {
+                            final hasEarlier = messages.length >= _messageLimit;
+                            if (hasEarlier && rowIndex == 0) {
+                              return TextButton(
+                                onPressed: () => setState(() {
+                                  _messageLimit += 50;
+                                  _threadStream = _repository.watchThread(
+                                    fabricatorId: _fabricatorId,
+                                    fabricatorName: _fabricatorName,
+                                    companyName: _companyName,
+                                    avatarUrl: _avatarUrl,
+                                    messageLimit: _messageLimit,
+                                  );
+                                }),
+                                child: const Text('Load earlier messages'),
+                              );
+                            }
+                            final index = rowIndex - (hasEarlier ? 1 : 0);
                             final message = messages[index];
                             final isMe = message.senderId == currentUserId;
                             final isImage =
@@ -297,7 +324,16 @@ class _HomeownerPublicFabricatorChatPageState
                                 : message.text;
                             return Padding(
                               padding: EdgeInsets.only(bottom: data.sy(16)),
-                              child: isMe
+                              child: message.product != null
+                                  ? Align(
+                                      alignment: isMe
+                                          ? Alignment.centerRight
+                                          : Alignment.centerLeft,
+                                      child: ChatProduct(
+                                        product: message.product!,
+                                      ),
+                                    )
+                                  : isMe
                                   ? _rightBubble(
                                       data,
                                       text: visibleText,
@@ -498,7 +534,9 @@ class _HomeownerPublicFabricatorChatPageState
                 width: data.sr(72),
                 height: data.sr(72),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEAF4EF),
+                  color: isDark
+                      ? AppColors.darkSurfaceElevated
+                      : const Color(0xFFEAF4EF),
                   shape: BoxShape.circle,
                   border: Border.all(
                     color: AppColors.primaryGrStart.withValues(alpha: .28),
@@ -581,13 +619,15 @@ class _HomeownerPublicFabricatorChatPageState
             Icon(
               Icons.lock_outline_rounded,
               size: data.sr(14),
-              color: const Color(0xFF84938B),
+              color: isDark ? AppColors.darkMutedText : const Color(0xFF84938B),
             ),
             SizedBox(width: data.sx(5)),
             Text(
               'Your messages are shared only with this contact',
               style: TextStyle(
-                color: const Color(0xFF84938B),
+                color: isDark
+                    ? AppColors.darkMutedText
+                    : const Color(0xFF84938B),
                 fontSize: data.sp(10).clamp(9.0, 11.0),
               ),
             ),
@@ -598,6 +638,7 @@ class _HomeownerPublicFabricatorChatPageState
   }
 
   Widget _quickMessage(ResponsivePageData data, String message) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return ActionChip(
       label: Text(message),
       onPressed: _sending || _sendingPhoto
@@ -609,10 +650,14 @@ class _HomeownerPublicFabricatorChatPageState
               );
               setState(() {});
             },
-      backgroundColor: const Color(0xFFF5FAF7),
-      side: const BorderSide(color: Color(0xFFD6E7DD)),
+      backgroundColor: isDark
+          ? AppColors.darkSurfaceElevated
+          : const Color(0xFFF5FAF7),
+      side: BorderSide(
+        color: isDark ? AppColors.darkBorder : const Color(0xFFD6E7DD),
+      ),
       labelStyle: TextStyle(
-        color: const Color(0xFF3E7258),
+        color: isDark ? AppColors.darkText : const Color(0xFF3E7258),
         fontSize: data.sp(10).clamp(9.0, 11.0),
         fontWeight: FontWeight.w700,
       ),
@@ -852,114 +897,11 @@ class _HomeownerPublicFabricatorChatPageState
     );
   }
 
-  Widget _buildComposer(ResponsivePageData data) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final canSend =
-        _controller.text.trim().isNotEmpty && !_sending && !_sendingPhoto;
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.fromLTRB(
-        data.sx(20),
-        data.sy(15),
-        data.sx(20),
-        data.bottomOffset + data.sy(12),
-      ),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : Colors.white,
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x1A224630),
-            blurRadius: 7.7,
-            offset: Offset(0, -3),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Container(
-              height: data.sy(40).clamp(38.0, 42.0),
-              padding: EdgeInsets.symmetric(horizontal: data.sx(12)),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(data.sr(24)),
-                border: Border.all(
-                  color: isDark
-                      ? AppColors.darkBorder
-                      : const Color(0xFFE6E6E6),
-                ),
-              ),
-              child: Row(
-                children: [
-                  InkWell(
-                    onTap: _sendingPhoto ? null : _pickAndSendPhoto,
-                    borderRadius: BorderRadius.circular(data.sr(999)),
-                    child: Padding(
-                      padding: EdgeInsets.only(right: data.sx(8)),
-                      child: _sendingPhoto
-                          ? SizedBox(
-                              width: data.sr(18),
-                              height: data.sr(18),
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: AppColors.primaryGrStart,
-                              ),
-                            )
-                          : Icon(
-                              Icons.attach_file_rounded,
-                              size: data.sr(19),
-                              color: AppColors.primaryGrStart,
-                            ),
-                    ),
-                  ),
-                  Expanded(
-                    child: TextField(
-                      controller: _controller,
-                      onChanged: (_) => setState(() {}),
-                      textInputAction: TextInputAction.send,
-                      onSubmitted: (_) => _send(),
-                      style: TextStyle(
-                        color: isDark
-                            ? AppColors.darkText
-                            : const Color(0xFF646464),
-                        fontSize: data.sp(12).clamp(11.0, 12.0),
-                        fontWeight: FontWeight.w500,
-                      ),
-                      decoration: InputDecoration(
-                        border: InputBorder.none,
-                        isDense: true,
-                        hintText: 'Write your message',
-                        hintStyle: TextStyle(
-                          color: const Color(0xFF797C7B),
-                          fontSize: data.sp(12).clamp(11.0, 12.0),
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                  ),
-                  InkWell(
-                    onTap: canSend ? _send : null,
-                    child: _sending
-                        ? SizedBox(
-                            width: data.sr(22),
-                            height: data.sr(22),
-                            child: const CircularProgressIndicator(
-                              strokeWidth: 2,
-                            ),
-                          )
-                        : Icon(
-                            Icons.send_rounded,
-                            size: data.sr(22),
-                            color: canSend
-                                ? AppColors.primaryGrStart
-                                : const Color(0xFF797C7B),
-                          ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _buildComposer(ResponsivePageData data) => ProfessionalChatComposer(
+    controller: _controller,
+    bottomInset: data.bottomOffset,
+    sending: _sending || _sendingPhoto,
+    onSend: _send,
+    onPhoto: _pickAndSendPhoto,
+  );
 }

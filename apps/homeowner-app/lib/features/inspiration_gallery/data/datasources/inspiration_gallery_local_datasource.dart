@@ -1,6 +1,13 @@
 import 'package:app/core/persistence/database/app_database.dart';
 import 'package:app/features/inspiration_gallery/data/local_models/homeowner_inspiration_gallery_local_model.dart';
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart';
+
+List<HomeownerInspirationGalleryLocalModel> _decodeGalleryRecords(
+  List<HomeownerInspirationGalleryRecord> rows,
+) => rows
+    .map(HomeownerInspirationGalleryLocalModel.fromRecord)
+    .toList(growable: false);
 
 class InspirationGalleryLocalDatasource {
   InspirationGalleryLocalDatasource(this._database);
@@ -13,10 +20,8 @@ class InspirationGalleryLocalDatasource {
         (row) => OrderingTerm.desc(row.sourceUpdatedAt),
         (row) => OrderingTerm.desc(row.cachedAt),
       ]);
-    return query.watch().map(
-      (rows) => rows
-          .map(HomeownerInspirationGalleryLocalModel.fromRecord)
-          .toList(growable: false),
+    return query.watch().asyncMap(
+      (rows) => compute(_decodeGalleryRecords, rows),
     );
   }
 
@@ -28,18 +33,24 @@ class InspirationGalleryLocalDatasource {
                 (row) => OrderingTerm.desc(row.cachedAt),
               ]))
             .get();
-    return rows
-        .map(HomeownerInspirationGalleryLocalModel.fromRecord)
-        .toList(growable: false);
+    return compute(_decodeGalleryRecords, rows);
+  }
+
+  Future<int> itemCount() async {
+    final table = _database.homeownerInspirationGalleryRecords;
+    final count = table.localId.count();
+    final row = await (_database.selectOnly(
+      table,
+    )..addColumns([count])).getSingle();
+    return row.read(count) ?? 0;
   }
 
   Future<HomeownerInspirationGalleryLocalModel?> findByLocalId(
     String localId,
   ) async {
-    final row =
-        await (_database.select(_database.homeownerInspirationGalleryRecords)
-              ..where((tbl) => tbl.localId.equals(localId)))
-            .getSingleOrNull();
+    final row = await (_database.select(
+      _database.homeownerInspirationGalleryRecords,
+    )..where((tbl) => tbl.localId.equals(localId))).getSingleOrNull();
     return row == null
         ? null
         : HomeownerInspirationGalleryLocalModel.fromRecord(row);
@@ -85,11 +96,13 @@ class InspirationGalleryLocalDatasource {
     final ids = models.map((model) => model.localId).toSet();
     await _database.transaction(() async {
       if (ids.isEmpty) {
-        await _database.delete(_database.homeownerInspirationGalleryRecords).go();
-      } else {
-        await (_database.delete(_database.homeownerInspirationGalleryRecords)
-              ..where((row) => row.localId.isNotIn(ids.toList())))
+        await _database
+            .delete(_database.homeownerInspirationGalleryRecords)
             .go();
+      } else {
+        await (_database.delete(
+          _database.homeownerInspirationGalleryRecords,
+        )..where((row) => row.localId.isNotIn(ids.toList()))).go();
       }
 
       await _database.batch((batch) {
@@ -111,8 +124,7 @@ class InspirationGalleryLocalDatasource {
                   subCategory: model.subCategory,
                   subCategoryId: model.subCategoryId,
                   galleryImageUrlsJson: model.galleryImageUrlsJson,
-                  architectureImageKindsJson:
-                      model.architectureImageKindsJson,
+                  architectureImageKindsJson: model.architectureImageKindsJson,
                   architectureLayoutLockedJson:
                       model.architectureLayoutLockedJson,
                   aspectRatio: model.aspectRatio,

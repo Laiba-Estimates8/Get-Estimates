@@ -84,7 +84,7 @@ const dartSymbols = [...mainList.matchAll(/^\s*([A-Za-z][A-Za-z0-9]*),\s*$/gm)].
 assert.equal(dartSymbols.length, expected.length, "Homeowner app must expose exactly 12 categories");
 
 const expectedDartSymbols = [
-  "mainGate",
+  "homepageMainGate",
   "entranceDoor",
   "roomDoor",
   "windowsMain",

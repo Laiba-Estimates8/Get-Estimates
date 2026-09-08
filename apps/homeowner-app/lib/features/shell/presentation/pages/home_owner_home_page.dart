@@ -4083,6 +4083,7 @@ class _VerifiedFabricatorsSectionState
     with WidgetsBindingObserver {
   final ScrollController _scrollController = ScrollController();
   Timer? _autoAdvanceTimer;
+  late Stream<List<HomeownerVerifiedFabricatorRecord>> _fabricatorsStream;
   DateTime _lastManualScrollAt = DateTime.fromMillisecondsSinceEpoch(0);
   bool _autoAdvanceEnabled = false;
 
@@ -4095,7 +4096,16 @@ class _VerifiedFabricatorsSectionState
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _fabricatorsStream = dashboardSupport.watchVerifiedFabricators();
     _startAutoAdvance();
+  }
+
+  @override
+  void didUpdateWidget(covariant _VerifiedFabricatorsSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.dashboardSupport != widget.dashboardSupport) {
+      _fabricatorsStream = dashboardSupport.watchVerifiedFabricators();
+    }
   }
 
   void _startAutoAdvance() {
@@ -4185,7 +4195,7 @@ class _VerifiedFabricatorsSectionState
                 children: [
                   Expanded(
                     child: Text(
-                      'Verified Fabricators',
+                      'Fabricators',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -4221,7 +4231,7 @@ class _VerifiedFabricatorsSectionState
           SizedBox(height: gap),
           Expanded(
             child: StreamBuilder<List<HomeownerVerifiedFabricatorRecord>>(
-              stream: dashboardSupport.watchVerifiedFabricators(),
+              stream: _fabricatorsStream,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return _VerifiedFabricatorsLoadingRow(
@@ -4323,7 +4333,7 @@ class _VerifiedFabricatorsLoadingRow extends StatelessWidget {
   }
 }
 
-class _VerifiedArchitectsSection extends StatelessWidget {
+class _VerifiedArchitectsSection extends StatefulWidget {
   const _VerifiedArchitectsSection({
     required this.data,
     required this.height,
@@ -4335,6 +4345,33 @@ class _VerifiedArchitectsSection extends StatelessWidget {
   final double height;
   final double horizontalPadding;
   final HomeownerDashboardSupport dashboardSupport;
+
+  @override
+  State<_VerifiedArchitectsSection> createState() =>
+      _VerifiedArchitectsSectionState();
+}
+
+class _VerifiedArchitectsSectionState
+    extends State<_VerifiedArchitectsSection> {
+  late Stream<List<HomeownerVerifiedArchitectRecord>> _architectsStream;
+
+  ResponsivePageData get data => widget.data;
+  double get height => widget.height;
+  double get horizontalPadding => widget.horizontalPadding;
+
+  @override
+  void initState() {
+    super.initState();
+    _architectsStream = widget.dashboardSupport.watchVerifiedArchitects();
+  }
+
+  @override
+  void didUpdateWidget(covariant _VerifiedArchitectsSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.dashboardSupport != widget.dashboardSupport) {
+      _architectsStream = widget.dashboardSupport.watchVerifiedArchitects();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -4358,7 +4395,7 @@ class _VerifiedArchitectsSection extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      'Verified Designers',
+                      'Designers',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -4370,10 +4407,20 @@ class _VerifiedArchitectsSection extends StatelessWidget {
                       ),
                     ),
                   ),
-                  Icon(
-                    Icons.arrow_forward_rounded,
-                    size: data.sr(20).clamp(18.0, 22.0),
-                    color: AppColors.primaryGrStart,
+                  IconButton(
+                    onPressed: () =>
+                        AppRouter.push(context, AppRouter.homeOwnerDesigners),
+                    padding: EdgeInsets.zero,
+                    constraints: BoxConstraints.tightFor(
+                      width: titleH,
+                      height: titleH,
+                    ),
+                    tooltip: 'View all designers',
+                    icon: Icon(
+                      Icons.arrow_forward_rounded,
+                      size: data.sr(20).clamp(18.0, 22.0),
+                      color: AppColors.primaryGrStart,
+                    ),
                   ),
                 ],
               ),
@@ -4382,7 +4429,7 @@ class _VerifiedArchitectsSection extends StatelessWidget {
           SizedBox(height: gap),
           Expanded(
             child: StreamBuilder<List<HomeownerVerifiedArchitectRecord>>(
-              stream: dashboardSupport.watchVerifiedArchitects(),
+              stream: _architectsStream,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return ListView.separated(

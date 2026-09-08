@@ -17,17 +17,18 @@ class CarouselProductRepositoryImpl implements CarouselProductRepository {
   ) async {
     final ref = FirebaseFirestore.instance.collection(collection).doc(id);
     try {
-      final cached = await ref.get(const GetOptions(source: Source.cache));
-      if (cached.exists) {
-        unawaited(
-          ref
+      return (await ref
               .get(const GetOptions(source: Source.server))
-              .then<void>((_) {}, onError: (Object _, StackTrace _) {}),
-        );
-        return cached.data();
+              .timeout(const Duration(seconds: 8)))
+          .data();
+    } on TimeoutException {
+      return (await ref.get(const GetOptions(source: Source.cache))).data();
+    } on FirebaseException catch (error) {
+      if (error.code != 'unavailable' && error.code != 'deadline-exceeded') {
+        rethrow;
       }
-    } catch (_) {}
-    return (await ref.get().timeout(const Duration(seconds: 20))).data();
+      return (await ref.get(const GetOptions(source: Source.cache))).data();
+    }
   }
 
   @override
@@ -40,10 +41,10 @@ class CarouselProductRepositoryImpl implements CarouselProductRepository {
         : (data['productId'] ?? '').toString().trim();
     Map<String, dynamic>? linked;
     if (source.collection != 'products' && linkedId.isNotEmpty) {
-      try {
-        linked = await _read('products', linkedId);
-      } catch (_) {}
-      if (linked != null && !_active(linked)) linked = null;
+      linked = await _read('products', linkedId);
+      if (linked == null || !_active(linked)) {
+        throw StateError('Product unavailable');
+      }
     }
     final images = _originals(linked ?? {});
     final imageData = images.isNotEmpty ? linked! : data;

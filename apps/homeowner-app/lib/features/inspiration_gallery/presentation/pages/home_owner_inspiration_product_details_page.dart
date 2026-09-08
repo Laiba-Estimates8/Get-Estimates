@@ -4,8 +4,9 @@ import 'package:app/core/storage/local_storage_service.dart';
 import 'package:go_router/go_router.dart';
 import 'package:app/features/estimates/windows/presentation/support/window_estimate_new_tab_seed.dart';
 import 'package:app/features/estimates/windows/domain/support/window_product_tag_defaults.dart';
+import 'package:app/features/messaging/domain/entities/product_share.dart';
+import 'package:app/features/messaging/presentation/widgets/product_share_sheet.dart';
 import 'package:app/features/inspiration_gallery/domain/entities/architecture_gallery_slide.dart';
-import 'package:app/features/checkout/data/stores/architecture_layout_unlock_store.dart';
 import 'package:app/features/checkout/domain/entities/checkout_cart_item.dart';
 import 'package:app/features/checkout/data/stores/cart_store.dart';
 import 'package:app/features/checkout/data/stores/user_purchased_assets_store.dart';
@@ -25,7 +26,8 @@ import 'package:app/shared/widgets/home_owner_back_title_header_row.dart';
 import 'package:app/shared/widgets/app_message_popup.dart';
 
 import 'dart:async' show unawaited, StreamSubscription;
-import 'package:get_estimates_media/get_estimates_media.dart' show isCarouselThumbnailUri;
+import 'package:get_estimates_media/get_estimates_media.dart'
+    show isCarouselThumbnailUri;
 import '../cubit/carousel_product_cubit.dart';
 import '../support/carousel_product_route_data.dart';
 import 'dart:ui' show ImageFilter;
@@ -378,7 +380,8 @@ class _HomeOwnerInspirationProductDetailsPageState
   bool get _showArNavigationAction => false;
 
   _InspirationProductDetailsViewModel? _vm;
-  final _carouselProduct = HomeownerInspirationFeatureAccess.createCarouselProductCubit();
+  final _carouselProduct =
+      HomeownerInspirationFeatureAccess.createCarouselProductCubit();
   StreamSubscription<CarouselProductState>? _carouselSubscription;
   CarouselProductState _carouselState = const CarouselProductState();
 
@@ -540,12 +543,9 @@ class _HomeOwnerInspirationProductDetailsPageState
   bool _blurLayoutSlide(ArchitectureGallerySlide slide) {
     if (!slide.blurUntilPurchase) return false;
     final pid = w.productId?.trim() ?? '';
-    final store = ArchitectureLayoutUnlockStore.instance;
     // Gated layouts still blur without a linked product id (metadata-only browse).
     if (pid.isEmpty) return true;
-    if (PurchasedAssetsStore.instance.ownsProduct(pid)) return false;
-    if (!store.isReady) return true;
-    return !store.isUnlocked(pid);
+    return !PurchasedAssetsStore.instance.ownsProduct(pid);
   }
 
   List<bool> _fullScreenGalleryBlurMask() => [
@@ -563,15 +563,10 @@ class _HomeOwnerInspirationProductDetailsPageState
     DesignWishlist.instance.savedDesignsListenable.addListener(
       _onWishlistChanged,
     );
-    ArchitectureLayoutUnlockStore.instance.addListener(_onUnlockStoreChanged);
     PurchasedAssetsStore.instance.assetsListenable.addListener(
       _onPurchasedAssetsChanged,
     );
     Future.microtask(_parseRouteArguments);
-  }
-
-  void _onUnlockStoreChanged() {
-    if (mounted) setState(() {});
   }
 
   void _onPurchasedAssetsChanged() {
@@ -761,10 +756,8 @@ class _HomeOwnerInspirationProductDetailsPageState
     });
     _precacheAroundActiveImage();
     _resolveActiveHeroAspectRatio();
-    ArchitectureLayoutUnlockStore.instance.ensureLoaded().then((_) {
-      if (mounted) setState(() {});
-    });
-    if (isCarouselThumbnailUri(w.previewImageUrl ?? '')) {
+    if (widget.routeArguments['loadSharedProduct'] == true ||
+        isCarouselThumbnailUri(w.previewImageUrl ?? '')) {
       unawaited(_carouselProduct.load(w.designId));
     } else {
       _loadMaterialPriceFromProduct();
@@ -1033,9 +1026,6 @@ class _HomeOwnerInspirationProductDetailsPageState
     unawaited(_carouselProduct.close());
     DesignWishlist.instance.savedDesignsListenable.removeListener(
       _onWishlistChanged,
-    );
-    ArchitectureLayoutUnlockStore.instance.removeListener(
-      _onUnlockStoreChanged,
     );
     PurchasedAssetsStore.instance.assetsListenable.removeListener(
       _onPurchasedAssetsChanged,
@@ -1521,9 +1511,13 @@ class _HomeOwnerInspirationProductDetailsPageState
       height: 1.4,
       fontWeight: FontWeight.w500,
     );
-    final descriptionText = hasDesc ? desc : _carouselState.loading
-        ? 'Loading product details...' : _carouselState.failed
-        ? 'Unable to load product details' : 'No details';
+    final descriptionText = hasDesc
+        ? desc
+        : _carouselState.loading
+        ? 'Loading product details...'
+        : _carouselState.failed
+        ? 'Unable to load product details'
+        : 'No details';
 
     final card = Container(
       width: double.infinity,
@@ -1568,6 +1562,30 @@ class _HomeOwnerInspirationProductDetailsPageState
                     height: useTabletShowcaseSpacing ? 1.08 : null,
                   ),
                 ),
+              ),
+              IconButton(
+                tooltip: 'Share product in chat',
+                icon: const Icon(Icons.share_outlined, size: 20),
+                onPressed: _carouselState.loading || _carouselState.failed
+                    ? null
+                    : () {
+                        if (!LocalStorageService.instance.isLoggedIn) {
+                          GoRouter.of(
+                            context,
+                          ).go(HomeownerShellRouteNames.profile);
+                          return;
+                        }
+                        showProductShareSheet(
+                          context,
+                          SharedProduct(
+                            id: w.productId ?? '',
+                            designId: w.designId,
+                            title: w.title,
+                            description: w.description,
+                            imageUrl: w.previewImageUrl ?? '',
+                          ),
+                        );
+                      },
               ),
               InkWell(
                 onTap: () {
@@ -1626,7 +1644,9 @@ class _HomeOwnerInspirationProductDetailsPageState
             _buildArchitecturePriceRow(data),
           if (_carouselState.failed)
             TextButton.icon(
-              onPressed: () => _carouselProduct.load(widget.routeArguments['designId'].toString()),
+              onPressed: () => _carouselProduct.load(
+                widget.routeArguments['designId'].toString(),
+              ),
               icon: const Icon(Icons.refresh),
               label: const Text('Retry'),
             ),

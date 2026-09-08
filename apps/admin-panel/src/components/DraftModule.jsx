@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import DraftImage from "./DraftImage.jsx";
 import {
   listProductDrafts,
   updateProductDraft,
@@ -284,7 +285,7 @@ function DraftEditImageThumbnails({ urls, disabled, onReorder }) {
           <span className="pointer-events-none absolute left-1 top-1 z-10 rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-white">
             {index + 1}
           </span>
-          <img
+          <DraftImage
             src={url}
             alt=""
             className="h-full w-full bg-white object-contain"
@@ -300,7 +301,7 @@ function DraftEditImageThumbnails({ urls, disabled, onReorder }) {
           style={{ left: dragGhost.x, top: dragGhost.y }}
           aria-hidden
         >
-          <img src={urls[dragIndex]} alt="" className="h-full w-full bg-white object-contain" draggable={false} />
+          <DraftImage src={urls[dragIndex]} alt="" className="h-full w-full bg-white object-contain" draggable={false} />
         </div>
       ) : null}
     </div>
@@ -1253,7 +1254,7 @@ export default function DraftModule() {
                 title={item.title ? `Preview ${item.title}` : "Preview draft design"}
               >
                 {item.imageUrl ? (
-                  <img
+                  <DraftImage
                     src={item.imageUrl}
                     alt={item.title || "Draft design"}
                     className="block h-full w-full object-contain object-center"
@@ -1429,7 +1430,7 @@ export default function DraftModule() {
               <div className="img-modal-preview-gallery">
                 <div className="img-modal-stage img-modal-stage--product">
                   <div className="img-modal-viewport img-modal-viewport--product">
-                    <img
+                    <DraftImage
                       className="img-modal-img"
                       src={previewImages[previewIndex]}
                       alt={previewItem.title || "Draft preview"}
@@ -1450,7 +1451,7 @@ export default function DraftModule() {
                           .join(" ")}
                         onClick={() => setPreviewIndex(idx)}
                       >
-                        <img
+                        <DraftImage
                           src={url}
                           alt={`${previewItem.title || "Draft"} ${idx + 1}`}
                           className="img-modal-thumb-img"
@@ -1844,7 +1845,7 @@ export default function DraftModule() {
                     }}
                   />
                   {editReplacePreviewUrl ? (
-                    <img
+                    <DraftImage
                       src={editReplacePreviewUrl}
                       alt=""
                       className="h-28 w-28 rounded-[10px] border border-[var(--admin-border)] bg-white object-contain shadow-sm"

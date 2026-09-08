@@ -75,7 +75,7 @@ class InspirationGalleryCatalogRepositoryImpl
     final latestCachedAt = await _localDatasource.latestCachedAt();
     final cachedItemCount = latestCachedAt == null
         ? 0
-        : (await _localDatasource.listAllItems()).length;
+        : await _localDatasource.itemCount();
     final couldBeLegacyCappedCache =
         cachedItemCount < minimumCompleteCatalogSize;
     if (latestCachedAt != null && !forceRefresh && !couldBeLegacyCappedCache) {
@@ -177,7 +177,7 @@ class InspirationGalleryCatalogRepositoryImpl
   Future<bool> isCacheStale() async {
     final latest = await _localDatasource.latestCachedAt();
     if (latest == null) return true;
-    final cachedItemCount = (await _localDatasource.listAllItems()).length;
+    final cachedItemCount = await _localDatasource.itemCount();
     if (cachedItemCount < minimumCompleteCatalogSize) return true;
     return DateTime.now().difference(latest) > cacheStaleAfter;
   }

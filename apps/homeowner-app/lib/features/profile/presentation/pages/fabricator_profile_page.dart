@@ -173,7 +173,9 @@ class FabricatorProfilePage extends StatelessWidget {
                                 name: name,
                                 company: company,
                                 role: role,
-                                isVerified: !snap.hasError && profile?.isVerified == true,
+                                isVerified:
+                                    !snap.hasError &&
+                                    profile?.isVerified == true,
                                 avatarUrl: avatarUrl,
                                 productsValue: productsValue,
                                 ratingValue: ratingValue,
@@ -258,14 +260,6 @@ class FabricatorProfilePage extends StatelessWidget {
             openStoryOnLoad: openStoryOnLoad,
           ),
           SizedBox(height: data.sy(8)),
-          if (isVerified)
-            Tooltip(
-              message: 'Verified Fabricator',
-              child: Semantics(
-                label: 'Verified Fabricator',
-                child: const Icon(Icons.verified, color: Color(0xFF4F9672)),
-              ),
-            ),
           Container(
             padding: EdgeInsets.symmetric(
               horizontal: data.sx(10),
@@ -291,15 +285,33 @@ class FabricatorProfilePage extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Expanded(
-                child: Text(
-                  name,
-                  style: TextStyle(
-                    color: isDark
-                        ? AppColors.darkText
-                        : const Color(0xFF101828),
-                    fontSize: data.sp(28).clamp(22.0, 28.0),
-                    fontWeight: FontWeight.w700,
-                  ),
+                child: Wrap(
+                  spacing: data.sx(6),
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      name,
+                      style: TextStyle(
+                        color: isDark
+                            ? AppColors.darkText
+                            : const Color(0xFF101828),
+                        fontSize: data.sp(28).clamp(22.0, 28.0),
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (isVerified)
+                      Tooltip(
+                        message: 'Verified Fabricator',
+                        child: Semantics(
+                          label: 'Verified Fabricator',
+                          child: Icon(
+                            Icons.verified,
+                            color: const Color(0xFF4F9672),
+                            size: data.sr(22).clamp(19.0, 23.0),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
               IconButton(

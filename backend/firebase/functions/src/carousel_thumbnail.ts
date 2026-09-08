@@ -24,7 +24,7 @@ export function carouselSourcePath(value: unknown): string {
       } else return "";
     } catch (_) { return ""; }
   }
-  if (!/^(product_drafts|products|inspiration_gallery)\//.test(path) ||
+  if (!/^(product_drafts|catalog_draft_media|products|inspiration_gallery)\//.test(path) ||
       path.split("/").includes("..") || path.includes("/thumbnails/")) return "";
   return path;
 }

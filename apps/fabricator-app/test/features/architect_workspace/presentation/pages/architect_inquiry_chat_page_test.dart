@@ -1,6 +1,6 @@
 import 'package:app/features/architect_workspace/data/architect_inquiry.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_inquiry_chat_page.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:get_estimates_chat/get_estimates_chat.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -29,7 +29,7 @@ void main() {
       const MaterialApp(
         home: ArchitectInquiryChatPage(
           inquiry: inquiry,
-          messageSnapshots: Stream<QuerySnapshot<Map<String, dynamic>>>.empty(),
+          messageSnapshots: Stream<ConversationState>.empty(),
         ),
       ),
     );

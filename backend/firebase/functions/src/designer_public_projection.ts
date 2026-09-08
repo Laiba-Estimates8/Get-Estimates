@@ -1,6 +1,6 @@
 import * as admin from "firebase-admin";
 import {onDocumentWritten} from "firebase-functions/v2/firestore";
-import {designerPublicIdentity, designerPublicStatus, ProjectionAuditOptions} from "./professional_visibility";
+import {designerProfessionLabel, designerPublicIdentity, designerPublicStatus, ProjectionAuditOptions} from "./professional_visibility";
 
 const db = admin.firestore();
 
@@ -28,7 +28,7 @@ export async function syncDesignerPublicProfile(uid: string, options: Projection
       user.architectWorkspace : {};
     const status = userSnap.exists ? designerPublicStatus(user, verificationSnap.data() ?? {}) : "restricted";
     const patch: Record<string, unknown> = {
-      uid, role: "architect", profileRole: "Designer",
+      uid, role: "architect", profileRole: designerProfessionLabel(workspace.profileRole),
       verificationStatus: status,
       accountStatus: status === "approved" ? "approved" : (user.accountStatus ?? "verification_required"),
       profileComplete: workspace.profileComplete === true,

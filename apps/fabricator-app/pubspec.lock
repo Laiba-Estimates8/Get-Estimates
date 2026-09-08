@@ -948,6 +948,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "4.0.0"
+  get_estimates_chat:
+    dependency: "direct main"
+    description:
+      path: "../../packages/get_estimates_chat"
+      relative: true
+    source: path
+    version: "0.1.0"
   get_estimates_media:
     dependency: "direct main"
     description:

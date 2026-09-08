@@ -53,6 +53,7 @@ import 'package:app/features/profile/presentation/pages/fabricator_profile_page.
 import 'package:app/features/profile/presentation/pages/fabricator_past_project_details_page.dart';
 import 'package:app/features/profile/presentation/pages/homeowner_verified_fabricators_page.dart';
 import 'package:app/features/architects/presentation/pages/homeowner_architect_profile_page.dart';
+import 'package:app/features/architects/presentation/pages/homeowner_designers_page.dart';
 import 'package:app/features/architects/presentation/pages/homeowner_architect_inquiry_page.dart';
 import 'package:app/features/architects/presentation/pages/homeowner_portfolio_pdf_viewer_page.dart';
 import 'package:app/features/shell/presentation/widgets/homeowner_protected_route_gate.dart';
@@ -147,6 +148,7 @@ class AppRouter {
       '/role/home-owner/fabricators/profile';
   static const homeOwnerArchitectProfile =
       '/role/home-owner/architects/profile';
+  static const homeOwnerDesigners = '/role/home-owner/designers';
   static const homeOwnerArchitectInquiry =
       '/role/home-owner/architects/inquiry';
   static const homeOwnerPortfolioPdfViewer =
@@ -750,6 +752,8 @@ class AppRouter {
           message: 'Enter your phone number to contact this architect.',
           child: const HomeownerArchitectProfilePage(),
         );
+      case homeOwnerDesigners:
+        return const HomeownerDesignersPage();
       case homeOwnerArchitectInquiry:
         return _protectedHomeownerRoute(
           routeName: homeOwnerArchitectInquiry,
