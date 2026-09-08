@@ -1,5 +1,13 @@
 # Shared Firebase Schema Changelog
 
+## 2026-09-08 - Office Suite Direct Password Change
+
+- Added a recently authenticated callable for active staff passwords, available to Super Admin, CTO, and HR.
+- Added server-only `office_security_audit` records with actor/target identities and status; credentials are excluded.
+- Root Firestore rules explicitly deny client access; existing indexes, Storage policy and Firebase routing need no changes.
+- See [contract and rollout](office_password_change.md).
+- Hosting and root rules are deployed. The HR permission update is deployed to the callable and Office Suite Hosting; unauthenticated requests correctly return HTTP 401. The earlier IAM blocker was resolved externally. No production password was changed during testing.
+
 ## 2026-09-08 - Admin Estimate Customer Publication
 
 - Registered-homeowner saves atomically publish an owner-scoped saved_estimates snapshot with source admin_instant_estimate, stable design/document IDs, item details and original total.

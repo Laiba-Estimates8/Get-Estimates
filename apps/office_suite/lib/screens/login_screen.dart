@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:office_suite/features/password_reset/presentation/password_reset_dialog.dart';
 import 'package:office_suite/services/auth_service.dart';
 import 'package:office_suite/services/user_management_service.dart';
 import 'package:office_suite/theme/app_theme.dart';
@@ -726,7 +727,18 @@ class _FormPanel extends StatelessWidget {
                       return null;
                     },
                   ),
-                  const SizedBox(height: 32),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: s._isLoading ? null : () => showDialog<void>(
+                        context: context,
+                        barrierDismissible: false,
+                        builder: (_) => const PasswordResetDialog(),
+                      ),
+                      child: const Text('Forgot password?'),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
 
                   // Sign In button
                   _SignInButton(isLoading: s._isLoading, onTap: s._handleLogin),

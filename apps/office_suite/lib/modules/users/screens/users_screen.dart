@@ -6,6 +6,8 @@ import 'package:office_suite/screens/employee_profile_screen.dart';
 import 'package:office_suite/services/user_management_service.dart';
 import 'package:office_suite/theme/app_theme.dart';
 import 'package:office_suite/theme/breakpoints.dart';
+import 'package:office_suite/features/employee_password/domain/change_employee_password.dart';
+import 'package:office_suite/features/employee_password/presentation/change_employee_password_dialog.dart';
 
 class UsersScreen extends StatefulWidget {
   const UsersScreen({
@@ -264,7 +266,8 @@ class _UsersScreenState extends State<UsersScreen>
                         final empId = (d['employeeId'] as String? ?? '')
                             .toLowerCase();
                         return name.contains(_search) ||
-                            empId.contains(_search);
+                            empId.contains(_search) ||
+                            doc.id.toLowerCase().contains(_search);
                       }).toList();
                     }
 
@@ -354,6 +357,9 @@ class _UsersScreenState extends State<UsersScreen>
                                 widget.viewerRole,
                               ),
                               canDelete: canDelete,
+                              canChangePassword: canManageEmployeePasswords(
+                                widget.viewerRole,
+                              ),
                             );
                           },
                         );
@@ -673,6 +679,7 @@ class _UserTile extends StatelessWidget {
     this.canEdit = false,
     this.canEditJoinDate = false,
     this.canDelete = false,
+    this.canChangePassword = false,
   });
 
   final Map<String, dynamic> data;
@@ -682,6 +689,7 @@ class _UserTile extends StatelessWidget {
   final bool canEdit;
   final bool canEditJoinDate;
   final bool canDelete;
+  final bool canChangePassword;
 
   String _roleLabel(String role) {
     switch (role.toLowerCase()) {
@@ -983,6 +991,13 @@ class _UserTile extends StatelessWidget {
                         onSelected: (action) async {
                           if (action == 'profile') {
                             _openProfile(context);
+                          } else if (action == 'change_password') {
+                            await showChangeEmployeePasswordDialog(
+                              context,
+                              targetUid: docId,
+                              employeeName: name,
+                              employeeId: employeeId.isEmpty ? docId : employeeId,
+                            );
                           } else if (action == 'deactivate') {
                             await service.deactivateUser(uid);
                             if (context.mounted) {
@@ -1094,6 +1109,15 @@ class _UserTile extends StatelessWidget {
                           }
                         },
                         itemBuilder: (_) => [
+                          if (canChangePassword && isActive)
+                            const PopupMenuItem(
+                              value: 'change_password',
+                              child: ListTile(
+                                leading: Icon(Icons.lock_reset_rounded),
+                                title: Text('Change password'),
+                                dense: true,
+                              ),
+                            ),
                           const PopupMenuItem(
                             value: 'profile',
                             child: ListTile(

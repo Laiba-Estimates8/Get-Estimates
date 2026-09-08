@@ -14,6 +14,8 @@ export {codebaseMemoryProxy} from "./codebase_memory_proxy";
 
 admin.initializeApp();
 
+export {changeOfficeEmployeePassword} from "./office_password_change";
+
 export {cleanupOrphanDesignerKycUploads} from "./designer_kyc_upload_cleanup";
 
 export {

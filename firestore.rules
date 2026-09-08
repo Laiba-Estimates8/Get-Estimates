@@ -3082,6 +3082,12 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Password-change audit is written and inspected through trusted server/IAM tools.
+    // Credentials are never recorded; client accounts cannot alter audit evidence.
+    match /office_security_audit/{document=**} {
+      allow read, write: if false;
+    }
+
     // Default deny for any future collection until rules are defined.
     match /{document=**} {
       allow read, write: if false;

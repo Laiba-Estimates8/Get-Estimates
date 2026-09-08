@@ -468,6 +468,13 @@ Contract notes:
 - Scheduled deletion transactionally claims due pending users. OTP cannot cancel a claimed/expired deletion; the user processing marker survives Auth deletion failures for retry. Owner clients cannot postpone a claimed deletion deadline.
 - Account deletion marks leased KYC ownership deleted but retains cleanup tombstones. Private objects are purged separately; late pending uploads remain eligible for safe cleanup.
 
+## Office Suite Password Audit
+
+`office_security_audit/{autoId}` is a server-only record of administrator password
+changes, containing actor and employee identities, status and server timestamps,
+never passwords. All client reads/writes are denied in root rules. No composite
+index is required. See [password-change contract](office_password_change.md).
+
 ## Deny-By-Default Rule
 
 Any Firestore path not matched by an explicit rule is denied by:
