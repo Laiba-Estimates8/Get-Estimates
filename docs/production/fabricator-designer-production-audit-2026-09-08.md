@@ -140,9 +140,8 @@ source-code failures.
    and Play Console, with equivalent plan duration and approved localized pricing.
 2. Put the Apple products in one subscription group and confirm upgrade/downgrade
    behavior matches the intended Silver, Gold, and Platinum ordering.
-3. Set `FABRICATOR_APPLE_APP_ID` to the numeric App Store Connect application ID in
-   the deployed Functions environment. The repository default is deliberately `0`
-   so production verification fails closed when configuration is missing.
+3. Use `FABRICATOR_APPLE_APP_ID=6798559217`, supplied by the owner for this app.
+   The repository default and environment example now match this numeric ID.
 4. Grant the Cloud Functions runtime service account access to the Google Play
    Developer API for `app.getestimates.fb`.
 5. Deploy the updated Functions, Firestore rules, Storage rules, and website before
@@ -211,7 +210,7 @@ No authorized owner acceptance was provided for skipping those checks.
 | EX-02 | High | Real purchase, renewal, refund, revocation, grace, and cross-account scenarios require store sandboxes. | Apple Sandbox / Play closed testing | Execute and retain transaction evidence before rollout. | External check |
 | EX-03 | Medium | Physical-device App Check, notification, camera/media, accessibility, offline, and low-resource evidence is not available in this run. | Physical devices required | Execute device matrix below. | External check |
 | EX-04 | Medium | Store listing claims, screenshots, age rating, review account, privacy forms, countries, and pricing were not supplied. | Store consoles required | Complete listing checklist and legal/marketing review. | External check |
-| EX-05 | Medium | Immediate server-to-server renewal/refund synchronization is not implemented. | Billing Functions | Current verification fails closed and refreshes through purchase stream/restore; add store notifications and alerts as an operations improvement. | Accepted pending improvement |
+| EX-05 | Medium | Immediate server-to-server renewal/refund synchronization is not implemented. | Billing Functions | Current verification fails closed and refreshes through purchase stream/restore; add store notifications and alerts as an operations improvement. | Open; owner acceptance not recorded |
 
 EX-01 and EX-02 prevent an unconditional GO because payment behavior cannot be
 proven without store services. EX-05 also remains open; it is not an accepted risk
@@ -298,7 +297,7 @@ estimates as certified structural, engineering, or fabrication instructions.
 | Bundle/version resolved (`app.getestimates.fb`, `1.0.829 (3)`) | Pass; confirm build 3 is unused in App Store Connect |
 | Minimum iOS 15.0 | Pass |
 | Release compile for device | Pass |
-| Distribution signing and IPA export | Pending release operator |
+| Distribution signing and IPA export | PASS: Cloud Managed Apple Distribution; IPA exported for 1.0.829 (3), not uploaded |
 | App privacy manifest bundled | Pass |
 | Required-reason UserDefaults declaration | Pass |
 | Tracking disabled / no tracking domains declared | Pass in app manifest |

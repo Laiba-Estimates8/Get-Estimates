@@ -6,6 +6,7 @@ Prepared 2026-09-08. Draft metadata for review; no store submission has been mad
 
 - Display name: Get Estimates+
 - Android package and iOS bundle: `app.getestimates.fb`
+- App Store Connect Apple ID: `6798559217` (owner supplied)
 - Current artifact version: `1.0.829 (3)`
 - Verify build-number availability in each store before uploading.
 - Android artifact: `apps/fabricator-app/build/app/outputs/bundle/release/app-release.aab`
@@ -82,8 +83,8 @@ evidence that an unverified feature works.
 
 | Field | Required input |
 | --- | --- |
-| Apple numeric app ID | App Store Connect > App Information > Apple ID |
-| Distribution signing | Apple Distribution identity and matching profile for team Z22AC4CUSG |
+| Apple numeric app ID | `6798559217`, supplied by the owner |
+| Distribution signing | PASS: IPA exported using Cloud Managed Apple Distribution for team Z22AC4CUSG |
 | Play publishing | Console app access and authorized API service account |
 | Subscription products | Six IDs in `fabricator-store-billing-setup.md`, store-approved prices/durations |
 | Review access | Test accounts for Fabricator and Designer with working login |
@@ -96,7 +97,13 @@ evidence that an unverified feature works.
 
 Repository tests and builds passed in the preceding audit. Hosting, Firestore rules
 and ten selected Functions were deployed. That does not establish end-to-end store
-billing readiness. Production Apple verification still uses app ID `0`; live Google
+billing readiness. Apple app ID `6798559217` has been supplied; live Google
 API access and store products have not been verified. Renewal/refund reconciliation
 and physical-device acceptance remain required evidence, with no owner risk
 acceptance recorded.
+
+App Store IPA export completed for version `1.0.829 (3)` at
+`apps/fabricator-app/build/ios/ipa/Get Estimates +.ipa` using the cloud-managed
+distribution certificate and matching store provisioning profile. Export evidence
+shows production APNs/App Attest entitlements and `get-task-allow=false`.
+The binary has not been uploaded or submitted for review.

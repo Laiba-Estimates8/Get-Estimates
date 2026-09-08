@@ -10,7 +10,7 @@ import {defineInt} from "firebase-functions/params";
 const db = admin.firestore();
 const FABRICATOR_ANDROID_PACKAGE = "app.getestimates.fb";
 const FABRICATOR_IOS_BUNDLE = "app.getestimates.fb";
-const fabricatorAppleAppId = defineInt("FABRICATOR_APPLE_APP_ID", {default: 0});
+const fabricatorAppleAppId = defineInt("FABRICATOR_APPLE_APP_ID", {default: 6798559217});
 
 const STORE_PRODUCTS: Record<string, {planId: string; label: string; interval: string}> = {
   getestimates_fabricator_silver_monthly: {

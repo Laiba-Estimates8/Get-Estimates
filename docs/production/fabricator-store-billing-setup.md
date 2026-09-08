@@ -4,6 +4,7 @@
 
 - Android package: `app.getestimates.fb`
 - iOS bundle: `app.getestimates.fb`
+- App Store Connect Apple ID: `6798559217` (owner supplied)
 - Firebase callable: `verifyFabricatorStoreSubscription`
 
 ## Product Identifiers
@@ -21,8 +22,8 @@ Create the same identifiers in App Store Connect and Play Console:
 
 ## Backend Configuration
 
-1. Set `FABRICATOR_APPLE_APP_ID` to the numeric Apple application ID before deploying
-   Functions. Do not leave the production value at `0`.
+1. Set `FABRICATOR_APPLE_APP_ID=6798559217` when deploying Functions for this app.
+   This is the numeric App Store Connect application ID, not team ID `Z22AC4CUSG`.
 2. Enable the Google Play Android Developer API.
 3. Link the Google Cloud project used by Firebase to the Play Console developer
    account and grant the Functions runtime service account subscription-order access
