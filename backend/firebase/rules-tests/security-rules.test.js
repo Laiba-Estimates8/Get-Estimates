@@ -690,6 +690,34 @@ async function main() {
 
     const ownerStorage = testEnv.authenticatedContext(OWNER).storage();
     const otherStorage = testEnv.authenticatedContext(OTHER).storage();
+    const validReport = {
+      reporterId: OWNER,
+      reportedUserId: HOMEOWNER,
+      targetType: "bid_chat",
+      targetId: "bid-safety-test",
+      reason: "Harassing messages",
+      status: "open",
+      createdAt: serverTimestamp(),
+    };
+    await assertSucceeds(
+      setDoc(doc(ownerDb, "content_reports", "owner-report"), validReport),
+    );
+    await assertFails(
+      setDoc(doc(otherDb, "content_reports", "forged-report"), validReport),
+    );
+    const blockRef = doc(ownerDb, "user_blocks", `${OWNER}_${HOMEOWNER}`);
+    await assertSucceeds(setDoc(blockRef, {
+      blockerId: OWNER,
+      blockedId: HOMEOWNER,
+      source: "bid_chat",
+      createdAt: serverTimestamp(),
+    }));
+    await assertFails(updateDoc(blockRef, {blockedId: OTHER}));
+    await assertFails(setDoc(
+      doc(otherDb, "user_blocks", `${OWNER}_${HOMEOWNER}`),
+      {blockerId: OWNER, blockedId: HOMEOWNER, source: "conversation", createdAt: serverTimestamp()},
+    ));
+
     const validBytes = new Uint8Array(1024);
     const carouselPath = `carousel_thumbnails/v1/${'a'.repeat(64)}.webp`;
     const draftPath = 'product_drafts/private/original.webp';

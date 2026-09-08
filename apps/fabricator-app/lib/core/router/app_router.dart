@@ -55,7 +55,6 @@ import 'package:app/features/past_projects/presentation/pages/fabricator_past_pr
 import 'package:app/features/profile/presentation/pages/fabricator_my_profile_page.dart';
 import 'package:app/features/profile/presentation/pages/fabricator_public_profile_page.dart';
 import 'package:app/features/profile/presentation/pages/fabricator_profile_settings_page.dart';
-import 'package:app/features/subscription/presentation/pages/fabricator_subscription_payment_page.dart';
 import 'package:app/features/subscription/presentation/pages/fabricator_subscription_plans_page.dart';
 import 'package:app/features/subscription/presentation/pages/architect_subscription_page.dart';
 import 'package:app/features/bid_projects/presentation/pages/fabricator_project_bids_page.dart';
@@ -525,7 +524,7 @@ class AppRouter {
         builder: (state) => FabricatorProtectedRouteGate(
           routeName: fabricatorSubscriptionPayment,
           routeArguments: _args(state),
-          child: const FabricatorSubscriptionPaymentPage(),
+          child: const FabricatorSubscriptionPlansPage(),
         ),
       ),
       _route(

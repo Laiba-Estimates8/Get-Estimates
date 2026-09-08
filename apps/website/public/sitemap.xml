@@ -74,6 +74,16 @@
     </image:image>
   </url>
   <url>
+    <loc>https://getestimates.pk/account-deletion/</loc>
+    <lastmod>2026-08-31</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.3</priority>
+    <image:image>
+      <image:loc>https://getestimates.pk/get-estimates-logo.png</image:loc>
+      <image:title>Delete Your Account</image:title>
+    </image:image>
+  </url>
+  <url>
     <loc>https://getestimates.pk/inspiration-gallery/doors-gate/</loc>
     <lastmod>2026-08-31</lastmod>
     <changefreq>weekly</changefreq>

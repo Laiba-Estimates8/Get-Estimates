@@ -16,6 +16,7 @@ class MessageInboxThread {
     this.peerTitle,
     this.publicThreadId,
     this.replyEnabled,
+    this.peerUserId,
   });
 
   final String threadId;
@@ -30,6 +31,7 @@ class MessageInboxThread {
   final String? peerTitle;
   final String? publicThreadId;
   final bool? replyEnabled;
+  final String? peerUserId;
 }
 
 class MessagesInboxSnapshot {
@@ -96,6 +98,7 @@ class PublicLeadChatSnapshot {
     required this.currentUserId,
     required this.threadId,
     required this.peerTitle,
+    required this.peerUserId,
     required this.avatarUrl,
     required this.replyEnabled,
     required this.subscriptionStatus,
@@ -106,6 +109,7 @@ class PublicLeadChatSnapshot {
   final String currentUserId;
   final String threadId;
   final String peerTitle;
+  final String peerUserId;
   final String avatarUrl;
   final bool replyEnabled;
   final String subscriptionStatus;

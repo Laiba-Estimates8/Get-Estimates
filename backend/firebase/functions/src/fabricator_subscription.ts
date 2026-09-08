@@ -175,6 +175,7 @@ function buildDefaultPlanEntries(
       label,
       interval: "monthly",
       pricePkr: monthlyPricePkr,
+      storeProductId: `getestimates_fabricator_${monthlyPlanId}`,
       features,
     };
     plans[yearlyPlanId] = {
@@ -184,6 +185,7 @@ function buildDefaultPlanEntries(
       monthlyPricePkr,
       yearlyDiscountPercent,
       linkedMonthlyPlanId: monthlyPlanId,
+      storeProductId: `getestimates_fabricator_${yearlyPlanId}`,
       features:
         (existingYearly?.features as Record<string, unknown> | undefined) ??
         features,
@@ -443,7 +445,9 @@ function safeOperationId(value: unknown): string {
   return normalized;
 }
 
-export const submitFabricatorSubscriptionPaymentRequest = onCall(async (request) => {
+export const submitFabricatorSubscriptionPaymentRequest = onCall(
+  {enforceAppCheck: true},
+  async (request) => {
   const uid = request.auth?.uid;
   if (!uid) {
     throw new HttpsError("unauthenticated", "Sign in again to continue.");
@@ -551,7 +555,8 @@ export const submitFabricatorSubscriptionPaymentRequest = onCall(async (request)
     });
     return {requestId, status: "submitted", revision: 1};
   });
-});
+  },
+);
 
 export const reviewFabricatorSubscriptionPaymentRequest = onCall(async (request) => {
   const reviewerUid = request.auth?.uid;
@@ -801,7 +806,9 @@ async function initializeFabricatorSubscriptionRecord(
   };
 }
 
-export const ensureFabricatorSubscriptionRecord = onCall(async (request) => {
+export const ensureFabricatorSubscriptionRecord = onCall(
+  {enforceAppCheck: true},
+  async (request) => {
   const uid = request.auth?.uid;
   if (!uid) {
     throw new HttpsError("unauthenticated", "Sign in again to continue.");
@@ -846,7 +853,8 @@ export const ensureFabricatorSubscriptionRecord = onCall(async (request) => {
       sourceLabel: "Subscription record created from Firebase Auth creation time.",
     },
   );
-});
+  },
+);
 
 export const backfillFabricatorSubscriptionRecords = onCall(async (request) => {
   const callerUid = request.auth?.uid;

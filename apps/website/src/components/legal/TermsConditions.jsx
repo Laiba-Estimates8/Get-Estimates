@@ -53,15 +53,14 @@ export function TermsConditions() {
             
             <h3 className="legal-subsection__title">4.1 Pricing</h3>
             <p>
-              All prices are displayed in USD and are subject to change without notice. 
-              Prices include applicable taxes where required by law. Shipping and installation 
-              fees are calculated separately and displayed before checkout.
+              Prices may be displayed in PKR or in the local currency supplied by Apple App Store
+              or Google Play. Project estimates are preliminary and are separate from app subscriptions.
             </p>
 
             <h3 className="legal-subsection__title">4.2 Payment</h3>
             <ul className="legal-list">
-              <li>Payment is due at the time of purchase or as agreed in writing</li>
-              <li>We accept major credit cards, PayPal, and other approved payment methods</li>
+              <li>Fabricator app subscriptions are purchased and renewed through Apple App Store or Google Play</li>
+              <li>The applicable store controls billing, taxes, cancellation, refunds and restoration</li>
               <li>For custom orders, a deposit may be required before production begins</li>
               <li>Final payment is due before delivery or installation</li>
             </ul>

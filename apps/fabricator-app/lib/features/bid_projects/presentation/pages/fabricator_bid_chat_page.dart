@@ -6,6 +6,7 @@ import 'package:app/core/router/app_router.dart';
 import 'package:app/core/router/route_payloads.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/bid_projects/domain/entities/bid_project_models.dart';
+import 'package:app/features/bid_projects/domain/repositories/bid_projects_repository.dart';
 import 'package:app/features/bid_projects/presentation/cubit/bid_chat_cubit.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
@@ -117,7 +118,13 @@ class _FabricatorBidChatPageState extends State<FabricatorBidChatPage> {
 
               return Column(
                 children: [
-                  _buildBidChatHeader(context, data, peerTitle),
+                  _buildBidChatHeader(
+                    context,
+                    data,
+                    peerTitle,
+                    onReport: () => _reportConversation(access!),
+                    onBlock: () => _blockHomeowner(access!),
+                  ),
                   Expanded(
                     child: ListView.builder(
                       controller: _scroll,
@@ -175,6 +182,88 @@ class _FabricatorBidChatPageState extends State<FabricatorBidChatPage> {
         },
       ),
     );
+  }
+
+  Future<void> _reportConversation(FabricatorBidChatAccess access) async {
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (context) {
+        final controller = TextEditingController();
+        return AlertDialog(
+          title: const Text('Report conversation'),
+          content: TextField(
+            controller: controller,
+            maxLength: 160,
+            minLines: 2,
+            maxLines: 4,
+            decoration: const InputDecoration(hintText: 'Describe the concern'),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(controller.text),
+              child: const Text('Submit'),
+            ),
+          ],
+        );
+      },
+    );
+    if (reason == null || !mounted) return;
+    try {
+      await getIt<FabricatorBidProjectsRepositoryContract>()
+          .reportBidConversation(
+            bidProjectId: access.bidProjectId,
+            homeownerId: access.homeownerId,
+            reason: reason,
+          );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Report submitted for review.')),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('The report could not be submitted.')),
+        );
+      }
+    }
+  }
+
+  Future<void> _blockHomeowner(FabricatorBidChatAccess access) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Block homeowner?'),
+        content: const Text('New messages between you will be blocked.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Block'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await getIt<FabricatorBidProjectsRepositoryContract>().blockBidHomeowner(
+        access.homeownerId,
+      );
+      if (mounted) context.pop();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('This user could not be blocked.')),
+        );
+      }
+    }
   }
 
   String _gateTitle(BidChatAvailability? availability) {
@@ -486,6 +575,8 @@ Widget _buildBidChatHeader(
   ResponsivePageData data,
   String title, {
   String? fallbackRoute,
+  VoidCallback? onReport,
+  VoidCallback? onBlock,
 }) {
   return Container(
     width: double.infinity,
@@ -553,6 +644,18 @@ Widget _buildBidChatHeader(
             ),
           ),
         ),
+        if (onReport != null && onBlock != null)
+          PopupMenuButton<String>(
+            tooltip: 'Conversation safety',
+            onSelected: (value) => value == 'report' ? onReport() : onBlock(),
+            itemBuilder: (context) => const [
+              PopupMenuItem(
+                value: 'report',
+                child: Text('Report conversation'),
+              ),
+              PopupMenuItem(value: 'block', child: Text('Block homeowner')),
+            ],
+          ),
       ],
     ),
   );

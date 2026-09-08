@@ -86,12 +86,14 @@ class MessagingRepositoryImpl
     StreamSubscription<List<FabricatorBidThreadSummary>>? bidsSub;
     StreamSubscription<List<QueryDocumentSnapshot<Map<String, dynamic>>>>?
     publicLeadsSub;
+    StreamSubscription<Set<String>>? blockedUsersSub;
 
     SupportThreadRemoteModel? latestSupport;
     List<FabricatorBidThreadSummary> latestBidThreads =
         const <FabricatorBidThreadSummary>[];
     List<QueryDocumentSnapshot<Map<String, dynamic>>> latestPublicLeadThreads =
         const <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+    Set<String> blockedUserIds = const <String>{};
     bool isAllowed = true;
 
     Future<void> emitSnapshot() async {
@@ -109,8 +111,16 @@ class MessagingRepositoryImpl
       }
       final threads = <MessageInboxThread>[
         _supportThreadFromRemote(latestSupport),
-        ...latestBidThreads.map(_bidThreadToEntity),
-        ...latestPublicLeadThreads.map(_publicLeadThreadToEntity),
+        ...latestBidThreads
+            .where((thread) => !blockedUserIds.contains(thread.homeownerId))
+            .map(_bidThreadToEntity),
+        ...latestPublicLeadThreads
+            .where(
+              (doc) => !blockedUserIds.contains(
+                (doc.data()['homeownerId'] ?? '').toString(),
+              ),
+            )
+            .map(_publicLeadThreadToEntity),
       ];
       await _localDataSource.saveInbox(
         uid,
@@ -214,12 +224,24 @@ class MessagingRepositoryImpl
             controller.add(ResultFailure(_mapFailure(error)));
           },
         );
+    blockedUsersSub = _remoteDataSource
+        .watchBlockedUserIds(uid)
+        .listen(
+          (ids) async {
+            blockedUserIds = ids;
+            await emitSnapshot();
+          },
+          onError: (Object error, StackTrace stackTrace) {
+            controller.add(ResultFailure(_mapFailure(error)));
+          },
+        );
 
     controller.onCancel = () async {
       await userSub?.cancel();
       await supportSub?.cancel();
       await bidsSub?.cancel();
       await publicLeadsSub?.cancel();
+      await blockedUsersSub?.cancel();
     };
 
     yield* controller.stream;
@@ -480,6 +502,7 @@ class MessagingRepositoryImpl
       peerTitle: project.peerTitle.trim().isNotEmpty
           ? project.peerTitle.trim()
           : 'Customer',
+      peerUserId: project.homeownerId,
     );
   }
 
@@ -507,6 +530,7 @@ class MessagingRepositoryImpl
       peerTitle: homeownerName.isNotEmpty ? homeownerName : 'Homeowner',
       publicThreadId: doc.id,
       replyEnabled: data['fabricatorReplyEnabled'] == true,
+      peerUserId: (data['homeownerId'] ?? '').toString(),
       bidProjectId: source == 'past_project_details'
           ? (data['sourceProjectId'] ?? '').toString()
           : null,

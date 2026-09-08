@@ -43,13 +43,20 @@ check_no_tracked_secrets() {
 
 check_android_store_signing_gate() {
   grep -q 'store release bundles require android/key.properties' \
-    apps/homeowner-app/android/app/build.gradle.kts
+    apps/homeowner-app/android/app/build.gradle.kts &&
+    grep -q 'Fabricator release builds require apps/fabricator-app/android/key.properties' \
+      apps/fabricator-app/android/app/build.gradle.kts
 }
 
 check_ios_privacy_manifest() {
   test -f apps/homeowner-app/ios/Runner/PrivacyInfo.xcprivacy &&
     grep -q 'PrivacyInfo.xcprivacy in Resources' \
-      apps/homeowner-app/ios/Runner.xcodeproj/project.pbxproj
+      apps/homeowner-app/ios/Runner.xcodeproj/project.pbxproj &&
+  test -f apps/fabricator-app/ios/Runner/PrivacyInfo.xcprivacy &&
+    grep -q 'PrivacyInfo.xcprivacy in Resources' \
+      apps/fabricator-app/ios/Runner.xcodeproj/project.pbxproj &&
+    grep -q 'NSPrivacyCollectedDataTypePurchaseHistory' \
+      apps/fabricator-app/ios/Runner/PrivacyInfo.xcprivacy
 }
 
 check_native_app_identity() {
@@ -65,7 +72,45 @@ check_native_app_identity() {
       apps/homeowner-app/ios/Runner.xcodeproj/project.pbxproj &&
     grep -A1 '<key>BUNDLE_ID</key>' \
       apps/homeowner-app/ios/Runner/GoogleService-Info.plist |
-      grep -q '<string>app.getestimates.hw</string>'
+      grep -q '<string>app.getestimates.hw</string>' &&
+    grep -q 'applicationId = "app.getestimates.fb"' \
+      apps/fabricator-app/android/app/build.gradle.kts &&
+    grep -q '"package_name": "app.getestimates.fb"' \
+      apps/fabricator-app/android/app/google-services.json &&
+    grep -q "appId: '1:420021739984:android:3cab626fc4f33f4d1a99d5'" \
+      apps/fabricator-app/lib/firebase_options.dart &&
+    grep -q 'PRODUCT_BUNDLE_IDENTIFIER = app.getestimates.fb;' \
+      apps/fabricator-app/ios/Runner.xcodeproj/project.pbxproj &&
+    grep -A1 '<key>BUNDLE_ID</key>' \
+      apps/fabricator-app/ios/Runner/GoogleService-Info.plist |
+      grep -q '<string>app.getestimates.fb</string>'
+}
+
+check_fabricator_store_and_safety_policy() {
+  grep -q 'in_app_purchase: \^3.3.0' apps/fabricator-app/pubspec.yaml &&
+    grep -q "verifyFabricatorStoreSubscription" \
+      backend/firebase/functions/src/fabricator_store_billing.ts &&
+    grep -q 'enforceAppCheck: true' \
+      backend/firebase/functions/src/fabricator_store_billing.ts &&
+    grep -q "collection('user_blocks')" \
+      packages/get_estimates_stories/lib/get_estimates_stories.dart &&
+    grep -q 'match /content_reports/{reportId}' firestore.rules &&
+    grep -q 'match /user_blocks/{blockId}' firestore.rules &&
+    grep -q "child: const FabricatorSubscriptionPlansPage()" \
+      apps/fabricator-app/lib/core/router/app_router.dart &&
+    grep -q 'published_media_90_day_retention' \
+      backend/firebase/functions/src/published_media_retention.ts &&
+    test -f apps/website/src/components/legal/AccountDeletion.jsx
+}
+
+check_fabricator_android_privacy() {
+  local manifest="apps/fabricator-app/android/app/src/main/AndroidManifest.xml"
+  grep -q 'android:allowBackup="false"' "$manifest" &&
+    grep -q 'android:networkSecurityConfig="@xml/network_security_config"' "$manifest" &&
+    grep -q 'com.google.android.gms.permission.AD_ID' "$manifest" &&
+    grep -q 'tools:node="remove"' "$manifest" &&
+    grep -q 'cleartextTrafficPermitted="false"' \
+      apps/fabricator-app/android/app/src/main/res/xml/network_security_config.xml
 }
 
 check_release_policy_artifacts() {
@@ -94,6 +139,8 @@ run "Android store signing fail-closed gate" check_android_store_signing_gate
 run "iOS privacy manifest is bundled" check_ios_privacy_manifest
 run "Native app and Firebase identifiers agree" check_native_app_identity
 run "Release policy and QA artifacts exist" check_release_policy_artifacts
+run "Fabricator store billing and user safety policy" check_fabricator_store_and_safety_policy
+run "Fabricator Android privacy defaults" check_fabricator_android_privacy
 run "Cross-app category and pricing contract" node scripts/validate_cross_app_contracts.mjs
 
 if [[ "$mode" == "full" ]]; then
@@ -101,6 +148,7 @@ if [[ "$mode" == "full" ]]; then
   run "Admin panel production dependency audit" bash -lc 'cd apps/admin-panel && npm audit --omit=dev --audit-level=high'
   run "Admin panel lint" bash -lc 'cd apps/admin-panel && npm run lint'
   run "Admin panel production build" bash -lc 'cd apps/admin-panel && npm run build'
+  run "Public website production build and SEO audit" bash -lc 'cd apps/website && npm run build'
   run "Cloud Functions production dependency audit" bash -lc 'cd backend/firebase/functions && npm audit --omit=dev --audit-level=high'
   run "Cloud Functions TypeScript build" bash -lc 'cd backend/firebase/functions && npm run build'
   run "Cloudflare Worker production dependency audit" bash -lc 'cd apps/homeowner-app/cloudflare-whatchimp-bot && npm audit --omit=dev --audit-level=high'

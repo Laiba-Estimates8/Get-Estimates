@@ -88,6 +88,9 @@ jobs:
       - name: Install Firebase rules test dependencies
         working-directory: backend/firebase/rules-tests
         run: npm ci
+      - name: Install Cloud Functions dependencies required by rules pretest
+        working-directory: backend/firebase/functions
+        run: npm ci
       - name: Test Firestore and Storage rules
         working-directory: backend/firebase/rules-tests
         run: npm test

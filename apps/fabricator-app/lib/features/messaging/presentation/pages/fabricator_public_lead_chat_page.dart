@@ -12,6 +12,7 @@ import 'package:app/features/messaging/domain/entities/messaging_models.dart';
 import 'package:app/shared/widgets/app_status_snackbar.dart';
 import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:go_router/go_router.dart';
@@ -45,7 +46,10 @@ class _FabricatorPublicLeadChatPageState
   @override
   void initState() {
     super.initState();
-    _repository = PublicLeadChatRepository(getIt<MessagingRemoteDataSource>());
+    _repository = PublicLeadChatRepository(
+      getIt<MessagingRemoteDataSource>(),
+      getIt<FirebaseFirestore>(),
+    );
   }
 
   @override
@@ -165,6 +169,7 @@ class _FabricatorPublicLeadChatPageState
                   data,
                   title: peerTitle,
                   avatarUrl: avatarUrl,
+                  peerUserId: chat?.peerUserId ?? '',
                 ),
                 if (!replyEnabled)
                   Padding(
@@ -285,6 +290,7 @@ class _FabricatorPublicLeadChatPageState
     ResponsivePageData data, {
     required String title,
     required String avatarUrl,
+    required String peerUserId,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
@@ -366,7 +372,125 @@ class _FabricatorPublicLeadChatPageState
               ),
             ),
           ),
+          PopupMenuButton<String>(
+            tooltip: 'Conversation safety',
+            onSelected: (value) {
+              if (value == 'report') {
+                _reportConversation(peerUserId);
+              } else if (value == 'block') {
+                _blockUser(peerUserId);
+              }
+            },
+            itemBuilder: (context) => const [
+              PopupMenuItem(
+                value: 'report',
+                child: ListTile(
+                  leading: Icon(Icons.flag_outlined),
+                  title: Text('Report conversation'),
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ),
+              PopupMenuItem(
+                value: 'block',
+                child: ListTile(
+                  leading: Icon(Icons.block),
+                  title: Text('Block homeowner'),
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ),
+            ],
+          ),
         ],
+      ),
+    );
+  }
+
+  Future<void> _reportConversation(String peerUserId) async {
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (context) {
+        final controller = TextEditingController();
+        return AlertDialog(
+          title: const Text('Report conversation'),
+          content: TextField(
+            controller: controller,
+            maxLength: 160,
+            minLines: 2,
+            maxLines: 4,
+            decoration: const InputDecoration(
+              hintText: 'Describe the safety concern',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(controller.text),
+              child: const Text('Submit'),
+            ),
+          ],
+        );
+      },
+    );
+    if (!mounted || reason == null) return;
+    final result = await _repository.reportConversation(
+      threadId: _threadId,
+      reportedUserId: peerUserId,
+      reason: reason,
+    );
+    if (!mounted) return;
+    result.when(
+      success: (_) => AppStatusSnackBar.show(
+        context,
+        message: 'Report submitted for review.',
+        type: AppStatusSnackBarType.success,
+      ),
+      failure: (failure) => AppStatusSnackBar.show(
+        context,
+        message: failure.message,
+        type: AppStatusSnackBarType.error,
+      ),
+    );
+  }
+
+  Future<void> _blockUser(String peerUserId) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Block homeowner?'),
+        content: const Text(
+          'New messages between you will be blocked. You can contact support to reverse this action.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Block'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    final result = await _repository.blockUser(peerUserId);
+    if (!mounted) return;
+    result.when(
+      success: (_) {
+        AppStatusSnackBar.show(
+          context,
+          message: 'Homeowner blocked.',
+          type: AppStatusSnackBarType.success,
+        );
+        Navigator.of(context).maybePop();
+      },
+      failure: (failure) => AppStatusSnackBar.show(
+        context,
+        message: failure.message,
+        type: AppStatusSnackBarType.error,
       ),
     );
   }

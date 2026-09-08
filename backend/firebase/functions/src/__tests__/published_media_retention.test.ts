@@ -42,7 +42,10 @@ test("retention inventories every page without writing canonical products", asyn
   assert.ok(writes.every((w) => w.path.startsWith("account_deletion_media_holds/owner")));
   assert.deepEqual(writes[0].value.preservedStoragePrefixes,
     PUBLISHED_MEDIA_ROOTS.map((root) => `${root}/owner/`));
-  assert.equal(writes[1].value.snapshot.thumbnailUrl, "thumbnail");
+  assert.equal(writes[0].value.policy, "published_media_90_day_retention");
+  assert.ok(writes[0].value.expiresAt instanceof admin.firestore.Timestamp);
+  assert.equal(writes[1].value.productPath, "inspiration_gallery/p0");
+  assert.equal("snapshot" in writes[1].value, false);
 });
 
 test("retry honors a previous hold even after publications disappear", async () => {

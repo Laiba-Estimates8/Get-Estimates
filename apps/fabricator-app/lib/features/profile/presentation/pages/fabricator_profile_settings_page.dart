@@ -26,6 +26,7 @@ import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class FabricatorProfileSettingsPage extends StatefulWidget {
   const FabricatorProfileSettingsPage({
@@ -38,7 +39,7 @@ class FabricatorProfileSettingsPage extends StatefulWidget {
     this.forceAuthenticated = false,
     this.showBackButton = true,
     this.subscriptionPlansRouteName = AppRouter.fabricatorSubscriptionPlans,
-    this.subscriptionPaymentRouteName = AppRouter.fabricatorSubscriptionPayment,
+    this.subscriptionPaymentRouteName,
     this.accessStateOverride,
   });
 
@@ -823,7 +824,7 @@ class _FabricatorProfileSettingsPageState
             data: data,
             icon: Icons.workspace_premium_outlined,
             title: 'Subscription Plan',
-            subtitle: 'Review plans and submit payment proof',
+            subtitle: 'Review plans or restore a store subscription',
             trailing: Icons.chevron_right,
             onTap: () => context.pushNamed(
               widget.subscriptionPlansRouteName,
@@ -1045,6 +1046,36 @@ class _FabricatorProfileSettingsPageState
             trailing: Icons.chevron_right,
             onTap: () => _openContactSupport(context),
           ),
+          Divider(color: dividerColor, height: data.sy(14)),
+          _rowItem(
+            context: context,
+            data: data,
+            icon: Icons.privacy_tip_outlined,
+            title: 'Privacy Policy',
+            subtitle: 'How your information is handled',
+            trailing: Icons.open_in_new,
+            onTap: () => _openLegalPage('/privacy-policy/'),
+          ),
+          Divider(color: dividerColor, height: data.sy(14)),
+          _rowItem(
+            context: context,
+            data: data,
+            icon: Icons.gavel_outlined,
+            title: 'Terms and Conditions',
+            subtitle: 'App, subscription and service terms',
+            trailing: Icons.open_in_new,
+            onTap: () => _openLegalPage('/terms-conditions/'),
+          ),
+          Divider(color: dividerColor, height: data.sy(14)),
+          _rowItem(
+            context: context,
+            data: data,
+            icon: Icons.manage_accounts_outlined,
+            title: 'Account Deletion Information',
+            subtitle: 'Deletion timeline and retained data',
+            trailing: Icons.open_in_new,
+            onTap: () => _openLegalPage('/account-deletion/'),
+          ),
         ],
       ),
     );
@@ -1059,6 +1090,18 @@ class _FabricatorProfileSettingsPageState
       'professionalRole': widget.authRoleKey,
     };
     context.pushNamed(AppRouter.fabricatorLiveChat, extra: extra);
+  }
+
+  Future<void> _openLegalPage(String path) async {
+    final uri = Uri.parse('https://getestimates.pk$path');
+    if (!await launchUrl(uri, mode: LaunchMode.externalApplication) &&
+        mounted) {
+      AppMessagePopup.show(
+        context,
+        title: 'Page unavailable',
+        message: 'Please try again when you have an internet connection.',
+      );
+    }
   }
 
   Widget _buildAccountCard(
