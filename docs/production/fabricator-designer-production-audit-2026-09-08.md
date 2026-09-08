@@ -2,7 +2,12 @@
 
 ## Executive Result
 
-**Repository production-readiness result: PASS.**
+**Automated repository gates: PASS. Store release acceptance: INCOMPLETE.**
+
+Release follow-up: server notification/reconciliation handling and real store
+purchase tests remain incomplete. No owner acceptance of delayed refund/revocation
+updates has been recorded. The automated result must not be treated as certification
+that all billing or store requirements are met.
 
 The Fabricator and Designer experiences ship from the shared `apps/fabricator-app`
 binary. The audited source, native release configuration, shared Firebase policy,
@@ -208,9 +213,9 @@ No authorized owner acceptance was provided for skipping those checks.
 | EX-04 | Medium | Store listing claims, screenshots, age rating, review account, privacy forms, countries, and pricing were not supplied. | Store consoles required | Complete listing checklist and legal/marketing review. | External check |
 | EX-05 | Medium | Immediate server-to-server renewal/refund synchronization is not implemented. | Billing Functions | Current verification fails closed and refreshes through purchase stream/restore; add store notifications and alerts as an operations improvement. | Accepted pending improvement |
 
-No unresolved source-level Blocker or Critical finding remains. EX-01 and EX-02
-prevent an unconditional GO because payment behavior cannot be proven without the
-store services.
+EX-01 and EX-02 prevent an unconditional GO because payment behavior cannot be
+proven without store services. EX-05 also remains open; it is not an accepted risk
+unless the authorized release owner explicitly accepts it after reviewing impact.
 
 ## Role-Based Workflow Results
 
@@ -466,13 +471,12 @@ not classified as an application defect.
   production mobile UI and cannot grant a client-trusted entitlement.
 - Third-party Kotlin/SPM migration warnings are accepted temporarily because current
   clean release compilers pass; dependency owners should track them.
-- EX-05 store-server notifications remain an accepted operational improvement only if
-  the release owner accepts delayed lifecycle refresh and actively reconciles billing.
+- EX-05 store-server notifications and reconciliation remain open. No release-owner
+  acceptance of delayed lifecycle refresh is recorded.
 
 ## Final Assessment
 
-The repository and generated release binaries pass the available professional audit
-gates for the combined Fabricator/Designer app. There is no known source-level
-submission blocker in the audited scope. Production commerce and store compliance
-should be marked ready only after the store-console and physical-device checklist is
-completed with recorded evidence.
+The repository tests and release compilers passed. Production commerce remains
+unverified and requires billing lifecycle completion, store-console configuration
+and physical-device acceptance with recorded evidence before release readiness can
+be claimed.
