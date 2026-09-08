@@ -4,7 +4,9 @@ This folder tracks day-wise changes for `apps/fabricator-app`.
 
 ## Latest Entries
 
-- [2026-09-07](./2026-09-07.md) - Added Projects scroll clearance above the navigation bar; rechecked local image AI, which remains unreliable.
+- [2026-09-07](./2026-09-07.md) - Fixed audit findings and passed repeat tests/build; release awaits rules approval, original signing configuration and a connected phone.
+  Restored locked dependencies and repeated analysis with all 249 Flutter tests passing.
+  A subsequent adversarial audit reproduced four backend defects and found a CI dependency gap; production sign-off remains on hold.
 
 - [2026-09-01](./2026-09-01.md) - Unified Fabricator and Designer inspiration images behind a persistent thumbnail-first cache.
 - [2026-08-29](./2026-08-29.md) - Simplified Fabricator and Designer launch profiles to Debug, Profile, and Release.

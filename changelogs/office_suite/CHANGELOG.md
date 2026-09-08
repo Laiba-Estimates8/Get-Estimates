@@ -4,6 +4,7 @@ This folder tracks day-wise changes for `apps/office_suite`.
 
 ## Latest Entries
 
+- [2026-09-08](./2026-09-08.md) - Read-only August payroll and administrator logging review; historical change attribution remains unverified.
 - [2026-09-07](./2026-09-07.md) - Aligned salary logs, exports, payslips, and finance payroll calculations; deployed and live bundle verified.
 - [2026-09-04](./2026-09-04.md) - Revision-aware transactional Designer verification review.
 - [2026-09-03](./2026-09-03.md) - Aligned Designer approval identity and status with public profiles; deployment pending.

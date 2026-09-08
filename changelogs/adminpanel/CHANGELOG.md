@@ -4,6 +4,8 @@ This folder tracks day-wise changes for `apps/admin-panel`.
 
 ## Latest Entries
 
+- [2026-09-08](./2026-09-08.md) - Publish admin estimates to homeowners and display their original itemized amounts.
+
 - [2026-09-07](./2026-09-07.md) - Added promotional push notification composer, recipient selection, and phone preview.
 
 - [2026-09-05](./2026-09-05.md) - Simplified Aluminum base pricing by removing brand controls while preserving brand-specific discounts and compatibility rows.

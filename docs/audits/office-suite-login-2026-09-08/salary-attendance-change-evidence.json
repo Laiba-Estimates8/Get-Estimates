@@ -1,0 +1,341 @@
+{
+  "cutoffUTC": "2026-09-01T05:00:00Z",
+  "scope": "August 2026 payroll",
+  "recordCount": 563,
+  "augustCount": 186,
+  "changedAttendance": [
+    {
+      "id": "VpjSzToVUvMaFoaf6vXQ",
+      "employee": "Test",
+      "createdUTC": "2026-08-31T15:15:36.847129Z",
+      "updatedUTC": "2026-09-01T07:12:21.631394Z",
+      "createdPKT": "2026-08-31 20:15:36.847",
+      "updatedPKT": "2026-09-01 12:12:21.631",
+      "fields": {
+        "checkIn": "2026-08-30T19:00:00Z",
+        "checkOut": "2026-08-31T18:59:59Z",
+        "userId": "199ZaZZfgtaZ5wDqR1znkFG0q4t1",
+        "status": "Present"
+      }
+    },
+    {
+      "id": "DtAignuZIISMWnoxaKc6",
+      "employee": "Arfa Atique",
+      "createdUTC": "2026-08-31T15:11:22.258408Z",
+      "updatedUTC": "2026-09-01T07:14:45.821240Z",
+      "createdPKT": "2026-08-31 20:11:22.258",
+      "updatedPKT": "2026-09-01 12:14:45.821",
+      "fields": {
+        "date": "2026-08-05T19:00:00Z",
+        "checkIn": "2026-08-05T19:00:00Z",
+        "isLate": false,
+        "checkOut": null,
+        "userId": "JqsSF58A50bK0FqrfJqrzJnrzgy1",
+        "lateArrival": false,
+        "status": "Leave"
+      }
+    },
+    {
+      "id": "KICHD81NaZMKV2FC7yls",
+      "employee": "Arfa Atique",
+      "createdUTC": "2026-08-31T15:11:23.306824Z",
+      "updatedUTC": "2026-09-01T07:14:46.775032Z",
+      "createdPKT": "2026-08-31 20:11:23.306",
+      "updatedPKT": "2026-09-01 12:14:46.775",
+      "fields": {
+        "date": "2026-08-06T19:00:00Z",
+        "checkIn": "2026-08-06T19:00:00Z",
+        "isLate": false,
+        "checkOut": null,
+        "userId": "JqsSF58A50bK0FqrfJqrzJnrzgy1",
+        "lateArrival": false,
+        "status": "Leave"
+      }
+    },
+    {
+      "id": "AXViTfZbolasGHNUzlPA",
+      "employee": "Tahoor zia",
+      "createdUTC": "2026-08-31T15:12:49.657384Z",
+      "updatedUTC": "2026-09-01T12:00:32.006804Z",
+      "createdPKT": "2026-08-31 20:12:49.657",
+      "updatedPKT": "2026-09-01 17:00:32.006",
+      "fields": {
+        "date": "2026-08-12T19:00:00Z",
+        "checkIn": "2026-08-12T19:00:00Z",
+        "isLate": false,
+        "checkOut": "2026-08-13T04:00:00Z",
+        "userId": "zuh9SvMlHuMzXKqDiz6cYYPHVFN2",
+        "lateArrival": false,
+        "status": "Present"
+      }
+    },
+    {
+      "id": "bdQh0rsdmrpvPc72LTmW",
+      "employee": "Laiba Akram",
+      "createdUTC": "2026-08-31T15:07:37.821011Z",
+      "updatedUTC": "2026-09-02T03:56:18.867106Z",
+      "createdPKT": "2026-08-31 20:07:37.821",
+      "updatedPKT": "2026-09-02 08:56:18.867",
+      "fields": {
+        "date": "2026-08-28T19:00:00Z",
+        "checkIn": "2026-08-28T19:00:00Z",
+        "isLate": false,
+        "checkOut": "2026-08-29T18:59:59Z",
+        "userId": "WqNTml5XE2SU9IOosLEnEIp05cT2",
+        "lateArrival": false,
+        "status": "Present"
+      }
+    },
+    {
+      "id": "4YXeZUGOuV5NnqwupFlV",
+      "employee": "Syeda Tuba Batool",
+      "createdUTC": "2026-08-31T15:10:34.885490Z",
+      "updatedUTC": "2026-09-02T04:02:55.004189Z",
+      "createdPKT": "2026-08-31 20:10:34.885",
+      "updatedPKT": "2026-09-02 09:02:55.004",
+      "fields": {
+        "date": "2026-08-05T19:00:00Z",
+        "checkIn": "2026-08-05T19:00:00Z",
+        "isLate": false,
+        "checkOut": "2026-08-06T18:59:59Z",
+        "userId": "4Ui2eKAJKaU3NkIfcCk2FwyWQHW2",
+        "lateArrival": false,
+        "status": "Present"
+      }
+    },
+    {
+      "id": "i5CPdzsIr0SxI4RhbcN1",
+      "employee": "Arfa Atique",
+      "createdUTC": "2026-08-31T15:11:26.335518Z",
+      "updatedUTC": "2026-09-02T04:11:23.995720Z",
+      "createdPKT": "2026-08-31 20:11:26.335",
+      "updatedPKT": "2026-09-02 09:11:23.995",
+      "fields": {
+        "date": "2026-08-10T19:00:00Z",
+        "checkIn": "2026-08-10T19:00:00Z",
+        "isLate": false,
+        "checkOut": "2026-08-11T18:59:59Z",
+        "userId": "JqsSF58A50bK0FqrfJqrzJnrzgy1",
+        "lateArrival": false,
+        "status": "Present"
+      }
+    },
+    {
+      "id": "AeBOTaAiCio8ydRK5fe4",
+      "employee": "Syeda Tuba Batool",
+      "createdUTC": "2026-08-04T04:02:29.128859Z",
+      "updatedUTC": "2026-09-03T03:47:03.123906Z",
+      "createdPKT": "2026-08-04 09:02:29.128",
+      "updatedPKT": "2026-09-03 08:47:03.123",
+      "fields": {
+        "date": "2026-08-03T19:00:00Z",
+        "checkIn": "2026-08-03T19:00:00Z",
+        "isLate": false,
+        "checkOut": "2026-08-04T18:59:59Z",
+        "userId": "4Ui2eKAJKaU3NkIfcCk2FwyWQHW2",
+        "lateArrival": false,
+        "status": "Present",
+        "updatedAt": "2026-08-04T08:53:27.867Z"
+      }
+    },
+    {
+      "id": "kD7qoZ1CbcWvf3CC8TZJ",
+      "employee": "Arfa Atique",
+      "createdUTC": "2026-08-31T15:11:25.276046Z",
+      "updatedUTC": "2026-09-03T04:27:54.667484Z",
+      "createdPKT": "2026-08-31 20:11:25.276",
+      "updatedPKT": "2026-09-03 09:27:54.667",
+      "fields": {
+        "date": "2026-08-09T19:00:00Z",
+        "checkIn": "2026-08-09T19:00:00Z",
+        "isLate": false,
+        "checkOut": "2026-08-10T18:59:59Z",
+        "userId": "JqsSF58A50bK0FqrfJqrzJnrzgy1",
+        "lateArrival": false,
+        "status": "Present"
+      }
+    },
+    {
+      "id": "AyGqRRWKzfJN0k4TfZyj",
+      "employee": "Arfa Atique",
+      "createdUTC": "2026-08-31T15:11:24.322516Z",
+      "updatedUTC": "2026-09-04T05:13:42.848023Z",
+      "createdPKT": "2026-08-31 20:11:24.322",
+      "updatedPKT": "2026-09-04 10:13:42.848",
+      "fields": {
+        "date": "2026-08-07T19:00:00Z",
+        "checkIn": "2026-08-07T19:00:00Z",
+        "isLate": false,
+        "checkOut": "2026-08-08T18:59:59Z",
+        "userId": "JqsSF58A50bK0FqrfJqrzJnrzgy1",
+        "lateArrival": false,
+        "status": "Present"
+      }
+    }
+  ],
+  "salaryRecords": [
+    {
+      "id": "20OOEhgwZHU6Xg6WN5C001U2Wly1_2026-08",
+      "employee": "Hassan Sharif",
+      "createdUTC": "2026-08-31T15:09:28.506995Z",
+      "updatedUTC": "2026-08-31T15:09:35.358552Z",
+      "createdPKT": "2026-08-31 20:09:28.506",
+      "updatedPKT": "2026-08-31 20:09:35.358",
+      "fields": {
+        "absentDeduction": "0",
+        "breakFine": "0",
+        "role": "admin",
+        "absentDeductionManualOverride": false,
+        "salary": "75000",
+        "userId": "20OOEhgwZHU6Xg6WN5C001U2Wly1",
+        "leaveFine": "0",
+        "salaryManualOverride": false,
+        "month": "2026-08",
+        "tamperedDataFine": "0",
+        "lateFee": "0",
+        "commission": "0",
+        "updatedAt": "2026-08-31T15:09:35.336Z"
+      }
+    },
+    {
+      "id": "4Ui2eKAJKaU3NkIfcCk2FwyWQHW2_2026-08",
+      "employee": "Syeda Tuba Batool",
+      "createdUTC": "2026-08-31T15:10:33.489635Z",
+      "updatedUTC": "2026-09-01T04:52:15.792937Z",
+      "createdPKT": "2026-08-31 20:10:33.489",
+      "updatedPKT": "2026-09-01 09:52:15.792",
+      "fields": {
+        "absentDeduction": "2692",
+        "breakFine": "0",
+        "role": "mag",
+        "absentDeductionManualOverride": false,
+        "salary": "35000",
+        "userId": "4Ui2eKAJKaU3NkIfcCk2FwyWQHW2",
+        "leaveFine": "0",
+        "salaryManualOverride": false,
+        "month": "2026-08",
+        "tamperedDataFine": "0",
+        "lateFee": "0",
+        "commission": "0",
+        "updatedAt": "2026-09-01T04:52:15.732Z"
+      }
+    },
+    {
+      "id": "JqsSF58A50bK0FqrfJqrzJnrzgy1_2026-08",
+      "employee": "Arfa Atique",
+      "createdUTC": "2026-08-05T07:36:24.920849Z",
+      "updatedUTC": "2026-09-01T07:14:46.911428Z",
+      "createdPKT": "2026-08-05 12:36:24.920",
+      "updatedPKT": "2026-09-01 12:14:46.911",
+      "fields": {
+        "breakFine": "0",
+        "role": "mag",
+        "month": "2026-08",
+        "tamperedDataFine": "0",
+        "commission": "0",
+        "salary": "45000",
+        "userId": "JqsSF58A50bK0FqrfJqrzJnrzgy1",
+        "leaveFine": "0",
+        "salaryManualOverride": false,
+        "absentDeductionManualOverride": false,
+        "lateFee": "0",
+        "absentDeduction": "0",
+        "updatedAt": "2026-09-01T07:14:46.867Z"
+      }
+    },
+    {
+      "id": "ORha3Hzb7HRnTTyLmPIYkilssAZ2_2026-08",
+      "employee": "Safi Ullah Khan",
+      "createdUTC": "2026-08-31T15:12:25.297714Z",
+      "updatedUTC": "2026-09-07T07:43:04.957920Z",
+      "createdPKT": "2026-08-31 20:12:25.297",
+      "updatedPKT": "2026-09-07 12:43:04.957",
+      "fields": {
+        "absentDeduction": "0",
+        "breakFine": "0",
+        "role": "cto",
+        "absentDeductionManualOverride": false,
+        "salary": "120000",
+        "userId": "ORha3Hzb7HRnTTyLmPIYkilssAZ2",
+        "leaveFine": "0",
+        "salaryManualOverride": false,
+        "month": "2026-08",
+        "tamperedDataFine": "0",
+        "lateFee": "0",
+        "commission": "0",
+        "updatedAt": "2026-09-07T07:43:04.895Z"
+      }
+    },
+    {
+      "id": "R3iC7bf1lgXAVaN2fzVt3qLHAoc2_2026-08",
+      "employee": "Uzair Ahmed",
+      "createdUTC": "2026-08-31T15:11:01.884496Z",
+      "updatedUTC": "2026-09-01T04:57:56.995712Z",
+      "createdPKT": "2026-08-31 20:11:01.884",
+      "updatedPKT": "2026-09-01 09:57:56.995",
+      "fields": {
+        "absentDeduction": "0",
+        "breakFine": "0",
+        "role": "technologydevelopment",
+        "absentDeductionManualOverride": false,
+        "salary": "45000",
+        "userId": "R3iC7bf1lgXAVaN2fzVt3qLHAoc2",
+        "leaveFine": "0",
+        "salaryManualOverride": false,
+        "month": "2026-08",
+        "tamperedDataFine": "0",
+        "commission": "0",
+        "lateFee": "3150",
+        "updatedAt": "2026-09-01T04:57:56.897Z"
+      }
+    },
+    {
+      "id": "WqNTml5XE2SU9IOosLEnEIp05cT2_2026-08",
+      "employee": "Laiba Akram",
+      "createdUTC": "2026-08-05T15:40:23.057883Z",
+      "updatedUTC": "2026-09-01T04:50:03.019275Z",
+      "createdPKT": "2026-08-05 20:40:23.057",
+      "updatedPKT": "2026-09-01 09:50:03.019",
+      "fields": {
+        "breakFine": "0",
+        "role": "technologydevelopment",
+        "month": "2026-08",
+        "tamperedDataFine": "0",
+        "commission": "0",
+        "salary": "35000",
+        "userId": "WqNTml5XE2SU9IOosLEnEIp05cT2",
+        "leaveFine": "0",
+        "salaryManualOverride": false,
+        "absentDeductionManualOverride": false,
+        "lateFee": "450",
+        "absentDeduction": "1346",
+        "updatedAt": "2026-09-01T04:50:02.941Z"
+      }
+    },
+    {
+      "id": "zuh9SvMlHuMzXKqDiz6cYYPHVFN2_2026-08",
+      "employee": "Tahoor zia",
+      "createdUTC": "2026-08-05T12:42:16.630317Z",
+      "updatedUTC": "2026-09-01T07:21:23.261074Z",
+      "createdPKT": "2026-08-05 17:42:16.630",
+      "updatedPKT": "2026-09-01 12:21:23.261",
+      "fields": {
+        "role": "mag",
+        "month": "2026-08",
+        "tamperedDataFine": "0",
+        "commission": "0",
+        "salary": "50000",
+        "userId": "zuh9SvMlHuMzXKqDiz6cYYPHVFN2",
+        "leaveFine": "0",
+        "salaryManualOverride": false,
+        "absentDeductionManualOverride": false,
+        "absentDeduction": "1923",
+        "lateFee": "900",
+        "breakFine": "2000",
+        "updatedAt": "2026-09-01T07:21:23.187Z"
+      }
+    }
+  ],
+  "actor": "Not established",
+  "previousValues": "Unavailable"
+}

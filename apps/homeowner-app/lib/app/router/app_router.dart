@@ -1,4 +1,6 @@
 import 'package:app/app/debug/test_watermark_screen.dart';
+import 'package:app/features/estimates/saved_estimates/presentation/pages/admin_estimate_detail_page.dart';
+import 'package:app/features/estimates/shared/domain/entities/admin_estimate_snapshot.dart';
 import 'package:app/app/app_navigator.dart';
 import 'package:app/app/startup/splash_page.dart';
 import 'package:app/features/onboarding/presentation/pages/onboarding_page_two.dart';
@@ -66,6 +68,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 class AppRouter {
+  static const homeOwnerAdminEstimate = '/homeowner/admin-estimate';
   static const splash = '/';
   static const testWatermark = '/debug/test-watermark';
   static const onboardingTwo = '/onboarding-2';
@@ -166,6 +169,7 @@ class AppRouter {
   static const fabricatorWardrobePanels = '/role/fabricator/wardrobe-panels';
 
   static const Set<String> _estimateRoutesRequiringAuthentication = {
+    homeOwnerAdminEstimate,
     homeOwnerLetsCalculate,
     homeOwnerLetsCalculateDoorsGate,
     homeOwnerWardrobePanels,
@@ -490,6 +494,12 @@ class AppRouter {
           ),
           boardEstimateMode:
               RouteArgs.boolValue(args, 'boardEstimateMode') ?? false,
+        );
+      case homeOwnerAdminEstimate:
+        return AdminEstimateDetailPage(
+          estimate: AdminEstimateSnapshot.fromMap(
+            RouteArgs.fromObject(arguments),
+          ),
         );
       case homeOwnerMainGateEstimate:
         final args = RouteArgs.fromObject(arguments);

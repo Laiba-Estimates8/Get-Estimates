@@ -1,9 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { loadPushRecipients, queuePushNotifications, watchPushDelivery } from '../firebase/pushNotifications';
 import { matchesPushRecipient, PUSH_RECIPIENT_GROUPS, pushDeliveryLabel, validatePushNotification } from '../utils/pushNotifications';
 import logo from '../../../homeowner-app/assets/images/ls_page_3_logo.png';
 
-export default function PushNotificationsPage({ audience = 'homeowner' }) {
+export default function PushNotificationsPage() {
+  const [params, setParams] = useSearchParams();
+  const audience = params.get('audience') === 'professional' ? 'professional' : 'homeowner';
+  return <NotificationComposer key={audience} audience={audience} onAudienceChange={(next) => setParams(next === 'professional' ? { audience: next } : {})} />;
+}
+
+function NotificationComposer({ audience, onAudienceChange }) {
   const professional = audience === 'professional';
   const recipientsLabel = professional ? 'professionals' : 'homeowners';
   const recipientLabel = professional ? 'professional' : 'homeowner';
@@ -66,7 +73,13 @@ export default function PushNotificationsPage({ audience = 'homeowner' }) {
     finally { sending.current = false; setBusy(false); }
   };
   return <section className="space-y-6 p-4 md:p-8">
-    <header><p className="text-sm font-semibold text-[var(--admin-accent)]">{professional ? 'PROFESSIONAL ENGAGEMENT' : 'HOMEOWNER ENGAGEMENT'}</p><h1 className="mt-2 text-3xl font-bold">{professional ? 'Get Estimates+ Notifications' : 'Push Notifications'}</h1><p className="mt-2 text-[var(--admin-text-muted)]">{professional ? 'Send announcements and updates to fabricators, designers, and architects.' : 'Share offers, new designs, and updates directly with homeowners.'}</p></header>
+    <header><h1 className="text-3xl font-bold">Notifications</h1><p className="mt-2 text-[var(--admin-text-muted)]">{professional ? 'Send announcements and updates to fabricators, designers, and architects.' : 'Share offers, new designs, and updates directly with homeowners.'}</p></header>
+    <div className="space-y-2">
+      <div role="group" aria-label="Notification audience" className="inline-flex max-w-full gap-1 rounded-2xl border border-[var(--admin-border)] bg-[var(--admin-bg-deep)] p-1">
+        {[['homeowner', 'Homeowners'], ['professional', 'Fabricators / Designers']].map(([value, label]) => <button key={value} type="button" aria-pressed={audience === value} disabled={busy} onClick={() => { if (value !== audience) onAudienceChange(value); }} className={`rounded-xl px-4 py-3 text-sm font-semibold transition-colors disabled:opacity-50 ${audience === value ? 'bg-[var(--admin-accent)] text-white shadow-sm' : 'text-[var(--admin-text-muted)] hover:bg-[var(--admin-bg)]'}`}>{label}</button>)}
+      </div>
+      <p className="text-xs text-[var(--admin-text-muted)]">{professional ? 'Get Estimates+ app · Includes architects.' : 'Get Estimates homeowner app.'} Switching audience starts a new notification and clears the selection.</p>
+    </div>
     <div className="grid gap-6 xl:grid-cols-2">
       <form onSubmit={review} className="space-y-5 rounded-2xl border border-[var(--admin-border)] p-6">
         <fieldset disabled={Boolean(draft)} className="space-y-5 disabled:opacity-70">

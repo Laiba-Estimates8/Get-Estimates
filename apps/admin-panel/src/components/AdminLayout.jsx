@@ -368,9 +368,6 @@ function LogOffIcon() {
 }
 
 const mainNav = [
-  { to: "/instant-estimation", label: "Instant Estimation", iconType: "currency" },
-  { to: "/push-notifications", label: "Homeowner Notifications", iconType: "bidMessages" },
-  { to: "/professional-notifications", label: "Get Estimates+ Notifications", iconType: "bidMessages" },
   { to: "/", label: "Dashboard", iconType: "home" },
   {
     to: "/homeowner/main_gate",
@@ -446,6 +443,8 @@ const mainNav = [
   },
   { to: "/inspiration-gallery", label: "Inspiration Gallery", iconType: "inspirationGallery" },
   { to: "/drafts", label: "Drafts", iconType: "drafts" },
+  { to: "/notifications", label: "Notifications", iconType: "bidMessages" },
+  { to: "/instant-estimation", label: "Instant Estimation", iconType: "currency" },
   { to: "/trash", label: "Trash", iconType: "trash" },
   { to: "/blog-posts", label: "Blog Posts", iconType: "blog" },
   { to: "/pricing-v2", label: "Prices of Material V2", iconType: "currency" },

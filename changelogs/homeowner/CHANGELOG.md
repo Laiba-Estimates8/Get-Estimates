@@ -4,6 +4,8 @@ This folder tracks day-wise changes for `apps/homeowner-app`.
 
 ## Latest Entries
 
+- [2026-09-08](./2026-09-08.md) - Publish admin estimates to homeowners and display their original itemized amounts.
+
 - [2026-09-07](./2026-09-07.md) - Show uploaded designer project photos on profile cards.
 
 - [2026-09-01](./2026-09-01.md) - Added cache-first inspiration media and routed successful marketplace posts to My Projects through the new Find your fabricator action.

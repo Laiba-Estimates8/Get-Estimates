@@ -1,7 +1,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { initializeTestEnvironment, assertSucceeds, assertFails } = require('@firebase/rules-unit-testing');
-const { doc, setDoc, getDoc, getDocs, collection, updateDoc, deleteDoc } = require('firebase/firestore');
+const { doc, setDoc, getDoc, getDocs, collection, updateDoc, deleteDoc, runTransaction, query, where } = require('firebase/firestore');
 (async () => {
   const env = await initializeTestEnvironment({ projectId: 'demo-get-estimates', firestore: { rules: fs.readFileSync(path.resolve(__dirname, '../../../firestore.rules'), 'utf8') } });
   try {
@@ -21,6 +21,18 @@ const { doc, setDoc, getDoc, getDocs, collection, updateDoc, deleteDoc } = requi
     await assertFails(getDoc(doc(homeowner, 'admin_instant_estimates/example')));
     await assertFails(setDoc(doc(homeowner, 'admin_instant_estimates/forged'), { ...payload, createdBy: 'estimate-homeowner' }));
     await assertFails(getDocs(collection(guest, 'admin_instant_estimates')));
+    const saved = doc(admin, 'saved_estimates/estimate-homeowner_admin-estimate-example');
+    await assertSucceeds(runTransaction(admin, async (tx) => {
+      await tx.get(ref);
+      await tx.get(saved);
+      tx.update(ref, { status: 'published', customerSavedEstimateId: saved.id });
+      tx.set(saved, { userId: 'estimate-homeowner', designId: 'admin-estimate-example', source: 'admin_instant_estimate', title: 'Customer estimate', items: payload.items, totalPkr: 300, total: 300 });
+    }));
+    await assertSucceeds(getDocs(query(collection(homeowner, 'saved_estimates'), where('userId', '==', 'estimate-homeowner'))));
+    await assertFails(getDoc(doc(guest, 'saved_estimates', saved.id)));
+    await assertFails(getDoc(doc(env.authenticatedContext('different-homeowner').firestore(), 'saved_estimates', saved.id)));
+    await assertSucceeds(updateDoc(saved, { totalPkr: 350, total: 350 }));
+    if ((await getDocs(query(collection(homeowner, 'saved_estimates'), where('userId', '==', 'estimate-homeowner')))).size !== 1) throw new Error('Expected one customer copy after update');
     await assertSucceeds(deleteDoc(ref));
     console.log('PASS admin estimate save, history, updates, immutable audit fields and customer privacy');
   } finally { await env.cleanup(); }

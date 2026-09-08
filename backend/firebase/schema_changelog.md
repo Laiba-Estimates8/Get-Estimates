@@ -1,5 +1,13 @@
 # Shared Firebase Schema Changelog
 
+## 2026-09-08 - Admin Estimate Customer Publication
+
+- Registered-homeowner saves atomically publish an owner-scoped saved_estimates snapshot with source admin_instant_estimate, stable design/document IDs, item details and original total.
+- Admin records retain customerSavedEstimateId and published status; walk-in drafts stay private.
+- Existing root rules cover this contract; no index, Storage or function deployment. Updated homeowner detail route required.
+- Only Tahoor Zia's verified EA7ABF2A draft was repaired; customer discovery query confirmed its PKR 1,629,750 snapshot.
+- See admin-instant-estimation.md for compatibility and rollout.
+
 ## 2026-09-04 - Opt-In Designer KYC Orphan Cleanup (Not Deployed)
 
 - Added `designer_kyc_upload_leases`, a separate leased Storage prefix, atomic

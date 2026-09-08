@@ -3,6 +3,9 @@ import 'package:app/shared/widgets/estimate_folder_icons.dart';
 
 /// Route name for opening a saved estimate detail screen (matches Estimates tab).
 String savedEstimateDetailRoute(Map<String, dynamic> doc) {
+  if (doc['source'] == 'admin_instant_estimate') {
+    return AppRouter.homeOwnerAdminEstimate;
+  }
   final type = (doc['type'] ?? '').toString().toLowerCase();
   if (type.contains('main gate') || type.contains('main-gate')) {
     return AppRouter.homeOwnerMainGateEstimate;
@@ -42,6 +45,9 @@ Map<String, dynamic> savedEstimateOpenArguments(
 
 /// `Navigator.pushNamed` arguments for [savedEstimateDetailRoute].
 Map<String, dynamic> savedEstimateDetailArguments(Map<String, dynamic> doc) {
+  if (doc['source'] == 'admin_instant_estimate') {
+    return Map<String, dynamic>.from(doc);
+  }
   final type = (doc['type'] ?? '').toString().toLowerCase();
   final productDescription = (doc['productDescription'] ?? '')
       .toString()

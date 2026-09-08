@@ -1,4 +1,5 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/features/launch_promotion/presentation/widgets/launch_promotion_host.dart';
 import 'package:app/core/l10n/app_locale_controller.dart';
 import 'package:app/core/l10n/app_localizations.dart';
 import 'package:app/core/theme/app_theme.dart';
@@ -76,7 +77,12 @@ class MyApp extends StatelessWidget {
               theme: AppTheme.lightTheme,
               darkTheme: AppTheme.darkTheme,
               builder: (context, child) {
-                var widget = child ?? const SizedBox.shrink();
+                Widget widget = LaunchPromotionHost(
+                  router: _homeownerRouter,
+                  homePath: AppRouter.homeOwnerInterface,
+                  explorePath: AppRouter.homeOwnerInspirationGallery,
+                  child: child ?? const SizedBox.shrink(),
+                );
                 if (kIsWeb) {
                   return widget;
                 }
