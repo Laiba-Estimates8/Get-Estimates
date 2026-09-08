@@ -35,6 +35,19 @@ class MessagingRemoteDataSource {
         .map((snapshot) => snapshot.docs);
   }
 
+  Stream<Set<String>> watchBlockedUserIds(String uid) {
+    return _firestore
+        .collection('user_blocks')
+        .where('blockerId', isEqualTo: uid)
+        .snapshots()
+        .map(
+          (snapshot) => snapshot.docs
+              .map((doc) => (doc.data()['blockedId'] ?? '').toString())
+              .where((id) => id.isNotEmpty)
+              .toSet(),
+        );
+  }
+
   Stream<DocumentSnapshot<Map<String, dynamic>>> watchPublicLeadThread(
     String threadId,
   ) {

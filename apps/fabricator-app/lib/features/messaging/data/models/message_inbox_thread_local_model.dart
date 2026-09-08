@@ -16,6 +16,7 @@ class MessageInboxThreadLocalModel {
     this.peerTitle,
     this.publicThreadId,
     this.replyEnabled,
+    this.peerUserId,
   });
 
   final String threadId;
@@ -30,6 +31,7 @@ class MessageInboxThreadLocalModel {
   final String? peerTitle;
   final String? publicThreadId;
   final bool? replyEnabled;
+  final String? peerUserId;
 
   Map<String, dynamic> toJson() {
     return <String, dynamic>{
@@ -45,6 +47,7 @@ class MessageInboxThreadLocalModel {
       'peerTitle': peerTitle,
       'publicThreadId': publicThreadId,
       'replyEnabled': replyEnabled,
+      'peerUserId': peerUserId,
     };
   }
 
@@ -82,6 +85,7 @@ class MessageInboxThreadLocalModel {
             replyEnabled: item['replyEnabled'] == null
                 ? null
                 : item['replyEnabled'] == true,
+            peerUserId: item['peerUserId']?.toString(),
           ),
         )
         .toList(growable: false);
@@ -107,6 +111,7 @@ class MessageInboxThreadLocalModel {
       peerTitle: peerTitle,
       publicThreadId: publicThreadId,
       replyEnabled: replyEnabled,
+      peerUserId: peerUserId,
     );
   }
 
@@ -128,6 +133,7 @@ class MessageInboxThreadLocalModel {
       peerTitle: entity.peerTitle,
       publicThreadId: entity.publicThreadId,
       replyEnabled: entity.replyEnabled,
+      peerUserId: entity.peerUserId,
     );
   }
 }

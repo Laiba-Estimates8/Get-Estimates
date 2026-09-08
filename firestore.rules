@@ -10,6 +10,14 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function usersBlocked(leftUid, rightUid) {
+      return exists(
+          /databases/$(database)/documents/user_blocks/$(leftUid + '_' + rightUid)
+        ) || exists(
+          /databases/$(database)/documents/user_blocks/$(rightUid + '_' + leftUid)
+        );
+    }
+
     function fabricatorPublicDirectoryReady() {
       return exists(
           /databases/$(database)/documents/app_config/fabricator_public_profile_rollout
@@ -2204,6 +2212,10 @@ service cloud.firestore {
         allow create: if isSignedIn() &&
           request.resource.data.senderId == request.auth.uid &&
           request.resource.data.threadId == threadId &&
+          !usersBlocked(
+            getAfter(/databases/$(database)/documents/fabricator_public_threads/$(threadId)).data.homeownerId,
+            getAfter(/databases/$(database)/documents/fabricator_public_threads/$(threadId)).data.fabricatorId
+          ) &&
           (
             request.auth.uid == getAfter(/databases/$(database)/documents/fabricator_public_threads/$(threadId)).data.homeownerId ||
             (
@@ -2482,7 +2494,11 @@ service cloud.firestore {
 
       match /reactions/{senderId} {
         allow create, update: if isSignedIn() &&
-          senderId == request.auth.uid;
+          senderId == request.auth.uid &&
+          !usersBlocked(
+            request.auth.uid,
+            get(/databases/$(database)/documents/stories/$(storyId)).data.ownerId
+          );
         allow read: if isSignedIn() &&
           (
             request.auth.uid == senderId ||
@@ -2500,7 +2516,11 @@ service cloud.firestore {
 
     match /storyReplies/{replyId} {
       allow create: if isSignedIn() &&
-        request.resource.data.senderId == request.auth.uid;
+        request.resource.data.senderId == request.auth.uid &&
+        !usersBlocked(
+          request.auth.uid,
+          request.resource.data.storyOwnerId
+        );
       allow read: if isSignedIn() &&
         (
           resource.data.senderId == request.auth.uid ||
@@ -2516,8 +2536,57 @@ service cloud.firestore {
 
     match /storyReports/{reportId} {
       allow create: if isSignedIn() &&
-        request.resource.data.reporterId == request.auth.uid;
+        request.resource.data.reporterId == request.auth.uid &&
+        request.resource.data.storyId is string &&
+        request.resource.data.storyId != '' &&
+        request.resource.data.storyOwnerId is string &&
+        request.resource.data.storyOwnerId != request.auth.uid &&
+        request.resource.data.reason is string &&
+        request.resource.data.reason.size() >= 3 &&
+        request.resource.data.reason.size() <= 160 &&
+        request.resource.data.status == 'open';
       allow read, update, delete: if isSignedIn() && isAdminOrSupport();
+    }
+
+    match /content_reports/{reportId} {
+      allow create: if isSignedIn() &&
+        request.resource.data.reporterId == request.auth.uid &&
+        request.resource.data.reportedUserId is string &&
+        request.resource.data.reportedUserId != request.auth.uid &&
+        request.resource.data.targetType in [
+          'fabricator_public_thread', 'bid_chat', 'profile'
+        ] &&
+        request.resource.data.targetId is string &&
+        request.resource.data.targetId != '' &&
+        request.resource.data.reason is string &&
+        request.resource.data.reason.size() >= 3 &&
+        request.resource.data.reason.size() <= 160 &&
+        request.resource.data.status == 'open' &&
+        request.resource.data.keys().hasOnly([
+          'reporterId', 'reportedUserId', 'targetType', 'targetId',
+          'reason', 'status', 'createdAt'
+        ]);
+      allow read, update, delete: if isSignedIn() && isAdminOrSupport();
+    }
+
+    match /user_blocks/{blockId} {
+      allow get, list: if isSignedIn() && (
+        resource.data.blockerId == request.auth.uid ||
+        resource.data.blockedId == request.auth.uid ||
+        isAdminOrSupport()
+      );
+      allow create: if isSignedIn() &&
+        blockId == request.auth.uid + '_' + request.resource.data.blockedId &&
+        request.resource.data.blockerId == request.auth.uid &&
+        request.resource.data.blockedId is string &&
+        request.resource.data.blockedId != '' &&
+        request.resource.data.blockedId != request.auth.uid &&
+        request.resource.data.keys().hasOnly([
+          'blockerId', 'blockedId', 'source', 'createdAt'
+        ]);
+      allow delete: if isSignedIn() &&
+        resource.data.blockerId == request.auth.uid;
+      allow update: if false;
     }
 
     match /notifications/{notificationId} {

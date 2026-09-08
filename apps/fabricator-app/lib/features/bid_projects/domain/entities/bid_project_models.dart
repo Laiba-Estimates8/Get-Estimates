@@ -159,6 +159,7 @@ class FabricatorBidChatAccess {
     required this.bidProjectId,
     required this.vendorId,
     required this.peerTitle,
+    required this.homeownerId,
   });
 
   final BidChatAvailability availability;
@@ -166,6 +167,7 @@ class FabricatorBidChatAccess {
   final String bidProjectId;
   final String vendorId;
   final String peerTitle;
+  final String homeownerId;
 
   bool get isAvailable => availability == BidChatAvailability.available;
 }

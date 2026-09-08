@@ -220,6 +220,8 @@ abstract class StoriesRepository {
 
   Future<void> reportStory(StoryItem story, {required String reason});
 
+  Future<void> blockStoryOwner(StoryItem story);
+
   Future<StoryActivitySnapshot> loadActivity(StoryItem story);
 
   Future<void> markRepliesRead(StoryItem story);
@@ -261,6 +263,14 @@ class FirebaseStoriesRepository implements StoriesRepository {
         .orderBy('createdAt', descending: true)
         .snapshots()
         .asyncMap((snapshot) async {
+          final blockedSnapshot = await _firestore
+              .collection('user_blocks')
+              .where('blockerId', isEqualTo: user.uid)
+              .get();
+          final blockedIds = blockedSnapshot.docs
+              .map((doc) => (doc.data()['blockedId'] ?? '').toString())
+              .where((id) => id.isNotEmpty)
+              .toSet();
           final viewedSnapshot = await _firestore
               .collection('users')
               .doc(user.uid)
@@ -269,7 +279,10 @@ class FirebaseStoriesRepository implements StoriesRepository {
           final seenIds = viewedSnapshot.docs.map((doc) => doc.id).toSet();
           final storyItems = snapshot.docs
               .map((doc) => _storyFromDoc(doc, seenIds: seenIds))
-              .where((story) => !story.isExpired)
+              .where(
+                (story) =>
+                    !story.isExpired && !blockedIds.contains(story.ownerId),
+              )
               .toList();
           final ownerProfiles = await _resolveStoryOwnerProfiles(storyItems);
           final byOwner = <String, List<StoryItem>>{};
@@ -485,6 +498,21 @@ class FirebaseStoriesRepository implements StoriesRepository {
       'createdAt': FieldValue.serverTimestamp(),
       'status': 'open',
     });
+  }
+
+  @override
+  Future<void> blockStoryOwner(StoryItem story) async {
+    final user = _currentUser;
+    if (story.ownerId == user.uid) return;
+    await _firestore
+        .collection('user_blocks')
+        .doc('${user.uid}_${story.ownerId}')
+        .set(<String, dynamic>{
+          'blockerId': user.uid,
+          'blockedId': story.ownerId,
+          'source': 'story',
+          'createdAt': FieldValue.serverTimestamp(),
+        });
   }
 
   @override
@@ -1592,6 +1620,22 @@ class _StoryViewerSheetState extends State<StoryViewerSheet> {
                   await _reportStory();
                 },
               ),
+            if (!_isOwner)
+              ListTile(
+                leading: const Icon(Icons.block, color: Colors.white),
+                title: const Text(
+                  'Block this user',
+                  style: TextStyle(color: Colors.white),
+                ),
+                subtitle: const Text(
+                  'Their stories and messages will be hidden.',
+                  style: TextStyle(color: Color(0xFFB8BEC8)),
+                ),
+                onTap: () async {
+                  Navigator.of(context).pop();
+                  await _blockStoryOwner();
+                },
+              ),
           ],
         ),
       ),
@@ -1635,6 +1679,36 @@ class _StoryViewerSheetState extends State<StoryViewerSheet> {
         ],
       ),
     );
+  }
+
+  Future<void> _blockStoryOwner() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Block this user?'),
+        content: const Text(
+          'You will no longer see their stories or receive new messages from them.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Block'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    setState(() => _busy = true);
+    try {
+      await widget.repository.blockStoryOwner(_story);
+      if (mounted) await _closeViewer();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _showInsightsSheet() async {

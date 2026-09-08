@@ -59,6 +59,8 @@ import {
   syncFabricatorSubscriptionSeedFromUser,
   syncFabricatorSubscriptionPublicMirror,
 } from "./fabricator_subscription";
+import {verifyFabricatorStoreSubscription} from "./fabricator_store_billing";
+import {cleanupExpiredPublishedMediaHolds} from "./published_media_retention";
 import {resolveOtpAuthResult} from "./otp_auth";
 import {onThumbnailCreated} from "./thumbnail_url_stamp";
 import {
@@ -130,8 +132,10 @@ export {
   syncFabricatorSubscriptionSeedFromUser,
   reviewFabricatorSubscriptionPaymentRequest,
   verifyHybridOtp,
+  verifyFabricatorStoreSubscription,
   cleanupDeletedStoryMedia,
   cleanupExpiredStories,
+  cleanupExpiredPublishedMediaHolds,
   cleanupScheduledAccountDeletions,
   sendMonthlyEmployeeSalaryReports,
   reviewHomeownerPurchaseOrder,

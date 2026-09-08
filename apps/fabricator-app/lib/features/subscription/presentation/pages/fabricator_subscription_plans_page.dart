@@ -3,6 +3,7 @@ import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/router/app_router.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/subscription/presentation/cubit/fabricator_subscription_cubit.dart';
+import 'package:app/features/subscription/presentation/cubit/fabricator_store_billing_cubit.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -36,13 +37,9 @@ class _FabricatorSubscriptionPlansPageState
     );
   }
 
-  void _openPaymentPage() {
-    context.pushNamed(
-      AppRouter.fabricatorSubscriptionPayment,
-      extra: <String, dynamic>{
-        AppRouter.fabricatorPopRouteKey: AppRouter.fabricatorSubscriptionPlans,
-        'selectedPlanId': _selectedPlanId,
-      },
+  void _purchaseSelectedPlan(Map<String, Map<String, dynamic>> plans) {
+    context.read<FabricatorStoreBillingCubit>().purchase(
+      _storeProductId(_selectedPlanId, plans[_selectedPlanId]),
     );
   }
 
@@ -54,9 +51,15 @@ class _FabricatorSubscriptionPlansPageState
       backgroundColor: AppColors.pageBackground(context),
       statusBarForegroundColor: AppColors.textFor(context),
       builder: (context, data) {
-        return BlocProvider(
-          create: (_) =>
-              getIt<FabricatorSubscriptionCubit>()..start(ensureRecord: true),
+        return MultiBlocProvider(
+          providers: [
+            BlocProvider(
+              create: (_) =>
+                  getIt<FabricatorSubscriptionCubit>()
+                    ..start(ensureRecord: true),
+            ),
+            BlocProvider(create: (_) => getIt<FabricatorStoreBillingCubit>()),
+          ],
           child:
               BlocBuilder<
                 FabricatorSubscriptionCubit,
@@ -97,9 +100,19 @@ class _FabricatorSubscriptionPlansPageState
                       .toString()
                       .trim();
                   final statusColor = _statusColor(status);
+                  final billingState = context
+                      .watch<FabricatorStoreBillingCubit>()
+                      .state;
 
                   WidgetsBinding.instance.addPostFrameCallback((_) {
                     if (!mounted) return;
+                    context.read<FabricatorStoreBillingCubit>().load(
+                      plans.entries
+                          .map(
+                            (entry) => _storeProductId(entry.key, entry.value),
+                          )
+                          .toSet(),
+                    );
                     final resolvedInterval = _intervalForPlanId(resolvedPlanId);
                     if ((_selectedPlanId != resolvedPlanId ||
                             _selectedInterval != resolvedInterval) &&
@@ -152,6 +165,12 @@ class _FabricatorSubscriptionPlansPageState
                                       data,
                                       planId: entry.key,
                                       plan: entry.value,
+                                      localizedPrice: billingState
+                                          .products[_storeProductId(
+                                            entry.key,
+                                            entry.value,
+                                          )]
+                                          ?.localizedPrice,
                                       selected: _selectedPlanId == entry.key,
                                       onTap: () => setState(
                                         () => _selectedPlanId = entry.key,
@@ -165,10 +184,33 @@ class _FabricatorSubscriptionPlansPageState
                                   statusColor: statusColor,
                                   subscription: subscription,
                                 ),
+                                if (billingState.message != null) ...[
+                                  SizedBox(height: data.sy(12)),
+                                  Text(
+                                    billingState.message!,
+                                    style: TextStyle(
+                                      color: AppColors.mutedFor(context),
+                                      fontSize: data.sp(12).clamp(11.0, 12.0),
+                                    ),
+                                  ),
+                                ],
+                                Center(
+                                  child: TextButton.icon(
+                                    onPressed: billingState.purchasePending
+                                        ? null
+                                        : () => context
+                                              .read<
+                                                FabricatorStoreBillingCubit
+                                              >()
+                                              .restore(),
+                                    icon: const Icon(Icons.restore_rounded),
+                                    label: const Text('Restore purchases'),
+                                  ),
+                                ),
                               ],
                             ),
                           ),
-                        _buildBottomBar(data),
+                        _buildBottomBar(data, billingState, plans),
                       ],
                     ),
                   );
@@ -301,6 +343,7 @@ class _FabricatorSubscriptionPlansPageState
     ResponsivePageData data, {
     required String planId,
     required Map<String, dynamic> plan,
+    required String? localizedPrice,
     required bool selected,
     required VoidCallback onTap,
   }) {
@@ -357,7 +400,8 @@ class _FabricatorSubscriptionPlansPageState
                       ),
                       SizedBox(height: data.sy(6)),
                       Text(
-                        'PKR $formattedPrice/-${interval == 'yearly' ? ' / year' : ' / month'}',
+                        localizedPrice ??
+                            'PKR $formattedPrice/-${interval == 'yearly' ? ' / year' : ' / month'}',
                         style: TextStyle(
                           color: selected
                               ? Colors.white
@@ -647,7 +691,11 @@ class _FabricatorSubscriptionPlansPageState
     );
   }
 
-  Widget _buildBottomBar(ResponsivePageData data) {
+  Widget _buildBottomBar(
+    ResponsivePageData data,
+    FabricatorStoreBillingState billingState,
+    Map<String, Map<String, dynamic>> plans,
+  ) {
     return Positioned(
       left: 0,
       right: 0,
@@ -681,7 +729,9 @@ class _FabricatorSubscriptionPlansPageState
               borderRadius: BorderRadius.circular(data.sr(12)),
             ),
             child: ElevatedButton(
-              onPressed: _openPaymentPage,
+              onPressed: billingState.purchasePending || billingState.loading
+                  ? null
+                  : () => _purchaseSelectedPlan(plans),
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.transparent,
                 shadowColor: Colors.transparent,
@@ -690,13 +740,23 @@ class _FabricatorSubscriptionPlansPageState
                   borderRadius: BorderRadius.circular(data.sr(12)),
                 ),
               ),
-              child: Text(
-                'Subscribe',
-                style: TextStyle(
-                  fontSize: data.sp(14).clamp(13.0, 14.0),
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+              child: billingState.purchasePending
+                  ? const SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : Text(
+                      billingState.loading
+                          ? 'Loading store...'
+                          : 'Subscribe securely',
+                      style: TextStyle(
+                        fontSize: data.sp(14).clamp(13.0, 14.0),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
             ),
           ),
         ),
@@ -731,6 +791,12 @@ class _FabricatorSubscriptionPlansPageState
 
   String _basePlanId(String planId) {
     return planId.replaceAll('_monthly', '').replaceAll('_yearly', '').trim();
+  }
+
+  String _storeProductId(String planId, [Map<String, dynamic>? plan]) {
+    final configured = (plan?['storeProductId'] ?? '').toString().trim();
+    if (configured.isNotEmpty) return configured;
+    return 'getestimates_fabricator_${planId.trim().toLowerCase()}';
   }
 
   double _resolvedYearlyDiscount(Map<String, dynamic> plan) {

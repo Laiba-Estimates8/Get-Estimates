@@ -5,7 +5,7 @@ export function PrivacyPolicy() {
         <div className="legal-page__header">
           <h1 className="legal-page__title">Privacy Policy</h1>
           <p className="legal-page__subtitle">
-            Last updated: July 2, 2026
+            Last updated: September 8, 2026
           </p>
         </div>
 
@@ -30,6 +30,9 @@ export function PrivacyPolicy() {
               <li>Project message details you choose to share</li>
               <li>Communication preferences</li>
               <li>Payment information (processed securely through third-party providers)</li>
+              <li>Account role, professional verification documents and business profile details</li>
+              <li>Stories, photos, videos, messages, reports and other content you submit</li>
+              <li>App subscription product, transaction and entitlement status from Apple or Google</li>
             </ul>
 
             <h3 className="legal-subsection__title">2.2 Automatically Collected Information</h3>
@@ -54,6 +57,7 @@ export function PrivacyPolicy() {
               <li>Analyze website usage and improve user experience</li>
               <li>Comply with legal obligations and protect our rights</li>
               <li>Prevent fraud and ensure security</li>
+              <li>Moderate reported content, enforce user blocks and investigate abuse</li>
             </ul>
           </section>
 
@@ -61,7 +65,8 @@ export function PrivacyPolicy() {
             <h2 className="legal-section__title">4. Information Sharing and Disclosure</h2>
             <p>We may share your information with:</p>
             <ul className="legal-list">
-              <li><strong>Service Providers:</strong> Third-party companies that help us operate our business</li>
+              <li><strong>Service Providers:</strong> Firebase/Google Cloud for authentication, databases, files, functions, analytics, crash reporting and app verification</li>
+              <li><strong>App Stores:</strong> Apple and Google process mobile subscription purchases and provide signed transaction status</li>
               <li><strong>Analytics and Advertising Partners:</strong> Platforms such as Google Analytics and Meta that help us understand website behavior and improve relevant marketing</li>
               <li><strong>Design Partners:</strong> Professional designers working on your project (with consent)</li>
               <li><strong>Delivery Partners:</strong> Companies handling furniture delivery and installation</li>
@@ -99,11 +104,24 @@ export function PrivacyPolicy() {
             </ul>
             <p>
               To exercise these rights, contact us at <a href="mailto:hello@getestimates.pk">hello@getestimates.pk</a>
+              or use our <a href="/account-deletion/">account deletion page</a>.
             </p>
           </section>
 
           <section className="legal-section">
-            <h2 className="legal-section__title">7. Cookies and Tracking</h2>
+            <h2 className="legal-section__title">7. Data Retention and Account Deletion</h2>
+            <p>
+              Account deletion can be requested in the app or through our account deletion page.
+              Requests have a seven-day recovery period before automatic deletion. Private account,
+              project, verification, messaging and uploaded-file data is then removed. Public designs
+              and associated media may be retained for up to 90 days to protect active customer
+              references and complete moderation review, then are automatically deleted. Transaction,
+              fraud-prevention and legal records are retained only as long as required for those purposes.
+            </p>
+          </section>
+
+          <section className="legal-section">
+            <h2 className="legal-section__title">8. Cookies and Tracking</h2>
             <p>
               We use cookies and similar tracking technologies to enhance your experience. 
               You can control cookie settings through your browser preferences. Some cookies 
@@ -122,7 +140,7 @@ export function PrivacyPolicy() {
           </section>
 
           <section className="legal-section">
-            <h2 className="legal-section__title">8. Third-Party Links</h2>
+            <h2 className="legal-section__title">9. Third-Party Links</h2>
             <p>
               Our website may contain links to third-party websites. We are not responsible 
               for the privacy practices of these sites. Please review their privacy policies 
@@ -131,7 +149,7 @@ export function PrivacyPolicy() {
           </section>
 
           <section className="legal-section">
-            <h2 className="legal-section__title">9. Children's Privacy</h2>
+            <h2 className="legal-section__title">10. Children's Privacy</h2>
             <p>
               Our services are not intended for children under 13 years of age. We do not 
               knowingly collect personal information from children under 13. If you believe 
@@ -140,7 +158,7 @@ export function PrivacyPolicy() {
           </section>
 
           <section className="legal-section">
-            <h2 className="legal-section__title">10. International Users</h2>
+            <h2 className="legal-section__title">11. International Users</h2>
             <p>
               If you access our services from outside the United States, your information 
               may be transferred to and processed in the United States. By using our services, 
@@ -149,7 +167,7 @@ export function PrivacyPolicy() {
           </section>
 
           <section className="legal-section">
-            <h2 className="legal-section__title">11. Updates to This Policy</h2>
+            <h2 className="legal-section__title">12. Updates to This Policy</h2>
             <p>
               We may update this Privacy Policy periodically to reflect changes in our practices 
               or legal requirements. We will notify you of significant changes by posting the 
@@ -158,7 +176,7 @@ export function PrivacyPolicy() {
           </section>
 
           <section className="legal-section">
-            <h2 className="legal-section__title">12. Contact Information</h2>
+            <h2 className="legal-section__title">13. Contact Information</h2>
             <p>If you have questions about this Privacy Policy, please contact us:</p>
             <div className="legal-contact">
               <p><strong>Get Estimates</strong></p>

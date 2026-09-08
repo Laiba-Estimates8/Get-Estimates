@@ -563,5 +563,6 @@ export const FOOTER_LINKS = {
     { label: "Vendor Guidance", href: "/#contact" },
     { label: "Privacy Policy", href: "/privacy-policy/" },
     { label: "Terms and Conditions", href: "/terms-conditions/" },
+    { label: "Delete Account", href: "/account-deletion/" },
   ],
 };

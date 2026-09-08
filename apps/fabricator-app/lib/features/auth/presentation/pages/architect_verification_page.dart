@@ -1,3 +1,4 @@
+import 'package:app/core/logging/fabricator_logger.dart';
 import 'package:app/core/router/app_router.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/architect_workspace/data/architect_workspace_store.dart';
@@ -99,8 +100,15 @@ class _ArchitectVerificationPageState extends State<ArchitectVerificationPage> {
       if (!mounted) return;
       context.goNamed(AppRouter.architectWorkspace);
     } catch (error, stackTrace) {
-      debugPrint('Architect KYC submission failed: $error');
-      debugPrintStack(stackTrace: stackTrace);
+      FabricatorLogger.error(
+        'architect_kyc_submission_failed',
+        const <String, Object?>{
+          'feature': 'auth',
+          'route': 'architect_verification',
+        },
+        error: error,
+        stackTrace: stackTrace,
+      );
       if (!mounted) return;
       setState(() => _isSubmitting = false);
       await showDialog<void>(
@@ -108,7 +116,7 @@ class _ArchitectVerificationPageState extends State<ArchitectVerificationPage> {
         builder: (dialogContext) => AlertDialog(
           title: const Text('Submission failed'),
           content: Text(
-            'We could not submit your Designer verification.\n\n$error',
+            'We could not submit your Designer verification. Please try again.',
           ),
           actions: [
             TextButton(
@@ -142,13 +150,20 @@ class _ArchitectVerificationPageState extends State<ArchitectVerificationPage> {
         setState(() => _credentialDocument = file);
       }
     } catch (error, stackTrace) {
-      debugPrint('Architect document picker failed: $error');
-      debugPrintStack(stackTrace: stackTrace);
+      FabricatorLogger.error(
+        'architect_credential_picker_failed',
+        const <String, Object?>{
+          'feature': 'auth',
+          'route': 'architect_verification',
+        },
+        error: error,
+        stackTrace: stackTrace,
+      );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           behavior: SnackBarBehavior.floating,
-          content: Text('Could not open the document picker: $error'),
+          content: const Text('Could not open the document picker. Try again.'),
         ),
       );
     }

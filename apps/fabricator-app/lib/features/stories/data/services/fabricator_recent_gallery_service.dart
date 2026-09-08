@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:photo_manager/photo_manager.dart';
 
 enum FabricatorGalleryMediaType { image, video }
 
@@ -59,63 +58,11 @@ class FabricatorRecentGalleryService {
 
   Future<FabricatorRecentGalleryResult> loadRecentMedia({
     int limit = 32,
-  }) async {
-    final permission = await PhotoManager.requestPermissionExtend();
-    if (!permission.hasAccess) {
-      return const FabricatorRecentGalleryResult(
-        access: FabricatorGalleryAccess.denied,
-      );
-    }
+  }) async => const FabricatorRecentGalleryResult(
+    access: FabricatorGalleryAccess.granted,
+  );
 
-    final albums = await PhotoManager.getAssetPathList(
-      onlyAll: true,
-      type: RequestType.common,
-    );
-    if (albums.isEmpty) {
-      return const FabricatorRecentGalleryResult(
-        access: FabricatorGalleryAccess.granted,
-      );
-    }
-
-    final assets = await albums.first.getAssetListPaged(page: 0, size: limit);
-    final thumbnails = await Future.wait(
-      assets.map((asset) async {
-        final bytes = await asset.thumbnailDataWithSize(
-          const ThumbnailSize.square(240),
-          quality: 78,
-        );
-        if (bytes == null) return null;
-        if (asset.type != AssetType.image && asset.type != AssetType.video) {
-          return null;
-        }
-        return FabricatorGalleryThumbnail(
-          id: asset.id,
-          bytes: bytes,
-          mediaType: asset.type == AssetType.video
-              ? FabricatorGalleryMediaType.video
-              : FabricatorGalleryMediaType.image,
-          duration: Duration(seconds: asset.duration),
-        );
-      }),
-    );
-
-    return FabricatorRecentGalleryResult(
-      access: FabricatorGalleryAccess.granted,
-      images: thumbnails.whereType<FabricatorGalleryThumbnail>().toList(),
-    );
-  }
-
-  Future<FabricatorGalleryMedia?> resolveMedia(String assetId) async {
-    final asset = await AssetEntity.fromId(assetId);
-    final file = await asset?.file;
-    if (asset == null || file == null) return null;
-    return FabricatorGalleryMedia(
-      path: file.path,
-      mediaType: asset.type == AssetType.video
-          ? FabricatorGalleryMediaType.video
-          : FabricatorGalleryMediaType.image,
-    );
-  }
+  Future<FabricatorGalleryMedia?> resolveMedia(String assetId) async => null;
 
   Future<FabricatorGalleryMedia?> pickMedia() async {
     final selected = await ImagePicker().pickMedia(imageQuality: 85);
@@ -136,7 +83,5 @@ class FabricatorRecentGalleryService {
     );
   }
 
-  Future<void> openSettings() async {
-    await PhotoManager.openSetting();
-  }
+  Future<void> openSettings() async {}
 }

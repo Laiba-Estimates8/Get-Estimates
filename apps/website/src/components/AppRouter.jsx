@@ -7,6 +7,7 @@ import { InspirationProductDetailsPage } from "./inspiration/InspirationProductD
 import { Faqs } from "./legal/Faqs";
 import { PrivacyPolicy } from "./legal/PrivacyPolicy";
 import { TermsConditions } from "./legal/TermsConditions";
+import { AccountDeletion } from "./legal/AccountDeletion";
 import { QrPortalPage } from "./QrPortalPage";
 import { ChatWidget } from "./chat/ChatWidget";
 import { FabricatorPublicProfilePage } from "./profile/FabricatorPublicProfilePage";
@@ -26,6 +27,7 @@ const KNOWN_ROUTES = new Set([
   "/",
   "/privacy-policy",
   "/terms-conditions",
+  "/account-deletion",
   "/faqs",
   "/blog",
   "/resources/home-project-planning-checklist",
@@ -109,6 +111,18 @@ export function AppRouter() {
           ]),
           getWebPageStructuredData({
             ...getStaticPageSeo("/terms-conditions"),
+          }),
+        ],
+      },
+      "/account-deletion": {
+        ...getStaticPageSeo("/account-deletion"),
+        structuredData: [
+          getBreadcrumbStructuredData([
+            { name: "Home", path: "/" },
+            { name: "Account Deletion", path: "/account-deletion" },
+          ]),
+          getWebPageStructuredData({
+            ...getStaticPageSeo("/account-deletion"),
           }),
         ],
       },
@@ -261,6 +275,30 @@ export function AppRouter() {
             </div>
           </nav>
           <TermsConditions />
+        </div>
+      );
+
+    case '/account-deletion':
+      return (
+        <div>
+          <nav className="legal-nav">
+            <div className="legal-nav__container">
+              <button
+                onClick={() => navigate('/')}
+                className="legal-nav__back"
+                aria-label="Back to home"
+              >
+                Back to Home
+              </button>
+              <img
+                src="/get-estimates-logo.png?v=2"
+                alt="Get Estimates"
+                className="legal-nav__logo"
+                height={32}
+              />
+            </div>
+          </nav>
+          <AccountDeletion />
         </div>
       );
 

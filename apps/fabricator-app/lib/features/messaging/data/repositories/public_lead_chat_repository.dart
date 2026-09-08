@@ -7,9 +7,10 @@ import 'package:app/features/messaging/domain/entities/messaging_models.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class PublicLeadChatRepository {
-  PublicLeadChatRepository(this._remoteDataSource);
+  PublicLeadChatRepository(this._remoteDataSource, this._firestore);
 
   final MessagingRemoteDataSource _remoteDataSource;
+  final FirebaseFirestore _firestore;
 
   Stream<Result<PublicLeadChatSnapshot>> watchThread(String threadId) async* {
     final uid = _remoteDataSource.currentUserId() ?? '';
@@ -20,6 +21,7 @@ class PublicLeadChatRepository {
           currentUserId: '',
           threadId: '',
           peerTitle: 'Homeowner',
+          peerUserId: '',
           avatarUrl: '',
           replyEnabled: false,
           subscriptionStatus: '',
@@ -50,6 +52,7 @@ class PublicLeadChatRepository {
             currentUserId: uid,
             threadId: normalizedThreadId,
             peerTitle: _firstNonEmpty([data['homeownerName'], 'Homeowner']),
+            peerUserId: _firstNonEmpty([data['homeownerId']]),
             avatarUrl: _firstNonEmpty([data['homeownerAvatarUrl']]),
             replyEnabled: _boolFromAny(data['fabricatorReplyEnabled']) ?? false,
             subscriptionStatus: (data['subscriptionPublicStatus'] ?? '')
@@ -127,6 +130,61 @@ class PublicLeadChatRepository {
       return const Success<void>(null);
     } catch (error) {
       return ResultFailure(PersistenceFailure('$error'));
+    }
+  }
+
+  Future<Result<void>> reportConversation({
+    required String threadId,
+    required String reportedUserId,
+    required String reason,
+  }) async {
+    final uid = _remoteDataSource.currentUserId() ?? '';
+    final trimmedReason = reason.trim();
+    if (uid.isEmpty || reportedUserId.isEmpty || trimmedReason.length < 3) {
+      return const ResultFailure(
+        ValidationFailure('Choose a reason before submitting the report.'),
+      );
+    }
+    try {
+      await _firestore.collection('content_reports').add(<String, dynamic>{
+        'reporterId': uid,
+        'reportedUserId': reportedUserId,
+        'targetType': 'fabricator_public_thread',
+        'targetId': threadId,
+        'reason': trimmedReason,
+        'status': 'open',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      return const Success<void>(null);
+    } catch (_) {
+      return const ResultFailure(
+        PersistenceFailure('The report could not be submitted. Try again.'),
+      );
+    }
+  }
+
+  Future<Result<void>> blockUser(String blockedUserId) async {
+    final uid = _remoteDataSource.currentUserId() ?? '';
+    if (uid.isEmpty || blockedUserId.isEmpty || uid == blockedUserId) {
+      return const ResultFailure(
+        ValidationFailure('This user cannot be blocked.'),
+      );
+    }
+    try {
+      await _firestore
+          .collection('user_blocks')
+          .doc('${uid}_$blockedUserId')
+          .set(<String, dynamic>{
+            'blockerId': uid,
+            'blockedId': blockedUserId,
+            'source': 'conversation',
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+      return const Success<void>(null);
+    } catch (_) {
+      return const ResultFailure(
+        PersistenceFailure('This user could not be blocked. Try again.'),
+      );
     }
   }
 

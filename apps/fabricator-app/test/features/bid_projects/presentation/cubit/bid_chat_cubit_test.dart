@@ -50,6 +50,7 @@ void main() {
           bidProjectId: 'bid-1',
           vendorId: 'vendor-1',
           peerTitle: 'Customer',
+          homeownerId: 'homeowner-1',
         ),
       );
       when(

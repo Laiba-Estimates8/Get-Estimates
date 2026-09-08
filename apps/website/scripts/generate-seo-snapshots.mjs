@@ -123,6 +123,7 @@ function siteNavigationSchema() {
     ["FAQs", "/faqs"],
     ["Privacy Policy", "/privacy-policy/"],
     ["Terms and Conditions", "/terms-conditions/"],
+    ["Delete Account", "/account-deletion/"],
   ];
 
   return {

@@ -4,6 +4,7 @@ This folder tracks day-wise changes for `apps/fabricator-app`.
 
 ## Latest Entries
 
+- [2026-09-08](./2026-09-08.md) - Added store-verified subscriptions, user-safety controls, native privacy hardening, and passed the production audit.
 - [2026-09-07](./2026-09-07.md) - Added Projects scroll clearance above the navigation bar; rechecked local image AI, which remains unreliable.
 
 - [2026-09-01](./2026-09-01.md) - Unified Fabricator and Designer inspiration images behind a persistent thumbnail-first cache.

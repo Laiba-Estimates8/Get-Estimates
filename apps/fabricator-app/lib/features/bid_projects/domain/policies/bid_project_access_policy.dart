@@ -10,6 +10,7 @@ FabricatorBidChatAccess resolveBidChatAccess({
   required String bidProjectId,
   required String vendorId,
   required String peerTitle,
+  String homeownerId = '',
   Map<String, dynamic>? userData,
 }) {
   final normalizedProjectId = bidProjectId.trim();
@@ -25,6 +26,7 @@ FabricatorBidChatAccess resolveBidChatAccess({
       bidProjectId: '',
       vendorId: '',
       peerTitle: 'Chat',
+      homeownerId: '',
     );
   }
 
@@ -37,6 +39,7 @@ FabricatorBidChatAccess resolveBidChatAccess({
       bidProjectId: normalizedProjectId,
       vendorId: normalizedVendorId,
       peerTitle: normalizedPeerTitle,
+      homeownerId: homeownerId.trim(),
     );
   }
 
@@ -48,6 +51,7 @@ FabricatorBidChatAccess resolveBidChatAccess({
       bidProjectId: normalizedProjectId,
       vendorId: normalizedVendorId,
       peerTitle: normalizedPeerTitle,
+      homeownerId: homeownerId.trim(),
     );
   }
 
@@ -57,5 +61,6 @@ FabricatorBidChatAccess resolveBidChatAccess({
     bidProjectId: normalizedProjectId,
     vendorId: normalizedVendorId,
     peerTitle: normalizedPeerTitle,
+    homeownerId: homeownerId.trim(),
   );
 }

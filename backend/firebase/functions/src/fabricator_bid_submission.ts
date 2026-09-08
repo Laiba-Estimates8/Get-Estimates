@@ -850,6 +850,12 @@ export const listHomeownerBidProjects = functions.https.onCall(
 export const sendFabricatorBidChatMessage = functions.https.onCall(
   async (data, context) => {
     const uid = ensureAuthenticatedCaller(context);
+    if (!context.app) {
+      throw new functions.https.HttpsError(
+        "failed-precondition",
+        "App verification is required.",
+      );
+    }
     const projectId = trimOrEmpty(data?.projectId);
     const vendorId = trimOrEmpty(data?.vendorId);
     const text = trimOrEmpty(data?.text);
@@ -878,6 +884,17 @@ export const sendFabricatorBidChatMessage = functions.https.onCall(
 
     const projectData = await loadProject(projectId);
     await assertVendorCanAccessProjectForChat(uid, projectId, projectData);
+    const homeownerId = trimOrEmpty(projectData.homeownerId);
+    const [outboundBlock, inboundBlock] = await Promise.all([
+      db.collection("user_blocks").doc(`${uid}_${homeownerId}`).get(),
+      db.collection("user_blocks").doc(`${homeownerId}_${uid}`).get(),
+    ]);
+    if (outboundBlock.exists || inboundBlock.exists) {
+      throw new functions.https.HttpsError(
+        "permission-denied",
+        "Messages are disabled for this conversation.",
+      );
+    }
 
     await db
       .collection("bid_projects")
@@ -912,6 +929,12 @@ export const sendFabricatorBidChatMessage = functions.https.onCall(
 export const sendHomeownerBidChatMessage = functions.https.onCall(
   async (data, context) => {
     const uid = ensureAuthenticatedCaller(context);
+    if (!context.app) {
+      throw new functions.https.HttpsError(
+        "failed-precondition",
+        "App verification is required.",
+      );
+    }
     const projectId = trimOrEmpty(data?.projectId);
     const vendorId = trimOrEmpty(data?.vendorId);
     const text = trimOrEmpty(data?.text);
@@ -934,6 +957,16 @@ export const sendHomeownerBidChatMessage = functions.https.onCall(
 
     const projectData = await loadProject(projectId);
     await assertHomeownerCanAccessProjectForChat(uid, projectId, vendorId, projectData);
+    const [outboundBlock, inboundBlock] = await Promise.all([
+      db.collection("user_blocks").doc(`${uid}_${vendorId}`).get(),
+      db.collection("user_blocks").doc(`${vendorId}_${uid}`).get(),
+    ]);
+    if (outboundBlock.exists || inboundBlock.exists) {
+      throw new functions.https.HttpsError(
+        "permission-denied",
+        "Messages are disabled for this conversation.",
+      );
+    }
 
     await db
       .collection("bid_projects")

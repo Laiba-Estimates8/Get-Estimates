@@ -1213,14 +1213,63 @@ class FirestoreFabricatorBidProjectsRepository
       );
     }
 
-    final userData = await _userDoc(uid);
+    final results = await Future.wait<Object?>([
+      _userDoc(uid),
+      _firestore.collection('bid_projects').doc(normalizedProjectId).get(),
+    ]);
+    final userData = results[0] as Map<String, dynamic>?;
+    final projectSnapshot =
+        results[1] as DocumentSnapshot<Map<String, dynamic>>;
+    final homeownerId = (projectSnapshot.data()?['homeownerId'] ?? '')
+        .toString()
+        .trim();
     return resolveBidChatAccess(
       currentUserId: uid,
       bidProjectId: bidProjectId,
       vendorId: vendorId,
       peerTitle: peerTitle,
       userData: userData,
+      homeownerId: homeownerId,
     );
+  }
+
+  @override
+  Future<void> reportBidConversation({
+    required String bidProjectId,
+    required String homeownerId,
+    required String reason,
+  }) async {
+    final uid = _auth.currentUser?.uid ?? '';
+    final trimmedReason = reason.trim();
+    if (uid.isEmpty || homeownerId.isEmpty || trimmedReason.length < 3) {
+      throw StateError('Choose a reason before submitting the report.');
+    }
+    await _firestore.collection('content_reports').add(<String, dynamic>{
+      'reporterId': uid,
+      'reportedUserId': homeownerId,
+      'targetType': 'bid_chat',
+      'targetId': bidProjectId,
+      'reason': trimmedReason,
+      'status': 'open',
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  @override
+  Future<void> blockBidHomeowner(String homeownerId) async {
+    final uid = _auth.currentUser?.uid ?? '';
+    if (uid.isEmpty || homeownerId.isEmpty || uid == homeownerId) {
+      throw StateError('This user cannot be blocked.');
+    }
+    await _firestore
+        .collection('user_blocks')
+        .doc('${uid}_$homeownerId')
+        .set(<String, dynamic>{
+          'blockerId': uid,
+          'blockedId': homeownerId,
+          'source': 'bid_chat',
+          'createdAt': FieldValue.serverTimestamp(),
+        });
   }
 
   @override

@@ -87,6 +87,16 @@ export const STATIC_PAGE_SEO = {
     changefreq: "yearly",
     priority: "0.3",
   },
+  "/account-deletion/": {
+    path: "/account-deletion/",
+    title: "Delete Your Account | Get Estimates",
+    description:
+      "Request deletion of a Get Estimates Homeowner, Designer or Fabricator account and review the deletion timeline and limited retention policy.",
+    image: "/get-estimates-logo.png",
+    type: "website",
+    changefreq: "yearly",
+    priority: "0.3",
+  },
 };
 
 const galleryCategoryData = [

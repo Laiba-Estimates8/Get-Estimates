@@ -33,10 +33,10 @@ function fixture() {
     writes.push(...staged);
     return result;
   }};
-  put(path, {status: "manual_review", policy: "retain_all_published_media",
+  put(path, {status: "manual_review", policy: "published_media_90_day_retention",
     preservedStoragePrefixes: ["architect_designs", "architect_portfolio", "architect_projects"].map(r => `${r}/private-owner/`),
     lastInventoryAt: {seconds: 1, nanoseconds: 1}});
-  put(`${path}/products/private-product`, {snapshot: {media: "private-media-url"}});
+  put(`${path}/products/private-product`, {productPath: "inspiration_gallery/private-product"});
   const hold = ref(path);
   const args = async () => ({action: "review", "hold-hash": hash("private-owner"),
     "expected-revision": describe(await hold.get(), await hold.collection("products").get()).revision,

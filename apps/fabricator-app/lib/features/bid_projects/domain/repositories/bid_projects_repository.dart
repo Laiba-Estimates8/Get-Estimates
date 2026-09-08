@@ -35,4 +35,12 @@ abstract class FabricatorBidProjectsRepositoryContract {
     String imageBase64,
     String imageMime,
   });
+
+  Future<void> reportBidConversation({
+    required String bidProjectId,
+    required String homeownerId,
+    required String reason,
+  });
+
+  Future<void> blockBidHomeowner(String homeownerId);
 }

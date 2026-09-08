@@ -3,7 +3,7 @@
 const {createHash} = require("node:crypto");
 const {parseArgs} = require("node:util");
 const COLLECTION = "account_deletion_media_holds";
-const POLICY = "retain_all_published_media";
+const POLICY = "published_media_90_day_retention";
 const ROOTS = ["architect_designs", "architect_portfolio", "architect_projects"];
 const hash = (value) => createHash("sha256").update(value).digest("hex");
 function fail(code) { throw Object.assign(new Error(code), {operatorCode: code}); }
