@@ -104,18 +104,15 @@ class HomeownerGuestPhoneAuthSheet extends StatefulWidget {
 class HomeownerGuestAuthSheetResult {
   const HomeownerGuestAuthSheetResult._({
     required this.authenticated,
-    this.successMessage,
   });
 
   const HomeownerGuestAuthSheetResult.dismissed()
     : this._(authenticated: false);
 
-  const HomeownerGuestAuthSheetResult.authenticated({
-    required String successMessage,
-  }) : this._(authenticated: true, successMessage: successMessage);
+  const HomeownerGuestAuthSheetResult.authenticated()
+    : this._(authenticated: true);
 
   final bool authenticated;
-  final String? successMessage;
 }
 
 class _HomeownerGuestPhoneAuthSheetState
@@ -530,11 +527,7 @@ class _HomeownerGuestPhoneAuthSheetState
     await _session.markResolverAuthenticated();
     if (!mounted) return;
     unawaited(warmInspirationGalleryForSignedInUser());
-    await _finishSuccessfulAuthCloseAndResume(
-      resolution.status == OtpAuthResolutionStatus.legacyMigrationCompleted
-          ? 'We found your existing account and signed you in.'
-          : 'Your sign-in was successful.',
-    );
+    await _finishSuccessfulAuthCloseAndResume();
   }
 
   Future<void> _handleProfileCreationSuccess() async {
@@ -542,14 +535,10 @@ class _HomeownerGuestPhoneAuthSheetState
     await _session.markResolverAuthenticated();
     if (!mounted) return;
     unawaited(warmInspirationGalleryForSignedInUser());
-    await _finishSuccessfulAuthCloseAndResume(
-      'Your account has been created successfully.',
-    );
+    await _finishSuccessfulAuthCloseAndResume();
   }
 
-  Future<void> _finishSuccessfulAuthCloseAndResume(
-    String successMessage,
-  ) async {
+  Future<void> _finishSuccessfulAuthCloseAndResume() async {
     if (!mounted) return;
     HomeownerLogger.info('auth_guest_sheet_success_close', {
       'feature': 'auth',
@@ -558,9 +547,7 @@ class _HomeownerGuestPhoneAuthSheetState
       'step': _step.name,
     });
     Navigator.of(context).pop(
-      HomeownerGuestAuthSheetResult.authenticated(
-        successMessage: successMessage,
-      ),
+      const HomeownerGuestAuthSheetResult.authenticated(),
     );
   }
 

@@ -17,6 +17,22 @@ import 'package:intl/intl.dart';
 /// Inset above the home indicator on checkout only — no shell bottom nav.
 double _checkoutSafeBottom(ResponsivePageData data) => data.bottomOffset;
 
+Color _checkoutPrimaryText(BuildContext context) =>
+    Theme.of(context).colorScheme.onSurface;
+
+Color _checkoutMutedText(BuildContext context) =>
+    Theme.of(context).colorScheme.onSurfaceVariant;
+
+Color _checkoutCardSurface(BuildContext context) =>
+    HomeOwnerMintSheetColors.isDark(context)
+    ? AppColors.darkBackground
+    : Colors.white;
+
+Color _checkoutSubtleSurface(BuildContext context) =>
+    HomeOwnerMintSheetColors.isDark(context)
+    ? AppColors.darkSurface
+    : const Color(0xFFF1F5F2);
+
 enum _CheckoutPaymentMethod { bankTransfer }
 
 /// Reads the cart from [CartStore.instance], lets the user adjust line
@@ -232,14 +248,14 @@ class _HomeOwnerCheckoutPageState extends State<HomeOwnerCheckoutPage> {
     return ResponsivePage(
       designWidth: _designWidth,
       designHeight: _designHeight,
-      backgroundColor: HomeOwnerMintSheetColors.mintBackground,
+      backgroundColor: HomeOwnerMintSheetColors.mintBackgroundOf(context),
       resizeToAvoidBottomInset: true,
       builder: (context, data) {
         return AnimatedBuilder(
           animation: _store,
           builder: (context, _) {
             return HomeOwnerFullBleedRouteBody(
-              backdrop: HomeOwnerMintSheetColors.mintBackground,
+              backdrop: HomeOwnerMintSheetColors.mintBackgroundOf(context),
               child: Stack(
                 clipBehavior: Clip.none,
                 fit: StackFit.expand,
@@ -482,7 +498,7 @@ class _CheckoutBody extends StatelessWidget {
               'up to 3 times.\n'
               "Select the term you're paying now.",
               style: TextStyle(
-                color: AppColors.mutedText,
+                color: _checkoutMutedText(context),
                 fontSize: data.sp(12).clamp(11.0, 13.0),
                 height: 1.4,
               ),
@@ -586,7 +602,7 @@ class _CheckoutEmptyState extends StatelessWidget {
                     Text(
                       'Your cart is empty',
                       style: TextStyle(
-                        color: const Color(0xFF0A0A0A),
+                        color: _checkoutPrimaryText(context),
                         fontWeight: FontWeight.w700,
                         fontSize: data.sp(20).clamp(16.0, 22.0),
                       ),
@@ -597,7 +613,7 @@ class _CheckoutEmptyState extends StatelessWidget {
                       'to your dream house',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        color: AppColors.mutedText,
+                        color: _checkoutMutedText(context),
                         fontSize: data.sp(13).clamp(12.0, 14.0),
                         height: 1.45,
                       ),
@@ -634,7 +650,7 @@ class _SectionTitle extends StatelessWidget {
     return Text(
       label,
       style: TextStyle(
-        color: const Color(0xFF0A0A0A),
+        color: _checkoutPrimaryText(context),
         fontWeight: FontWeight.w600,
         fontSize: data.sp(14).clamp(12.0, 15.0),
       ),
@@ -665,9 +681,11 @@ class _CartItemCard extends StatelessWidget {
     final imageSide = data.sr(72).clamp(60.0, 84.0);
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: _checkoutCardSurface(context),
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: HomeOwnerMintSheetColors.innerCardBorder),
+        border: Border.all(
+          color: HomeOwnerMintSheetColors.innerCardBorderOf(context),
+        ),
       ),
       padding: EdgeInsets.all(data.sx(12)),
       child: Row(
@@ -678,7 +696,7 @@ class _CartItemCard extends StatelessWidget {
             child: Container(
               width: imageSide,
               height: imageSide,
-              color: const Color(0xFFEDF1EE),
+              color: _checkoutSubtleSurface(context),
               child: item.imageAsset != null
                   ? Image.asset(
                       item.imageAsset!,
@@ -710,7 +728,7 @@ class _CartItemCard extends StatelessWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          color: const Color(0xFF0A0A0A),
+                          color: _checkoutPrimaryText(context),
                           fontWeight: FontWeight.w600,
                           fontSize: data.sp(14).clamp(12.0, 15.0),
                           height: 1.25,
@@ -725,7 +743,7 @@ class _CartItemCard extends StatelessWidget {
                         child: Icon(
                           Icons.close_rounded,
                           size: data.sr(18).clamp(16.0, 20.0),
-                          color: AppColors.mutedText,
+                          color: _checkoutMutedText(context),
                         ),
                       ),
                     ),
@@ -737,7 +755,7 @@ class _CartItemCard extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: AppColors.mutedText,
+                    color: _checkoutMutedText(context),
                     fontSize: data.sp(12).clamp(11.0, 13.0),
                     height: 1.3,
                   ),
@@ -780,8 +798,12 @@ class _CartItemImageFallback extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Center(
-      child: Icon(Icons.image_outlined, color: AppColors.mutedText, size: 28),
+    return Center(
+      child: Icon(
+        Icons.image_outlined,
+        color: _checkoutMutedText(context),
+        size: 28,
+      ),
     );
   }
 }
@@ -804,7 +826,7 @@ class _QuantityStepper extends StatelessWidget {
     final btnSide = data.sr(28).clamp(26.0, 32.0);
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFFF1F5F2),
+        color: _checkoutSubtleSurface(context),
         borderRadius: BorderRadius.circular(btnSide / 2),
       ),
       padding: const EdgeInsets.all(2),
@@ -824,7 +846,7 @@ class _QuantityStepper extends StatelessWidget {
                 '$quantity',
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  color: const Color(0xFF0A0A0A),
+                  color: _checkoutPrimaryText(context),
                   fontWeight: FontWeight.w700,
                   fontSize: data.sp(13).clamp(11.0, 14.0),
                 ),
@@ -856,7 +878,7 @@ class _StepperButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
+      color: _checkoutCardSurface(context),
       shape: const CircleBorder(),
       child: InkWell(
         onTap: onTap,
@@ -917,9 +939,11 @@ class _ArchitecturePaymentTermsCard extends StatelessWidget {
     final terms = ArchitecturePaymentTerm.values;
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: _checkoutCardSurface(context),
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: HomeOwnerMintSheetColors.innerCardBorder),
+        border: Border.all(
+          color: HomeOwnerMintSheetColors.innerCardBorderOf(context),
+        ),
       ),
       padding: EdgeInsets.all(data.sx(12)),
       child: Column(
@@ -928,7 +952,7 @@ class _ArchitecturePaymentTermsCard extends StatelessWidget {
           Text(
             'Full architecture price · ${formatPkr(fullSubtotalPkr)}',
             style: TextStyle(
-              color: AppColors.mutedText,
+              color: _checkoutMutedText(context),
               fontSize: data.sp(12).clamp(11.0, 13.0),
               fontWeight: FontWeight.w500,
             ),
@@ -977,15 +1001,17 @@ class _ArchitecturePaymentTermTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final radius = data.sr(12).clamp(10.0, 14.0);
     final borderColor = !enabled
-        ? HomeOwnerMintSheetColors.innerCardBorder.withValues(alpha: 0.8)
+        ? HomeOwnerMintSheetColors.innerCardBorderOf(
+            context,
+          ).withValues(alpha: 0.8)
         : selected
         ? AppColors.primaryGrStart
-        : HomeOwnerMintSheetColors.innerCardBorder;
+        : HomeOwnerMintSheetColors.innerCardBorderOf(context);
     final backgroundColor = !enabled
-        ? const Color(0xFFF3F4F3)
+        ? _checkoutSubtleSurface(context).withValues(alpha: 0.72)
         : selected
         ? AppColors.primaryGrStart.withValues(alpha: 0.06)
-        : const Color(0xFFF7FAF8);
+        : _checkoutSubtleSurface(context);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(radius),
@@ -1014,8 +1040,8 @@ class _ArchitecturePaymentTermTile extends StatelessWidget {
                     term.label,
                     style: TextStyle(
                       color: enabled
-                          ? const Color(0xFF0A0A0A)
-                          : AppColors.mutedText,
+                          ? _checkoutPrimaryText(context)
+                          : _checkoutMutedText(context),
                       fontWeight: FontWeight.w600,
                       fontSize: data.sp(13).clamp(12.0, 14.0),
                     ),
@@ -1024,7 +1050,7 @@ class _ArchitecturePaymentTermTile extends StatelessWidget {
                   Text(
                     term.description,
                     style: TextStyle(
-                      color: AppColors.mutedText,
+                      color: _checkoutMutedText(context),
                       fontSize: data.sp(11.5).clamp(10.5, 12.5),
                       height: 1.35,
                     ),
@@ -1036,10 +1062,10 @@ class _ArchitecturePaymentTermTile extends StatelessWidget {
               amountLabel,
               style: TextStyle(
                 color: paid
-                    ? AppColors.mutedText
+                    ? _checkoutMutedText(context)
                     : enabled
                     ? AppColors.primaryGrStart
-                    : AppColors.mutedText,
+                    : _checkoutMutedText(context),
                 fontWeight: FontWeight.w700,
                 fontSize: data.sp(13).clamp(12.0, 14.0),
               ),
@@ -1083,12 +1109,12 @@ class _PaymentMethodTile extends StatelessWidget {
           vertical: data.sy(12),
         ),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: _checkoutCardSurface(context),
           borderRadius: BorderRadius.circular(radius),
           border: Border.all(
             color: selected
                 ? AppColors.primaryGrStart
-                : HomeOwnerMintSheetColors.innerCardBorder,
+                : HomeOwnerMintSheetColors.innerCardBorderOf(context),
             width: selected ? 1.6 : 1.0,
           ),
         ),
@@ -1116,7 +1142,7 @@ class _PaymentMethodTile extends StatelessWidget {
                   Text(
                     title,
                     style: TextStyle(
-                      color: const Color(0xFF0A0A0A),
+                      color: _checkoutPrimaryText(context),
                       fontWeight: FontWeight.w600,
                       fontSize: data.sp(13).clamp(12.0, 14.0),
                     ),
@@ -1125,7 +1151,7 @@ class _PaymentMethodTile extends StatelessWidget {
                   Text(
                     subtitle,
                     style: TextStyle(
-                      color: AppColors.mutedText,
+                      color: _checkoutMutedText(context),
                       fontSize: data.sp(11.5).clamp(10.5, 12.5),
                     ),
                   ),
@@ -1152,9 +1178,11 @@ class _CompanyBankDetailsCard extends StatelessWidget {
       width: double.infinity,
       padding: EdgeInsets.all(data.sx(14)),
       decoration: BoxDecoration(
-        color: const Color(0xFFF7FAF8),
+        color: _checkoutSubtleSurface(context),
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: HomeOwnerMintSheetColors.innerCardBorder),
+        border: Border.all(
+          color: HomeOwnerMintSheetColors.innerCardBorderOf(context),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1170,7 +1198,7 @@ class _CompanyBankDetailsCard extends StatelessWidget {
               Text(
                 'Company account',
                 style: TextStyle(
-                  color: const Color(0xFF0A0A0A),
+                  color: _checkoutPrimaryText(context),
                   fontWeight: FontWeight.w700,
                   fontSize: data.sp(13).clamp(12.0, 14.0),
                 ),
@@ -1205,7 +1233,7 @@ class _CompanyBankDetailsCard extends StatelessWidget {
           Text(
             CompanyPaymentDetails.instructions,
             style: TextStyle(
-              color: AppColors.mutedText,
+              color: _checkoutMutedText(context),
               fontSize: data.sp(11).clamp(10.0, 12.5),
               height: 1.35,
             ),
@@ -1230,12 +1258,12 @@ class _BankDetailRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final labelStyle = TextStyle(
-      color: AppColors.mutedText,
+      color: _checkoutMutedText(context),
       fontSize: data.sp(11.5).clamp(10.5, 12.5),
       fontWeight: FontWeight.w500,
     );
     final valueStyle = TextStyle(
-      color: const Color(0xFF0A0A0A),
+      color: _checkoutPrimaryText(context),
       fontSize: data.sp(12.5).clamp(11.5, 14.0),
       fontWeight: FontWeight.w600,
       height: 1.25,
@@ -1269,7 +1297,7 @@ class _RadioDot extends StatelessWidget {
         border: Border.all(
           color: selected
               ? AppColors.primaryGrStart
-              : HomeOwnerMintSheetColors.innerCardBorder,
+              : HomeOwnerMintSheetColors.innerCardBorderOf(context),
           width: 1.6,
         ),
       ),
@@ -1319,9 +1347,11 @@ class _SummaryCard extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: _checkoutCardSurface(context),
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: HomeOwnerMintSheetColors.innerCardBorder),
+        border: Border.all(
+          color: HomeOwnerMintSheetColors.innerCardBorderOf(context),
+        ),
       ),
       padding: EdgeInsets.symmetric(
         horizontal: data.sx(14),
@@ -1333,7 +1363,7 @@ class _SummaryCard extends StatelessWidget {
           Text(
             'Order summary',
             style: TextStyle(
-              color: const Color(0xFF0A0A0A),
+              color: _checkoutPrimaryText(context),
               fontWeight: FontWeight.w600,
               fontSize: data.sp(13).clamp(12.0, 14.0),
             ),
@@ -1374,7 +1404,7 @@ class _SummaryCard extends StatelessWidget {
                       maxLines: 3,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: const Color(0xFF0A0A0A),
+                        color: _checkoutPrimaryText(context),
                         fontWeight: FontWeight.w600,
                         fontSize: data.sp(14).clamp(12.0, 15.0),
                         height: 1.3,
@@ -1396,7 +1426,7 @@ class _SummaryCard extends StatelessWidget {
             Text(
               selectedArchitectureTerm.description,
               style: TextStyle(
-                color: AppColors.mutedText,
+                color: _checkoutMutedText(context),
                 fontSize: data.sp(11.5).clamp(10.5, 12.5),
                 height: 1.35,
               ),
@@ -1414,13 +1444,16 @@ class _SummaryCard extends StatelessWidget {
             Text(
               '5% on card · 13% on bank transfer',
               style: TextStyle(
-                color: AppColors.mutedText,
+                color: _checkoutMutedText(context),
                 fontSize: data.sp(11).clamp(10.0, 12.0),
               ),
             ),
           ],
           SizedBox(height: data.sy(10)),
-          Container(height: 1, color: HomeOwnerMintSheetColors.innerCardBorder),
+          Container(
+            height: 1,
+            color: HomeOwnerMintSheetColors.innerCardBorderOf(context),
+          ),
           SizedBox(height: data.sy(10)),
           _SummaryRow(
             data: data,
@@ -1455,7 +1488,9 @@ class _SummaryRow extends StatelessWidget {
           child: Text(
             label,
             style: TextStyle(
-              color: isTotal ? const Color(0xFF0A0A0A) : AppColors.mutedText,
+              color: isTotal
+                  ? _checkoutPrimaryText(context)
+                  : _checkoutMutedText(context),
               fontWeight: isTotal ? FontWeight.w700 : FontWeight.w500,
               fontSize: data.sp(isTotal ? 14 : 13).clamp(11.5, 15.0),
             ),
@@ -1464,7 +1499,9 @@ class _SummaryRow extends StatelessWidget {
         Text(
           value,
           style: TextStyle(
-            color: isTotal ? AppColors.primaryGrStart : const Color(0xFF0A0A0A),
+            color: isTotal
+                ? AppColors.primaryGrStart
+                : _checkoutPrimaryText(context),
             fontWeight: FontWeight.w700,
             fontSize: data.sp(isTotal ? 16 : 13).clamp(11.5, 17.0),
           ),
@@ -1499,9 +1536,9 @@ class _PlaceOrderBar extends StatelessWidget {
         homeOwnerTabletInset(data),
         data.sy(12) + safeBottom,
       ),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        boxShadow: [
+      decoration: BoxDecoration(
+        color: HomeOwnerMintSheetColors.sheetCardOf(context),
+        boxShadow: const [
           BoxShadow(
             color: Color(0x18000000),
             blurRadius: 18,
@@ -1521,7 +1558,7 @@ class _PlaceOrderBar extends StatelessWidget {
                 Text(
                   'Total',
                   style: TextStyle(
-                    color: AppColors.mutedText,
+                    color: _checkoutMutedText(context),
                     fontSize: data.sp(11).clamp(10.0, 12.0),
                     fontWeight: FontWeight.w500,
                   ),
@@ -1533,7 +1570,7 @@ class _PlaceOrderBar extends StatelessWidget {
                   child: Text(
                     totalLabel,
                     style: TextStyle(
-                      color: const Color(0xFF0A0A0A),
+                      color: _checkoutPrimaryText(context),
                       fontWeight: FontWeight.w700,
                       fontSize: data.sp(18).clamp(15.0, 20.0),
                     ),
