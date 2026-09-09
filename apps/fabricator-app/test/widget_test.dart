@@ -8,6 +8,7 @@ import 'package:app/core/localization/app_localizations.dart';
 import 'package:app/core/result/result.dart';
 import 'package:app/features/auth/application/usecases/fabricator_auth_session_usecase.dart';
 import 'package:app/features/auth/domain/entities/fabricator_auth_access_state.dart';
+import 'package:app/features/auth/domain/entities/auth_session_user.dart';
 import 'package:app/features/profile/application/usecases/load_profile_usecase.dart';
 import 'package:app/features/profile/application/usecases/remove_profile_photo_usecase.dart';
 import 'package:app/features/profile/application/usecases/request_account_deletion_usecase.dart';
@@ -20,6 +21,7 @@ import 'package:app/features/profile/domain/entities/update_fabricator_profile_i
 import 'package:app/features/profile/domain/repositories/profile_repository.dart';
 import 'package:app/features/profile/presentation/cubit/edit_profile_cubit.dart';
 import 'package:app/features/profile/presentation/cubit/profile_cubit.dart';
+import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
 import 'package:app/features/profile/presentation/pages/fabricator_edit_profile_page.dart';
 import 'package:app/features/profile/presentation/pages/fabricator_profile_settings_page.dart';
 import 'package:app/features/past_projects/domain/entities/fabricator_past_project.dart';
@@ -140,14 +142,15 @@ class _FakeSubscriptionRepository implements FabricatorSubscriptionRepository {
       Stream.value(const Success(_viewData));
 }
 
-Widget _buildTestApp() {
+Widget _buildTestApp({bool showBottomNav = true}) {
   final router = GoRouter(
     initialLocation: AppRouter.fabricatorProfile,
     routes: [
       GoRoute(
         path: AppRouter.fabricatorProfile,
         name: AppRouter.fabricatorProfile,
-        builder: (context, state) => const FabricatorProfileSettingsPage(),
+        builder: (context, state) =>
+            FabricatorProfileSettingsPage(showBottomNav: showBottomNav),
       ),
       GoRoute(
         path: AppRouter.fabricatorEditProfile,
@@ -176,6 +179,41 @@ Widget _buildTestApp() {
 }
 
 void main() {
+  testWidgets('embedded profile omits the fabricator navigation', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_buildTestApp(showBottomNav: false));
+    await tester.pumpAndSettle();
+    expect(find.byType(FabricatorBottomNav), findsNothing);
+  });
+  testWidgets('profile reloads after guest login on the same page', (
+    tester,
+  ) async {
+    final auth = getIt<FabricatorAuthSessionUseCase>();
+    final changes = StreamController<AuthSessionUser?>.broadcast();
+    addTearDown(changes.close);
+    when(() => auth.authenticatedUserChanges).thenAnswer((_) => changes.stream);
+    when(
+      () => auth.currentAccessState(),
+    ).thenAnswer((_) async => FabricatorAuthAccessState.guest);
+    await tester.pumpWidget(_buildTestApp());
+    await tester.pumpAndSettle();
+    expect(find.text('Ali Fabricator'), findsNothing);
+
+    when(
+      () => auth.currentAccessState(),
+    ).thenAnswer((_) async => FabricatorAuthAccessState.approved);
+    changes.add(const AuthSessionUser(uid: 'user-1'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ali Fabricator'), findsOneWidget);
+    when(
+      () => auth.currentAccessState(),
+    ).thenAnswer((_) async => FabricatorAuthAccessState.guest);
+    changes.add(null);
+    await tester.pumpAndSettle();
+    expect(find.text('Ali Fabricator'), findsNothing);
+  });
+
   setUp(() async {
     await resetDependencies();
     final repository = _FakeProfileRepository();

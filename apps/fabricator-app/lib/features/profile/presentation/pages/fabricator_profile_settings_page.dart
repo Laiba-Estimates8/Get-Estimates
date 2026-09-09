@@ -38,6 +38,7 @@ class FabricatorProfileSettingsPage extends StatefulWidget {
     this.onLogout,
     this.forceAuthenticated = false,
     this.showBackButton = true,
+    this.showBottomNav = true,
     this.subscriptionPlansRouteName = AppRouter.fabricatorSubscriptionPlans,
     this.subscriptionPaymentRouteName,
     this.accessStateOverride,
@@ -52,6 +53,7 @@ class FabricatorProfileSettingsPage extends StatefulWidget {
   final Future<void> Function()? onLogout;
   final bool forceAuthenticated;
   final bool showBackButton;
+  final bool showBottomNav;
   final String subscriptionPlansRouteName;
   final String? subscriptionPaymentRouteName;
   final FabricatorAuthAccessState? accessStateOverride;
@@ -67,6 +69,7 @@ class _FabricatorProfileSettingsPageState
   static const _designHeight = 812.0;
   late Future<FabricatorAuthAccessState> _accessStateFuture;
   StreamSubscription<Object?>? _authSubscription;
+  int _sessionRevision = 0;
 
   @override
   void initState() {
@@ -80,6 +83,7 @@ class _FabricatorProfileSettingsPageState
               if (!mounted) return;
               final accessStateFuture = _resolveAccessState();
               setState(() {
+                _sessionRevision++;
                 _accessStateFuture = accessStateFuture;
               });
             });
@@ -221,6 +225,8 @@ class _FabricatorProfileSettingsPageState
                 accessState == FabricatorAuthAccessState.approvalPending);
 
         return MultiBlocProvider(
+          // Guest providers must not survive login or an account switch.
+          key: ValueKey((_sessionRevision, userId, isGuestProfile)),
           providers: [
             BlocProvider(
               create: (_) {
@@ -416,7 +422,7 @@ class _FabricatorProfileSettingsPageState
                           left: 0,
                           right: 0,
                           bottom: 0,
-                          child: isReadOnlyProfile
+                          child: isReadOnlyProfile || !widget.showBottomNav
                               ? const SizedBox.shrink()
                               : FabricatorBottomNav(
                                   data: data,

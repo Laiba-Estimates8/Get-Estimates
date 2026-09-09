@@ -151,6 +151,7 @@ class _ArchitectProfilePageState extends State<ArchitectProfilePage> {
               ? null
               : () async => widget.onSignOut!(),
           showBackButton: false,
+          showBottomNav: false,
           subscriptionPlansRouteName: AppRouter.architectSubscription,
           subscriptionPaymentRouteName: null,
           accessStateOverride: _accessStateOverride,
