@@ -154,6 +154,9 @@ jobs:
   fabricator-ios-packaging:
     runs-on: macos-15
     timeout-minutes: 60
+    env:
+      # device_info_plus requires the iOS 26.1+ SDK at compile time.
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -166,5 +169,6 @@ jobs:
       - name: Verify fabricator iOS release compilation without distribution signing
         working-directory: apps/fabricator-app
         run: |
+          xcodebuild -version
           flutter pub get
           flutter build ios --release --no-codesign --no-pub
