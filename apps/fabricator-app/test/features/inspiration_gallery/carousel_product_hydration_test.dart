@@ -53,6 +53,30 @@ void main() {
   );
 
   test(
+    'shared product ID loads current product data without a preview image',
+    () async {
+      final cubit = create(_Wishlist(), (collection, id) async {
+        expect(collection, 'products');
+        expect(id, 'p1');
+        return {
+          'title': 'Current product',
+          'imageUrl': 'https://example.com/a.jpg',
+        };
+      });
+      await cubit.initialize(
+        const InspirationProductDetailsRoutePayload(
+          designId: 'product_p1',
+          title: 'Shared title',
+          hideProductActions: true,
+        ),
+      );
+      expect(cubit.state.details?.title, 'Current product');
+      expect(cubit.state.productLoadFailed, isFalse);
+      await cubit.close();
+    },
+  );
+
+  test(
     'both-role detail flow starts with thumbnail then shows source and saves real identity',
     () async {
       final doc = Completer<Map<String, dynamic>?>();

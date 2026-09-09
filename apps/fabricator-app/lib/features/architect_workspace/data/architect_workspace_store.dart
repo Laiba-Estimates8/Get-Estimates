@@ -710,33 +710,6 @@ class ArchitectWorkspaceStore extends ChangeNotifier
         .timeout(const Duration(seconds: 20));
   }
 
-  Future<void> deleteDesign(String documentId) async {
-    final session = _captureSession();
-    final reference = FirebaseFirestore.instance
-        .collection('product_drafts')
-        .doc(documentId);
-    final snapshot = await reference.get().timeout(const Duration(seconds: 20));
-    _checkSession(session);
-    final data = snapshot.data();
-    if (data == null || data['uid'] != session.$1) {
-      throw StateError('The editable design could not be found.');
-    }
-    // Delete the record first: a rejected permission must never delete media
-    // belonging to a published product.
-    await reference.delete().timeout(const Duration(seconds: 20));
-    final paths = <String>{
-      if (data['assetPath'] is String) data['assetPath'] as String,
-      ...(data['assetPaths'] as List? ?? const []).whereType<String>(),
-    };
-    for (final path in paths) {
-      _checkSession(session);
-      if (!path.startsWith('architect_designs/${session.$1}/')) continue;
-      try {
-        await FirebaseStorage.instance.ref(path).delete();
-      } catch (_) {}
-    }
-  }
-
   Future<void> saveProfilePhoto(XFile file) async {
     final session = _captureSession();
     final user = FirebaseAuth.instance.currentUser;

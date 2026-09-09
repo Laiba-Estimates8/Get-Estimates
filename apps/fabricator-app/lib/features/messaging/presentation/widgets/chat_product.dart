@@ -1,9 +1,39 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:app/core/router/app_router.dart';
+import 'package:app/core/router/route_payloads.dart';
 
 class ChatProduct extends StatelessWidget {
   const ChatProduct({super.key, required this.product});
   final Map<String, dynamic> product;
   String _value(String key) => (product[key] ?? '').toString();
+  void _open(BuildContext context) {
+    final id = _value('id').trim();
+    final designId = _value('designId').trim();
+    if ((id.isEmpty && designId.isEmpty) ||
+        id.contains('/') ||
+        designId.contains('/')) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('This product is no longer available.')),
+      );
+      return;
+    }
+    final feedId = id.isNotEmpty
+        ? 'product_$id'
+        : designId.startsWith('gallery_') || designId.startsWith('product_')
+        ? designId
+        : 'gallery_$designId';
+    context.push(
+      AppRouter.fabricatorInspirationProductDetails,
+      extra: InspirationProductDetailsRoutePayload(
+        designId: feedId,
+        productId: id,
+        title: _value('title'),
+        hideProductActions: true,
+      ).toArgumentsMap(),
+    );
+  }
+
   Widget _image() {
     final url = _value('imageUrl');
     if (!url.startsWith('https://')) {
@@ -27,49 +57,7 @@ class ChatProduct extends StatelessWidget {
       borderRadius: BorderRadius.circular(8),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => showDialog<void>(
-          context: context,
-          builder: (context) => Dialog(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 500),
-              child: SingleChildScrollView(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          const Expanded(child: Text('Shared product')),
-                          IconButton(
-                            tooltip: 'Close',
-                            onPressed: () => Navigator.pop(context),
-                            icon: const Icon(Icons.close),
-                          ),
-                        ],
-                      ),
-                      _image(),
-                      const SizedBox(height: 12),
-                      SelectableText(
-                        _value('title'),
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      if (_value('description').isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 12),
-                          child: SelectableText(_value('description')),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
+        onTap: () => _open(context),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

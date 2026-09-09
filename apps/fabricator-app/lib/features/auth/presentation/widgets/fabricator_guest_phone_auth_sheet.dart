@@ -87,8 +87,6 @@ class FabricatorGuestPhoneAuthSheet extends StatefulWidget {
 class _FabricatorGuestPhoneAuthSheetState
     extends State<FabricatorGuestPhoneAuthSheet>
     with WidgetsBindingObserver {
-  static const String _kInitialVerificationMessage =
-      'Please wait while we send a verification code to your WhatsApp number.';
   static const Duration _kSuccessDelay = Duration(milliseconds: 900);
   static const int _kOtpLength = 6;
 
@@ -257,17 +255,8 @@ class _FabricatorGuestPhoneAuthSheetState
   ) async {
     switch (state.status) {
       case PhoneEntryStatus.restoringPending:
-        await _verificationDialog.showVerifying(
-          context,
-          message: _kInitialVerificationMessage,
-        );
         break;
       case PhoneEntryStatus.requestingOtp:
-        await _verificationDialog.showVerifying(
-          context,
-          title: 'Sending your WhatsApp code...',
-          message: _kInitialVerificationMessage,
-        );
         return;
       case PhoneEntryStatus.codeSent:
       case PhoneEntryStatus.restoredPending:
@@ -324,11 +313,6 @@ class _FabricatorGuestPhoneAuthSheetState
   ) async {
     switch (state.status) {
       case OtpVerificationStatus.resendInProgress:
-        await _verificationDialog.showVerifying(
-          context,
-          title: 'Sending your WhatsApp code...',
-          message: _kInitialVerificationMessage,
-        );
         return;
       case OtpVerificationStatus.resendSuccess:
         if (state.verificationId != null && state.verificationId!.isNotEmpty) {

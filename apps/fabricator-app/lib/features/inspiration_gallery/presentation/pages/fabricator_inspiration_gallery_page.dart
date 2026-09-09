@@ -231,7 +231,7 @@ class _FabricatorInspirationGalleryPageState
                       ),
                       children: [
                         if (categories.isNotEmpty) ...[
-                          _filterLabel('Category', data),
+                          _filterLabel('Main Category', data),
                           SizedBox(height: data.sy(10)),
                           Wrap(
                             spacing: data.sx(8),
@@ -454,7 +454,6 @@ class _FabricatorInspirationGalleryPageState
       galleryState.filters.categoryId,
       galleryState.filters.subCategoryId,
       galleryState.filters.selectedTags.toList()..sort(),
-      filteredItems.length,
     ].join('|');
     final paginationChanged = nextPaginationSignature != _paginationSignature;
     final visibleItems = filteredItems
@@ -587,80 +586,98 @@ class _FabricatorInspirationGalleryPageState
                 Expanded(
                   child: ClipRect(
                     child: galleryShowsEmptyPlaceholder
-                        ? Center(
-                            child: Padding(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: data.sx(24),
+                        ? RefreshIndicator(
+                            onRefresh: _galleryCubit.refresh,
+                            child: ListView(
+                              physics: const AlwaysScrollableScrollPhysics(
+                                parent: ClampingScrollPhysics(),
                               ),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.image_search_rounded,
-                                    size: data.sr(52).clamp(44.0, 56.0),
-                                    color: const Color(0xFFD1D5DB),
-                                  ),
-                                  SizedBox(height: data.sy(14)),
-                                  Text(
-                                    'No designs found',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w600,
-                                      fontSize: data.sp(16).clamp(14.0, 16.0),
-                                      color: const Color(0xFF6B7280),
-                                    ),
-                                  ),
-                                  SizedBox(height: data.sy(6)),
-                                  Text(
-                                    'Images matching your selection will\nappear here once uploaded.',
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      fontSize: data.sp(13).clamp(11.0, 13.0),
-                                      color: const Color(0xFF9CA3AF),
-                                      height: 1.5,
-                                    ),
-                                  ),
-                                ],
+                              padding: navBottomPad.add(
+                                EdgeInsets.symmetric(horizontal: data.sx(24)),
                               ),
+                              children: [
+                                SizedBox(height: data.height * 0.18),
+                                Icon(
+                                  Icons.image_search_rounded,
+                                  size: data.sr(52).clamp(44.0, 56.0),
+                                  color: const Color(0xFFD1D5DB),
+                                ),
+                                SizedBox(height: data.sy(14)),
+                                Text(
+                                  'No designs found',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: data.sp(16).clamp(14.0, 16.0),
+                                    color: const Color(0xFF6B7280),
+                                  ),
+                                ),
+                                SizedBox(height: data.sy(6)),
+                                Text(
+                                  'Images matching your selection will\nappear here once uploaded.',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: data.sp(13).clamp(11.0, 13.0),
+                                    color: const Color(0xFF9CA3AF),
+                                    height: 1.5,
+                                  ),
+                                ),
+                              ],
                             ),
                           )
-                        : MasonryGridView.builder(
-                            controller: _gridScrollController,
-                            physics: const ClampingScrollPhysics(),
-                            padding: navBottomPad.add(
-                              EdgeInsets.only(
-                                left: data.sx(8),
-                                right: data.sx(8),
-                              ),
-                            ),
-                            gridDelegate:
-                                const SliverSimpleGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: 2,
-                                ),
-                            mainAxisSpacing: data.sy(12),
-                            crossAxisSpacing: data.sx(12),
-                            cacheExtent: MediaQuery.sizeOf(context).height,
-                            itemCount: visibleItems.length,
-                            itemBuilder: (context, index) {
-                              final item = visibleItems[index];
-                              final screenWidth = MediaQuery.sizeOf(
-                                context,
-                              ).width;
-                              final totalHorizontalPadding =
-                                  data.sx(8) * 2 + data.sx(12);
+                        : LayoutBuilder(
+                            builder: (context, constraints) {
+                              final gridColumns = constraints.maxWidth >= 1180
+                                  ? 4
+                                  : constraints.maxWidth >= 760
+                                  ? 3
+                                  : 2;
+                              final horizontalGridPadding = data.sx(8);
+                              final crossAxisSpacing = data.sx(12);
                               final tileWidth =
-                                  ((screenWidth - totalHorizontalPadding) / 2)
-                                      .ceilToDouble();
-                              return RepaintBoundary(
-                                child: _GalleryCard(
-                                  data: data,
-                                  item: item,
-                                  tileWidth: tileWidth,
-                                  isLiked: galleryState.wishlist.isSaved(
-                                    item.id,
+                                  (constraints.maxWidth -
+                                      (horizontalGridPadding * 2) -
+                                      (crossAxisSpacing * (gridColumns - 1))) /
+                                  gridColumns;
+                              return RefreshIndicator(
+                                onRefresh: _galleryCubit.refresh,
+                                child: MasonryGridView.builder(
+                                  controller: _gridScrollController,
+                                  physics: const AlwaysScrollableScrollPhysics(
+                                    parent: ClampingScrollPhysics(),
                                   ),
-                                  onTap: () => _onTapGalleryItem(item),
-                                  onDoubleTap: () => _onTapGalleryItem(item),
-                                  onToggleLike: () => _onToggleLike(item),
+                                  padding: navBottomPad.add(
+                                    EdgeInsets.only(
+                                      left: horizontalGridPadding,
+                                      right: horizontalGridPadding,
+                                    ),
+                                  ),
+                                  gridDelegate:
+                                      SliverSimpleGridDelegateWithFixedCrossAxisCount(
+                                        crossAxisCount: gridColumns,
+                                      ),
+                                  mainAxisSpacing: data.sy(12),
+                                  crossAxisSpacing: crossAxisSpacing,
+                                  cacheExtent: constraints.maxHeight,
+                                  itemCount: visibleItems.length,
+                                  itemBuilder: (context, index) {
+                                    final item = visibleItems[index];
+                                    return RepaintBoundary(
+                                      key: ValueKey(item.id),
+                                      child: _GalleryCard(
+                                        data: data,
+                                        item: item,
+                                        tileWidth: tileWidth,
+                                        isLiked: galleryState.wishlist.isSaved(
+                                          item.id,
+                                        ),
+                                        onTap: () => _onTapGalleryItem(item),
+                                        onDoubleTap: () =>
+                                            _onTapGalleryItem(item),
+                                        onToggleLike: () => _onToggleLike(item),
+                                      ),
+                                    );
+                                  },
                                 ),
                               );
                             },

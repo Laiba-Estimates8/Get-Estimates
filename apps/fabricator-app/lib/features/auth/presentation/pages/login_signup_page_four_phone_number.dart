@@ -151,15 +151,8 @@ class _LoginSignupPageFourPhoneNumberState
         listener: (context, state) async {
           switch (state.status) {
             case PhoneEntryStatus.restoringPending:
-              await _verificationDialog.showVerifying(context);
               break;
             case PhoneEntryStatus.requestingOtp:
-              await _verificationDialog.showVerifying(
-                context,
-                title: 'Sending your WhatsApp code...',
-                message:
-                    'Please wait while we send a verification code to your WhatsApp number.',
-              );
               break;
             case PhoneEntryStatus.codeSent:
             case PhoneEntryStatus.restoredPending:

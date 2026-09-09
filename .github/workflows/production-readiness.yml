@@ -142,3 +142,29 @@ jobs:
           flutter clean
           flutter pub get
           flutter build apk --release --target-platform android-arm64 --no-pub
+      - name: Verify fabricator release-mode Android packaging
+        if: matrix.app == 'apps/fabricator-app'
+        working-directory: apps/fabricator-app
+        run: |
+          keytool -genkeypair -keystore "$RUNNER_TEMP/ci-upload.jks" -storepass ci-test-only -keypass ci-test-only -alias ci-upload -keyalg RSA -keysize 2048 -validity 2 -dname "CN=CI Packaging Only"
+          printf 'storeFile=%s\nstorePassword=ci-test-only\nkeyPassword=ci-test-only\nkeyAlias=ci-upload\n' "$RUNNER_TEMP/ci-upload.jks" > android/key.properties
+          trap 'rm -f android/key.properties "$RUNNER_TEMP/ci-upload.jks"' EXIT
+          flutter build appbundle --release --no-pub
+
+  fabricator-ios-packaging:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: '3.47.0'
+          cache: true
+      - name: Verify fabricator iOS release compilation without distribution signing
+        working-directory: apps/fabricator-app
+        run: |
+          flutter pub get
+          flutter build ios --release --no-codesign --no-pub

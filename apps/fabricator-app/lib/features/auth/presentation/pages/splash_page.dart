@@ -26,7 +26,7 @@ class _SplashPageState extends State<SplashPage>
   static const _seg0 = 'Designs';
   static const _seg1 = ' to ';
   static const _seg2 = 'Estimates';
-  static const _totalChars = 6 + 4 + 9;
+  static const _totalChars = _seg0.length + _seg1.length + _seg2.length;
   static const _textPhaseDuration = Duration(milliseconds: 1600);
   static const _typingFraction = 1000.0 / 1600.0;
   static const _holdFraction = 1400.0 / 1600.0;
@@ -76,6 +76,10 @@ class _SplashPageState extends State<SplashPage>
   void _handleState(BuildContext context, SplashState state) {
     if (state.status != SplashStatus.ready) return;
     if (!state.showIntro) {
+      unawaited(_navigateToTarget(state));
+      return;
+    }
+    if (_textController.isCompleted) {
       unawaited(_navigateToTarget(state));
       return;
     }
@@ -153,7 +157,7 @@ class _SplashPageState extends State<SplashPage>
                     return _buildStartupFailure(isDark);
                   }
                   if (!state.showIntro) {
-                    return const Center(child: CircularProgressIndicator());
+                    return const SizedBox.shrink();
                   }
                   return AnimatedBuilder(
                     animation: _textController,
@@ -224,7 +228,7 @@ class _SplashPageState extends State<SplashPage>
       fontWeight: FontWeight.w600,
       fontSize: 28,
       height: 1.2,
-      letterSpacing: -0.3,
+      letterSpacing: 0,
     );
 
     return Center(

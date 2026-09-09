@@ -10,7 +10,6 @@ import 'package:app/features/inspiration_gallery/domain/entities/inspiration_pro
 import 'package:app/features/inspiration_gallery/domain/support/inspiration_description_html.dart';
 import 'package:app/features/inspiration_gallery/presentation/cubit/inspiration_product_details_cubit.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_back_title_header_row.dart';
-import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
 import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
@@ -203,13 +202,13 @@ class _FabricatorInspirationProductDetailsPageState
           }
 
           final showActionSection = !w.hideActionButtons;
-          final bottomNavHeight = data.fabricatorBottomNavOuterHeight;
+          final safeBottomInset = MediaQuery.paddingOf(context).bottom;
           final stickyActionFloaterReserve = showActionSection
               ? data.sy(170).clamp(150.0, 190.0)
               : 0.0;
           final gapBetweenContainers = data.sy(24);
           final responsiveNavSpacer = data.sy(18);
-          final stackedBottomInset = bottomNavHeight + data.sy(8);
+          final stackedBottomInset = safeBottomInset + data.sy(8);
 
           return Stack(
             fit: StackFit.expand,
@@ -266,16 +265,6 @@ class _FabricatorInspirationProductDetailsPageState
                     ),
                   ),
                 ),
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: FabricatorBottomNav(
-                  data: data,
-                  activeTab: FabricatorNavTab.home,
-                  disableActiveState: true,
-                ),
-              ),
             ],
           );
         },
@@ -481,15 +470,20 @@ class _FabricatorInspirationProductDetailsPageState
           SizedBox(height: data.sy(20).clamp(16.0, 22.0)),
           if (detailsState.productLoadFailed)
             TextButton.icon(
-              onPressed: () => context.read<InspirationProductDetailsCubit>().retryProduct(),
+              onPressed: () =>
+                  context.read<InspirationProductDetailsCubit>().retryProduct(),
               icon: const Icon(Icons.refresh),
               label: const Text('Retry'),
             ),
           RichText(
             text: _buildDescriptionTextSpan(
-              hasDesc ? desc : detailsState.loadingProduct
-                  ? 'Loading product details...' : detailsState.productLoadFailed
-                  ? 'Unable to load product details' : 'No details',
+              hasDesc
+                  ? desc
+                  : detailsState.loadingProduct
+                  ? 'Loading product details...'
+                  : detailsState.productLoadFailed
+                  ? 'Unable to load product details'
+                  : 'No details',
               textStyle,
             ),
           ),

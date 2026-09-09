@@ -4,6 +4,7 @@ import 'package:app/features/inspiration_gallery/application/usecases/build_insp
 import 'package:app/features/inspiration_gallery/application/usecases/build_inspiration_gallery_view_usecase.dart';
 import 'package:app/features/inspiration_gallery/application/usecases/build_inspiration_product_details_route_args_usecase.dart';
 import 'package:app/features/inspiration_gallery/application/usecases/load_inspiration_gallery_usecase.dart';
+import 'package:app/features/inspiration_gallery/application/usecases/refresh_inspiration_gallery_usecase.dart';
 import 'package:app/features/inspiration_gallery/application/usecases/toggle_inspiration_wishlist_usecase.dart';
 import 'package:app/features/inspiration_gallery/application/usecases/watch_inspiration_wishlist_usecase.dart';
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_gallery_item.dart';
@@ -11,6 +12,11 @@ import 'package:app/features/inspiration_gallery/domain/entities/inspiration_wis
 import 'package:app/features/inspiration_gallery/presentation/cubit/inspiration_gallery_cubit.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'dart:async';
+import 'package:app/features/inspiration_gallery/application/usecases/watch_inspiration_gallery_usecase.dart';
+
+class _MockWatchGallery extends Mock
+    implements WatchInspirationGalleryUseCase {}
 
 class _MockLoadInspirationGalleryUseCase extends Mock
     implements LoadInspirationGalleryUseCase {}
@@ -21,6 +27,9 @@ class _MockWatchInspirationWishlistUseCase extends Mock
 class _MockToggleInspirationWishlistUseCase extends Mock
     implements ToggleInspirationWishlistUseCase {}
 
+class _MockRefreshInspirationGalleryUseCase extends Mock
+    implements RefreshInspirationGalleryUseCase {}
+
 void main() {
   late _MockLoadInspirationGalleryUseCase loadGallery;
   late _MockWatchInspirationWishlistUseCase watchWishlist;
@@ -30,6 +39,47 @@ void main() {
     loadGallery = _MockLoadInspirationGalleryUseCase();
     watchWishlist = _MockWatchInspirationWishlistUseCase();
     toggleWishlist = _MockToggleInspirationWishlistUseCase();
+  });
+
+  test('empty catalog update clears previously displayed items', () async {
+    final updates = StreamController<List<InspirationGalleryItem>>();
+    final watch = _MockWatchGallery();
+    when(() => watch()).thenAnswer((_) => updates.stream);
+    when(() => watchWishlist()).thenAnswer((_) => const Stream.empty());
+    when(() => loadGallery()).thenAnswer(
+      (_) async => const Success([
+        InspirationGalleryItem(
+          id: 'gate',
+          title: 'Gate',
+          tag: '',
+          allTags: [],
+          displayTags: [],
+          description: '',
+          category: 'Main Gates',
+          categoryId: 'main_gate',
+          subCategory: '',
+          subCategoryId: '',
+          imageUrl: 'https://example.com/a.jpg',
+        ),
+      ]),
+    );
+    final cubit = InspirationGalleryCubit(
+      const BuildInspirationGalleryRouteContextUseCase(),
+      const BuildInspirationGalleryViewUseCase(),
+      const BuildInspirationProductDetailsRouteArgsUseCase(),
+      loadGallery,
+      watchWishlist,
+      toggleWishlist,
+      watchGallery: watch,
+    );
+    await cubit.initialize(const InspirationGalleryRoutePayload());
+    expect(cubit.state.items, hasLength(1));
+    updates.add([]);
+    await Future<void>.delayed(Duration.zero);
+    expect(cubit.state.items, isEmpty);
+    expect(cubit.state.visibleItems, isEmpty);
+    await cubit.close();
+    await updates.close();
   });
 
   test(
@@ -219,6 +269,26 @@ void main() {
     expect(kitchenTags, containsAll(['Kitchen Cabinets', 'Pantry']));
     expect(kitchenTags, isNot(contains('Modern Gate')));
 
+    await cubit.close();
+  });
+
+  test('manual refresh requests a forced catalog refresh', () async {
+    final refreshGallery = _MockRefreshInspirationGalleryUseCase();
+    when(() => refreshGallery(forceRefresh: true)).thenAnswer((_) async {});
+
+    final cubit = InspirationGalleryCubit(
+      const BuildInspirationGalleryRouteContextUseCase(),
+      const BuildInspirationGalleryViewUseCase(),
+      const BuildInspirationProductDetailsRouteArgsUseCase(),
+      loadGallery,
+      watchWishlist,
+      toggleWishlist,
+      refreshGallery: refreshGallery,
+    );
+
+    await cubit.refresh();
+
+    verify(() => refreshGallery(forceRefresh: true)).called(1);
     await cubit.close();
   });
 }

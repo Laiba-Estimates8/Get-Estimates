@@ -5,14 +5,31 @@ import 'package:app/core/result/result.dart';
 import 'package:app/features/messaging/data/datasources/messaging_remote_datasource.dart';
 import 'package:app/features/messaging/domain/entities/messaging_models.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../domain/repositories/public_lead_conversation.dart';
+import '../datasources/public_lead_retry_store.dart';
 
-class PublicLeadChatRepository {
-  PublicLeadChatRepository(this._remoteDataSource, this._firestore);
+class PublicLeadChatRepository implements PublicLeadConversation {
+  PublicLeadChatRepository(
+    this._remoteDataSource,
+    this._firestore, {
+    String Function()? createMessageId,
+    PublicLeadRetryStore? retryStore,
+  }) : _retryStore = retryStore ?? PublicLeadRetryStore.instance,
+       _createMessageId =
+           createMessageId ??
+           (() => _firestore.collection('fabricator_public_threads').doc().id);
+
+  final String Function() _createMessageId;
 
   final MessagingRemoteDataSource _remoteDataSource;
   final FirebaseFirestore _firestore;
+  final PublicLeadRetryStore _retryStore;
 
-  Stream<Result<PublicLeadChatSnapshot>> watchThread(String threadId) async* {
+  @override
+  Stream<Result<PublicLeadChatSnapshot>> watchThread(
+    String threadId, {
+    int limit = 50,
+  }) async* {
     final uid = _remoteDataSource.currentUserId() ?? '';
     if (uid.isEmpty) {
       yield const Success(
@@ -76,10 +93,10 @@ class PublicLeadChatRepository {
           },
         );
     final messageSub = _remoteDataSource
-        .watchPublicLeadMessages(normalizedThreadId)
+        .watchPublicLeadMessages(normalizedThreadId, limit: limit)
         .listen(
           (docs) {
-            messages = docs
+            messages = docs.reversed
                 .map(
                   (doc) => PublicLeadChatMessage(
                     id: doc.id,
@@ -112,6 +129,7 @@ class PublicLeadChatRepository {
     yield* controller.stream;
   }
 
+  @override
   Future<Result<void>> sendMessage({
     required String threadId,
     required String text,
@@ -122,24 +140,43 @@ class PublicLeadChatRepository {
       return const ResultFailure(AuthFailure('Sign in again to continue.'));
     }
     final trimmed = text.trim();
+    final normalizedThreadId = threadId.trim();
+    if (normalizedThreadId.isEmpty || normalizedThreadId.contains('/')) {
+      return const ResultFailure(
+        ValidationFailure('This public lead conversation is unavailable.'),
+      );
+    }
     if (trimmed.isEmpty) {
       return const ResultFailure(
         ValidationFailure('Write your message first.'),
       );
     }
     try {
-      await _remoteDataSource.sendPublicLeadMessage(
-        threadId: threadId,
+      final key = _retryStore.fingerprint(
         uid: uid,
+        threadId: normalizedThreadId,
         text: trimmed,
         imageBase64: imageBase64,
       );
+      final messageId = await _retryStore.acquire(key, _createMessageId);
+      if (_remoteDataSource.currentUserId() != uid) {
+        return const ResultFailure(AuthFailure('Sign in again to continue.'));
+      }
+      await _remoteDataSource.sendPublicLeadMessage(
+        threadId: normalizedThreadId,
+        uid: uid,
+        text: trimmed,
+        imageBase64: imageBase64,
+        messageId: messageId,
+      );
+      await _retryStore.complete(key, messageId);
       return const Success<void>(null);
     } catch (error) {
       return ResultFailure(PersistenceFailure('$error'));
     }
   }
 
+  @override
   Future<Result<void>> reportConversation({
     required String threadId,
     required String reportedUserId,
@@ -170,6 +207,7 @@ class PublicLeadChatRepository {
     }
   }
 
+  @override
   Future<Result<void>> blockUser(String blockedUserId) async {
     final uid = _remoteDataSource.currentUserId() ?? '';
     if (uid.isEmpty || blockedUserId.isEmpty || uid == blockedUserId) {

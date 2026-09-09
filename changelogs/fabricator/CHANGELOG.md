@@ -4,6 +4,7 @@ This folder tracks day-wise changes for `apps/fabricator-app`.
 
 ## Latest Entries
 
+- [2026-09-09](./2026-09-09.md) - Removed the duplicate native logo frame, clarified professional role descriptions, moved WhatsApp OTP feedback inline, enabled simulator review login, aligned the shared inspiration journey, and matched Homeowner back-button styling.
 - [2026-09-07](./2026-09-07.md) - Added Projects scroll clearance above the navigation bar; rechecked local image AI, which remains unreliable.
 
 - [2026-09-01](./2026-09-01.md) - Unified Fabricator and Designer inspiration images behind a persistent thumbnail-first cache.

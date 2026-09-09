@@ -13,8 +13,26 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:get_it/get_it.dart';
+import 'package:app/features/messaging/data/repositories/public_lead_chat_repository.dart';
+import 'package:app/features/messaging/domain/repositories/public_lead_conversation.dart';
+import 'package:app/features/messaging/presentation/cubit/public_lead_chat_cubit.dart';
 
 void registerMessagingDependencies(GetIt getIt) {
+  if (!getIt.isRegistered<PublicLeadConversation>()) {
+    getIt.registerLazySingleton<PublicLeadConversation>(
+      () => PublicLeadChatRepository(
+        getIt<MessagingRemoteDataSource>(),
+        getIt<FirebaseFirestore>(),
+      ),
+    );
+  }
+  if (!getIt.isRegistered<PublicLeadChatCubit>()) {
+    getIt.registerFactory<PublicLeadChatCubit>(
+      () => PublicLeadChatCubit(
+        PublicLeadConversationActions(getIt<PublicLeadConversation>()),
+      ),
+    );
+  }
   if (!getIt.isRegistered<MessagingLocalDataSource>()) {
     getIt.registerLazySingleton<MessagingLocalDataSource>(
       MessagingLocalDataSource.new,
