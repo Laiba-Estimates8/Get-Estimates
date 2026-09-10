@@ -30,7 +30,8 @@ class InspirationGalleryLocalDataSource {
   static const _cachedGalleryItemsKey = 'inspiration.cachedGalleryItems.v4';
   static const _cachedGallerySavedAtKey =
       'inspiration.cachedGalleryItems.savedAt.v4';
-  static const _savedWishlistKey = 'inspiration.savedWishlist';
+  static String _savedWishlistKey(String ownerId) =>
+      'inspiration.savedWishlist.v2.${Uri.encodeComponent(ownerId)}';
   static const _carouselCacheVersion = 'v1';
 
   final Duration cacheLifetime;
@@ -119,7 +120,6 @@ class InspirationGalleryLocalDataSource {
     required String nextCursor,
     required bool hasMore,
   }) async {
-    if (items.isEmpty) return;
     final preferences = await SharedPreferences.getInstance();
     await preferences.setString(
       _carouselKey(surface),
@@ -136,10 +136,11 @@ class InspirationGalleryLocalDataSource {
   String _carouselKey(InspirationFeedSurface surface) =>
       'inspiration.carousel.${surface.wireValue}.$_carouselCacheVersion';
 
-  Future<Map<String, String>> loadWishlist() async {
+  Future<Map<String, String>> loadWishlist({String ownerId = 'guest'}) async {
     final preferences = await SharedPreferences.getInstance();
     final raw =
-        preferences.getStringList(_savedWishlistKey) ?? const <String>[];
+        preferences.getStringList(_savedWishlistKey(ownerId)) ??
+        const <String>[];
     final map = <String, String>{};
     for (final entry in raw) {
       final parts = entry.split('|');
@@ -149,11 +150,14 @@ class InspirationGalleryLocalDataSource {
     return map;
   }
 
-  Future<void> saveWishlist(Map<String, String> items) async {
+  Future<void> saveWishlist(
+    Map<String, String> items, {
+    String ownerId = 'guest',
+  }) async {
     final preferences = await SharedPreferences.getInstance();
     final encoded = items.entries
         .map((entry) => '${entry.key}|${entry.value}')
         .toList(growable: false);
-    await preferences.setStringList(_savedWishlistKey, encoded);
+    await preferences.setStringList(_savedWishlistKey(ownerId), encoded);
   }
 }

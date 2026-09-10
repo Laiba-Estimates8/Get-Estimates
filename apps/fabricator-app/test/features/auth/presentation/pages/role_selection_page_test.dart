@@ -76,6 +76,14 @@ void main() {
       expect(find.text('Home Owner'), findsNothing);
       expect(find.text('Fabricator'), findsOneWidget);
       expect(find.text('Designer'), findsOneWidget);
+      expect(
+        find.text('I provide fabrication and installation services'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('I provide architecture and interior design services'),
+        findsOneWidget,
+      );
       expect(find.byType(InkWell), findsNWidgets(2));
       expect(tester.takeException(), isNull);
     },

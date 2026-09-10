@@ -896,7 +896,6 @@ class _ArchitectInspirationCarousel extends StatefulWidget {
 
 class _ArchitectInspirationCarouselState
     extends State<_ArchitectInspirationCarousel> {
-  static const _virtualItemCount = 1000000;
   final _controller = PageController(viewportFraction: 1.0);
   Timer? _autoSlideTimer;
   int _currentIndex = 0;
@@ -992,10 +991,9 @@ class _ArchitectInspirationCarouselState
     _warmVisibleWindow(items, _currentIndex);
     final width = MediaQuery.sizeOf(context).width;
     final carouselHeight = (width * .62).clamp(232.0, 300.0);
-    if (!_hasPositionedController) {
+    if (!_hasPositionedController || _currentIndex >= items.length * 3) {
       _hasPositionedController = true;
-      final midpoint = _virtualItemCount ~/ 2;
-      final initialPage = midpoint - (midpoint % items.length);
+      final initialPage = items.length;
       _currentIndex = initialPage;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _controller.hasClients) {
@@ -1010,55 +1008,71 @@ class _ArchitectInspirationCarouselState
           height: carouselHeight,
           child: ClipRRect(
             borderRadius: BorderRadius.circular(20),
-            child: PageView.builder(
-              controller: _controller,
-              physics: const ClampingScrollPhysics(),
-              itemCount: _virtualItemCount,
-              onPageChanged: (index) {
-                _currentIndex = index;
-                _warmVisibleWindow(items, index);
-                _startAutoSlide(items.length);
-              },
-              itemBuilder: (context, index) {
-                final item = items[index % items.length];
-                void openItem() {
-                  final cubit = context.read<InspirationGalleryCubit>();
-                  context.pushNamed(
-                    AppRouter.fabricatorInspirationProductDetails,
-                    extra: cubit.buildProductRouteArguments(item),
-                  );
+            child: NotificationListener<ScrollEndNotification>(
+              onNotification: (notification) {
+                if (notification.depth != 0) return false;
+                if (_currentIndex < items.length ||
+                    _currentIndex >= items.length * 2) {
+                  final middlePage =
+                      items.length + _currentIndex % items.length;
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (!mounted || !_controller.hasClients) return;
+                    _currentIndex = middlePage;
+                    _controller.jumpToPage(middlePage);
+                  });
                 }
+                return false;
+              },
+              child: PageView.builder(
+                controller: _controller,
+                physics: const ClampingScrollPhysics(),
+                itemCount: items.length * 3,
+                onPageChanged: (index) {
+                  _currentIndex = index;
+                  _warmVisibleWindow(items, index);
+                  _startAutoSlide(items.length);
+                },
+                itemBuilder: (context, index) {
+                  final item = items[index % items.length];
+                  void openItem() {
+                    final cubit = context.read<InspirationGalleryCubit>();
+                    context.pushNamed(
+                      AppRouter.fabricatorInspirationProductDetails,
+                      extra: cubit.buildProductRouteArguments(item),
+                    );
+                  }
 
-                return Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    onTap: openItem,
-                    onDoubleTap: openItem,
-                    borderRadius: BorderRadius.circular(20),
-                    child: Ink(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: const Color(0x1A0F172A)),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x12000000),
-                            blurRadius: 5,
-                            offset: Offset(0, 2),
+                  return Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: openItem,
+                      onDoubleTap: openItem,
+                      borderRadius: BorderRadius.circular(20),
+                      child: Ink(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: const Color(0x1A0F172A)),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x12000000),
+                              blurRadius: 5,
+                              offset: Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(20),
+                          child: FirestoreImage(
+                            uri: item.imageUrl,
+                            fit: BoxFit.cover,
+                            fadeInDuration: Duration.zero,
                           ),
-                        ],
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(20),
-                        child: FirestoreImage(
-                          uri: item.imageUrl,
-                          fit: BoxFit.cover,
-                          fadeInDuration: Duration.zero,
                         ),
                       ),
                     ),
-                  ),
-                );
-              },
+                  );
+                },
+              ),
             ),
           ),
         ),

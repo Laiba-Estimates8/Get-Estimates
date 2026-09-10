@@ -1,12 +1,12 @@
 import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
 import '../../domain/design_upload.dart';
 import 'architect_design_upload_page.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:app/core/di/injector.dart';
+import '../../domain/designer_library.dart';
+import '../cubit/designer_library_cubit.dart';
 import 'package:flutter/material.dart';
 import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/features/architect_workspace/data/architect_workspace_store.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_action_sheets.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_motion.dart';
 import 'architect_design_preview_page.dart';
@@ -34,30 +34,31 @@ class _ArchitectDesignLibraryPageState
     extends State<ArchitectDesignLibraryPage> {
   _DesignLibraryFilter _filter = _DesignLibraryFilter.pending;
   String _search = '';
+  late final DesignerLibraryCubit _library = getIt<DesignerLibraryCubit>();
+
+  @override
+  void dispose() {
+    _library.close();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) {
-      return const Center(child: Text('Sign in to view your design library.'));
-    }
     return Scaffold(
       backgroundColor: AppColors.pageBackground(context),
       body: SafeArea(
-        child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-          stream: FirebaseFirestore.instance
-              .collection('product_drafts')
-              .where('uid', isEqualTo: uid)
-              .where('role', isEqualTo: 'architect')
-              .where('ownerRole', isEqualTo: 'architect')
-              .where('type', isEqualTo: 'architect_design')
-              .snapshots(),
+        child: StreamBuilder<DesignerLibraryState>(
+          stream: _library.stream,
+          initialData: _library.state,
           builder: (context, snapshot) {
-            if (snapshot.hasError) return _buildError(context);
-            final docs = snapshot.data?.docs ?? const [];
-            final sorted = [...docs]
-              ..sort((a, b) => _time(b).compareTo(_time(a)));
-            final filtered = sorted.where(_matchesFilter).toList();
+            final state = snapshot.data ?? _library.state;
+            if (!state.signedIn) {
+              return const Center(
+                child: Text('Sign in to view your design library.'),
+              );
+            }
+            if (state.failed) return _buildError(context);
+            final filtered = state.visible;
             return ListView(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(
@@ -75,9 +76,10 @@ class _ArchitectDesignLibraryPageState
                   children: [
                     Expanded(
                       child: TextField(
-                        onChanged: (value) => setState(
-                          () => _search = value.trim().toLowerCase(),
-                        ),
+                        onChanged: (value) {
+                          _search = value.trim().toLowerCase();
+                          _library.search(_search);
+                        },
                         decoration: InputDecoration(
                           hintText: 'Search designs...',
                           prefixIcon: const Icon(Icons.search_rounded),
@@ -97,8 +99,7 @@ class _ArchitectDesignLibraryPageState
                   ],
                 ),
                 const SizedBox(height: 18),
-                if (snapshot.connectionState == ConnectionState.waiting &&
-                    !snapshot.hasData)
+                if (state.loading)
                   const Center(child: CircularProgressIndicator())
                 else if (filtered.isEmpty && _search.isNotEmpty)
                   const _EmptyLibrary(
@@ -135,6 +136,7 @@ class _ArchitectDesignLibraryPageState
                       final documentId = entry.value.id;
                       final url = (data['assetUrl'] ?? '').toString();
                       return ArchitectDesignCard(
+                        deleteDesign: _library.deleteDraft,
                         initial: DesignUploadDraft(
                           documentId: documentId,
                           title: name,
@@ -192,12 +194,7 @@ class _ArchitectDesignLibraryPageState
     );
   }
 
-  static DateTime _time(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
-    final value = doc.data()['createdAt'];
-    return value is Timestamp
-        ? value.toDate()
-        : DateTime.fromMillisecondsSinceEpoch(0);
-  }
+  static DateTime _time(DesignerLibraryDocument doc) => doc.createdAt;
 
   Widget _buildChrome() => ArchitectWorkspaceChrome(
     title: 'My Designs',
@@ -243,7 +240,10 @@ class _ArchitectDesignLibraryPageState
     final selected = _filter == value;
     return Expanded(
       child: GestureDetector(
-        onTap: () => setState(() => _filter = value),
+        onTap: () {
+          _filter = value;
+          _library.selectApproved(value == _DesignLibraryFilter.approved);
+        },
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 220),
           padding: const EdgeInsets.symmetric(vertical: 13),
@@ -282,23 +282,6 @@ class _ArchitectDesignLibraryPageState
     ],
   );
 
-  bool _matchesFilter(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
-    final data = doc.data();
-    if (_search.isNotEmpty &&
-        ![
-          data['title'],
-          data['fileName'],
-          data['description'],
-          data['descriptionText'],
-        ].whereType<String>().join(' ').toLowerCase().contains(_search)) {
-      return false;
-    }
-    final status = _normalizedStatus(data['status']);
-    return _filter == _DesignLibraryFilter.approved
-        ? status == 'approved'
-        : status == 'pending';
-  }
-
   static String _normalizedStatus(Object? raw) {
     final status = (raw ?? 'pending').toString().trim().toLowerCase();
     if (status == 'draft' || status == 'submitted' || status == 'review') {
@@ -312,6 +295,7 @@ class ArchitectDesignCard extends StatelessWidget {
   const ArchitectDesignCard({
     super.key,
     this.submitDesign,
+    this.deleteDesign,
     this.initial,
     required this.index,
     required this.name,
@@ -327,6 +311,7 @@ class ArchitectDesignCard extends StatelessWidget {
   final String name;
   final String documentId;
   final SubmitDesignUpload? submitDesign;
+  final Future<void> Function(String)? deleteDesign;
   final DesignUploadDraft? initial;
   final int index;
   final String status;
@@ -556,7 +541,9 @@ class ArchitectDesignCard extends StatelessWidget {
     );
     if (confirmed) {
       try {
-        await ArchitectWorkspaceStore.instance.deleteDesign(documentId);
+        final action = deleteDesign;
+        if (action == null) throw StateError('Delete is unavailable.');
+        await action(documentId);
       } catch (_) {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(

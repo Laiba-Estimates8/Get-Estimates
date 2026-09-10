@@ -58,12 +58,13 @@ class MessagingRemoteDataSource {
   }
 
   Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
-  watchPublicLeadMessages(String threadId) {
+  watchPublicLeadMessages(String threadId, {int limit = 50}) {
     return _firestore
         .collection('fabricator_public_threads')
         .doc(threadId)
         .collection('messages')
-        .orderBy('createdAt')
+        .orderBy('createdAt', descending: true)
+        .limit(limit)
         .snapshots()
         .map((snapshot) => snapshot.docs);
   }
@@ -72,6 +73,7 @@ class MessagingRemoteDataSource {
     required String threadId,
     required String uid,
     required String text,
+    required String messageId,
     String? imageBase64,
   }) async {
     final trimmed = text.trim();
@@ -81,25 +83,27 @@ class MessagingRemoteDataSource {
     final threadRef = _firestore
         .collection('fabricator_public_threads')
         .doc(threadId);
-    final messageRef = threadRef.collection('messages').doc();
-    final batch = _firestore.batch();
-    batch.set(messageRef, <String, Object?>{
-      'threadId': threadId,
-      'senderId': uid,
-      'senderRole': 'fabricator',
-      'text': trimmed,
-      'messageType': imageBase64 == null ? 'text' : 'image',
-      'imageBase64': ?imageBase64,
-      'createdAt': FieldValue.serverTimestamp(),
+    final messageRef = threadRef.collection('messages').doc(messageId);
+    await _firestore.runTransaction((transaction) async {
+      final existing = await transaction.get(messageRef);
+      if (existing.exists) return;
+      transaction.set(messageRef, <String, Object?>{
+        'threadId': threadId,
+        'senderId': uid,
+        'senderRole': 'fabricator',
+        'text': trimmed,
+        'messageType': imageBase64 == null ? 'text' : 'image',
+        'imageBase64': ?imageBase64,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      transaction.set(threadRef, <String, Object?>{
+        'lastMessage': trimmed,
+        'lastMessageSenderId': uid,
+        'lastMessageSenderRole': 'fabricator',
+        'lastMessageAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
     });
-    batch.set(threadRef, <String, Object?>{
-      'lastMessage': trimmed,
-      'lastMessageSenderId': uid,
-      'lastMessageSenderRole': 'fabricator',
-      'lastMessageAt': FieldValue.serverTimestamp(),
-      'updatedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
-    await batch.commit();
   }
 
   Stream<SupportThreadRemoteModel> watchSupportThreadSummary(String uid) {

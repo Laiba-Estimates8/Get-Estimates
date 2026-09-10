@@ -11,6 +11,7 @@ import 'package:app/core/di/modules/shell_dependencies.dart';
 import 'package:app/core/di/modules/story_dependencies.dart';
 import 'package:app/core/di/modules/subscription_dependencies.dart';
 import 'package:get_it/get_it.dart';
+import 'modules/designer_workspace_dependencies.dart';
 
 void registerFeatureModules(GetIt getIt) {
   registerAuthDependencies(getIt);
@@ -25,4 +26,5 @@ void registerFeatureModules(GetIt getIt) {
   registerEstimateDependencies(getIt);
   registerCategoryConfigDependencies(getIt);
   registerSubscriptionDependencies(getIt);
+  registerDesignerWorkspaceDependencies(getIt);
 }

@@ -8,13 +8,12 @@ import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/result/result.dart';
 import 'package:app/core/router/app_router.dart';
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/features/messaging/data/datasources/messaging_remote_datasource.dart';
-import 'package:app/features/messaging/data/repositories/public_lead_chat_repository.dart';
+import 'package:app/features/messaging/domain/repositories/public_lead_conversation.dart';
+import '../cubit/public_lead_chat_cubit.dart';
 import 'package:app/features/messaging/domain/entities/messaging_models.dart';
 import 'package:app/shared/widgets/app_status_snackbar.dart';
 import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:go_router/go_router.dart';
@@ -34,7 +33,8 @@ class _FabricatorPublicLeadChatPageState
   static const _msgTypeImage = 'image';
   static const _imagePlaceholderText = 'Photo';
 
-  late final PublicLeadChatRepository _repository;
+  late final PublicLeadConversation _repository;
+  late final PublicLeadChatCubit _chat;
   final TextEditingController _controller = TextEditingController();
   final ScrollController _scrollController = ScrollController();
 
@@ -44,14 +44,16 @@ class _FabricatorPublicLeadChatPageState
   String _peerTitle = 'Homeowner';
   String _avatarUrl = '';
   String? _popRoute;
+  String? _lastMessageId;
+  String? _firstMessageId;
+  int _previousMessageCount = 0;
+  int _draftRevision = 0;
 
   @override
   void initState() {
     super.initState();
-    _repository = PublicLeadChatRepository(
-      getIt<MessagingRemoteDataSource>(),
-      getIt<FirebaseFirestore>(),
-    );
+    _repository = getIt<PublicLeadConversation>();
+    _chat = getIt<PublicLeadChatCubit>();
   }
 
   @override
@@ -64,10 +66,12 @@ class _FabricatorPublicLeadChatPageState
     _peerTitle = RouteArgs.string(args, 'peerTitle') ?? 'Homeowner';
     _avatarUrl = RouteArgs.string(args, 'avatarUrl') ?? '';
     _popRoute = RouteArgs.string(args, AppRouter.fabricatorPopRouteKey);
+    _chat.open(_threadId);
   }
 
   @override
   void dispose() {
+    _chat.close();
     _controller.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -106,19 +110,20 @@ class _FabricatorPublicLeadChatPageState
   Future<void> _send({String? imageBase64}) async {
     if (_sending) return;
     final text = imageBase64 == null ? _controller.text.trim() : 'Photo';
+    final submittedRevision = _draftRevision;
     if (text.isEmpty) return;
     setState(() => _sending = true);
     AppStatusSnackBar.showLoading(context, message: 'Sending message...');
-    final result = await _repository.sendMessage(
-      threadId: _threadId,
-      text: text,
-      imageBase64: imageBase64,
-    );
+    final result = await _chat.send(text, imageBase64: imageBase64);
     if (!mounted) return;
     AppStatusSnackBar.dismiss(context);
     result.when(
       success: (_) {
-        if (imageBase64 == null) _controller.clear();
+        if (imageBase64 == null &&
+            submittedRevision == _draftRevision &&
+            _controller.text.trim() == text) {
+          _controller.clear();
+        }
         AppStatusSnackBar.show(
           context,
           message: 'Message sent successfully.',
@@ -162,7 +167,8 @@ class _FabricatorPublicLeadChatPageState
         }
 
         return StreamBuilder(
-          stream: _repository.watchThread(_threadId),
+          stream: _chat.stream,
+          initialData: _chat.state,
           builder: (context, snapshot) {
             final result = snapshot.data;
             final chat = result is Success<PublicLeadChatSnapshot>
@@ -172,8 +178,33 @@ class _FabricatorPublicLeadChatPageState
                 ? result.error
                 : null;
             final messages = chat?.messages ?? const <PublicLeadChatMessage>[];
-            if (messages.isNotEmpty) {
-              _scrollToBottom();
+            if (messages.length > _previousMessageCount &&
+                _firstMessageId != null &&
+                messages.first.id != _firstMessageId &&
+                messages.last.id == _lastMessageId &&
+                _scrollController.hasClients) {
+              final previousExtent = _scrollController.position.maxScrollExtent;
+              final previousOffset = _scrollController.offset;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (!mounted || !_scrollController.hasClients) return;
+                final position = _scrollController.position;
+                _scrollController.jumpTo(
+                  (previousOffset + position.maxScrollExtent - previousExtent)
+                      .clamp(
+                        position.minScrollExtent,
+                        position.maxScrollExtent,
+                      ),
+                );
+              });
+            }
+            if (messages.isNotEmpty) _firstMessageId = messages.first.id;
+            _previousMessageCount = messages.length;
+            if (messages.isNotEmpty && messages.last.id != _lastMessageId) {
+              final nearBottom =
+                  !_scrollController.hasClients ||
+                  _scrollController.position.extentAfter < 80;
+              if (_lastMessageId == null || nearBottom) _scrollToBottom();
+              _lastMessageId = messages.last.id;
             }
             final replyEnabled = chat?.replyEnabled ?? false;
             final peerTitle = chat?.peerTitle.trim().isNotEmpty == true
@@ -256,9 +287,19 @@ class _FabricatorPublicLeadChatPageState
                             data.sx(20),
                             data.sy(10),
                           ),
-                          itemCount: messages.length,
+                          itemCount: messages.length + 1,
                           itemBuilder: (context, index) {
-                            final message = messages[index];
+                            if (index == 0) {
+                              return messages.length < _chat.limit
+                                  ? const SizedBox.shrink()
+                                  : TextButton(
+                                      onPressed: _chat.loadEarlier,
+                                      child: const Text(
+                                        'Load earlier messages',
+                                      ),
+                                    );
+                            }
+                            final message = messages[index - 1];
                             final isMe =
                                 message.senderId == chat?.currentUserId;
                             final isImage =
@@ -569,7 +610,7 @@ class _FabricatorPublicLeadChatPageState
                 enabled: replyEnabled,
                 minLines: 1,
                 maxLines: 4,
-                onChanged: (_) => setState(() {}),
+                onChanged: (_) => setState(() => _draftRevision++),
                 textInputAction: TextInputAction.send,
                 onSubmitted: (_) => canSend ? _send() : null,
                 style: TextStyle(

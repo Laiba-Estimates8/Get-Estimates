@@ -76,7 +76,8 @@ class InspirationProductDetailsCubit
     final hydrate =
         isCarouselThumbnailUri(payload.previewImageUrl ?? '') ||
         ((payload.previewImageUrl ?? '').isEmpty &&
-            payload.designId.startsWith('gallery_'));
+            (payload.designId.startsWith('gallery_') ||
+                payload.designId.startsWith('product_')));
     emit(
       state.copyWith(
         details: _buildDetails(payload),

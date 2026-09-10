@@ -123,7 +123,7 @@ class InspirationGalleryCubit extends Cubit<InspirationGalleryState> {
     final watchGallery = _watchGallery;
     if (watchGallery != null) {
       _gallerySubscription = watchGallery().listen((items) {
-        if (items.isEmpty) return;
+        if (isClosed) return;
         _emitLoadedItems(items, routeContext);
       });
     }
@@ -263,6 +263,22 @@ class InspirationGalleryCubit extends Cubit<InspirationGalleryState> {
       success: (wishlist) => emit(state.copyWith(wishlist: wishlist)),
       failure: (_) {},
     );
+  }
+
+  Future<void> refresh() async {
+    final refreshGallery = _refreshGallery;
+    if (refreshGallery == null) return;
+    try {
+      await refreshGallery(forceRefresh: true);
+      if (!isClosed && state.error.isNotEmpty) {
+        emit(state.copyWith(error: ''));
+      }
+    } catch (error) {
+      if (isClosed) return;
+      emit(
+        state.copyWith(error: 'Unable to refresh designs. Please try again.'),
+      );
+    }
   }
 
   InspirationProductDetailsRoutePayload buildProductRouteArguments(

@@ -1,5 +1,5 @@
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/features/architect_workspace/data/architect_inquiry.dart';
+import '../cubit/designer_leads_cubit.dart';
 import 'package:app/features/architect_workspace/data/architect_workspace_store.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_dashboard_page.dart';
 import 'package:app/features/architect_workspace/presentation/pages/architect_profile_page.dart';
@@ -19,7 +19,6 @@ import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/features/profile/application/usecases/sign_out_usecase.dart';
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:app/core/di/injector.dart';
 import 'package:app/features/inspiration_gallery/presentation/cubit/inspiration_gallery_cubit.dart';
@@ -472,7 +471,7 @@ class _DrawerItem extends StatelessWidget {
   }
 }
 
-class _ArchitectLeadsPage extends StatelessWidget {
+class _ArchitectLeadsPage extends StatefulWidget {
   const _ArchitectLeadsPage({
     required this.onBack,
     required this.onSectionSelected,
@@ -482,28 +481,42 @@ class _ArchitectLeadsPage extends StatelessWidget {
   final ValueChanged<String> onSectionSelected;
 
   @override
+  State<_ArchitectLeadsPage> createState() => _ArchitectLeadsPageState();
+}
+
+class _ArchitectLeadsPageState extends State<_ArchitectLeadsPage> {
+  late final DesignerLeadsCubit _leads = getIt<DesignerLeadsCubit>();
+  @override
+  void dispose() {
+    _leads.close();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
     return SafeArea(
       child: ArchitectReveal(
-        child: StreamBuilder<List<ArchitectInquiry>>(
-          stream: ArchitectInquiryRepository.instance.watchArchitectInquiries(
-            uid,
-          ),
+        child: StreamBuilder<DesignerLeadsState>(
+          stream: _leads.stream,
+          initialData: _leads.state,
           builder: (context, snapshot) {
-            final leads = snapshot.data ?? const <ArchitectInquiry>[];
+            final state = snapshot.data ?? _leads.state;
+            final leads = state.visible;
             return ListView(
               padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
               children: [
                 ArchitectWorkspaceChrome(
                   title: 'Messages',
                   selected: '',
-                  onBack: onBack,
-                  onSectionSelected: onSectionSelected,
+                  onBack: widget.onBack,
+                  onSectionSelected: widget.onSectionSelected,
                   sectionLabels: const [],
                 ),
                 const SizedBox(height: 18),
-                const ArchitectWorkspaceSearch(hint: 'Search leads...'),
+                ArchitectWorkspaceSearch(
+                  hint: 'Search leads...',
+                  onChanged: _leads.search,
+                ),
                 const SizedBox(height: 20),
                 Text(
                   'Homeowner inquiries',
@@ -514,14 +527,18 @@ class _ArchitectLeadsPage extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 12),
-                if (snapshot.hasError)
+                if (state.loading)
+                  const Center(child: CircularProgressIndicator()),
+                if (state.failed)
                   const Text('Leads could not be loaded. Please try again.'),
-                if (!snapshot.hasError && leads.isEmpty)
-                  const Card(
+                if (!state.failed && !state.loading && leads.isEmpty)
+                  Card(
                     child: Padding(
                       padding: EdgeInsets.all(22),
                       child: Text(
-                        'No homeowner inquiries yet. New requests will appear here automatically.',
+                        state.query.trim().isNotEmpty
+                            ? 'No matching inquiries.'
+                            : 'No homeowner inquiries yet. New requests will appear here automatically.',
                       ),
                     ),
                   ),

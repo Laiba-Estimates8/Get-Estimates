@@ -213,12 +213,6 @@ class _LoginSignupPageFiveOtpVerificationState
         listener: (context, state) async {
           switch (state.status) {
             case OtpVerificationStatus.resendInProgress:
-              await _verificationDialog.showVerifying(
-                context,
-                title: 'Sending your WhatsApp code...',
-                message:
-                    'Please wait while we send a verification code to your WhatsApp number.',
-              );
               break;
             case OtpVerificationStatus.success:
               final navigation = state.navigation;

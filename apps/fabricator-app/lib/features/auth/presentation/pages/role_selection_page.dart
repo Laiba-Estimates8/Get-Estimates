@@ -184,7 +184,7 @@ class _RoleSelectionPageState extends State<RoleSelectionPage>
                                     icon: Icons.engineering_outlined,
                                     title: 'Fabricator',
                                     description:
-                                        'I provide window installation services',
+                                        'I provide fabrication and installation services',
                                     isSelecting:
                                         _selectingRole ==
                                         AuthUserRole.fabricator,
@@ -198,7 +198,7 @@ class _RoleSelectionPageState extends State<RoleSelectionPage>
                                     icon: Icons.architecture_outlined,
                                     title: 'Designer',
                                     description:
-                                        'I design and manage construction projects',
+                                        'I provide architecture and interior design services',
                                     isSelecting:
                                         _selectingRole ==
                                         AuthUserRole.architect,
@@ -330,7 +330,7 @@ class _InteractiveRoleCardState extends State<_InteractiveRoleCard> {
                           fontSize: 13,
                           height: 1.25,
                         ),
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ],
