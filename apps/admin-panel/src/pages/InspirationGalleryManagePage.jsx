@@ -414,26 +414,8 @@ function formatMaterialPriceBadge(row) {
     }
   }
   const mp = normalizeMaterialPricePerSqft(row.materialPricePerSqft);
-  if (mp == null) return null;
+  if (mp == null) return "PKR 0";
   return `Material · PKR/SFT ${mp.toLocaleString()}`;
-}
-
-function mergeGalleryProductPrices(rows, products) {
-  const productsById = new Map(
-    products
-      .map((product) => [String(product.sourceDocId ?? product.productId ?? "").trim(), product])
-      .filter(([productId]) => Boolean(productId)),
-  );
-  return rows.map((row) => {
-    const product = productsById.get(String(row.productId ?? "").trim());
-    if (!product) return row;
-    return {
-      ...row,
-      price: product.price,
-      materialPricePerSqft: product.materialPricePerSqft,
-      materialPricesByPillar: product.materialPricesByPillar,
-    };
-  });
 }
 
 function linkedProductIdFromRow(row) {
@@ -943,7 +925,7 @@ function InspirationGalleryManagePage() {
         try {
           const completeList = await listInspirationGalleryItems(Math.max(galleryCount, initialList.length), {
             includeProducts: false,
-            hydrateLinkedProducts: false,
+            hydrateLinkedProducts: true,
           });
           setItems(completeList);
         } catch (err) {
@@ -958,11 +940,9 @@ function InspirationGalleryManagePage() {
       try {
         const products = await listProductsForPriceManagement(5000, {
           onBatch: (batch, loadedCount) => {
-            setItems((current) => mergeGalleryProductPrices(current, batch));
             setPricingItems((current) => (loadedCount === batch.length ? batch : [...current, ...batch]));
           },
         });
-        setItems((current) => mergeGalleryProductPrices(current, products));
         setPricingItems(products);
         setPricingItemsLoaded("direct_products_v2");
       } catch (err) {
