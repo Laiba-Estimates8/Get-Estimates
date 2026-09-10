@@ -248,6 +248,13 @@ const ESTIMATE_ROUTE_CONTENT = {
     ],
   },
   "/inspiration-gallery/doors-gate/main-gate/": {
+    primaryKeyword: "main gate price in Pakistan",
+    targetKeywords: [
+      "main gate price in Pakistan",
+      "steel gate price in Pakistan",
+      "automatic gate cost in Pakistan",
+    ],
+    lastmod: "2026-09-10",
     title: "Main Gate Price in Pakistan & Cost Estimate | Get Estimates",
     description:
       "Explore steel, iron, sliding and automatic main gate prices in Pakistan. Compare designs and prepare size, finish and installation details for an estimate.",
@@ -264,6 +271,20 @@ const ESTIMATE_ROUTE_CONTENT = {
     relatedLinks: [
       ["Entrance door estimates", "/inspiration-gallery/doors-gate/entrance-door/"],
       ["Railings and grills", "/inspiration-gallery/railings-and-grills/"],
+    ],
+    faqItems: [
+      [
+        "How is a main gate price calculated in Pakistan?",
+        "Fabricators normally price a main gate from its measured width and height, steel or iron specification, sheet or decorative work, finish, hardware, opening system, transport and installation. A site measurement is needed before treating any online figure as a final quotation.",
+      ],
+      [
+        "What details should I compare in main gate quotations?",
+        "Compare the same gate dimensions, metal gauge, frame and sheet specification, hinges or rollers, lock, paint or powder coating, motor where required, transport, installation, warranty and tax treatment. A lower total may exclude important items.",
+      ],
+      [
+        "Do sliding and automatic gates cost more than swing gates?",
+        "They can cost more because tracks, rollers, motors, sensors, controls, electrical work and commissioning add to the fabrication scope. The available driveway space and gate weight also affect the suitable system.",
+      ],
     ],
   },
   "/inspiration-gallery/doors-gate/entrance-door/": {
@@ -286,6 +307,13 @@ const ESTIMATE_ROUTE_CONTENT = {
     ],
   },
   "/inspiration-gallery/doors-gate/room-door/": {
+    primaryKeyword: "room door price in Pakistan",
+    targetKeywords: [
+      "room door price in Pakistan",
+      "wooden room door price in Pakistan",
+      "fibre door price in Pakistan",
+    ],
+    lastmod: "2026-09-10",
     title: "Room Door Price in Pakistan & Cost Estimate | Get Estimates",
     description:
       "Compare wooden, fibre, steel and sliding room door prices in Pakistan. Prepare quantity, size, frame, hardware, finish and installation details for an estimate.",
@@ -303,8 +331,29 @@ const ESTIMATE_ROUTE_CONTENT = {
       ["Entrance door estimates", "/inspiration-gallery/doors-gate/entrance-door/"],
       ["Wardrobe estimates", "/inspiration-gallery/wardrobe-panels/"],
     ],
+    faqItems: [
+      [
+        "What affects room door prices in Pakistan?",
+        "The main factors are door quantity, leaf and frame dimensions, solid wood or engineered material, surface finish, lockset, hinges, handles, delivery and fitting. Custom sizes, premium hardware and detailed carving usually increase the quotation.",
+      ],
+      [
+        "Should a room door quotation include the frame and hardware?",
+        "Ask the fabricator to state this clearly. Some quotations cover only the shutter, while others include the frame, architrave, hinges, lock, handles, polish or paint and installation. Compare the same scope before choosing a price.",
+      ],
+      [
+        "How do I prepare measurements for a room door estimate?",
+        "Record the opening width and height, wall thickness, opening direction and number of doors. Note whether an old frame must be removed and add clear photos. The fabricator should verify final site dimensions before production.",
+      ],
+    ],
   },
   "/inspiration-gallery/windows/": {
+    primaryKeyword: "aluminium window price in Pakistan",
+    targetKeywords: [
+      "aluminium window price in Pakistan",
+      "UPVC window price in Pakistan",
+      "window price per square foot Pakistan",
+    ],
+    lastmod: "2026-09-10",
     title: "UPVC & Aluminium Window Prices Pakistan | Get Estimates",
     description:
       "Compare UPVC, aluminium, glass and sliding window prices in Pakistan. Prepare dimensions, glass, hardware and installation details for a cost estimate.",
@@ -322,8 +371,29 @@ const ESTIMATE_ROUTE_CONTENT = {
       ["Safety grill estimates", "/inspiration-gallery/railings-and-grills/safety-grills/"],
       ["Room design projects", "/inspiration-gallery/space-designer/"],
     ],
+    faqItems: [
+      [
+        "How are aluminium and UPVC window prices calculated?",
+        "Window estimates start with measured frame area and configuration, then account for the aluminium or UPVC profile, reinforcement, glass specification, mesh, locks, handles, removal, delivery and installation. Rates are not comparable unless these specifications match.",
+      ],
+      [
+        "Does window price per square foot include glass and installation?",
+        "Not always. Ask whether the quoted unit rate includes the selected glass thickness and type, frame profile, hardware, mesh, sealants, transport, removal of existing windows and fitting. Request exclusions in writing.",
+      ],
+      [
+        "What should I measure before requesting a window estimate?",
+        "Measure each opening's width and height, count the required windows and note fixed, sliding or casement operation. Record wall condition, floor access, colour, glazing, ventilation and security requirements for site verification.",
+      ],
+    ],
   },
   "/inspiration-gallery/wardrobe-panels/": {
+    primaryKeyword: "wardrobe cost in Pakistan",
+    targetKeywords: [
+      "wardrobe cost in Pakistan",
+      "built in wardrobe price in Pakistan",
+      "sliding wardrobe cost in Pakistan",
+    ],
+    lastmod: "2026-09-10",
     title: "Wardrobe Cost in Pakistan: Built-in & Sliding | Get Estimates",
     description:
       "Compare built-in, sliding and walk-in wardrobe costs in Pakistan. Prepare dimensions, board, finish, storage, hardware and installation details for a quotation.",
@@ -341,8 +411,29 @@ const ESTIMATE_ROUTE_CONTENT = {
       ["Clothing wardrobe estimates", "/inspiration-gallery/wardrobe-panels/clothing-wardrobes/"],
       ["Kitchen wardrobe ideas", "/inspiration-gallery/wardrobe-panels/kitchen-wardrobes/"],
     ],
+    faqItems: [
+      [
+        "How is wardrobe cost calculated in Pakistan?",
+        "Wardrobe cost depends on measured width, height and depth, internal sections, board and backing specification, laminate or veneer finish, shutter style, drawers, hanging accessories, hardware, lighting, delivery and installation.",
+      ],
+      [
+        "Are sliding wardrobes more expensive than hinged wardrobes?",
+        "They may be when the design uses premium tracks, large shutters, mirrors, soft-close hardware or extra structural support. Hinged designs can also become more expensive with detailed fronts, many drawers or premium hinges, so compare complete specifications.",
+      ],
+      [
+        "What should a wardrobe quotation include?",
+        "Ask for board type and thickness, back panel, edge treatment, finish, internal layout, shutters, handles, tracks or hinges, drawer channels, accessories, lighting, transport, installation, taxes and warranty. Confirm the final site measurement before fabrication.",
+      ],
+    ],
   },
   "/inspiration-gallery/ceilings/": {
+    primaryKeyword: "false ceiling cost per sq ft in Pakistan",
+    targetKeywords: [
+      "false ceiling cost per sq ft in Pakistan",
+      "gypsum ceiling price in Pakistan",
+      "POP ceiling cost in Pakistan",
+    ],
+    lastmod: "2026-09-10",
     title: "False Ceiling Cost per Sq Ft Pakistan | Get Estimates",
     description:
       "Compare false ceiling costs per square foot in Pakistan for gypsum, POP, wood and aluminium. Prepare area, design, lighting and installation details.",
@@ -359,6 +450,20 @@ const ESTIMATE_ROUTE_CONTENT = {
     relatedLinks: [
       ["Living room ceiling ideas", "/inspiration-gallery/ceilings/living-room/"],
       ["Bedroom ceiling ideas", "/inspiration-gallery/ceilings/bedroom/"],
+    ],
+    faqItems: [
+      [
+        "How is false ceiling cost per square foot calculated in Pakistan?",
+        "Start with the measured covered area, then specify gypsum, POP, wood, aluminium or a mixed system. Framing, levels, curves, coves, cut-outs, lighting, electrical work, paint, access, wastage and installation location affect the final quotation.",
+      ],
+      [
+        "Does a false ceiling square-foot rate include lights and paint?",
+        "Not necessarily. Some rates cover only framing and boards or POP work. Ask whether wiring, fixtures, LED strips, cut-outs, coves, primer, paint, scaffolding, transport and finishing are included before comparing totals.",
+      ],
+      [
+        "How do I measure a room for a false ceiling estimate?",
+        "Record room length and width to calculate the base area, plus ceiling height and the size of any excluded sections. Mark planned levels, borders, coves, curves, fans, lights, access panels and existing services for professional site verification.",
+      ],
     ],
   },
   "/inspiration-gallery/space-designer/": {

@@ -1,0 +1,627 @@
+# Fabricator / Architect source inventory — 9 September 2026
+
+File existence is not proof of route reachability, completed behavior or passing tests. See the companion detailed review for disabled routes and source limitations.
+
+Dart library files: 467. Test files: 80. Route constants: 66.
+
+## Route constants
+
+- splash → /
+- onboardingTwo → /onboarding-2
+- roleSelection → /choose-role
+- architectWorkspace → /role/architect
+- architectDashboard → /role/architect/dashboard
+- architectProjects → /role/architect/projects
+- architectProfile → /role/architect/profile
+- loginSignupOne → /login-signup-1
+- loginSignupThreeSignUpForm → /login-signup-3-sign-up-form
+- loginSignupFourPhoneNumber → /login-signup-4-phone-number
+- loginSignupFiveOtpVerification → /login-signup-5-otp-verification
+- loginSignupSixSignIn → /login-signup-6-sign-in
+- resetPassword → /reset-password
+- changePassword → /change-password
+- fabricatorVerification → /fabricator-verification
+- architectVerification → /architect-verification
+- architectApprovalPending → /architect-approval-pending
+- fabricatorApprovalPending → /fabricator-approval-pending
+- fabricatorInterface → /role/fabricator
+- fabricatorLetsCalculate → /role/fabricator/page-2
+- fabricatorLetsCalculateDoorsGate → /role/fabricator/page-2-doors-gate
+- fabricatorWardrobePanels → /role/fabricator/page-2-wardrobe-panels
+- fabricatorAluminumPanels → /role/fabricator/page-2-aluminum-panels
+- fabricatorAluminumPanelsDetails → /role/fabricator/page-2-aluminum-panels-details
+- fabricatorAluminumPanelsDesign → /role/fabricator/page-2-aluminum-panels-design
+- fabricatorAluminumPanelsSummary → /role/fabricator/page-2-aluminum-panels-summary
+- fabricatorSpaceDesigner → /role/fabricator/page-2-space-designer
+- fabricatorSafetyGrills → /role/fabricator/page-2-safety-grills
+- fabricatorSafetyGrillsStyle → /role/fabricator/page-2-safety-grills-style
+- fabricatorSafetyGrillsDimensions → /role/fabricator/page-2-safety-grills-dimensions
+- fabricatorSafetyGrillsEstimate → /role/fabricator/page-2-safety-grills-estimate
+- fabricatorMainGateEstimate → /role/fabricator/page-2-main-gate-estimate
+- fabricatorInspirationGallery → /role/fabricator/page-2-inspiration-gallery
+- fabricatorInspirationProductDetails → /role/fabricator/page-2-inspiration-product-details
+- fabricatorFullScreenImageGallery → /role/fabricator/page-2-inspiration-full-screen-gallery
+- fabricatorWindowEstimate → /role/fabricator/page-2-window-estimate
+- fabricatorWindowEstimateDetails → /role/fabricator/page-2-window-estimate-details
+- fabricatorWindowEstimateType → /role/fabricator/page-2-window-estimate-type
+- fabricatorWindowEstimateSummary → /role/fabricator/page-2-window-estimate-summary
+- fabricatorEstimatePreview → /role/fabricator/estimates/preview
+- fabricatorNotification → /role/fabricator/notification
+- fabricatorNotifications → /role/fabricator/notifications
+- fabricatorMessages → /role/fabricator/messages
+- fabricatorEstimates → /role/fabricator/estimates
+- fabricatorProjects → /role/fabricator/projects
+- fabricatorProfile → /role/fabricator/profile
+- fabricatorMyProfile → /role/fabricator/my-profile
+- fabricatorPublicProfile → /public/fabricator/:slug
+- fabricatorSubscriptionPlans → /role/fabricator/profile/subscription
+- fabricatorSubscriptionPayment → /role/fabricator/profile/subscription/payment
+- architectSubscription → /role/architect/profile/subscription
+- fabricatorEditProfile → /role/fabricator/profile/edit
+- fabricatorPastProjects → /role/fabricator/profile/past-projects
+- fabricatorPastProjectDetails → /role/fabricator/profile/past-projects/details
+- fabricatorEditPastProject → /role/fabricator/profile/past-projects/edit
+- fabricatorHelp → /role/fabricator/help
+- fabricatorLiveChat → /role/fabricator/help/live-chat
+- fabricatorPublicLeadChat → /role/fabricator/messages/public
+- fabricatorBidChat → /role/fabricator/projects/bids/chat
+- fabricatorProjectBids → /role/fabricator/projects/bids
+- fabricatorSubmitBid → /role/fabricator/projects/bids/submit
+- fabricatorViewSubmittedBid → /role/fabricator/projects/bids/view-submitted
+- fabricatorMainGate → /role/fabricator/main-gate
+- fabricatorWindowsEstimate → /role/fabricator/windows-estimate
+- fabricatorSafetyGrillsHub → /role/fabricator/safety-grills
+- fabricatorWardrobePanelsHub → /role/fabricator/wardrobe-panels
+
+## Library files
+
+- apps/fabricator-app/lib/app.dart
+- apps/fabricator-app/lib/bootstrap.dart
+- apps/fabricator-app/lib/core/app_footer_version_label.dart
+- apps/fabricator-app/lib/core/config/data/datasources/fabricator_category_remote_data_source.dart
+- apps/fabricator-app/lib/core/di/core_module.dart
+- apps/fabricator-app/lib/core/di/feature_modules.dart
+- apps/fabricator-app/lib/core/di/injector.dart
+- apps/fabricator-app/lib/core/di/modules/auth_dependencies.dart
+- apps/fabricator-app/lib/core/di/modules/bid_project_dependencies.dart
+- apps/fabricator-app/lib/core/di/modules/category_config_dependencies.dart
+- apps/fabricator-app/lib/core/di/modules/core_dependencies.dart
+- apps/fabricator-app/lib/core/di/modules/estimate_dependencies.dart
+- apps/fabricator-app/lib/core/di/modules/inspiration_dependencies.dart
+- apps/fabricator-app/lib/core/di/modules/messaging_dependencies.dart
+- apps/fabricator-app/lib/core/di/modules/notification_dependencies.dart
+- apps/fabricator-app/lib/core/di/modules/past_projects_dependencies.dart
+- apps/fabricator-app/lib/core/di/modules/profile_dependencies.dart
+- apps/fabricator-app/lib/core/di/modules/shell_dependencies.dart
+- apps/fabricator-app/lib/core/di/modules/story_dependencies.dart
+- apps/fabricator-app/lib/core/di/modules/subscription_dependencies.dart
+- apps/fabricator-app/lib/core/errors/failures.dart
+- apps/fabricator-app/lib/core/fabricator/fabricator_account_state.dart
+- apps/fabricator-app/lib/core/home_owner/aluminum_glass_color_options.dart
+- apps/fabricator-app/lib/core/home_owner/estimate_folder_icons.dart
+- apps/fabricator-app/lib/core/images/firestore_image_precache.dart
+- apps/fabricator-app/lib/core/images/firestore_image_uris.dart
+- apps/fabricator-app/lib/core/images/firestore_preview_aspect_ratio.dart
+- apps/fabricator-app/lib/core/localization/app_localizations.dart
+- apps/fabricator-app/lib/core/logging/fabricator_logger.dart
+- apps/fabricator-app/lib/core/logging/log_metadata.dart
+- apps/fabricator-app/lib/core/logging/log_redactor.dart
+- apps/fabricator-app/lib/core/logging/route_logging.dart
+- apps/fabricator-app/lib/core/navigation/route_args_scope.dart
+- apps/fabricator-app/lib/core/navigation/route_args.dart
+- apps/fabricator-app/lib/core/result/result.dart
+- apps/fabricator-app/lib/core/router/app_router.dart
+- apps/fabricator-app/lib/core/router/route_guards.dart
+- apps/fabricator-app/lib/core/router/route_names.dart
+- apps/fabricator-app/lib/core/router/route_payloads.dart
+- apps/fabricator-app/lib/core/services/error_monitoring_bootstrap.dart
+- apps/fabricator-app/lib/core/services/firebase_app_bootstrap.dart
+- apps/fabricator-app/lib/core/services/firebase_app_check_service.dart
+- apps/fabricator-app/lib/core/storage/local_storage_service.dart
+- apps/fabricator-app/lib/core/sync/fabricator_operation_outbox.dart
+- apps/fabricator-app/lib/core/sync/pending_fabricator_operation.dart
+- apps/fabricator-app/lib/core/sync/watch_account_polling.dart
+- apps/fabricator-app/lib/core/theme/app_colors.dart
+- apps/fabricator-app/lib/core/theme/app_theme_controller.dart
+- apps/fabricator-app/lib/core/theme/app_theme.dart
+- apps/fabricator-app/lib/core/utils/app_debug_log.dart
+- apps/fabricator-app/lib/features/architect_workspace/application/project_upload_use_cases.dart
+- apps/fabricator-app/lib/features/architect_workspace/application/workspace_recovery_usecases.dart
+- apps/fabricator-app/lib/features/architect_workspace/data/architect_inquiry.dart
+- apps/fabricator-app/lib/features/architect_workspace/data/architect_workspace_store.dart
+- apps/fabricator-app/lib/features/architect_workspace/data/design_submission_journal.dart
+- apps/fabricator-app/lib/features/architect_workspace/data/ollama_image_analysis_repository.dart
+- apps/fabricator-app/lib/features/architect_workspace/data/project_upload_repository.dart
+- apps/fabricator-app/lib/features/architect_workspace/data/workspace_design_upload_repository.dart
+- apps/fabricator-app/lib/features/architect_workspace/domain/architect_design_taxonomy.dart
+- apps/fabricator-app/lib/features/architect_workspace/domain/design_image_analysis.dart
+- apps/fabricator-app/lib/features/architect_workspace/domain/design_upload.dart
+- apps/fabricator-app/lib/features/architect_workspace/domain/project_uploads.dart
+- apps/fabricator-app/lib/features/architect_workspace/domain/workspace_recovery.dart
+- apps/fabricator-app/lib/features/architect_workspace/presentation/cubit/design_image_analysis_cubit.dart
+- apps/fabricator-app/lib/features/architect_workspace/presentation/cubit/design_upload_cubit.dart
+- apps/fabricator-app/lib/features/architect_workspace/presentation/cubit/project_upload_cubit.dart
+- apps/fabricator-app/lib/features/architect_workspace/presentation/cubit/workspace_recovery_cubit.dart
+- apps/fabricator-app/lib/features/architect_workspace/presentation/pages/architect_action_sheets.dart
+- apps/fabricator-app/lib/features/architect_workspace/presentation/pages/architect_dashboard_page.dart
+- apps/fabricator-app/lib/features/architect_workspace/presentation/pages/architect_dashboard_profile_page.dart
+- apps/fabricator-app/lib/features/architect_workspace/presentation/pages/architect_design_library_page.dart
+- apps/fabricator-app/lib/features/architect_workspace/presentation/pages/architect_design_preview_page.dart
+- apps/fabricator-app/lib/features/architect_workspace/presentation/pages/architect_design_upload_page.dart
+- apps/fabricator-app/lib/features/architect_workspace/presentation/pages/architect_inquiry_chat_page.dart
+- apps/fabricator-app/lib/features/architect_workspace/presentation/pages/architect_inspiration_gallery_page.dart
+- apps/fabricator-app/lib/features/architect_workspace/presentation/pages/architect_motion.dart
+- apps/fabricator-app/lib/features/architect_workspace/presentation/pages/architect_portfolio_studio_page.dart
+- apps/fabricator-app/lib/features/architect_workspace/presentation/pages/architect_profile_page.dart
+- apps/fabricator-app/lib/features/architect_workspace/presentation/pages/architect_projects_page.dart
+- apps/fabricator-app/lib/features/architect_workspace/presentation/pages/architect_services_rates_page.dart
+- apps/fabricator-app/lib/features/architect_workspace/presentation/pages/architect_workspace_shell_page.dart
+- apps/fabricator-app/lib/features/architect_workspace/presentation/widgets/architect_description_ai_button.dart
+- apps/fabricator-app/lib/features/architect_workspace/presentation/widgets/architect_description_editor.dart
+- apps/fabricator-app/lib/features/architect_workspace/presentation/widgets/architect_description_text.dart
+- apps/fabricator-app/lib/features/architect_workspace/presentation/widgets/architect_form_widgets.dart
+- apps/fabricator-app/lib/features/architect_workspace/presentation/widgets/architect_recent_projects.dart
+- apps/fabricator-app/lib/features/architect_workspace/presentation/widgets/architect_saved_dialog.dart
+- apps/fabricator-app/lib/features/architect_workspace/presentation/widgets/architect_selection_field.dart
+- apps/fabricator-app/lib/features/architect_workspace/presentation/widgets/project_upload_panel.dart
+- apps/fabricator-app/lib/features/architect_workspace/presentation/widgets/workspace_recovery_panel.dart
+- apps/fabricator-app/lib/features/auth/application/models/auth_navigation_result.dart
+- apps/fabricator-app/lib/features/auth/application/models/hybrid_otp_request_result.dart
+- apps/fabricator-app/lib/features/auth/application/models/hybrid_otp_verification_result.dart
+- apps/fabricator-app/lib/features/auth/application/models/otp_verification_route_context.dart
+- apps/fabricator-app/lib/features/auth/application/models/phone_entry_route_context.dart
+- apps/fabricator-app/lib/features/auth/application/models/phone_verification_flow_result.dart
+- apps/fabricator-app/lib/features/auth/application/models/selected_verification_license.dart
+- apps/fabricator-app/lib/features/auth/application/support/otp_auth_error_messages.dart
+- apps/fabricator-app/lib/features/auth/application/usecases/complete_guest_fabricator_profile_usecase.dart
+- apps/fabricator-app/lib/features/auth/application/usecases/fabricator_auth_session_usecase.dart
+- apps/fabricator-app/lib/features/auth/application/usecases/resend_phone_otp_usecase.dart
+- apps/fabricator-app/lib/features/auth/application/usecases/resolve_otp_verification_route_context_usecase.dart
+- apps/fabricator-app/lib/features/auth/application/usecases/resolve_phone_entry_route_context_usecase.dart
+- apps/fabricator-app/lib/features/auth/application/usecases/restore_pending_phone_auth_usecase.dart
+- apps/fabricator-app/lib/features/auth/application/usecases/start_phone_verification_usecase.dart
+- apps/fabricator-app/lib/features/auth/application/usecases/submit_otp_verification_usecase.dart
+- apps/fabricator-app/lib/features/auth/application/usecases/submit_sign_in_usecase.dart
+- apps/fabricator-app/lib/features/auth/application/usecases/validate_verification_license_usecase.dart
+- apps/fabricator-app/lib/features/auth/data/datasources/auth_flow_local_datasource.dart
+- apps/fabricator-app/lib/features/auth/data/datasources/designer_access_local_datasource.dart
+- apps/fabricator-app/lib/features/auth/data/datasources/designer_access_remote_datasource.dart
+- apps/fabricator-app/lib/features/auth/data/datasources/fabricator_guest_profile_remote_datasource.dart
+- apps/fabricator-app/lib/features/auth/data/datasources/fabricator_verification_draft_local_datasource.dart
+- apps/fabricator-app/lib/features/auth/data/datasources/phone_signup_profile_sync.dart
+- apps/fabricator-app/lib/features/auth/data/datasources/professional_access_local_datasource.dart
+- apps/fabricator-app/lib/features/auth/data/datasources/professional_access_remote_datasource.dart
+- apps/fabricator-app/lib/features/auth/data/mappers/auth_sign_up_draft_mapper.dart
+- apps/fabricator-app/lib/features/auth/data/mappers/otp_auth_exception_mapper.dart
+- apps/fabricator-app/lib/features/auth/data/mappers/pending_phone_verification_mapper.dart
+- apps/fabricator-app/lib/features/auth/data/mappers/synthetic_auth_email.dart
+- apps/fabricator-app/lib/features/auth/data/models/auth_sign_up_draft_model.dart
+- apps/fabricator-app/lib/features/auth/data/models/fabricator_verification_draft_model.dart
+- apps/fabricator-app/lib/features/auth/data/models/pending_phone_verification_model.dart
+- apps/fabricator-app/lib/features/auth/data/models/professional_access_model.dart
+- apps/fabricator-app/lib/features/auth/data/repositories/architect_verification_repository.dart
+- apps/fabricator-app/lib/features/auth/data/repositories/auth_flow_repository_impl.dart
+- apps/fabricator-app/lib/features/auth/data/repositories/authentication_repository.dart
+- apps/fabricator-app/lib/features/auth/data/repositories/designer_access_repository_impl.dart
+- apps/fabricator-app/lib/features/auth/data/repositories/fabricator_guest_profile_repository_impl.dart
+- apps/fabricator-app/lib/features/auth/data/repositories/fabricator_verification_draft_repository_impl.dart
+- apps/fabricator-app/lib/features/auth/data/repositories/fabricator_verification_repository_impl.dart
+- apps/fabricator-app/lib/features/auth/data/repositories/firestore_auth_route_repository.dart
+- apps/fabricator-app/lib/features/auth/data/repositories/professional_access_repository_impl.dart
+- apps/fabricator-app/lib/features/auth/domain/entities/auth_session_user.dart
+- apps/fabricator-app/lib/features/auth/domain/entities/auth_sign_up_draft.dart
+- apps/fabricator-app/lib/features/auth/domain/entities/fabricator_auth_access_state.dart
+- apps/fabricator-app/lib/features/auth/domain/entities/fabricator_auth_intent.dart
+- apps/fabricator-app/lib/features/auth/domain/entities/fabricator_guest_profile_input.dart
+- apps/fabricator-app/lib/features/auth/domain/entities/fabricator_verification_draft.dart
+- apps/fabricator-app/lib/features/auth/domain/entities/fabricator_verification_submission.dart
+- apps/fabricator-app/lib/features/auth/domain/entities/otp_auth_failure.dart
+- apps/fabricator-app/lib/features/auth/domain/entities/pending_phone_verification.dart
+- apps/fabricator-app/lib/features/auth/domain/entities/phone_verification_completion.dart
+- apps/fabricator-app/lib/features/auth/domain/entities/professional_access.dart
+- apps/fabricator-app/lib/features/auth/domain/entities/startup_target.dart
+- apps/fabricator-app/lib/features/auth/domain/repositories/auth_flow_repository.dart
+- apps/fabricator-app/lib/features/auth/domain/repositories/auth_route_repository.dart
+- apps/fabricator-app/lib/features/auth/domain/repositories/auth_session_repository.dart
+- apps/fabricator-app/lib/features/auth/domain/repositories/designer_access_repository.dart
+- apps/fabricator-app/lib/features/auth/domain/repositories/fabricator_guest_profile_repository.dart
+- apps/fabricator-app/lib/features/auth/domain/repositories/fabricator_verification_draft_repository.dart
+- apps/fabricator-app/lib/features/auth/domain/repositories/fabricator_verification_repository.dart
+- apps/fabricator-app/lib/features/auth/domain/repositories/professional_access_repository.dart
+- apps/fabricator-app/lib/features/auth/domain/usecases/clear_fabricator_verification_draft_usecase.dart
+- apps/fabricator-app/lib/features/auth/domain/usecases/clear_pending_phone_verification_usecase.dart
+- apps/fabricator-app/lib/features/auth/domain/usecases/complete_designer_identity_usecase.dart
+- apps/fabricator-app/lib/features/auth/domain/usecases/complete_professional_identity_usecase.dart
+- apps/fabricator-app/lib/features/auth/domain/usecases/load_auth_sign_up_draft_usecase.dart
+- apps/fabricator-app/lib/features/auth/domain/usecases/load_fabricator_verification_draft_usecase.dart
+- apps/fabricator-app/lib/features/auth/domain/usecases/load_pending_phone_verification_usecase.dart
+- apps/fabricator-app/lib/features/auth/domain/usecases/request_hybrid_otp_usecase.dart
+- apps/fabricator-app/lib/features/auth/domain/usecases/reset_non_fabricator_auth_session_usecase.dart
+- apps/fabricator-app/lib/features/auth/domain/usecases/resolve_designer_access_usecase.dart
+- apps/fabricator-app/lib/features/auth/domain/usecases/resolve_post_auth_route_usecase.dart
+- apps/fabricator-app/lib/features/auth/domain/usecases/resolve_professional_access_usecase.dart
+- apps/fabricator-app/lib/features/auth/domain/usecases/resolve_startup_target_usecase.dart
+- apps/fabricator-app/lib/features/auth/domain/usecases/save_auth_sign_up_draft_usecase.dart
+- apps/fabricator-app/lib/features/auth/domain/usecases/save_fabricator_verification_draft_usecase.dart
+- apps/fabricator-app/lib/features/auth/domain/usecases/save_pending_phone_verification_usecase.dart
+- apps/fabricator-app/lib/features/auth/domain/usecases/set_auth_logged_in_usecase.dart
+- apps/fabricator-app/lib/features/auth/domain/usecases/sign_in_with_custom_token_usecase.dart
+- apps/fabricator-app/lib/features/auth/domain/usecases/sign_in_with_phone_password_usecase.dart
+- apps/fabricator-app/lib/features/auth/domain/usecases/submit_fabricator_verification_usecase.dart
+- apps/fabricator-app/lib/features/auth/domain/usecases/update_pending_phone_verification_hybrid_state_usecase.dart
+- apps/fabricator-app/lib/features/auth/domain/usecases/update_pending_phone_verification_usecase.dart
+- apps/fabricator-app/lib/features/auth/domain/usecases/verify_hybrid_otp_usecase.dart
+- apps/fabricator-app/lib/features/auth/presentation/cubit/auth_sign_in_cubit.dart
+- apps/fabricator-app/lib/features/auth/presentation/cubit/designer_access_cubit.dart
+- apps/fabricator-app/lib/features/auth/presentation/cubit/fabricator_verification_cubit.dart
+- apps/fabricator-app/lib/features/auth/presentation/cubit/otp_verification_cubit.dart
+- apps/fabricator-app/lib/features/auth/presentation/cubit/phone_entry_cubit.dart
+- apps/fabricator-app/lib/features/auth/presentation/cubit/professional_access_cubit.dart
+- apps/fabricator-app/lib/features/auth/presentation/cubit/splash_cubit.dart
+- apps/fabricator-app/lib/features/auth/presentation/pages/architect_approval_pending_page.dart
+- apps/fabricator-app/lib/features/auth/presentation/pages/architect_verification_page.dart
+- apps/fabricator-app/lib/features/auth/presentation/pages/change_password_page.dart
+- apps/fabricator-app/lib/features/auth/presentation/pages/fabricator_approval_pending_page.dart
+- apps/fabricator-app/lib/features/auth/presentation/pages/fabricator_verification_page.dart
+- apps/fabricator-app/lib/features/auth/presentation/pages/login_signup_page_five_otp_verification.dart
+- apps/fabricator-app/lib/features/auth/presentation/pages/login_signup_page_four_phone_number.dart
+- apps/fabricator-app/lib/features/auth/presentation/pages/login_signup_page_one.dart
+- apps/fabricator-app/lib/features/auth/presentation/pages/login_signup_page_six_sign_in.dart
+- apps/fabricator-app/lib/features/auth/presentation/pages/login_signup_page_three_sign_up_form.dart
+- apps/fabricator-app/lib/features/auth/presentation/pages/onboarding_page_two.dart
+- apps/fabricator-app/lib/features/auth/presentation/pages/reset_password_page.dart
+- apps/fabricator-app/lib/features/auth/presentation/pages/role_selection_page.dart
+- apps/fabricator-app/lib/features/auth/presentation/pages/splash_page.dart
+- apps/fabricator-app/lib/features/auth/presentation/widgets/architect_auth_gate.dart
+- apps/fabricator-app/lib/features/auth/presentation/widgets/fabricator_approval_pending_sheet.dart
+- apps/fabricator-app/lib/features/auth/presentation/widgets/fabricator_approval_rejected_sheet.dart
+- apps/fabricator-app/lib/features/auth/presentation/widgets/fabricator_auth_gate.dart
+- apps/fabricator-app/lib/features/auth/presentation/widgets/fabricator_guest_phone_auth_sheet.dart
+- apps/fabricator-app/lib/features/auth/presentation/widgets/fabricator_protected_route_gate.dart
+- apps/fabricator-app/lib/features/auth/presentation/widgets/fabricator_verification_required_sheet.dart
+- apps/fabricator-app/lib/features/auth/presentation/widgets/pakistan_phone_formatter.dart
+- apps/fabricator-app/lib/features/auth/presentation/widgets/professional_access_coordinator.dart
+- apps/fabricator-app/lib/features/bid_projects/data/mappers/bid_project_listing_mapper.dart
+- apps/fabricator-app/lib/features/bid_projects/data/models/bid_project_listing_record.dart
+- apps/fabricator-app/lib/features/bid_projects/data/repositories/firestore_bid_projects_repository.dart
+- apps/fabricator-app/lib/features/bid_projects/domain/entities/bid_project_models.dart
+- apps/fabricator-app/lib/features/bid_projects/domain/policies/bid_project_access_policy.dart
+- apps/fabricator-app/lib/features/bid_projects/domain/repositories/bid_projects_repository.dart
+- apps/fabricator-app/lib/features/bid_projects/domain/usecases/load_bid_chat_access_usecase.dart
+- apps/fabricator-app/lib/features/bid_projects/domain/usecases/load_bid_project_context_usecase.dart
+- apps/fabricator-app/lib/features/bid_projects/domain/usecases/send_bid_chat_message_usecase.dart
+- apps/fabricator-app/lib/features/bid_projects/domain/usecases/submit_bid_usecase.dart
+- apps/fabricator-app/lib/features/bid_projects/domain/usecases/watch_bid_chat_messages_usecase.dart
+- apps/fabricator-app/lib/features/bid_projects/domain/usecases/watch_bid_threads_usecase.dart
+- apps/fabricator-app/lib/features/bid_projects/domain/usecases/watch_my_submitted_bids_usecase.dart
+- apps/fabricator-app/lib/features/bid_projects/domain/usecases/watch_open_bid_listings_usecase.dart
+- apps/fabricator-app/lib/features/bid_projects/presentation/cubit/bid_chat_cubit.dart
+- apps/fabricator-app/lib/features/bid_projects/presentation/cubit/fabricator_bid_feed_cubit.dart
+- apps/fabricator-app/lib/features/bid_projects/presentation/cubit/fabricator_submit_bid_cubit.dart
+- apps/fabricator-app/lib/features/bid_projects/presentation/navigation/open_bid_chat.dart
+- apps/fabricator-app/lib/features/bid_projects/presentation/pages/fabricator_bid_chat_page.dart
+- apps/fabricator-app/lib/features/bid_projects/presentation/pages/fabricator_project_bids_page.dart
+- apps/fabricator-app/lib/features/bid_projects/presentation/pages/fabricator_submit_bid_page.dart
+- apps/fabricator-app/lib/features/estimates/aluminum_panels/presentation/pages/fabricator_aluminum_panels_design_page.dart
+- apps/fabricator-app/lib/features/estimates/aluminum_panels/presentation/pages/fabricator_aluminum_panels_details_page.dart
+- apps/fabricator-app/lib/features/estimates/aluminum_panels/presentation/pages/fabricator_aluminum_panels_page.dart
+- apps/fabricator-app/lib/features/estimates/aluminum_panels/presentation/pages/fabricator_aluminum_panels_summary_page.dart
+- apps/fabricator-app/lib/features/estimates/main_gate/presentation/pages/fabricator_main_gate_estimate_page.dart
+- apps/fabricator-app/lib/features/estimates/preview/presentation/pages/fabricator_estimate_preview_page.dart
+- apps/fabricator-app/lib/features/estimates/safety_grills/presentation/pages/fabricator_safety_grills_dimensions_page.dart
+- apps/fabricator-app/lib/features/estimates/safety_grills/presentation/pages/fabricator_safety_grills_estimate_page.dart
+- apps/fabricator-app/lib/features/estimates/safety_grills/presentation/pages/fabricator_safety_grills_page.dart
+- apps/fabricator-app/lib/features/estimates/safety_grills/presentation/pages/fabricator_safety_grills_style_page.dart
+- apps/fabricator-app/lib/features/estimates/saved_estimates/presentation/pages/fabricator_estimates_page.dart
+- apps/fabricator-app/lib/features/estimates/shared/application/usecases/clear_estimate_draft_usecase.dart
+- apps/fabricator-app/lib/features/estimates/shared/application/usecases/clear_saved_estimates_glow_usecase.dart
+- apps/fabricator-app/lib/features/estimates/shared/application/usecases/clear_saved_projects_glow_usecase.dart
+- apps/fabricator-app/lib/features/estimates/shared/application/usecases/delete_saved_estimate_usecase.dart
+- apps/fabricator-app/lib/features/estimates/shared/application/usecases/load_estimate_draft_usecase.dart
+- apps/fabricator-app/lib/features/estimates/shared/application/usecases/publish_saved_project_usecase.dart
+- apps/fabricator-app/lib/features/estimates/shared/application/usecases/save_estimate_draft_usecase.dart
+- apps/fabricator-app/lib/features/estimates/shared/application/usecases/save_estimate_with_side_effects_usecase.dart
+- apps/fabricator-app/lib/features/estimates/shared/application/usecases/save_saved_estimate_usecase.dart
+- apps/fabricator-app/lib/features/estimates/shared/application/usecases/save_saved_project_usecase.dart
+- apps/fabricator-app/lib/features/estimates/shared/application/usecases/watch_saved_estimates_state_usecase.dart
+- apps/fabricator-app/lib/features/estimates/shared/application/usecases/watch_saved_projects_state_usecase.dart
+- apps/fabricator-app/lib/features/estimates/shared/data/datasources/estimate_draft_local_datasource.dart
+- apps/fabricator-app/lib/features/estimates/shared/data/datasources/estimate_publish_remote_datasource.dart
+- apps/fabricator-app/lib/features/estimates/shared/data/datasources/saved_estimates_local_datasource.dart
+- apps/fabricator-app/lib/features/estimates/shared/data/datasources/saved_projects_local_datasource.dart
+- apps/fabricator-app/lib/features/estimates/shared/data/models/estimate_draft_model.dart
+- apps/fabricator-app/lib/features/estimates/shared/data/models/saved_estimate_model.dart
+- apps/fabricator-app/lib/features/estimates/shared/data/models/saved_estimates_state_model.dart
+- apps/fabricator-app/lib/features/estimates/shared/data/models/saved_project_model.dart
+- apps/fabricator-app/lib/features/estimates/shared/data/models/saved_projects_state_model.dart
+- apps/fabricator-app/lib/features/estimates/shared/data/repositories/estimate_draft_repository_impl.dart
+- apps/fabricator-app/lib/features/estimates/shared/data/repositories/estimate_publish_repository_impl.dart
+- apps/fabricator-app/lib/features/estimates/shared/data/repositories/saved_estimates_repository_impl.dart
+- apps/fabricator-app/lib/features/estimates/shared/data/repositories/saved_projects_repository_impl.dart
+- apps/fabricator-app/lib/features/estimates/shared/domain/entities/estimate_draft.dart
+- apps/fabricator-app/lib/features/estimates/shared/domain/entities/estimate_route_payloads.dart
+- apps/fabricator-app/lib/features/estimates/shared/domain/entities/saved_estimate.dart
+- apps/fabricator-app/lib/features/estimates/shared/domain/entities/saved_estimates_state.dart
+- apps/fabricator-app/lib/features/estimates/shared/domain/entities/saved_project.dart
+- apps/fabricator-app/lib/features/estimates/shared/domain/entities/saved_projects_state.dart
+- apps/fabricator-app/lib/features/estimates/shared/domain/entities/window_estimate_draft.dart
+- apps/fabricator-app/lib/features/estimates/shared/domain/repositories/estimate_draft_repository.dart
+- apps/fabricator-app/lib/features/estimates/shared/domain/repositories/estimate_publish_repository.dart
+- apps/fabricator-app/lib/features/estimates/shared/domain/repositories/saved_estimates_repository.dart
+- apps/fabricator-app/lib/features/estimates/shared/domain/repositories/saved_projects_repository.dart
+- apps/fabricator-app/lib/features/estimates/shared/presentation/cubit/estimate_action_cubit.dart
+- apps/fabricator-app/lib/features/estimates/shared/presentation/cubit/saved_estimates_cubit.dart
+- apps/fabricator-app/lib/features/estimates/shared/presentation/cubit/saved_projects_cubit.dart
+- apps/fabricator-app/lib/features/estimates/wardrobe_panels/presentation/pages/fabricator_wardrobe_panels_page.dart
+- apps/fabricator-app/lib/features/estimates/windows/presentation/pages/fabricator_window_estimate_details_page.dart
+- apps/fabricator-app/lib/features/estimates/windows/presentation/pages/fabricator_window_estimate_summary_page.dart
+- apps/fabricator-app/lib/features/estimates/windows/presentation/pages/fabricator_window_estimate_type_page.dart
+- apps/fabricator-app/lib/features/inspiration_gallery/application/usecases/build_inspiration_gallery_route_context_usecase.dart
+- apps/fabricator-app/lib/features/inspiration_gallery/application/usecases/build_inspiration_gallery_view_usecase.dart
+- apps/fabricator-app/lib/features/inspiration_gallery/application/usecases/build_inspiration_product_details_route_args_usecase.dart
+- apps/fabricator-app/lib/features/inspiration_gallery/application/usecases/build_inspiration_product_details_usecase.dart
+- apps/fabricator-app/lib/features/inspiration_gallery/application/usecases/build_inspiration_product_selection_action_usecase.dart
+- apps/fabricator-app/lib/features/inspiration_gallery/application/usecases/load_carousel_product_usecase.dart
+- apps/fabricator-app/lib/features/inspiration_gallery/application/usecases/load_inspiration_carousel_page_usecase.dart
+- apps/fabricator-app/lib/features/inspiration_gallery/application/usecases/load_inspiration_gallery_usecase.dart
+- apps/fabricator-app/lib/features/inspiration_gallery/application/usecases/load_inspiration_preview_slides_usecase.dart
+- apps/fabricator-app/lib/features/inspiration_gallery/application/usecases/refresh_inspiration_gallery_usecase.dart
+- apps/fabricator-app/lib/features/inspiration_gallery/application/usecases/toggle_inspiration_wishlist_usecase.dart
+- apps/fabricator-app/lib/features/inspiration_gallery/application/usecases/watch_inspiration_gallery_usecase.dart
+- apps/fabricator-app/lib/features/inspiration_gallery/application/usecases/watch_inspiration_wishlist_usecase.dart
+- apps/fabricator-app/lib/features/inspiration_gallery/data/datasources/inspiration_gallery_local_datasource.dart
+- apps/fabricator-app/lib/features/inspiration_gallery/data/datasources/inspiration_gallery_remote_datasource.dart
+- apps/fabricator-app/lib/features/inspiration_gallery/data/models/inspiration_gallery_item_model.dart
+- apps/fabricator-app/lib/features/inspiration_gallery/data/repositories/carousel_product_repository_impl.dart
+- apps/fabricator-app/lib/features/inspiration_gallery/data/repositories/inspiration_gallery_repository_impl.dart
+- apps/fabricator-app/lib/features/inspiration_gallery/data/repositories/inspiration_wishlist_repository_impl.dart
+- apps/fabricator-app/lib/features/inspiration_gallery/domain/entities/carousel_product.dart
+- apps/fabricator-app/lib/features/inspiration_gallery/domain/entities/inspiration_carousel_page.dart
+- apps/fabricator-app/lib/features/inspiration_gallery/domain/entities/inspiration_feed_surface.dart
+- apps/fabricator-app/lib/features/inspiration_gallery/domain/entities/inspiration_gallery_filters.dart
+- apps/fabricator-app/lib/features/inspiration_gallery/domain/entities/inspiration_gallery_item.dart
+- apps/fabricator-app/lib/features/inspiration_gallery/domain/entities/inspiration_product_details.dart
+- apps/fabricator-app/lib/features/inspiration_gallery/domain/entities/inspiration_wishlist_state.dart
+- apps/fabricator-app/lib/features/inspiration_gallery/domain/repositories/carousel_product_repository.dart
+- apps/fabricator-app/lib/features/inspiration_gallery/domain/repositories/inspiration_gallery_repository.dart
+- apps/fabricator-app/lib/features/inspiration_gallery/domain/repositories/inspiration_wishlist_repository.dart
+- apps/fabricator-app/lib/features/inspiration_gallery/domain/support/fabricator_category_tag_contract.dart
+- apps/fabricator-app/lib/features/inspiration_gallery/domain/support/fabricator_inspiration_category_tag_options.dart
+- apps/fabricator-app/lib/features/inspiration_gallery/domain/support/inspiration_description_html.dart
+- apps/fabricator-app/lib/features/inspiration_gallery/presentation/cubit/inspiration_gallery_cubit.dart
+- apps/fabricator-app/lib/features/inspiration_gallery/presentation/cubit/inspiration_product_details_cubit.dart
+- apps/fabricator-app/lib/features/inspiration_gallery/presentation/pages/fabricator_inspiration_gallery_page.dart
+- apps/fabricator-app/lib/features/inspiration_gallery/presentation/pages/fabricator_inspiration_product_details_page.dart
+- apps/fabricator-app/lib/features/inspiration_gallery/presentation/support/carousel_product_route_data.dart
+- apps/fabricator-app/lib/features/messaging/application/usecases/send_support_message_usecase.dart
+- apps/fabricator-app/lib/features/messaging/application/usecases/watch_messages_inbox_usecase.dart
+- apps/fabricator-app/lib/features/messaging/application/usecases/watch_support_chat_usecase.dart
+- apps/fabricator-app/lib/features/messaging/data/datasources/messaging_local_datasource.dart
+- apps/fabricator-app/lib/features/messaging/data/datasources/messaging_remote_datasource.dart
+- apps/fabricator-app/lib/features/messaging/data/mappers/messaging_role_mapper.dart
+- apps/fabricator-app/lib/features/messaging/data/models/message_inbox_thread_local_model.dart
+- apps/fabricator-app/lib/features/messaging/data/models/support_chat_message_local_model.dart
+- apps/fabricator-app/lib/features/messaging/data/models/support_chat_message_remote_model.dart
+- apps/fabricator-app/lib/features/messaging/data/models/support_thread_remote_model.dart
+- apps/fabricator-app/lib/features/messaging/data/repositories/messaging_repository_impl.dart
+- apps/fabricator-app/lib/features/messaging/data/repositories/public_lead_chat_repository.dart
+- apps/fabricator-app/lib/features/messaging/data/support/chat_photo_picker.dart
+- apps/fabricator-app/lib/features/messaging/domain/entities/messaging_models.dart
+- apps/fabricator-app/lib/features/messaging/domain/repositories/messaging_repository.dart
+- apps/fabricator-app/lib/features/messaging/domain/repositories/support_chat_repository.dart
+- apps/fabricator-app/lib/features/messaging/presentation/cubit/live_chat_cubit.dart
+- apps/fabricator-app/lib/features/messaging/presentation/cubit/messages_cubit.dart
+- apps/fabricator-app/lib/features/messaging/presentation/pages/fabricator_help_page.dart
+- apps/fabricator-app/lib/features/messaging/presentation/pages/fabricator_live_chat_page.dart
+- apps/fabricator-app/lib/features/messaging/presentation/pages/fabricator_messages_page.dart
+- apps/fabricator-app/lib/features/messaging/presentation/pages/fabricator_public_lead_chat_page.dart
+- apps/fabricator-app/lib/features/messaging/presentation/widgets/chat_photo.dart
+- apps/fabricator-app/lib/features/messaging/presentation/widgets/chat_product.dart
+- apps/fabricator-app/lib/features/notifications/application/notification_destination.dart
+- apps/fabricator-app/lib/features/notifications/application/usecases/mark_notification_read_usecase.dart
+- apps/fabricator-app/lib/features/notifications/application/usecases/watch_notifications_usecase.dart
+- apps/fabricator-app/lib/features/notifications/data/datasources/notifications_local_datasource.dart
+- apps/fabricator-app/lib/features/notifications/data/datasources/notifications_remote_datasource.dart
+- apps/fabricator-app/lib/features/notifications/data/mappers/fabricator_notifications_mapper.dart
+- apps/fabricator-app/lib/features/notifications/data/models/fabricator_notification_remote_model.dart
+- apps/fabricator-app/lib/features/notifications/data/models/notifications_remote_snapshot.dart
+- apps/fabricator-app/lib/features/notifications/data/repositories/notifications_repository_impl.dart
+- apps/fabricator-app/lib/features/notifications/data/services/fabricator_notification_service.dart
+- apps/fabricator-app/lib/features/notifications/domain/entities/fabricator_notification_item.dart
+- apps/fabricator-app/lib/features/notifications/domain/entities/notifications_snapshot.dart
+- apps/fabricator-app/lib/features/notifications/domain/repositories/notifications_repository.dart
+- apps/fabricator-app/lib/features/notifications/presentation/cubit/notifications_cubit.dart
+- apps/fabricator-app/lib/features/notifications/presentation/pages/fabricator_notification_page.dart
+- apps/fabricator-app/lib/features/past_projects/application/usecases/load_fabricator_past_project_usecase.dart
+- apps/fabricator-app/lib/features/past_projects/application/usecases/reorder_fabricator_past_projects_usecase.dart
+- apps/fabricator-app/lib/features/past_projects/application/usecases/save_fabricator_past_project_usecase.dart
+- apps/fabricator-app/lib/features/past_projects/application/usecases/watch_fabricator_past_projects_usecase.dart
+- apps/fabricator-app/lib/features/past_projects/data/repositories/firestore_fabricator_past_projects_repository.dart
+- apps/fabricator-app/lib/features/past_projects/domain/entities/fabricator_past_project.dart
+- apps/fabricator-app/lib/features/past_projects/domain/repositories/fabricator_past_projects_repository.dart
+- apps/fabricator-app/lib/features/past_projects/presentation/cubit/fabricator_past_projects_cubit.dart
+- apps/fabricator-app/lib/features/past_projects/presentation/pages/fabricator_edit_past_project_page.dart
+- apps/fabricator-app/lib/features/past_projects/presentation/pages/fabricator_past_project_details_page.dart
+- apps/fabricator-app/lib/features/past_projects/presentation/pages/fabricator_past_projects_page.dart
+- apps/fabricator-app/lib/features/past_projects/presentation/widgets/past_project_cover_image.dart
+- apps/fabricator-app/lib/features/profile/application/usecases/load_profile_usecase.dart
+- apps/fabricator-app/lib/features/profile/application/usecases/load_public_profile_usecase.dart
+- apps/fabricator-app/lib/features/profile/application/usecases/remove_profile_photo_usecase.dart
+- apps/fabricator-app/lib/features/profile/application/usecases/request_account_deletion_usecase.dart
+- apps/fabricator-app/lib/features/profile/application/usecases/sign_out_usecase.dart
+- apps/fabricator-app/lib/features/profile/application/usecases/submit_fabricator_public_review_usecase.dart
+- apps/fabricator-app/lib/features/profile/application/usecases/update_profile_photo_usecase.dart
+- apps/fabricator-app/lib/features/profile/application/usecases/update_profile_usecase.dart
+- apps/fabricator-app/lib/features/profile/application/usecases/watch_fabricator_review_bundle_usecase.dart
+- apps/fabricator-app/lib/features/profile/application/usecases/watch_profile_usecase.dart
+- apps/fabricator-app/lib/features/profile/data/datasources/profile_local_datasource.dart
+- apps/fabricator-app/lib/features/profile/data/datasources/profile_remote_datasource.dart
+- apps/fabricator-app/lib/features/profile/data/datasources/profile_reviews_remote_datasource.dart
+- apps/fabricator-app/lib/features/profile/data/mappers/fabricator_profile_mapper.dart
+- apps/fabricator-app/lib/features/profile/data/models/fabricator_profile_local_model.dart
+- apps/fabricator-app/lib/features/profile/data/models/fabricator_profile_remote_model.dart
+- apps/fabricator-app/lib/features/profile/data/repositories/fabricator_profile_reviews_repository_impl.dart
+- apps/fabricator-app/lib/features/profile/data/repositories/profile_repository_impl.dart
+- apps/fabricator-app/lib/features/profile/domain/entities/fabricator_profile_completion.dart
+- apps/fabricator-app/lib/features/profile/domain/entities/fabricator_profile.dart
+- apps/fabricator-app/lib/features/profile/domain/entities/fabricator_review_models.dart
+- apps/fabricator-app/lib/features/profile/domain/entities/update_fabricator_profile_input.dart
+- apps/fabricator-app/lib/features/profile/domain/repositories/fabricator_profile_reviews_repository.dart
+- apps/fabricator-app/lib/features/profile/domain/repositories/profile_repository.dart
+- apps/fabricator-app/lib/features/profile/presentation/cubit/edit_profile_cubit.dart
+- apps/fabricator-app/lib/features/profile/presentation/cubit/profile_cubit.dart
+- apps/fabricator-app/lib/features/profile/presentation/pages/fabricator_edit_profile_page.dart
+- apps/fabricator-app/lib/features/profile/presentation/pages/fabricator_my_profile_page.dart
+- apps/fabricator-app/lib/features/profile/presentation/pages/fabricator_profile_settings_page.dart
+- apps/fabricator-app/lib/features/profile/presentation/pages/fabricator_public_profile_page.dart
+- apps/fabricator-app/lib/features/profile/presentation/widgets/fabricator_profile_photo_widgets.dart
+- apps/fabricator-app/lib/features/shell/application/usecases/watch_fabricator_shell_projects_usecase.dart
+- apps/fabricator-app/lib/features/shell/application/usecases/watch_fabricator_shell_usecase.dart
+- apps/fabricator-app/lib/features/shell/data/datasources/shell_local_datasource.dart
+- apps/fabricator-app/lib/features/shell/data/datasources/shell_remote_datasource.dart
+- apps/fabricator-app/lib/features/shell/data/mappers/fabricator_shell_mapper.dart
+- apps/fabricator-app/lib/features/shell/data/models/fabricator_shell_remote_model.dart
+- apps/fabricator-app/lib/features/shell/data/repositories/fabricator_shell_projects_repository_impl.dart
+- apps/fabricator-app/lib/features/shell/data/repositories/fabricator_shell_repository_impl.dart
+- apps/fabricator-app/lib/features/shell/domain/entities/fabricator_shell_project.dart
+- apps/fabricator-app/lib/features/shell/domain/entities/fabricator_shell_snapshot.dart
+- apps/fabricator-app/lib/features/shell/domain/repositories/fabricator_shell_projects_repository.dart
+- apps/fabricator-app/lib/features/shell/domain/repositories/fabricator_shell_repository.dart
+- apps/fabricator-app/lib/features/shell/presentation/cubit/fabricator_projects_cubit.dart
+- apps/fabricator-app/lib/features/shell/presentation/cubit/fabricator_shell_cubit.dart
+- apps/fabricator-app/lib/features/shell/presentation/navigation/fabricator_shell_project_navigation.dart
+- apps/fabricator-app/lib/features/shell/presentation/pages/fabricator_interface_page.dart
+- apps/fabricator-app/lib/features/shell/presentation/pages/fabricator_lets_calculate_doors_gate_page.dart
+- apps/fabricator-app/lib/features/shell/presentation/pages/fabricator_lets_calculate_page.dart
+- apps/fabricator-app/lib/features/shell/presentation/pages/fabricator_projects_page.dart
+- apps/fabricator-app/lib/features/shell/presentation/pages/fabricator_space_designer_page.dart
+- apps/fabricator-app/lib/features/shell/presentation/pages/fabricator_visualize_page.dart
+- apps/fabricator-app/lib/features/shell/presentation/widgets/fabricator_back_title_header_row.dart
+- apps/fabricator-app/lib/features/shell/presentation/widgets/fabricator_bottom_nav.dart
+- apps/fabricator-app/lib/features/shell/presentation/widgets/fabricator_my_project_card.dart
+- apps/fabricator-app/lib/features/shell/presentation/widgets/fabricator_nav_bar_metrics.dart
+- apps/fabricator-app/lib/features/shell/presentation/widgets/fabricator_status_swipe_detector.dart
+- apps/fabricator-app/lib/features/stories/application/usecases/publish_fabricator_story_usecase.dart
+- apps/fabricator-app/lib/features/stories/application/usecases/watch_fabricator_active_story_usecase.dart
+- apps/fabricator-app/lib/features/stories/data/services/fabricator_recent_gallery_service.dart
+- apps/fabricator-app/lib/features/stories/presentation/cubit/fabricator_active_story_cubit.dart
+- apps/fabricator-app/lib/features/stories/presentation/cubit/fabricator_story_capture_cubit.dart
+- apps/fabricator-app/lib/features/stories/presentation/pages/fabricator_story_camera_page.dart
+- apps/fabricator-app/lib/features/stories/presentation/widgets/fabricator_active_story_avatar_ring.dart
+- apps/fabricator-app/lib/features/subscription/data/datasources/fabricator_subscription_local_data_source.dart
+- apps/fabricator-app/lib/features/subscription/data/datasources/fabricator_subscription_remote_data_source.dart
+- apps/fabricator-app/lib/features/subscription/data/repositories/architect_subscription_repository_impl.dart
+- apps/fabricator-app/lib/features/subscription/data/repositories/fabricator_store_billing_repository_impl.dart
+- apps/fabricator-app/lib/features/subscription/data/repositories/fabricator_subscription_repository_impl.dart
+- apps/fabricator-app/lib/features/subscription/domain/entities/fabricator_subscription_view_data.dart
+- apps/fabricator-app/lib/features/subscription/domain/entities/store_subscription_product.dart
+- apps/fabricator-app/lib/features/subscription/domain/repositories/architect_subscription_repository.dart
+- apps/fabricator-app/lib/features/subscription/domain/repositories/fabricator_store_billing_repository.dart
+- apps/fabricator-app/lib/features/subscription/domain/repositories/fabricator_subscription_repository.dart
+- apps/fabricator-app/lib/features/subscription/domain/usecases/ensure_fabricator_subscription_record_usecase.dart
+- apps/fabricator-app/lib/features/subscription/domain/usecases/submit_fabricator_subscription_payment_proof_usecase.dart
+- apps/fabricator-app/lib/features/subscription/domain/usecases/update_fabricator_subscription_cancel_preference_usecase.dart
+- apps/fabricator-app/lib/features/subscription/domain/usecases/watch_fabricator_subscription_view_data_usecase.dart
+- apps/fabricator-app/lib/features/subscription/presentation/cubit/architect_subscription_cubit.dart
+- apps/fabricator-app/lib/features/subscription/presentation/cubit/fabricator_store_billing_cubit.dart
+- apps/fabricator-app/lib/features/subscription/presentation/cubit/fabricator_subscription_cubit.dart
+- apps/fabricator-app/lib/features/subscription/presentation/pages/architect_subscription_page.dart
+- apps/fabricator-app/lib/features/subscription/presentation/pages/fabricator_subscription_payment_page.dart
+- apps/fabricator-app/lib/features/subscription/presentation/pages/fabricator_subscription_plans_page.dart
+- apps/fabricator-app/lib/firebase_options.dart
+- apps/fabricator-app/lib/main.dart
+- apps/fabricator-app/lib/shared/config/fabricator_category_map.dart
+- apps/fabricator-app/lib/shared/constants/pakistan_cities.dart
+- apps/fabricator-app/lib/shared/presentation/bloc_observer/app_bloc_observer.dart
+- apps/fabricator-app/lib/shared/widgets/app_coming_soon_sheet.dart
+- apps/fabricator-app/lib/shared/widgets/app_message_popup.dart
+- apps/fabricator-app/lib/shared/widgets/app_status_snackbar.dart
+- apps/fabricator-app/lib/shared/widgets/app_success_feedback.dart
+- apps/fabricator-app/lib/shared/widgets/estimate_folder_icon_anchor_menu.dart
+- apps/fabricator-app/lib/shared/widgets/firestore_image.dart
+- apps/fabricator-app/lib/shared/widgets/pending_sync_banner.dart
+- apps/fabricator-app/lib/shared/widgets/phone_verification_status_dialog.dart
+- apps/fabricator-app/lib/shared/widgets/responsive_page.dart
+
+## Test files (not executed)
+
+- apps/fabricator-app/test/app/di/injection_test.dart
+- apps/fabricator-app/test/app/router/route_payloads_test.dart
+- apps/fabricator-app/test/core/fabricator/fabricator_account_state_test.dart
+- apps/fabricator-app/test/core/localization/professional_onboarding_copy_test.dart
+- apps/fabricator-app/test/core/logging/log_redactor_test.dart
+- apps/fabricator-app/test/core/router/route_guards_test.dart
+- apps/fabricator-app/test/core/storage/local_storage_auth_history_test.dart
+- apps/fabricator-app/test/core/sync/pending_fabricator_operation_test.dart
+- apps/fabricator-app/test/core/sync/watch_account_polling_test.dart
+- apps/fabricator-app/test/designer_project_upload_test.dart
+- apps/fabricator-app/test/designer_project_upload_ui_test.dart
+- apps/fabricator-app/test/features/architect_workspace/architect_editor_test.dart
+- apps/fabricator-app/test/features/architect_workspace/data/architect_workspace_store_test.dart
+- apps/fabricator-app/test/features/architect_workspace/design_card_edit_test.dart
+- apps/fabricator-app/test/features/architect_workspace/design_description_test.dart
+- apps/fabricator-app/test/features/architect_workspace/design_image_analysis_test.dart
+- apps/fabricator-app/test/features/architect_workspace/design_preview_test.dart
+- apps/fabricator-app/test/features/architect_workspace/design_submission_journal_test.dart
+- apps/fabricator-app/test/features/architect_workspace/design_upload_form_test.dart
+- apps/fabricator-app/test/features/architect_workspace/design_upload_test.dart
+- apps/fabricator-app/test/features/architect_workspace/domain/architect_design_taxonomy_test.dart
+- apps/fabricator-app/test/features/architect_workspace/presentation/pages/architect_dashboard_projects_test.dart
+- apps/fabricator-app/test/features/architect_workspace/presentation/pages/architect_inquiry_chat_page_test.dart
+- apps/fabricator-app/test/features/architect_workspace/presentation/pages/architect_projects_page_test.dart
+- apps/fabricator-app/test/features/architect_workspace/presentation/widgets/architect_form_widgets_test.dart
+- apps/fabricator-app/test/features/architect_workspace/project_status_test.dart
+- apps/fabricator-app/test/features/architect_workspace/rich_description_test.dart
+- apps/fabricator-app/test/features/auth/application/usecases/fabricator_auth_session_usecase_test.dart
+- apps/fabricator-app/test/features/auth/application/usecases/route_context_usecases_test.dart
+- apps/fabricator-app/test/features/auth/application/usecases/validate_verification_license_usecase_test.dart
+- apps/fabricator-app/test/features/auth/data/datasources/professional_access_local_datasource_test.dart
+- apps/fabricator-app/test/features/auth/data/mappers/otp_auth_exception_mapper_test.dart
+- apps/fabricator-app/test/features/auth/data/repositories/auth_flow_repository_impl_test.dart
+- apps/fabricator-app/test/features/auth/data/repositories/firestore_auth_route_repository_test.dart
+- apps/fabricator-app/test/features/auth/domain/entities/startup_target_test.dart
+- apps/fabricator-app/test/features/auth/domain/usecases/resolve_designer_access_usecase_test.dart
+- apps/fabricator-app/test/features/auth/domain/usecases/resolve_professional_access_usecase_test.dart
+- apps/fabricator-app/test/features/auth/domain/usecases/set_auth_logged_in_usecase_test.dart
+- apps/fabricator-app/test/features/auth/presentation/cubit/auth_cubits_test.dart
+- apps/fabricator-app/test/features/auth/presentation/cubit/splash_cubit_test.dart
+- apps/fabricator-app/test/features/auth/presentation/pages/role_selection_page_test.dart
+- apps/fabricator-app/test/features/bid_projects/bid_projects_repository_test.dart
+- apps/fabricator-app/test/features/bid_projects/domain/bid_project_access_policy_test.dart
+- apps/fabricator-app/test/features/bid_projects/presentation/cubit/bid_chat_cubit_test.dart
+- apps/fabricator-app/test/features/bid_projects/presentation/open_bid_chat_test.dart
+- apps/fabricator-app/test/features/estimates/shared/application/usecases/estimate_side_effects_usecases_test.dart
+- apps/fabricator-app/test/features/estimates/shared/domain/entities/estimate_route_payloads_test.dart
+- apps/fabricator-app/test/features/estimates/shared/presentation/cubit/saved_state_cubits_test.dart
+- apps/fabricator-app/test/features/inspiration_gallery/application/inspiration_gallery_usecases_test.dart
+- apps/fabricator-app/test/features/inspiration_gallery/carousel_product_hydration_test.dart
+- apps/fabricator-app/test/features/inspiration_gallery/data/carousel_product_repository_test.dart
+- apps/fabricator-app/test/features/inspiration_gallery/data/datasources/inspiration_gallery_local_datasource_test.dart
+- apps/fabricator-app/test/features/inspiration_gallery/data/models/inspiration_gallery_item_model_test.dart
+- apps/fabricator-app/test/features/inspiration_gallery/data/repositories/inspiration_gallery_pagination_repository_test.dart
+- apps/fabricator-app/test/features/inspiration_gallery/domain/support/fabricator_category_tag_contract_test.dart
+- apps/fabricator-app/test/features/inspiration_gallery/domain/support/inspiration_description_html_test.dart
+- apps/fabricator-app/test/features/inspiration_gallery/presentation/cubit/inspiration_gallery_cubit_test.dart
+- apps/fabricator-app/test/features/messaging/data/mappers/messaging_role_mapper_test.dart
+- apps/fabricator-app/test/features/messaging/presentation/cubit/live_chat_cubit_test.dart
+- apps/fabricator-app/test/features/messaging/presentation/cubit/messages_cubit_test.dart
+- apps/fabricator-app/test/features/notifications/notification_destination_test.dart
+- apps/fabricator-app/test/features/notifications/notification_service_test.dart
+- apps/fabricator-app/test/features/notifications/presentation/cubit/notifications_cubit_test.dart
+- apps/fabricator-app/test/features/profile/designer_specialty_cache_test.dart
+- apps/fabricator-app/test/features/profile/presentation/cubit/edit_profile_cubit_test.dart
+- apps/fabricator-app/test/features/profile/presentation/cubit/profile_cubit_test.dart
+- apps/fabricator-app/test/features/shell/presentation/cubit/fabricator_projects_cubit_test.dart
+- apps/fabricator-app/test/features/shell/presentation/cubit/fabricator_shell_cubit_test.dart
+- apps/fabricator-app/test/features/shell/presentation/shell_trace_proof_test.dart
+- apps/fabricator-app/test/features/shell/presentation/widgets/fabricator_my_project_card_test.dart
+- apps/fabricator-app/test/features/shell/presentation/widgets/fabricator_status_swipe_detector_test.dart
+- apps/fabricator-app/test/features/stories/presentation/cubit/fabricator_active_story_cubit_test.dart
+- apps/fabricator-app/test/features/stories/presentation/cubit/fabricator_story_capture_cubit_test.dart
+- apps/fabricator-app/test/features/subscription/presentation/cubit/architect_subscription_cubit_test.dart
+- apps/fabricator-app/test/features/subscription/presentation/cubit/fabricator_store_billing_cubit_test.dart
+- apps/fabricator-app/test/shared/config/fabricator_category_map_test.dart
+- apps/fabricator-app/test/shared/widgets/app_message_popup_test.dart
+- apps/fabricator-app/test/shared/widgets/pending_sync_banner_test.dart
+- apps/fabricator-app/test/widget_test.dart
+- apps/fabricator-app/test/workspace_recovery_cubit_test.dart

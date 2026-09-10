@@ -9,6 +9,7 @@ const warnings = [];
 const titleOwners = new Map();
 const descriptionOwners = new Map();
 const pathOwners = new Set();
+const primaryKeywordOwners = new Map();
 
 function snapshotPath(routePath) {
   if (routePath === "/") return path.join(DIST_DIR, "index.html");
@@ -34,6 +35,9 @@ for (const page of INDEXABLE_PAGE_SEO) {
   pathOwners.add(page.path);
   recordUnique(titleOwners, page.title, page.path, "Title");
   recordUnique(descriptionOwners, page.description, page.path, "Description");
+  if (page.primaryKeyword) {
+    recordUnique(primaryKeywordOwners, page.primaryKeyword.toLowerCase(), page.path, "Primary keyword");
+  }
 
   if (page.title.length < 25 || page.title.length > 65) {
     warnings.push(`${page.path} title length is ${page.title.length} characters`);
@@ -64,6 +68,20 @@ for (const page of INDEXABLE_PAGE_SEO) {
       errors.push(`${page.path} is missing expected SEO output: ${fragment}`);
     }
   });
+
+  if (page.heading && !html.includes(`<h1>${page.heading.replace(/&/g, "&amp;")}</h1>`)) {
+    errors.push(`${page.path} is missing its crawler-visible H1.`);
+  }
+  if (page.faqItems?.length) {
+    if (!html.includes('"@type":"FAQPage"')) {
+      errors.push(`${page.path} is missing FAQPage structured data.`);
+    }
+    page.faqItems.forEach(([question]) => {
+      if (!html.includes(question.replace(/&/g, "&amp;"))) {
+        errors.push(`${page.path} is missing crawler-visible FAQ content: ${question}`);
+      }
+    });
+  }
 
   if (html.includes('name="keywords"')) {
     errors.push(`${page.path} still contains the ignored meta keywords tag`);

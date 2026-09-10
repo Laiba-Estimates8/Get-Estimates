@@ -47,10 +47,52 @@ function routeStructuredData(route) {
     breadcrumbs.push([route.title.split(" |")[0], route.path]);
   }
 
-  return [
+  const structuredData = [
     webPageSchema({ ...route, type: pageType }),
     breadcrumbSchema(breadcrumbs),
   ];
+
+  if (route.faqItems?.length) {
+    structuredData.push({
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: route.faqItems.map(([question, answer]) => ({
+        "@type": "Question",
+        name: question,
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: answer,
+        },
+      })),
+    });
+  }
+
+  return structuredData;
+}
+
+function buildRouteFallbackBody(route) {
+  if (!route.heading || !route.intro) return route.fallbackBodyHtml;
+
+  const factors = (route.estimateFactors ?? [])
+    .map((factor) => `<li>${escapeAttr(factor)}</li>`)
+    .join("");
+  const faqs = (route.faqItems ?? [])
+    .map(([question, answer]) => `<section><h2>${escapeAttr(question)}</h2><p>${escapeAttr(answer)}</p></section>`)
+    .join("");
+  const relatedLinks = (route.relatedLinks ?? [])
+    .map(([label, href]) => `<li><a href="${escapeAttr(href)}">${escapeAttr(label)}</a></li>`)
+    .join("");
+
+  return [
+    '<main class="inspiration-route-seo-fallback">',
+    '  <nav aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/inspiration-gallery/">Inspiration Gallery</a></nav>',
+    `  <article><h1>${escapeAttr(route.heading)}</h1><p>${escapeAttr(route.intro)}</p>`,
+    `  <h2>${escapeAttr(route.guideTitle ?? "Estimate planning guide")}</h2><ul>${factors}</ul>`,
+    faqs,
+    relatedLinks ? `  <h2>Related estimate guides</h2><ul>${relatedLinks}</ul>` : "",
+    "  </article>",
+    "</main>",
+  ].join("\n");
 }
 
 const routes = [
@@ -60,6 +102,7 @@ const routes = [
   ...route,
   image: route.image || route.fallbackImage || DEFAULT_IMAGE,
   structuredData: routeStructuredData(route),
+  fallbackBodyHtml: buildRouteFallbackBody(route),
 }));
 
 function absoluteUrl(value = "/") {

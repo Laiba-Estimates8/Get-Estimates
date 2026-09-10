@@ -5206,6 +5206,58 @@
     border-color: var(--brand);
     background: rgba(34, 70, 52, 0.06);
   }
+.inspiration-page__estimate-faq {
+    display: grid;
+    grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.28fr);
+    gap: 20px 32px;
+    margin: 0 0 22px;
+    padding: clamp(20px, 3vw, 30px);
+    border: 1px solid rgba(34, 70, 52, 0.12);
+    border-radius: 24px;
+    background: #fff;
+  }
+.inspiration-page__estimate-faq-heading {
+    display: grid;
+    align-content: start;
+    gap: 8px;
+  }
+.inspiration-page__estimate-faq h2 {
+    margin: 0;
+    color: var(--ink);
+    font-size: clamp(1.35rem, 2.4vw, 2rem);
+    line-height: 1.15;
+  }
+.inspiration-page__estimate-faq-heading > p:last-child {
+    margin: 0;
+    color: var(--ink-60);
+    font-size: 14px;
+    line-height: 1.65;
+  }
+.inspiration-page__estimate-faq-list {
+    display: grid;
+    gap: 10px;
+  }
+.inspiration-page__estimate-faq-list details {
+    border: 1px solid rgba(34, 70, 52, 0.12);
+    border-radius: 14px;
+    background: rgba(246, 249, 245, 0.72);
+    padding: 0 16px;
+  }
+.inspiration-page__estimate-faq-list summary {
+    cursor: pointer;
+    padding: 14px 24px 14px 0;
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 750;
+    line-height: 1.4;
+  }
+.inspiration-page__estimate-faq-list p {
+    margin: 0;
+    padding: 0 0 15px;
+    color: var(--ink-60);
+    font-size: 13px;
+    line-height: 1.65;
+  }
 .inspiration-page__hero-stats {
     display: flex;
     flex-wrap: wrap;
@@ -5873,6 +5925,10 @@
   }
 
   .inspiration-page__estimate-guide {
+    grid-template-columns: 1fr;
+  }
+
+  .inspiration-page__estimate-faq {
     grid-template-columns: 1fr;
   }
 

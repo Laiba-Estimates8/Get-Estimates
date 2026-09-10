@@ -12,6 +12,8 @@ This folder tracks day-wise changes for `apps/website`.
 
 ## Latest Entries
 
+- [2026-09-10](./2026-09-10.md) - Strengthened five estimate pages for a measured 30-day keyword ranking sprint.
+- [2026-09-09](./2026-09-09.md) - Issued the off-page SEO management report and refreshed, audited, and deployed current website SEO snapshots.
 - [2026-09-08](./2026-09-08.md) - Added public account-deletion guidance and aligned privacy and subscription terms with mobile release behavior.
 - [2026-09-05](./2026-09-05.md) - Refreshed and deployed current SEO snapshots, verified production 200/404 behavior, and identified the external `www` SSL 526 blocker.
 - [2026-09-02](./2026-09-02.md) - Completed controlled outreach through compressed Day 8, documented Day 9 route blockers, and issued the consolidated nine-page progress report.

@@ -774,6 +774,24 @@ export function InspirationGalleryPage() {
             </section>
           ) : null}
 
+          {gallerySeo.faqItems?.length ? (
+            <section className="inspiration-page__estimate-faq" aria-labelledby="estimate-faq-title">
+              <div className="inspiration-page__estimate-faq-heading">
+                <p className="inspiration-page__estimate-guide-kicker">Pricing questions</p>
+                <h2 id="estimate-faq-title">Frequently asked questions</h2>
+                <p>Use these answers to prepare a like-for-like quotation. Final prices still require verified site measurements.</p>
+              </div>
+              <div className="inspiration-page__estimate-faq-list">
+                {gallerySeo.faqItems.map(([question, answer]) => (
+                  <details key={question}>
+                    <summary>{question}</summary>
+                    <p>{answer}</p>
+                  </details>
+                ))}
+              </div>
+            </section>
+          ) : null}
+
           <div className="inspiration-page__search-wrap" ref={filterMenuRef}>
             <label className="inspiration-page__search" aria-label="Search designs">
               <svg className="inspiration-page__search-icon" viewBox="0 0 24 24" aria-hidden="true">
