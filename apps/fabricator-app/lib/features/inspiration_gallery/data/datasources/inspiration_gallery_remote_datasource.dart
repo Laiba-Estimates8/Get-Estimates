@@ -28,8 +28,8 @@ class InspirationGalleryRemoteDataSource {
 
   static const Duration sessionCacheTtl = Duration(minutes: 5);
   static const Duration _fetchTimeout = Duration(seconds: 30);
-  static const int _fallbackBroadReadLimit = 240;
-  static const int _pageSize = 500;
+  static const int _pageSize = 80;
+  static const int _initialReadLimit = 80;
 
   List<InspirationGalleryItemModel>? _cachedItems;
   DateTime? _cachedItemsAt;
@@ -53,6 +53,16 @@ class InspirationGalleryRemoteDataSource {
     } finally {
       if (identical(_loadInFlight, load)) _loadInFlight = null;
     }
+  }
+
+  /// Loads the same bounded first-paint slice used by the Homeowner gallery.
+  /// The repository follows this with a complete paginated refresh.
+  Future<List<InspirationGalleryItemModel>> loadGalleryPreview() async {
+    final sourceDocs = await Future.wait([
+      _fetchInitialDocuments('inspiration_gallery'),
+      _fetchInitialDocuments('products'),
+    ]);
+    return _mergeSources(sourceDocs[0], sourceDocs[1]);
   }
 
   Future<InspirationFeedPageModel> loadCarouselPage({
@@ -99,7 +109,18 @@ class InspirationGalleryRemoteDataSource {
           _fetchActiveDocuments('inspiration_gallery'),
           _fetchActiveDocuments('products'),
         ]);
-    final galleryDocs = sourceDocs[0];
+    final out = _mergeSources(sourceDocs[0], sourceDocs[1]);
+    if (out.isNotEmpty) {
+      _cachedItems = out;
+      _cachedItemsAt = DateTime.now();
+    }
+    return out;
+  }
+
+  List<InspirationGalleryItemModel> _mergeSources(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> galleryDocs,
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> productDocs,
+  ) {
     final galleryItems = galleryDocs
         .map(
           (doc) => mapInspirationGalleryDocument(
@@ -116,7 +137,6 @@ class InspirationGalleryRemoteDataSource {
         .where((id) => id.isNotEmpty)
         .toSet();
 
-    final productDocs = sourceDocs[1];
     final productItems = productDocs
         .map(
           (doc) => mapInspirationGalleryDocument(
@@ -129,38 +149,47 @@ class InspirationGalleryRemoteDataSource {
         .where((item) => !seenProductIds.contains(item.productId))
         .toList(growable: false);
 
-    final out = <InspirationGalleryItemModel>[...galleryItems, ...productItems];
-    _cachedItems = out;
-    _cachedItemsAt = DateTime.now();
-    return out;
+    return <InspirationGalleryItemModel>[...galleryItems, ...productItems];
+  }
+
+  Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
+  _fetchInitialDocuments(String collectionName) async {
+    final collection = _firestore.collection(collectionName);
+    try {
+      final snapshot = await collection
+          .where('status', isEqualTo: 'active')
+          .limit(_initialReadLimit)
+          .get()
+          .timeout(_fetchTimeout);
+      if (snapshot.docs.isNotEmpty) {
+        final docs = snapshot.docs.toList()..sort(_compareNewestFirst);
+        return docs;
+      }
+    } catch (_) {
+      // Legacy rows can omit or vary the status field. The bounded broad read
+      // below applies the same normalized status rule as the complete fetch.
+    }
+
+    final snapshot = await collection
+        .limit(_initialReadLimit)
+        .get()
+        .timeout(_fetchTimeout);
+    return snapshot.docs
+        .where((doc) => _isActiveForGallery(doc.data()))
+        .toList(growable: false)
+      ..sort(_compareNewestFirst);
   }
 
   Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
   _fetchActiveDocuments(String collectionName) async {
-    bool isActiveForGallery(Map<String, dynamic> data) {
-      final status = (data['status'] ?? '').toString().toLowerCase().trim();
-      return status.isEmpty || status == 'active';
-    }
-
-    int compareNewestFirst(
-      QueryDocumentSnapshot<Map<String, dynamic>> a,
-      QueryDocumentSnapshot<Map<String, dynamic>> b,
-    ) {
-      final at = a.data()['updatedAt'];
-      final bt = b.data()['updatedAt'];
-      if (at is Timestamp && bt is Timestamp) return bt.compareTo(at);
-      if (at is Timestamp) return -1;
-      if (bt is Timestamp) return 1;
-      return 0;
-    }
-
     final collection = _firestore.collection(collectionName);
     try {
-      final activeQuery = collection.where('status', isEqualTo: 'active');
       final docs = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
       DocumentSnapshot<Map<String, dynamic>>? lastDocument;
       while (true) {
-        var pageQuery = activeQuery.limit(_pageSize);
+        var pageQuery = collection
+            .orderBy(FieldPath.documentId)
+            .limit(_pageSize);
         if (lastDocument != null) {
           pageQuery = pageQuery.startAfterDocument(lastDocument);
         }
@@ -170,14 +199,8 @@ class InspirationGalleryRemoteDataSource {
         lastDocument = snapshot.docs.last;
         if (snapshot.docs.length < _pageSize) break;
       }
-      if (docs.isEmpty) {
-        final broad = await collection
-            .limit(_fallbackBroadReadLimit)
-            .get()
-            .timeout(_fetchTimeout);
-        docs.addAll(broad.docs.where((doc) => isActiveForGallery(doc.data())));
-      }
-      docs.sort(compareNewestFirst);
+      docs.removeWhere((doc) => !_isActiveForGallery(doc.data()));
+      docs.sort(_compareNewestFirst);
       return List<QueryDocumentSnapshot<Map<String, dynamic>>>.unmodifiable(
         docs,
       );
@@ -186,25 +209,24 @@ class InspirationGalleryRemoteDataSource {
           error.code == 'unauthenticated') {
         rethrow;
       }
-      final broad = await collection
-          .limit(_fallbackBroadReadLimit)
-          .get()
-          .timeout(_fetchTimeout);
-      final docs = broad.docs
-          .where((doc) => isActiveForGallery(doc.data()))
-          .toList(growable: false);
-      docs.sort(compareNewestFirst);
-      return docs;
-    } catch (_) {
-      final broad = await collection
-          .limit(_fallbackBroadReadLimit)
-          .get()
-          .timeout(_fetchTimeout);
-      final docs = broad.docs
-          .where((doc) => isActiveForGallery(doc.data()))
-          .toList(growable: false);
-      docs.sort(compareNewestFirst);
-      return docs;
+      rethrow;
     }
   }
+}
+
+bool _isActiveForGallery(Map<String, dynamic> data) {
+  final status = (data['status'] ?? '').toString().toLowerCase().trim();
+  return status.isEmpty || status == 'active';
+}
+
+int _compareNewestFirst(
+  QueryDocumentSnapshot<Map<String, dynamic>> a,
+  QueryDocumentSnapshot<Map<String, dynamic>> b,
+) {
+  final at = a.data()['updatedAt'];
+  final bt = b.data()['updatedAt'];
+  if (at is Timestamp && bt is Timestamp) return bt.compareTo(at);
+  if (at is Timestamp) return -1;
+  if (bt is Timestamp) return 1;
+  return 0;
 }

@@ -9,6 +9,7 @@ import 'package:app/core/di/injector.dart';
 import 'package:app/core/router/app_router.dart';
 import 'package:app/features/architect_workspace/data/architect_workspace_store.dart';
 import 'package:app/features/inspiration_gallery/application/usecases/load_inspiration_carousel_page_usecase.dart';
+import 'package:app/features/inspiration_gallery/application/usecases/warm_inspiration_gallery_usecase.dart';
 import 'package:app/features/inspiration_gallery/presentation/cubit/inspiration_gallery_cubit.dart';
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_feed_surface.dart';
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_gallery_item.dart';
@@ -50,6 +51,14 @@ class _ArchitectDashboardScreenState extends State<ArchitectDashboardScreen> {
   void initState() {
     super.initState();
     _store.load();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(
+        Future<void>.delayed(const Duration(milliseconds: 800), () async {
+          if (!mounted) return;
+          await getIt<WarmInspirationGalleryUseCase>()();
+        }),
+      );
+    });
   }
 
   @override

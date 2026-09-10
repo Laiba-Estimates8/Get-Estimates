@@ -15,37 +15,33 @@ class WatchFabricatorActiveStoryUseCase {
 
   Stream<StoryGroup?> call() {
     StreamSubscription<AuthSessionUser?>? authSubscription;
-    StreamSubscription<List<StoryGroup>>? storySubscription;
+    StreamSubscription<StoryGroup?>? storySubscription;
     Timer? expiryTimer;
     var generation = 0;
 
     late final StreamController<StoryGroup?> controller;
 
-    void emitStoryState(List<StoryGroup> groups, String userId) {
+    void emitStoryState(StoryGroup? group, String userId) {
       expiryTimer?.cancel();
       final now = DateTime.now();
-      StoryGroup? activeGroup;
-      for (final group in groups) {
-        if (group.ownerId != userId) {
-          continue;
-        }
-        final activeStories = group.items
-            .where(
-              (story) =>
-                  story.expiresAt == null || story.expiresAt!.isAfter(now),
-            )
-            .toList(growable: false);
-        if (activeStories.isNotEmpty) {
-          activeGroup = StoryGroup(
-            ownerId: group.ownerId,
-            ownerType: group.ownerType,
-            ownerName: group.ownerName,
-            ownerAvatarUrl: group.ownerAvatarUrl,
-            items: activeStories,
-          );
-          break;
-        }
-      }
+      final activeStories =
+          group?.items
+              .where(
+                (story) =>
+                    story.expiresAt == null || story.expiresAt!.isAfter(now),
+              )
+              .toList(growable: false) ??
+          const <StoryItem>[];
+      final activeGroup =
+          group == null || group.ownerId != userId || activeStories.isEmpty
+          ? null
+          : StoryGroup(
+              ownerId: group.ownerId,
+              ownerType: group.ownerType,
+              ownerName: group.ownerName,
+              ownerAvatarUrl: group.ownerAvatarUrl,
+              items: activeStories,
+            );
       controller.add(activeGroup);
       if (activeGroup == null) {
         return;
@@ -82,15 +78,17 @@ class WatchFabricatorActiveStoryUseCase {
         return;
       }
       try {
-        storySubscription = _storiesRepository.watchStoryFeed().listen(
-          (groups) => emitStoryState(groups, user.uid),
-          onError: (_, _) {
-            expiryTimer?.cancel();
-            if (!controller.isClosed) {
-              controller.add(null);
-            }
-          },
-        );
+        storySubscription = _storiesRepository
+            .watchOwnerStories(user.uid)
+            .listen(
+              (group) => emitStoryState(group, user.uid),
+              onError: (_, _) {
+                expiryTimer?.cancel();
+                if (!controller.isClosed) {
+                  controller.add(null);
+                }
+              },
+            );
       } catch (_) {
         controller.add(null);
       }

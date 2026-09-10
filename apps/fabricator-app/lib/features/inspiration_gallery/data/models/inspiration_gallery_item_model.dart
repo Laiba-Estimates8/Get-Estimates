@@ -373,7 +373,9 @@ InspirationGalleryItemModel? mapInspirationGalleryDocument(
     tag: extractPrimaryTag(displayTags, allTags),
     allTags: allTags,
     displayTags: displayTags,
-    description: (data['description'] ?? '').toString().trim(),
+    description: (data['descriptionText'] ?? data['description'] ?? '')
+        .toString()
+        .trim(),
     descriptionHtml:
         (data['descriptionHtml'] ??
                 data['description_html'] ??

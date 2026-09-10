@@ -3,7 +3,14 @@ import 'dart:convert';
 
 import 'package:app/features/inspiration_gallery/data/models/inspiration_gallery_item_model.dart';
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_feed_surface.dart';
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+List<InspirationGalleryItemModel> _decodeGalleryItems(String? raw) =>
+    InspirationGalleryItemModel.decodeList(raw);
+
+String _encodeGalleryItems(List<Map<String, dynamic>> items) =>
+    jsonEncode(items);
 
 class CachedInspirationCarouselPage {
   const CachedInspirationCarouselPage({
@@ -27,9 +34,15 @@ class InspirationGalleryLocalDataSource {
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now;
 
-  static const _cachedGalleryItemsKey = 'inspiration.cachedGalleryItems.v4';
+  static const _cachedGalleryItemsKey = 'inspiration.cachedGalleryItems.v5';
   static const _cachedGallerySavedAtKey =
-      'inspiration.cachedGalleryItems.savedAt.v4';
+      'inspiration.cachedGalleryItems.savedAt.v5';
+  static const _cachedGalleryCompleteKey =
+      'inspiration.cachedGalleryItems.complete.v5';
+  static const _cachedGalleryItemCountKey =
+      'inspiration.cachedGalleryItems.itemCount.v5';
+  static const _isolateDecodeThreshold = 128 * 1024;
+  static const _isolateEncodeItemThreshold = 200;
   static String _savedWishlistKey(String ownerId) =>
       'inspiration.savedWishlist.v2.${Uri.encodeComponent(ownerId)}';
   static const _carouselCacheVersion = 'v1';
@@ -38,6 +51,8 @@ class InspirationGalleryLocalDataSource {
   final DateTime Function() _now;
   final StreamController<List<InspirationGalleryItemModel>> _itemsController =
       StreamController<List<InspirationGalleryItemModel>>.broadcast();
+  List<InspirationGalleryItemModel>? _memoryItems;
+  Future<List<InspirationGalleryItemModel>>? _cacheLoadInFlight;
 
   Stream<List<InspirationGalleryItemModel>> watchGalleryItems() async* {
     yield await loadCachedGalleryItems(allowExpired: true);
@@ -56,27 +71,73 @@ class InspirationGalleryLocalDataSource {
         return const <InspirationGalleryItemModel>[];
       }
     }
-    return InspirationGalleryItemModel.decodeList(
-      preferences.getString(_cachedGalleryItemsKey),
-    );
+    final memoryItems = _memoryItems;
+    if (memoryItems != null) return memoryItems;
+
+    final existing = _cacheLoadInFlight;
+    if (existing != null) return existing;
+
+    final raw = preferences.getString(_cachedGalleryItemsKey);
+    final load = raw != null && raw.length >= _isolateDecodeThreshold
+        ? compute(_decodeGalleryItems, raw)
+        : Future<List<InspirationGalleryItemModel>>.value(
+            InspirationGalleryItemModel.decodeList(raw),
+          );
+    _cacheLoadInFlight = load;
+    try {
+      final items = List<InspirationGalleryItemModel>.unmodifiable(await load);
+      _memoryItems = items;
+      return items;
+    } finally {
+      if (identical(_cacheLoadInFlight, load)) _cacheLoadInFlight = null;
+    }
+  }
+
+  Future<DateTime?> latestGalleryCachedAt() async {
+    final preferences = await SharedPreferences.getInstance();
+    final savedAtMs = preferences.getInt(_cachedGallerySavedAtKey);
+    return savedAtMs == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(savedAtMs);
+  }
+
+  Future<int> cachedGalleryItemCount() async {
+    final memoryItems = _memoryItems;
+    if (memoryItems != null) return memoryItems.length;
+    final preferences = await SharedPreferences.getInstance();
+    final savedCount = preferences.getInt(_cachedGalleryItemCountKey);
+    if (savedCount != null) return savedCount;
+    return (await loadCachedGalleryItems(allowExpired: true)).length;
+  }
+
+  Future<bool> isGalleryCacheComplete() async {
+    final preferences = await SharedPreferences.getInstance();
+    return preferences.getBool(_cachedGalleryCompleteKey) ?? false;
   }
 
   Future<void> saveCachedGalleryItems(
-    List<InspirationGalleryItemModel> items,
-  ) async {
+    List<InspirationGalleryItemModel> items, {
+    bool isComplete = true,
+  }) async {
+    if (items.isEmpty) return;
     final preferences = await SharedPreferences.getInstance();
-    await preferences.setString(
-      _cachedGalleryItemsKey,
-      InspirationGalleryItemModel.encodeList(items),
-    );
+    final frozenItems = List<InspirationGalleryItemModel>.unmodifiable(items);
+    final encodedItems = items.length >= _isolateEncodeItemThreshold
+        ? await compute(
+            _encodeGalleryItems,
+            items.map((item) => item.toJson()).toList(growable: false),
+          )
+        : InspirationGalleryItemModel.encodeList(items);
+    await preferences.setString(_cachedGalleryItemsKey, encodedItems);
     await preferences.setInt(
       _cachedGallerySavedAtKey,
       _now().millisecondsSinceEpoch,
     );
+    await preferences.setBool(_cachedGalleryCompleteKey, isComplete);
+    await preferences.setInt(_cachedGalleryItemCountKey, items.length);
+    _memoryItems = frozenItems;
     if (!_itemsController.isClosed) {
-      _itemsController.add(
-        List<InspirationGalleryItemModel>.unmodifiable(items),
-      );
+      _itemsController.add(frozenItems);
     }
   }
 

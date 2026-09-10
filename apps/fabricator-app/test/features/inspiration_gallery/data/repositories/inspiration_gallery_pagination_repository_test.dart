@@ -5,20 +5,106 @@ import 'package:app/features/inspiration_gallery/data/repositories/inspiration_g
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_feed_surface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _MockRemote extends Mock implements InspirationGalleryRemoteDataSource {}
 
 class _MockLocal extends Mock implements InspirationGalleryLocalDataSource {}
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+  });
+
+  test('cold gallery load returns preview before complete refresh', () async {
+    final remote = _MockRemote();
+    final local = _MockLocal();
+    final repository = InspirationGalleryRepositoryImpl(remote, local);
+    when(
+      () => local.loadCachedGalleryItems(allowExpired: true),
+    ).thenAnswer((_) async => const <InspirationGalleryItemModel>[]);
+    when(
+      () => remote.loadGalleryPreview(),
+    ).thenAnswer((_) async => const <InspirationGalleryItemModel>[_item]);
+    when(
+      () => local.saveCachedGalleryItems(const <InspirationGalleryItemModel>[
+        _item,
+      ], isComplete: false),
+    ).thenAnswer((_) async {});
+
+    final result = await repository.loadGallery();
+
+    result.when(
+      success: (items) => expect(items.single.id, 'design-1'),
+      failure: (failure) => fail('Unexpected failure: ${failure.message}'),
+    );
+    verify(() => remote.loadGalleryPreview()).called(1);
+    verify(
+      () => local.saveCachedGalleryItems(const <InspirationGalleryItemModel>[
+        _item,
+      ], isComplete: false),
+    ).called(1);
+    verifyNever(() => remote.loadGallery());
+  });
+
+  test('incomplete preview cache is always stale', () async {
+    final remote = _MockRemote();
+    final local = _MockLocal();
+    final repository = InspirationGalleryRepositoryImpl(remote, local);
+    when(
+      () => local.latestGalleryCachedAt(),
+    ).thenAnswer((_) async => DateTime.now());
+    when(() => local.cachedGalleryItemCount()).thenAnswer((_) async => 80);
+    when(() => local.isGalleryCacheComplete()).thenAnswer((_) async => false);
+
+    expect(await repository.isCacheStale(), isTrue);
+  });
+
+  test(
+    'cold gallery falls back to complete read when preview is empty',
+    () async {
+      final remote = _MockRemote();
+      final local = _MockLocal();
+      final repository = InspirationGalleryRepositoryImpl(remote, local);
+      when(
+        () => local.loadCachedGalleryItems(allowExpired: true),
+      ).thenAnswer((_) async => const <InspirationGalleryItemModel>[]);
+      when(
+        () => remote.loadGalleryPreview(),
+      ).thenAnswer((_) async => const <InspirationGalleryItemModel>[]);
+      when(
+        () => remote.loadGallery(),
+      ).thenAnswer((_) async => const <InspirationGalleryItemModel>[_item]);
+      when(
+        () => local.saveCachedGalleryItems(const <InspirationGalleryItemModel>[
+          _item,
+        ]),
+      ).thenAnswer((_) async {});
+
+      final result = await repository.loadGallery();
+
+      result.when(
+        success: (items) => expect(items.single.id, 'design-1'),
+        failure: (failure) => fail('Unexpected failure: ${failure.message}'),
+      );
+      verify(() => remote.loadGallery()).called(1);
+    },
+  );
+
   test('carousel failure never loads original gallery images', () async {
     final remote = _MockRemote();
     final local = _MockLocal();
     final repository = InspirationGalleryRepositoryImpl(remote, local);
-    when(() => local.loadCachedCarouselPage(InspirationFeedSurface.fabricator))
-        .thenAnswer((_) async => null);
-    when(() => remote.loadCarouselPage(cursor: '', pageSize: 10,
-        surface: InspirationFeedSurface.fabricator)).thenThrow(StateError('offline'));
+    when(
+      () => local.loadCachedCarouselPage(InspirationFeedSurface.fabricator),
+    ).thenAnswer((_) async => null);
+    when(
+      () => remote.loadCarouselPage(
+        cursor: '',
+        pageSize: 10,
+        surface: InspirationFeedSurface.fabricator,
+      ),
+    ).thenThrow(StateError('offline'));
     final result = await repository.loadCarouselPage();
     result.when(
       success: (_) => fail('Must not substitute original images'),

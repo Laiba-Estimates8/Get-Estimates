@@ -54,6 +54,7 @@ class _FabricatorStoryCameraPageState extends State<FabricatorStoryCameraPage>
   static const _maximumVideoDuration = Duration(seconds: 60);
 
   CameraController? _cameraController;
+  Future<void>? _cameraInitialization;
   Trimmer? _videoTrimmer;
   late final AnimationController _galleryAnimationController;
   late final Animation<Offset> _gallerySlideAnimation;
@@ -61,11 +62,13 @@ class _FabricatorStoryCameraPageState extends State<FabricatorStoryCameraPage>
   Timer? _recordingTimer;
   int _selectedCameraIndex = 0;
   String? _cameraError;
+  bool _cameraPermissionDenied = false;
   bool _cameraInitializing = true;
   bool _galleryVisible = false;
   bool _isVideoMode = false;
   bool _isRecording = false;
   bool _isVideoPlaying = false;
+  bool _videoPreviewLoading = false;
   bool _trimReady = false;
   bool _trimmingExporting = false;
   Duration _recordingElapsed = Duration.zero;
@@ -73,6 +76,8 @@ class _FabricatorStoryCameraPageState extends State<FabricatorStoryCameraPage>
   double _trimEndMs = 0;
   String? _activePreviewPath;
   StoryMediaType? _activePreviewMediaType;
+  String? _videoPreviewError;
+  int _videoPreviewGeneration = 0;
 
   @override
   void initState() {
@@ -97,6 +102,7 @@ class _FabricatorStoryCameraPageState extends State<FabricatorStoryCameraPage>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _cameraGeneration++;
     _recordingTimer?.cancel();
     _galleryAnimationController.dispose();
     unawaited(_videoTrimmer?.videoPlayerController?.dispose());
@@ -109,31 +115,74 @@ class _FabricatorStoryCameraPageState extends State<FabricatorStoryCameraPage>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.inactive ||
         state == AppLifecycleState.paused) {
+      _cameraGeneration++;
       _recordingTimer?.cancel();
       _isRecording = false;
-      unawaited(_cameraController?.dispose());
+      final controller = _cameraController;
       _cameraController = null;
+      unawaited(controller?.dispose());
       return;
     }
     if (state == AppLifecycleState.resumed && mounted) {
-      unawaited(_initializeCamera(_selectedCameraIndex));
-      unawaited(
-        context.read<FabricatorStoryCaptureCubit>().loadRecentGallery(),
-      );
+      unawaited(_resumeMedia());
     }
   }
 
   Future<void> _initializeMedia() async {
-    await _initializeCamera(0);
+    await Future.wait<void>([
+      _initializeCamera(0),
+      context.read<FabricatorStoryCaptureCubit>().loadRecentGallery(),
+    ]);
+  }
+
+  Future<void> _resumeMedia() async {
+    final initialization = _cameraInitialization;
+    if (initialization != null) {
+      try {
+        await initialization;
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    final controller = _cameraController;
+    if (controller == null || !controller.value.isInitialized) {
+      await _initializeCamera(_selectedCameraIndex);
+    }
     if (!mounted) return;
     await context.read<FabricatorStoryCaptureCubit>().loadRecentGallery();
   }
 
   Future<void> _initializeCamera(int requestedIndex) async {
+    final existing = _cameraInitialization;
+    if (existing != null) {
+      await existing;
+      return;
+    }
+    final generation = ++_cameraGeneration;
+    final initialization = _performCameraInitialization(
+      requestedIndex,
+      generation,
+    );
+    _cameraInitialization = initialization;
+    try {
+      await initialization;
+    } finally {
+      if (identical(_cameraInitialization, initialization)) {
+        _cameraInitialization = null;
+      }
+    }
+  }
+
+  int _cameraGeneration = 0;
+
+  Future<void> _performCameraInitialization(
+    int requestedIndex,
+    int generation,
+  ) async {
     if (mounted) {
       setState(() {
         _cameraInitializing = true;
         _cameraError = null;
+        _cameraPermissionDenied = false;
       });
     }
     try {
@@ -154,34 +203,45 @@ class _FabricatorStoryCameraPageState extends State<FabricatorStoryCameraPage>
       final previous = _cameraController;
       final controller = CameraController(
         _cameras[_selectedCameraIndex],
-        ResolutionPreset.high,
+        ResolutionPreset.medium,
         enableAudio: _isVideoMode,
         imageFormatGroup: ImageFormatGroup.jpeg,
       );
       _cameraController = controller;
       await previous?.dispose();
       await controller.initialize();
-      if (!mounted || _cameraController != controller) {
+      if (!mounted ||
+          generation != _cameraGeneration ||
+          _cameraController != controller) {
         await controller.dispose();
         return;
       }
       setState(() => _cameraInitializing = false);
     } on CameraException catch (error) {
-      if (!mounted) return;
+      if (!mounted || generation != _cameraGeneration) return;
+      final permissionDenied = <String>{
+        'CameraAccessDenied',
+        'CameraAccessDeniedWithoutPrompt',
+        'CameraAccessRestricted',
+        'AudioAccessDenied',
+        'AudioAccessDeniedWithoutPrompt',
+        'AudioAccessRestricted',
+      }.contains(error.code);
       setState(() {
         _cameraInitializing = false;
-        _cameraError =
-            error.code == 'CameraAccessDenied' ||
-                error.code == 'AudioAccessDenied'
+        _cameraPermissionDenied = permissionDenied;
+        _cameraError = permissionDenied
             ? 'Camera and microphone access are required for status media.'
             : 'The camera could not be opened.';
       });
-    } catch (_) {
-      if (!mounted) return;
+      debugPrint('Status camera initialization failed: ${error.code}');
+    } catch (error) {
+      if (!mounted || generation != _cameraGeneration) return;
       setState(() {
         _cameraInitializing = false;
         _cameraError = 'The camera could not be opened.';
       });
+      debugPrint('Status camera initialization failed: $error');
     }
   }
 
@@ -244,6 +304,13 @@ class _FabricatorStoryCameraPageState extends State<FabricatorStoryCameraPage>
       final video = await controller.stopVideoRecording();
       if (!mounted) return;
       setState(() => _isRecording = false);
+      _cameraGeneration++;
+      if (_cameraController == controller) {
+        _cameraController = null;
+      }
+      await controller.dispose();
+      await _waitForVideoFinalization(video.path);
+      if (!mounted) return;
       context.read<FabricatorStoryCaptureCubit>().previewCapturedMedia(
         video.path,
         StoryMediaType.video,
@@ -251,6 +318,42 @@ class _FabricatorStoryCameraPageState extends State<FabricatorStoryCameraPage>
     } on CameraException {
       if (mounted) setState(() => _isRecording = false);
       _showCaptureError('The video could not be saved.');
+    }
+  }
+
+  Future<void> _waitForVideoFinalization(String path) async {
+    final file = File(path);
+    var previousLength = -1;
+    var stableChecks = 0;
+    for (var attempt = 0; attempt < 24; attempt++) {
+      try {
+        final length = await file.length();
+        final hasMp4Header = length >= 12 && await _hasMp4Header(file);
+        if (length > 1024 && hasMp4Header && length == previousLength) {
+          stableChecks++;
+          if (stableChecks >= 4) return;
+        } else {
+          stableChecks = 0;
+        }
+        previousLength = length;
+      } on FileSystemException {
+        stableChecks = 0;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+    }
+  }
+
+  Future<bool> _hasMp4Header(File file) async {
+    final handle = await file.open();
+    try {
+      final header = await handle.read(12);
+      return header.length >= 8 &&
+          header[4] == 0x66 &&
+          header[5] == 0x74 &&
+          header[6] == 0x79 &&
+          header[7] == 0x70;
+    } finally {
+      await handle.close();
     }
   }
 
@@ -287,6 +390,7 @@ class _FabricatorStoryCameraPageState extends State<FabricatorStoryCameraPage>
   }
 
   Future<void> _syncPreviewVideo(FabricatorStoryCaptureState state) async {
+    final generation = ++_videoPreviewGeneration;
     final previous = _videoTrimmer;
     _videoTrimmer = null;
     await previous?.videoPlayerController?.dispose();
@@ -295,36 +399,61 @@ class _FabricatorStoryCameraPageState extends State<FabricatorStoryCameraPage>
     _trimReady = false;
     _trimStartMs = 0;
     _trimEndMs = 0;
+    _videoPreviewLoading = false;
+    _videoPreviewError = null;
     if (state.previewMediaType != StoryMediaType.video ||
         state.previewPath == null) {
       if (mounted) setState(() {});
       return;
     }
-    final trimmer = Trimmer();
-    _videoTrimmer = trimmer;
+    _videoPreviewLoading = true;
     if (mounted) {
       setState(() {});
       await WidgetsBinding.instance.endOfFrame;
     }
-    try {
-      await trimmer.loadVideo(videoFile: File(state.previewPath!));
-      final controller = trimmer.videoPlayerController;
-      if (controller == null || !controller.value.isInitialized) {
-        throw StateError('Video preview could not be initialized.');
-      }
-      _trimEndMs = controller.value.duration.inMilliseconds
-          .clamp(0, 30000)
-          .toDouble();
-      await controller.play();
-      _isVideoPlaying = true;
-      _trimReady = true;
-    } catch (_) {
-      await trimmer.videoPlayerController?.dispose();
-      trimmer.dispose();
-      if (_videoTrimmer == trimmer) {
-        _videoTrimmer = null;
+    for (var attempt = 0; attempt < 3; attempt++) {
+      final trimmer = Trimmer();
+      _videoTrimmer = trimmer;
+      try {
+        await trimmer
+            .loadVideo(videoFile: File(state.previewPath!))
+            .timeout(const Duration(seconds: 8));
+        if (!mounted || generation != _videoPreviewGeneration) {
+          await trimmer.videoPlayerController?.dispose();
+          trimmer.dispose();
+          return;
+        }
+        final controller = trimmer.videoPlayerController;
+        if (controller == null || !controller.value.isInitialized) {
+          throw StateError('Video preview could not be initialized.');
+        }
+        _trimEndMs = controller.value.duration.inMilliseconds
+            .clamp(0, 30000)
+            .toDouble();
+        await controller.play();
+        _isVideoPlaying = true;
+        _trimReady = true;
+        _videoPreviewLoading = false;
+        if (mounted) setState(() {});
+        return;
+      } catch (error) {
+        await trimmer.videoPlayerController?.dispose();
+        trimmer.dispose();
+        if (_videoTrimmer == trimmer) {
+          _videoTrimmer = null;
+        }
+        debugPrint(
+          'Status video preview attempt ${attempt + 1} failed: $error',
+        );
+        if (attempt < 2) {
+          await Future<void>.delayed(const Duration(milliseconds: 750));
+        }
       }
     }
+    if (!mounted || generation != _videoPreviewGeneration) return;
+    _videoPreviewLoading = false;
+    _videoPreviewError =
+        'This video could not be prepared. Please record it again.';
     if (mounted) setState(() {});
   }
 
@@ -412,6 +541,7 @@ class _FabricatorStoryCameraPageState extends State<FabricatorStoryCameraPage>
           previous.previewMediaType != current.previewMediaType ||
           previous.status != current.status,
       listener: (context, state) {
+        final wasPreviewing = _activePreviewPath != null;
         if (state.previewPath != null) {
           _galleryAnimationController.value = 0;
           setState(() => _galleryVisible = false);
@@ -421,6 +551,9 @@ class _FabricatorStoryCameraPageState extends State<FabricatorStoryCameraPage>
           _activePreviewPath = state.previewPath;
           _activePreviewMediaType = state.previewMediaType;
           unawaited(_syncPreviewVideo(state));
+        }
+        if (wasPreviewing && state.previewPath == null) {
+          unawaited(_resumeMedia());
         }
         final messenger = ScaffoldMessenger.maybeOf(context);
         if (state.status == FabricatorStoryCaptureStatus.published) {
@@ -587,8 +720,14 @@ class _FabricatorStoryCameraPageState extends State<FabricatorStoryCameraPage>
                 ),
                 const SizedBox(height: 14),
                 TextButton(
-                  onPressed: () => _initializeCamera(_selectedCameraIndex),
-                  child: const Text('Try again'),
+                  onPressed: _cameraPermissionDenied
+                      ? () => context
+                            .read<FabricatorStoryCaptureCubit>()
+                            .openGallerySettings()
+                      : () => _initializeCamera(_selectedCameraIndex),
+                  child: Text(
+                    _cameraPermissionDenied ? 'Open settings' : 'Try again',
+                  ),
                 ),
               ],
             ),
@@ -614,6 +753,56 @@ class _FabricatorStoryCameraPageState extends State<FabricatorStoryCameraPage>
     );
   }
 
+  Widget _buildVideoPreviewFallback(FabricatorStoryCaptureState state) {
+    if (_videoPreviewLoading || _videoPreviewError == null) {
+      return const Center(
+        child: CircularProgressIndicator(color: AppColors.primaryGrStart),
+      );
+    }
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 36),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.video_file_outlined,
+              color: Colors.white70,
+              size: 46,
+            ),
+            const SizedBox(height: 14),
+            Text(
+              _videoPreviewError!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white, fontSize: 15),
+            ),
+            const SizedBox(height: 18),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                TextButton(
+                  onPressed: () => context
+                      .read<FabricatorStoryCaptureCubit>()
+                      .discardPreview(),
+                  child: const Text('Record again'),
+                ),
+                const SizedBox(width: 12),
+                FilledButton(
+                  onPressed: () => _syncPreviewVideo(state),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.primaryGrStart,
+                    foregroundColor: Colors.white,
+                  ),
+                  child: const Text('Retry preview'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildMediaPreview(FabricatorStoryCaptureState state) {
     final path = state.previewPath!;
     final isVideo = state.previewMediaType == StoryMediaType.video;
@@ -633,11 +822,7 @@ class _FabricatorStoryCameraPageState extends State<FabricatorStoryCameraPage>
                               child: VideoPlayer(video),
                             ),
                           )
-                        : const Center(
-                            child: CircularProgressIndicator(
-                              color: AppColors.primaryGrStart,
-                            ),
-                          )
+                        : _buildVideoPreviewFallback(state)
                   : Image.file(
                       File(path),
                       fit: BoxFit.contain,
@@ -707,7 +892,8 @@ class _FabricatorStoryCameraPageState extends State<FabricatorStoryCameraPage>
                 child: FilledButton.icon(
                   onPressed:
                       state.status == FabricatorStoryCaptureStatus.publishing ||
-                          _trimmingExporting
+                          _trimmingExporting ||
+                          (isVideo && !_trimReady)
                       ? null
                       : () => _sharePreview(state),
                   icon: const Icon(Icons.send_rounded, size: 19),

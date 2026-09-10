@@ -14,6 +14,7 @@ import 'package:app/features/auth/domain/entities/fabricator_auth_intent.dart';
 import 'package:app/features/auth/presentation/widgets/fabricator_auth_gate.dart';
 import 'package:app/features/inspiration_gallery/application/usecases/load_inspiration_carousel_page_usecase.dart';
 import 'package:app/features/inspiration_gallery/application/usecases/build_inspiration_product_details_route_args_usecase.dart';
+import 'package:app/features/inspiration_gallery/application/usecases/warm_inspiration_gallery_usecase.dart';
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_gallery_item.dart';
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_gallery_filters.dart';
 import 'package:app/features/notifications/presentation/cubit/notifications_cubit.dart';
@@ -62,6 +63,19 @@ String _logDashboardAction(
 
 class _FabricatorInterfacePageState extends State<FabricatorInterfacePage> {
   bool _statusCaptureOpening = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(
+        Future<void>.delayed(const Duration(milliseconds: 800), () async {
+          if (!mounted) return;
+          await getIt<WarmInspirationGalleryUseCase>()();
+        }),
+      );
+    });
+  }
 
   Future<void> _openStatusCamera(BuildContext context) async {
     if (_statusCaptureOpening) return;

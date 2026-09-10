@@ -1,9 +1,11 @@
+import 'package:app/features/stories/data/services/fabricator_story_upload_preparer.dart';
 import 'package:get_estimates_stories/get_estimates_stories.dart';
 
 class PublishFabricatorStoryUseCase {
-  const PublishFabricatorStoryUseCase(this._repository);
+  const PublishFabricatorStoryUseCase(this._repository, this._uploadPreparer);
 
   final StoriesRepository _repository;
+  final FabricatorStoryUploadPreparer _uploadPreparer;
 
   Future<bool> call({
     required StoryComposerSource source,
@@ -16,11 +18,22 @@ class PublishFabricatorStoryUseCase {
     required String path,
     required StoryMediaType mediaType,
     String caption = '',
-  }) {
-    return _repository.publishMediaFile(
+  }) async {
+    final prepared = await _uploadPreparer.prepare(
       path: path,
       mediaType: mediaType,
-      caption: caption,
     );
+    try {
+      final published = await _repository.publishMediaFile(
+        path: prepared.path,
+        mediaType: mediaType,
+        caption: caption,
+      );
+      if (!published) await prepared.discard();
+      return published;
+    } catch (_) {
+      await prepared.discard();
+      rethrow;
+    }
   }
 }

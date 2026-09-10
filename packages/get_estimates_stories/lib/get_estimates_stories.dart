@@ -5,11 +5,47 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
 
 const Duration kStoryImagePlayback = Duration(seconds: 5);
 const Duration kStoryExpiryWindow = Duration(hours: 24);
+const Duration _storyMediaLoadTimeout = Duration(seconds: 15);
+
+final _storyMediaCache = _StoryMediaCache();
+
+class _StoryMediaCache {
+  final BaseCacheManager _cacheManager = DefaultCacheManager();
+
+  Future<File?> resolveImage(StoryItem story) async {
+    final localPath = story.localFilePath.trim();
+    if (localPath.isNotEmpty) {
+      final localFile = File(localPath);
+      if (localFile.existsSync()) return localFile;
+    }
+
+    final mediaUrl = story.mediaUrl.trim();
+    if (mediaUrl.isEmpty) return null;
+    final cached = await _cacheManager.getFileFromCache(mediaUrl);
+    if (cached != null && cached.file.existsSync()) return cached.file;
+    return _cacheManager
+        .getSingleFile(mediaUrl)
+        .timeout(_storyMediaLoadTimeout);
+  }
+
+  void prefetchImages(Iterable<StoryItem> stories, {int limit = 12}) {
+    var scheduled = 0;
+    for (final story in stories) {
+      if (story.mediaType != StoryMediaType.image) continue;
+      final uri = Uri.tryParse(story.mediaUrl);
+      if (uri == null || uri.host != 'firebasestorage.googleapis.com') continue;
+      unawaited(resolveImage(story).catchError((_) => null));
+      scheduled++;
+      if (scheduled >= limit) return;
+    }
+  }
+}
 
 enum StoryOwnerType { homeowner, fabricator }
 
@@ -122,6 +158,7 @@ class StoryItem {
     required this.viewCount,
     required this.reactionCount,
     required this.isSeen,
+    this.localFilePath = '',
   });
 
   final String id;
@@ -139,6 +176,7 @@ class StoryItem {
   final int viewCount;
   final int reactionCount;
   final bool isSeen;
+  final String localFilePath;
 
   StoryItem copyWith({String? ownerName, String? ownerAvatarUrl}) {
     return StoryItem(
@@ -157,6 +195,7 @@ class StoryItem {
       viewCount: viewCount,
       reactionCount: reactionCount,
       isSeen: isSeen,
+      localFilePath: localFilePath,
     );
   }
 
@@ -198,6 +237,8 @@ class StoryGroup {
 
 abstract class StoriesRepository {
   Stream<List<StoryGroup>> watchStoryFeed();
+
+  Stream<StoryGroup?> watchOwnerStories(String ownerId);
 
   Future<bool> publishStory({
     required StoryComposerSource source,
@@ -242,6 +283,9 @@ class FirebaseStoriesRepository implements StoriesRepository {
   final FirebaseFirestore _firestore;
   final FirebaseStorage _storage;
   final ImagePicker _picker;
+  final Map<String, String> _localMediaPaths = <String, String>{};
+  final Map<String, _ResolvedStoryProfile> _profileCache =
+      <String, _ResolvedStoryProfile>{};
 
   CollectionReference<Map<String, dynamic>> get _stories =>
       _firestore.collection('stories');
@@ -284,6 +328,7 @@ class FirebaseStoriesRepository implements StoriesRepository {
                     !story.isExpired && !blockedIds.contains(story.ownerId),
               )
               .toList();
+          _storyMediaCache.prefetchImages(storyItems);
           final ownerProfiles = await _resolveStoryOwnerProfiles(storyItems);
           final byOwner = <String, List<StoryItem>>{};
           for (final story in storyItems) {
@@ -330,6 +375,47 @@ class FirebaseStoriesRepository implements StoriesRepository {
   }
 
   @override
+  Stream<StoryGroup?> watchOwnerStories(String ownerId) {
+    final normalizedOwnerId = ownerId.trim();
+    if (normalizedOwnerId.isEmpty) return Stream<StoryGroup?>.value(null);
+    return _stories
+        .where('ownerId', isEqualTo: normalizedOwnerId)
+        .snapshots()
+        .map((snapshot) {
+          final now = DateTime.now();
+          final items =
+              snapshot.docs
+                  .map((doc) => _storyFromDoc(doc, seenIds: const <String>{}))
+                  .where(
+                    (story) =>
+                        story.expiresAt == null ||
+                        story.expiresAt!.isAfter(now),
+                  )
+                  .toList(growable: false)
+                ..sort((a, b) {
+                  final left = a.createdAt?.millisecondsSinceEpoch ?? 0;
+                  final right = b.createdAt?.millisecondsSinceEpoch ?? 0;
+                  return left.compareTo(right);
+                });
+          if (items.isEmpty) return null;
+          _storyMediaCache.prefetchImages(items);
+          final first = items.first;
+          _profileCache[normalizedOwnerId] = _ResolvedStoryProfile(
+            ownerType: first.ownerType,
+            displayName: first.ownerName,
+            avatarUrl: first.ownerAvatarUrl,
+          );
+          return StoryGroup(
+            ownerId: first.ownerId,
+            ownerType: first.ownerType,
+            ownerName: first.ownerName,
+            ownerAvatarUrl: first.ownerAvatarUrl,
+            items: items,
+          );
+        });
+  }
+
+  @override
   Future<bool> publishStory({
     required StoryComposerSource source,
     String caption = '',
@@ -351,6 +437,9 @@ class FirebaseStoriesRepository implements StoriesRepository {
   }) async {
     if (path.trim().isEmpty) return false;
     final user = _currentUser;
+    final durationFuture = mediaType == StoryMediaType.video
+        ? _resolveVideoDurationMs(File(path))
+        : Future<int>.value(0);
     final profile = await _resolveProfile(user.uid);
     final now = DateTime.now();
     final extension = _extensionForPath(path);
@@ -361,16 +450,10 @@ class FirebaseStoriesRepository implements StoriesRepository {
         .ref(storagePath)
         .putFile(
           File(path),
-          SettableMetadata(
-            contentType: mediaType == StoryMediaType.video
-                ? 'video/mp4'
-                : 'image/jpeg',
-          ),
+          SettableMetadata(contentType: _contentTypeForPath(path, mediaType)),
         );
     final mediaUrl = await uploadTask.ref.getDownloadURL();
-    final durationMs = mediaType == StoryMediaType.video
-        ? await _resolveVideoDurationMs(File(path))
-        : 0;
+    final durationMs = await durationFuture;
 
     await docRef.set({
       'ownerId': user.uid,
@@ -387,6 +470,7 @@ class FirebaseStoriesRepository implements StoriesRepository {
       'viewCount': 0,
       'reactionCount': 0,
     });
+    _localMediaPaths[docRef.id] = path;
     return true;
   }
 
@@ -585,17 +669,23 @@ class FirebaseStoriesRepository implements StoriesRepository {
   }
 
   Future<_ResolvedStoryProfile> _resolveProfile(String uid) async {
+    final cached = _profileCache[uid];
+    if (cached != null) return cached;
     final userSnap = await _firestore.collection('users').doc(uid).get();
     final userData = userSnap.data() ?? const <String, dynamic>{};
     final role = _normalizedRole(userData);
     if (role == StoryOwnerType.fabricator.name) {
-      return _resolveFabricatorProfile(uid, userData: userData);
+      final profile = await _resolveFabricatorProfile(uid, userData: userData);
+      _profileCache[uid] = profile;
+      return profile;
     }
-    return _ResolvedStoryProfile(
+    final profile = _ResolvedStoryProfile(
       ownerType: StoryOwnerType.homeowner,
       displayName: _displayNameFromData(userData),
       avatarUrl: _avatarUrlFromData(userData),
     );
+    _profileCache[uid] = profile;
+    return profile;
   }
 
   Future<Map<String, _ResolvedStoryProfile>> _resolveStoryOwnerProfiles(
@@ -830,6 +920,7 @@ class FirebaseStoriesRepository implements StoriesRepository {
       viewCount: _intValue(data['viewCount']),
       reactionCount: _intValue(data['reactionCount']),
       isSeen: seenIds.contains(doc.id),
+      localFilePath: _localMediaPaths[doc.id] ?? '',
     );
   }
 }
@@ -1129,6 +1220,7 @@ class _StoryViewerSheetState extends State<StoryViewerSheet> {
   bool _busy = false;
   bool _mediaLoading = true;
   bool _mediaLoadFailed = false;
+  File? _resolvedImageFile;
   bool _advancing = false;
   bool _closing = false;
   int _loadGeneration = 0;
@@ -1172,11 +1264,14 @@ class _StoryViewerSheetState extends State<StoryViewerSheet> {
       _paused = false;
       _mediaLoading = true;
       _mediaLoadFailed = false;
+      _resolvedImageFile = null;
     });
     if (story.mediaType == StoryMediaType.video) {
-      final controller = VideoPlayerController.networkUrl(
-        Uri.parse(story.mediaUrl),
-      );
+      final localFile = File(story.localFilePath);
+      final controller =
+          story.localFilePath.isNotEmpty && localFile.existsSync()
+          ? VideoPlayerController.file(localFile)
+          : VideoPlayerController.networkUrl(Uri.parse(story.mediaUrl));
       _videoController = controller;
       try {
         await controller.initialize();
@@ -1229,7 +1324,13 @@ class _StoryViewerSheetState extends State<StoryViewerSheet> {
     }
 
     try {
-      await precacheImage(NetworkImage(story.mediaUrl), context);
+      final imageFile = await _storyMediaCache.resolveImage(story);
+      if (imageFile == null) {
+        throw StateError('Story image is unavailable.');
+      }
+      await precacheImage(FileImage(imageFile), context);
+      if (!mounted || loadGeneration != _loadGeneration) return;
+      _resolvedImageFile = imageFile;
     } catch (_) {
       if (mounted && loadGeneration == _loadGeneration) {
         setState(() {
@@ -1542,8 +1643,12 @@ class _StoryViewerSheetState extends State<StoryViewerSheet> {
         ),
       );
     }
-    return Image.network(
-      _story.mediaUrl,
+    final imageFile = _resolvedImageFile;
+    if (imageFile == null) {
+      return const SizedBox.shrink();
+    }
+    return Image(
+      image: FileImage(imageFile),
       fit: BoxFit.cover,
       errorBuilder: (_, _, _) => Center(
         child: FilledButton.icon(
@@ -2172,6 +2277,17 @@ String _extensionForPath(String path) {
     return '.jpg';
   }
   return path.substring(idx);
+}
+
+String _contentTypeForPath(String path, StoryMediaType mediaType) {
+  if (mediaType == StoryMediaType.image) return 'image/jpeg';
+  final extension = _extensionForPath(path).toLowerCase();
+  return switch (extension) {
+    '.mov' => 'video/quicktime',
+    '.webm' => 'video/webm',
+    '.m4v' => 'video/x-m4v',
+    _ => 'video/mp4',
+  };
 }
 
 String _stringValue(

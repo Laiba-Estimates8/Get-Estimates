@@ -10,7 +10,6 @@ import 'package:app/features/inspiration_gallery/domain/entities/inspiration_car
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_feed_surface.dart';
 import 'package:app/features/inspiration_gallery/domain/repositories/inspiration_gallery_repository.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 class InspirationGalleryRepositoryImpl implements InspirationGalleryRepository {
   InspirationGalleryRepositoryImpl(this._remote, this._local);
@@ -43,6 +42,14 @@ class InspirationGalleryRepositoryImpl implements InspirationGalleryRepository {
             cached.map((item) => item.toEntity()).toList(growable: false),
           );
         }
+
+        final previewItems = await _remote.loadGalleryPreview();
+        if (previewItems.isNotEmpty) {
+          await _local.saveCachedGalleryItems(previewItems, isComplete: false);
+          return Success(
+            previewItems.map((item) => item.toEntity()).toList(growable: false),
+          );
+        }
       }
 
       final remoteItems = await _remote.loadGallery(forceRefresh: forceRefresh);
@@ -65,15 +72,13 @@ class InspirationGalleryRepositoryImpl implements InspirationGalleryRepository {
 
   @override
   Future<bool> isCacheStale() async {
-    final preferences = await SharedPreferences.getInstance();
-    final savedAtMs = preferences.getInt(
-      'inspiration.cachedGalleryItems.savedAt.v4',
-    );
-    if (savedAtMs == null) return true;
-    return DateTime.now().difference(
-          DateTime.fromMillisecondsSinceEpoch(savedAtMs),
-        ) >
-        cacheStaleAfter;
+    final savedAt = await _local.latestGalleryCachedAt();
+    if (savedAt == null ||
+        await _local.cachedGalleryItemCount() == 0 ||
+        !await _local.isGalleryCacheComplete()) {
+      return true;
+    }
+    return DateTime.now().difference(savedAt) > cacheStaleAfter;
   }
 
   @override

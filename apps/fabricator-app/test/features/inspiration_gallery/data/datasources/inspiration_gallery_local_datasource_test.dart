@@ -16,6 +16,17 @@ void main() {
     await source.saveCachedGalleryItems(<InspirationGalleryItemModel>[_item]);
 
     expect(await source.loadCachedGalleryItems(), hasLength(1));
+    expect(await source.isGalleryCacheComplete(), isTrue);
+  });
+
+  test('marks a fast preview as incomplete', () async {
+    final source = InspirationGalleryLocalDataSource(now: () => now);
+    await source.saveCachedGalleryItems(<InspirationGalleryItemModel>[
+      _item,
+    ], isComplete: false);
+
+    expect(await source.loadCachedGalleryItems(), hasLength(1));
+    expect(await source.isGalleryCacheComplete(), isFalse);
   });
 
   test(
@@ -36,7 +47,7 @@ void main() {
 
   test('treats cache records without a timestamp as expired', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{
-      'inspiration.cachedGalleryItems.v4':
+      'inspiration.cachedGalleryItems.v5':
           InspirationGalleryItemModel.encodeList(<InspirationGalleryItemModel>[
             _item,
           ]),
@@ -44,6 +55,18 @@ void main() {
     final source = InspirationGalleryLocalDataSource(now: () => now);
 
     expect(await source.loadCachedGalleryItems(), isEmpty);
+    expect(
+      await source.loadCachedGalleryItems(allowExpired: true),
+      hasLength(1),
+    );
+  });
+
+  test('does not replace a usable cache with an empty remote result', () async {
+    final source = InspirationGalleryLocalDataSource(now: () => now);
+    await source.saveCachedGalleryItems(<InspirationGalleryItemModel>[_item]);
+
+    await source.saveCachedGalleryItems(const <InspirationGalleryItemModel>[]);
+
     expect(
       await source.loadCachedGalleryItems(allowExpired: true),
       hasLength(1),
