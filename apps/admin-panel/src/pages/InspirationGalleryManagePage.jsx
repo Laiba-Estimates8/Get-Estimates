@@ -393,11 +393,9 @@ function emptyMainGateMaterialPillarInputs() {
 }
 
 function formatMaterialPriceBadge(row) {
-  if (String(row.categoryId ?? "").trim() === "architecture") {
-    const listed = normalizeListedProductPrice(row.price);
-    if (listed != null && listed > 0) {
-      return `PKR ${listed.toLocaleString()}`;
-    }
+  const listed = normalizeListedProductPrice(row.price);
+  if (listed != null && listed > 0) {
+    return `PKR ${listed.toLocaleString()}`;
   }
   const pillars = row.materialPricesByPillar;
   const isMainGate =
@@ -417,6 +415,24 @@ function formatMaterialPriceBadge(row) {
   const mp = normalizeMaterialPricePerSqft(row.materialPricePerSqft);
   if (mp == null) return null;
   return `Material · PKR ${mp.toLocaleString()}`;
+}
+
+function mergeGalleryProductPrices(rows, products) {
+  const productsById = new Map(
+    products
+      .map((product) => [String(product.sourceDocId ?? product.productId ?? "").trim(), product])
+      .filter(([productId]) => Boolean(productId)),
+  );
+  return rows.map((row) => {
+    const product = productsById.get(String(row.productId ?? "").trim());
+    if (!product) return row;
+    return {
+      ...row,
+      price: product.price,
+      materialPricePerSqft: product.materialPricePerSqft,
+      materialPricesByPillar: product.materialPricesByPillar,
+    };
+  });
 }
 
 function linkedProductIdFromRow(row) {
@@ -924,19 +940,34 @@ function InspirationGalleryManagePage() {
       if (galleryCount > initialList.length) {
         setLoadingMore(true);
         try {
-          const completeList = await listInspirationGalleryItems(galleryCount, {
+          const completeList = await listInspirationGalleryItems(Math.max(galleryCount, initialList.length), {
             includeProducts: false,
-            // The grid only needs gallery metadata and its thumbnail. Linked
-            // product hydration is deferred to edit/price workflows so a
-            // large catalog does not trigger sequential product reads here.
             hydrateLinkedProducts: false,
           });
           setItems(completeList);
-        } catch {
-          // Keep the usable first page visible if background hydration fails.
+        } catch (err) {
+          setError(toFriendlyError(err, "Gallery loaded, but the remaining designs could not be refreshed."));
         } finally {
           setLoadingMore(false);
         }
+      }
+
+      setPricingItemsLoading(true);
+      setPricingItems([]);
+      try {
+        const products = await listProductsForPriceManagement(5000, {
+          onBatch: (batch, loadedCount) => {
+            setItems((current) => mergeGalleryProductPrices(current, batch));
+            setPricingItems((current) => (loadedCount === batch.length ? batch : [...current, ...batch]));
+          },
+        });
+        setItems((current) => mergeGalleryProductPrices(current, products));
+        setPricingItems(products);
+        setPricingItemsLoaded("direct_products_v2");
+      } catch (err) {
+        setError(toFriendlyError(err, "Gallery loaded, but product prices could not be refreshed."));
+      } finally {
+        setPricingItemsLoading(false);
       }
     } catch (err) {
       setError(toFriendlyError(err, "Failed to load gallery."));

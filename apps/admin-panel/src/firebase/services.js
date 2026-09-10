@@ -2758,6 +2758,7 @@ export async function listProductsForPriceManagement(maxItems = 5000, options = 
       thumbnailUrl: String(data.thumbnailUrl ?? galleryImageUrls[0] ?? "").trim(),
       galleryImageUrls,
       status: String(data.status ?? "active").trim(),
+      price: normalizeListedProductPrice(data.price),
       materialPricePerSqft: normalizeMaterialPricePerSqft(data.materialPricePerSqft),
       materialPricesByPillar: normalizeMaterialPricesByPillar(data.materialPricesByPillar),
       createdBy: String(data.createdBy ?? "").trim(),
@@ -3040,17 +3041,13 @@ export async function listInspirationGalleryItems(maxItems = 500, options = {}) 
         const fromProduct = productGalleryRefsFromDoc(productData);
         galleryImageUrls = mergeImageReferenceLists(galleryImageUrls, fromProduct);
         const by = normalizeMaterialPricesByPillar(productData.materialPricesByPillar);
-        if (Object.keys(by).length > 0) {
-          materialPricesByPillar = by;
-        }
-        if (materialPricePerSqft == null) {
-          materialPricePerSqft =
-            resolveMainGateLegacyMaterialPricePerSqftFromMap(by) ??
-            normalizeMaterialPricePerSqft(productData.materialPricePerSqft);
-        }
-        if (price == null) {
-          price = normalizeListedProductPrice(productData.price);
-        }
+        // The linked product owns pricing, including cleared prices. Gallery
+        // mirrors can retain old values after a product price is changed.
+        materialPricesByPillar = by;
+        materialPricePerSqft =
+          resolveMainGateLegacyMaterialPricePerSqftFromMap(by) ??
+          normalizeMaterialPricePerSqft(productData.materialPricePerSqft);
+        price = normalizeListedProductPrice(productData.price);
         if (!createdBy) {
           createdBy = String(productData.createdBy ?? "").trim();
         }
