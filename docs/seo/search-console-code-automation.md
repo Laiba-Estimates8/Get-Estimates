@@ -48,3 +48,10 @@ For these ordinary pages, the supported code path is:
 - No returned row means there were no reported impressions for that exact keyword and page in the selected finalized-data window.
 - Successful sitemap submission is not proof of indexing or ranking.
 - Number-one status should be reported only after Search Console data and a neutral search check support it.
+
+## Current rollout status
+
+- Workflow run `34442900267` was manually dispatched from commit `557af13c` with sitemap submission enabled.
+- GitHub did not start the job because the account has a recent payment failure or needs a higher Actions spending limit.
+- No sitemap submission or Search Console API request occurred in that failed run.
+- Search Console service-account permission remains unverified until GitHub Actions billing is restored and the workflow is rerun.
