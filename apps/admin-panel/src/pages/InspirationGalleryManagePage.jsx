@@ -1,5 +1,6 @@
 import { startTransition, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useOutletContext } from "react-router-dom";
+import { successfulWithdrawalIds } from "../utils/catalogLifecycle.js";
 import {
   deleteInspirationGalleryItem,
   backfillGalleryDescriptionHtml,
@@ -398,23 +399,23 @@ function formatMaterialPriceBadge(row) {
     return `PKR ${listed.toLocaleString()}`;
   }
   const pillars = row.materialPricesByPillar;
-  const isMainGate =
-    row.categoryId === "doors_gate" && row.subCategoryId === "main_gate";
+  const isMainGate = isMainGateMaterialRow(row.categoryId, row.subCategoryId);
   if (isMainGate && pillars && typeof pillars === "object") {
-    const vals = Object.values(pillars).filter(
+    const perSqftVals = [pillars.with_ms_pillar, pillars.without_ms_pillar].filter(
       (v) => typeof v === "number" && !Number.isNaN(v) && v >= 0,
     );
-    if (vals.length) {
-      const min = Math.min(...vals);
-      const max = Math.max(...vals);
-      const text =
-        min === max ? min.toLocaleString() : `${min.toLocaleString()}–${max.toLocaleString()}`;
-      return `Material · PKR ${text}`;
+    const automatic = pillars.automatic;
+    if (perSqftVals.length || (typeof automatic === "number" && automatic >= 0)) {
+      const min = perSqftVals.length ? Math.min(...perSqftVals) : null;
+      const max = perSqftVals.length ? Math.max(...perSqftVals) : null;
+      const text = min == null ? "—" : min === max ? min.toLocaleString() : `${min.toLocaleString()}–${max.toLocaleString()}`;
+      const addOn = typeof automatic === "number" && automatic >= 0 ? ` · Auto +PKR ${automatic.toLocaleString()}` : "";
+      return `Material · PKR/SFT ${text}${addOn}`;
     }
   }
   const mp = normalizeMaterialPricePerSqft(row.materialPricePerSqft);
   if (mp == null) return null;
-  return `Material · PKR ${mp.toLocaleString()}`;
+  return `Material · PKR/SFT ${mp.toLocaleString()}`;
 }
 
 function mergeGalleryProductPrices(rows, products) {
@@ -931,7 +932,7 @@ function InspirationGalleryManagePage() {
       const galleryCountPromise = countInspirationGalleryItems();
       const initialList = await listInspirationGalleryItems(INITIAL_GALLERY_FETCH_ITEMS, {
         includeProducts: false,
-        hydrateLinkedProducts: false,
+        hydrateLinkedProducts: true,
       });
       setItems(initialList);
       setLoading(false);
@@ -1826,6 +1827,7 @@ function InspirationGalleryManagePage() {
     setMessage("");
     let ok = 0;
     let fail = 0;
+    const deletedKeys = new Set();
     try {
       const concurrency = 4;
       for (let i = 0; i < uniqueRows.length; i += concurrency) {
@@ -1837,6 +1839,7 @@ function InspirationGalleryManagePage() {
           chunk.map(async (row) => {
             const deleteTarget = galleryDeleteTargetForRow(row);
             await deleteInspirationGalleryItem(row, row.storagePath, deleteTarget);
+            return row.id;
           }),
         );
         for (const result of results) {
@@ -1846,11 +1849,11 @@ function InspirationGalleryManagePage() {
             fail += 1;
           }
         }
+        for (const id of successfulWithdrawalIds(results)) deletedKeys.add(id);
       }
       setBulkDeleteOpen(false);
       clearSelection();
       if (ok > 0) {
-        const deletedKeys = new Set(uniqueRows.map((row) => row.id));
         setItems((current) => current.filter((item) => !deletedKeys.has(item.id)));
       }
       if (fail > 0) {
