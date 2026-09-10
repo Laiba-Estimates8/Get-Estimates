@@ -49,8 +49,8 @@ Improve qualified organic visibility for five existing estimate-intent pages bet
 
 ## Next actions after release
 
-- Deploy the verified website build.
-- Submit or refresh the sitemap in Search Console.
-- Inspect the five priority URLs and request indexing where eligible.
+- Use the code-based Search Console workflow to submit or refresh the sitemap and collect daily keyword/index-status evidence.
+- Grant the existing CI service account access to the `sc-domain:getestimates.pk` property if Google returns a permission error.
+- Use the manual Search Console interface only for individual Request Indexing actions because Google provides no supported general-page API for that action.
 - Publish only verified rate tables when dated supplier or marketplace data becomes available.
 - Build relevant editorial links to the exact target pages, subject to action-time recipient approval.

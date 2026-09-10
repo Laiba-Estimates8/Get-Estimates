@@ -9,6 +9,10 @@
     "build": "vite build && node scripts/generate-seo-snapshots.mjs && node scripts/audit-seo.mjs",
     "lint": "eslint .",
     "seo:audit": "node scripts/audit-seo.mjs",
+    "seo:gsc:report": "node scripts/search-console-report.mjs",
+    "seo:gsc:report:dry-run": "node scripts/search-console-report.mjs --dry-run",
+    "seo:gsc:submit-sitemap": "node scripts/submit-search-console-sitemap.mjs",
+    "seo:gsc:submit-sitemap:dry-run": "node scripts/submit-search-console-sitemap.mjs --dry-run",
     "preview": "vite preview"
   },
   "dependencies": {

@@ -1,0 +1,52 @@
+name: Search Console keyword monitor
+
+on:
+  schedule:
+    - cron: "15 3 * * *"
+  workflow_dispatch:
+    inputs:
+      submit_sitemap:
+        description: Submit the production sitemap before collecting evidence
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: search-console-keyword-monitor
+  cancel-in-progress: true
+
+jobs:
+  measure-search-performance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GSC_SERVICE_ACCOUNT_JSON: "${{ secrets.FIREBASE_SERVICE_ACCOUNT_GET_ESTIMATES_PK }}"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Verify Search Console credentials are available
+        shell: bash
+        run: |
+          if [ -z "$GSC_SERVICE_ACCOUNT_JSON" ]; then
+            echo "Search Console monitor blocked: service-account secret is unavailable." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+      - name: Submit sitemap
+        if: github.event_name == 'workflow_dispatch' && inputs.submit_sitemap
+        working-directory: apps/website
+        run: npm run seo:gsc:submit-sitemap
+      - name: Measure keywords and inspect target URLs
+        working-directory: apps/website
+        run: npm run seo:gsc:report -- --output-dir ../../output/seo/search-console/github-run
+      - name: Upload Search Console evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: search-console-keyword-report-${{ github.run_number }}
+          path: output/seo/search-console/github-run/
+          if-no-files-found: error
+          retention-days: 35
