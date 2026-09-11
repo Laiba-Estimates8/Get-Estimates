@@ -2429,6 +2429,45 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
 
+    // Private gauge calculator master data. No public or fabricator price writes.
+    match /gauge_calculator_config/{configId} {
+      allow read: if isSignedIn() && isAdminOrSupport();
+      allow create, update: if isSignedIn() && isAdminOrSupport()
+        && configId == 'master'
+        && request.resource.data.schemaVersion == 1
+        && request.resource.data.revision is int
+        && request.resource.data.revision > 0
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.categories is list && request.resource.data.categories.size() <= 200
+        && request.resource.data.products is list && request.resource.data.products.size() <= 200
+        && request.resource.data.gauges is list && request.resource.data.gauges.size() <= 200
+        && request.resource.data.materials is list && request.resource.data.materials.size() <= 200
+        && request.resource.data.rateOverrides is list && request.resource.data.rateOverrides.size() <= 200;
+    }
+    // Immutable calculation snapshots preserve the inputs and resolved master values.
+    match /gauge_calculations/{calculationId} {
+      allow read: if isSignedIn() && isAdminOrSupport();
+      allow create: if isSignedIn() && isAdminOrSupport()
+        && request.resource.data.schemaVersion == 1
+        && request.resource.data.currency == 'PKR'
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.input is map
+        && request.resource.data.result is map
+        && request.resource.data.result.finalPrice is number
+        && request.resource.data.result.finalPrice >= 0
+        && (
+          (request.resource.data.result.get('calculationBasis', '') == 'running_ft'
+            && request.resource.data.input.get('calculationBasis', '') == 'running_ft'
+            && request.resource.data.result.totalLength is number
+            && request.resource.data.result.totalLength > 0)
+          || (request.resource.data.result.get('calculationBasis', '') == ''
+            && request.resource.data.result.totalArea is number
+            && request.resource.data.result.totalArea > 0)
+        );
+    }
+
     // Internal admin estimate snapshots; not homeowner-owned saved estimates.
     match /admin_instant_estimates/{estimateId} {
       allow read, delete: if isSignedIn() && isAdminOrSupport();

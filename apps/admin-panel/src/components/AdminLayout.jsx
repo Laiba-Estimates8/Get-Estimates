@@ -445,6 +445,7 @@ const mainNav = [
   { to: "/drafts", label: "Drafts", iconType: "drafts" },
   { to: "/notifications", label: "Notifications", iconType: "bidMessages" },
   { to: "/instant-estimation", label: "Instant Estimation", iconType: "currency" },
+  { to: "/gauge-calculator", label: "Gauge & Weight Calculator", iconType: "currency" },
   { to: "/trash", label: "Trash", iconType: "trash" },
   { to: "/blog-posts", label: "Blog Posts", iconType: "blog" },
   { to: "/pricing-v2", label: "Prices of Material V2", iconType: "currency" },
@@ -495,6 +496,7 @@ function AdminLayout({ user, userProfile }) {
     }
     const isProjectOwner = user?.uid === PROJECT_OWNER_UID;
     let filtered = mainNav.filter((item) => (item.to === "/users" ? isProjectOwner : true));
+    filtered = filtered.filter((item) => item.to !== '/gauge-calculator' || isProjectOwner || userHasAnyRole(userProfile, ['admin', 'superadmin', 'support', 'cto']));
     const canReviewHomeownerPayments =
       isProjectOwner ||
       userProfile?.isAdmin === true ||

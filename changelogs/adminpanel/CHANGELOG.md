@@ -4,6 +4,8 @@ This folder tracks day-wise changes for `apps/admin-panel`.
 
 ## Latest Entries
 
+- [2026-09-11](./2026-09-11.md) - Added configurable gauge and weight product pricing with saved calculations.
+
 - [2026-09-10](./2026-09-10.md) - Load linked product prices on Inspiration Gallery cards.
 
 - [2026-09-08](./2026-09-08.md) - Publish admin estimates to homeowners and display their original itemized amounts.
