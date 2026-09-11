@@ -2,6 +2,10 @@
 
 Admin route: `/gauge-calculator`. Internal estimation only; this feature does not change catalog prices or publish homeowner quotations.
 
+## Deployment status
+
+Released to admin Hosting on 2026-09-11 from commit 1831c5fd. Live calculator route returned HTTP 200; entry and calculator JavaScript hashes matched the build. All 117 admin tests passed. Authenticated production calculation execution remains untested in this release; earlier local UI checks are recorded below. Dated unpublished notes below describe earlier session stages.
+
 ## Current release behavior
 
 The current calculator uses height × width × quantity in square feet. Weight is total area × configured kg/sq ft; the existing master weightPerFoot field is a compatibility alias. New saved results use the original area snapshot shape with measurementBasis area_sqft. Historical snapshots are unchanged.
