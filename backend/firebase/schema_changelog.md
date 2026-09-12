@@ -9,6 +9,13 @@
 - Added read-only `tools/audit-professional-kyc.js`; it identifies legacy approval/canonical-KYC gaps without changing users or evidence.
 - Production access is blocked by expired Firebase CLI credentials. No production migration, deployment or store export performed.
 
+## 2026-09-11 - Admin Gauge & Weight Calculator (Rules Deployed)
+
+- Added private gauge calculator master data and immutable calculation snapshots, restricted to the existing admin/support authority.
+- Gauges, product types, materials and rate overrides use stable references; saved estimates preserve the values used at calculation time.
+- Root Firestore rules deployed with explicit user approval on 2026-09-11; initialized master data loads in the authenticated localhost calculator. Admin Hosting remains unpublished for this feature. No indexes, Storage, functions or other app migrations are required.
+- See [data contract and rollout](gauge-calculator.md).
+
 ## 2026-09-08 - Office Suite Direct Password Change
 
 - Added a recently authenticated callable for active staff passwords, available to Super Admin, CTO, and HR.
@@ -1120,3 +1127,38 @@ Added admin_instant_estimates as an admin/support-only draft snapshot collection
 ## 2026-09-07 - Professional announcement audiences
 
 Admin notifications now support `audience: professional` for fabricator and designer/architect recipients, alongside `audience: homeowner`. This is additive campaign audit metadata; existing targetUserId ownership, fcmTokens registration and pushDelivery contracts remain unchanged. See [professional notifications](professional-notifications.md). Root rules/indexes/Storage require no deployment for this extension.
+
+## 2026-09-11 - Gauge Calculator Running-Foot Correction
+
+- Owner corrected gauge figures to kg per running foot; new input uses one length and quantity, retaining PKR 300/kg as the current material rate.
+- Masters persist weightPerFoot and running_ft basis on save. Earlier masters normalize at the data boundary; historical area snapshots remain unchanged and explicitly labeled.
+- New snapshots store totalLength and pricePerFoot. Root rules for both shapes passed emulator checks and deployed successfully; staff access remains unchanged.
+- Authenticated localhost verification: 10 ft at 1.125 kg/ft gives 11.25 kg and PKR 3,375 material cost. Admin Hosting was not deployed.
+
+## 2026-09-11 - Wrought Iron Master Data
+
+- Added optional gauge.categoryId and category.materialId links to the existing master document.
+- Wrought Iron uses 2 Sutar / 6 mm and 4 Sutar / 12 mm at PKR 400/kg. Unknown kg/ft values remain null and prevent calculation.
+- Saved through the authenticated admin UI. No rules, indexes, Storage or function deployment required.
+
+## 2026-09-11 - Gauge Material Assignments
+
+- Added optional gauges[].materialId in the existing calculator master. Settings saves explicit assignments; legacy rows resolve from category.materialId or the existing Mild Steel material without a database backfill.
+- Calculator gauge lists and validation follow selected material independently of product category. New materials do not inherit gauges; material deletion checks gauge dependencies.
+- Reviewed root Firebase config, rules, indexes and Storage authority. Existing staff-only bounded master writes cover the additive field; no deployment is required. History is unchanged.
+
+## 2026-09-11 - Calculator Product Dimensions
+
+Optional input.height and input.width store finished dimensions in feet on new running-foot snapshots. Existing snapshots remain unchanged. Running length continues to determine weight and price; existing root rules cover the additive input fields. No deployment required.
+
+## 2026-09-11 - Approved Frame Perimeter
+
+Supersedes the earlier manual-length UI and descriptive-only dimensions: the owner approved 2 × (height + width). New input/result snapshots mark lengthMode as frame_perimeter, retain calculationBasis running_ft, require positive height/width in feet and derive totalLength from perimeter × quantity. New UI saves omit manual length/lengthUnit. Existing history remains immutable; reused inputs recalculate from dimensions using current rates. Root rules already accept these fields; no deployment required.
+
+## 2026-09-11 - Area Pricing Supersedes Perimeter
+
+Owner explicitly approved area-based weight: height × width × quantity × kg/sq ft. Current master weightPerFoot remains a compatibility storage alias for the same owner-provided numbers; current UI interprets them as kg/sq ft. New snapshots expose gauge.weightPerSqft, totalArea, areaPerPiece, pricePerSqft and measurementBasis area_sqft. They omit result.calculationBasis and use the existing staff-only area snapshot rule branch. Old saved records are not rewritten. Current save calculations always use the area adapter. Local UI verified 6 × 20 × 1.5 = 180 kg and PKR 54,000 at PKR 300/kg. No deployment or master backfill performed.
+
+## 2026-09-11 - Labour Per Square Foot
+
+Current calculation inputs use charges.labour.mode per_sqft; labour total is value × height × width × quantity. Existing snapshot maps support the additive mode without changing root access rules. Discounts use the subtotal including labour. Historical totals remain unchanged.

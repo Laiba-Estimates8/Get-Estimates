@@ -10,6 +10,7 @@ import LoginPage from "./pages/LoginPage";
 const DashboardPage = lazy(() => import("./pages/DashboardPage"));
 const PushNotificationsPage = lazy(() => import("./pages/PushNotificationsPage"));
 const InstantEstimationPage = lazy(() => import("./pages/InstantEstimationPage"));
+const GaugeCalculatorPage = lazy(() => import("./pages/GaugeCalculatorPage"));
 const InspirationGalleryManagePage = lazy(() => import("./pages/InspirationGalleryManagePage"));
 const HomeownerCategoryModulePage = lazy(() => import("./pages/HomeownerCategoryModulePage"));
 const PricingsPage = lazy(() => import("./pages/PricingsPage"));
@@ -232,6 +233,11 @@ function App() {
               <PricingsPage />
             </FullAdminRoute>
           }
+        />
+        <Route
+          path="gauge-calculator"
+          element={user?.uid === PROJECT_OWNER_UID || userHasAnyRole(userProfile, ['admin', 'superadmin', 'support', 'cto'])
+            ? <GaugeCalculatorPage /> : <Navigate to="/" replace />}
         />
         <Route
           path="homeowner-payments"

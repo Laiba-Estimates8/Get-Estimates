@@ -14,5 +14,8 @@ test("partial bulk withdrawal keeps failed records visible", () => {
   assert.deepEqual(successfulWithdrawalIds([
     {status: "fulfilled", value: "removed"},
     {status: "rejected", reason: new Error("permission denied")},
+    {status: "fulfilled", value: undefined},
+    {status: "fulfilled", value: ""},
   ]), ["removed"]);
+  assert.deepEqual(successfulWithdrawalIds([]), []);
 });
