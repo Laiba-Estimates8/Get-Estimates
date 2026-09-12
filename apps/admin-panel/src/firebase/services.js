@@ -22,13 +22,14 @@ import {
   documentId,
   where,
 } from "firebase/firestore";
-import { deleteObject, getDownloadURL, listAll, ref, uploadBytes, uploadBytesResumable } from "firebase/storage";
+import { deleteObject, getDownloadURL, ref, uploadBytes, uploadBytesResumable } from "firebase/storage";
 import { deleteApp, initializeApp } from "firebase/app";
 import { createUserWithEmailAndPassword, getAuth, signOut, onAuthStateChanged } from "firebase/auth";
 import { auth, db, storage, functions, resolvedFirebaseConfig } from "./config";
 import { httpsCallable } from "firebase/functions";
 import { prepareProductImageFileForUpload } from "../utils/categoryImageUpload.js";
 import { collectAllFirestorePages } from "../utils/firestorePagination.js";
+import { isCatalogWithdrawn } from "../utils/catalogLifecycle.js";
 import { computeWindowsBudgetPkrFromBidData } from "./windowBidBudget.js";
 import {
   MATERIAL_PRICING_V2_VERSION,
@@ -2736,7 +2737,7 @@ export async function listProductsForPriceManagement(maxItems = 5000, options = 
       : query(collection(db, "products"), orderBy("updatedAt", "desc"), limit(Math.min(pageSize, remaining)));
     const productsSnap = await getDocs(productsQuery);
     if (productsSnap.empty) break;
-    const pageItems = productsSnap.docs.map((productDoc) => {
+    const pageItems = productsSnap.docs.filter((d) => !isCatalogWithdrawn(d.data())).map((productDoc) => {
     const data = productDoc.data() ?? {};
     const tags = Array.isArray(data.tags) ? data.tags : data.tag ? [data.tag] : [];
     const galleryImageUrls = productGalleryRefsFromDoc(data);
@@ -2862,7 +2863,7 @@ export async function listInspirationGalleryItems(maxItems = 500, options = {}) 
         );
     const galleryRes = await getDocs(galleryQuery);
     if (galleryRes.empty) break;
-    galleryDocs.push(...galleryRes.docs);
+    galleryDocs.push(...galleryRes.docs.filter((d) => !isCatalogWithdrawn(d.data())));
     lastGalleryDoc = galleryRes.docs[galleryRes.docs.length - 1] ?? null;
     if (galleryRes.docs.length < pageLimit || !lastGalleryDoc) break;
   }
@@ -2940,7 +2941,7 @@ export async function listInspirationGalleryItems(maxItems = 500, options = {}) 
         : query(collection(db, "products"), orderBy("updatedAt", "desc"), limit(pageLimit));
       const productsSnap = await getDocs(productsQuery);
       if (productsSnap.empty) break;
-      productDocs.push(...productsSnap.docs);
+      productDocs.push(...productsSnap.docs.filter((d) => !isCatalogWithdrawn(d.data())));
       lastProductDoc = productsSnap.docs[productsSnap.docs.length - 1] ?? null;
       if (productsSnap.docs.length < pageLimit || !lastProductDoc) break;
     }
@@ -3386,6 +3387,7 @@ export async function publishProductDraft(itemId, options = {}) {
   }
 
   const draftData = draftDoc.data();
+  if (draftData.status === "deleted" || draftData.deletedAt) throw new Error("The designer removed this listing.");
   if (draftData.publishedProductId) return draftData.publishedProductId;
   if (["trash", "rejected"].includes(draftData.status)) {
     throw new Error("Restore this draft to pending before publishing.");
@@ -3443,6 +3445,10 @@ export async function publishProductDraft(itemId, options = {}) {
   // Move to inspiration_gallery with active status
   const publishData = {
     ...draftData,
+    ...(["architect", "designer"].includes(String(draftData.ownerRole || draftData.role || "").toLowerCase()) ? {
+      creatorUid: String(draftData.uid || draftData.createdBy || "").trim(),
+      creatorRole: "designer",
+    } : { creatorUid: "", creatorRole: "platform" }),
     sourceDraftId: sourceDocId,
     sourceDraftCollection: sourceCollection,
     ...(Array.isArray(publishImages) ? { images: publishImages } : {}),
@@ -4012,175 +4018,13 @@ export async function replaceInspirationGalleryImage(itemId, file, previousStora
   }
 }
 
-/**
- * Recursively delete every object under a Storage prefix. Web SDK `listAll`
- * only returns one level; subfolders surface in `prefixes` and must be walked.
- * Returns the count of objects successfully deleted. Never throws — per-file
- * failures are logged and counted as 0.
- */
-async function _deleteStorageFolderRecursive(prefix) {
-  let total = 0;
-  let listing;
-  try {
-    listing = await listAll(ref(storage, prefix));
-  } catch (err) {
-    console.warn(`[deleteProduct] listAll failed for prefix ${prefix}:`, err);
-    return 0;
-  }
-  await Promise.all(
-    listing.items.map(async (itemRef) => {
-      try {
-        await deleteObject(itemRef);
-        total++;
-      } catch (err) {
-        console.warn(`[deleteProduct] deleteObject failed for ${itemRef.fullPath}:`, err);
-      }
-    }),
-  );
-  for (const subPrefix of listing.prefixes) {
-    total += await _deleteStorageFolderRecursive(`${subPrefix.fullPath}/`);
-  }
-  return total;
-}
-
-/**
- * Delete Firestore doc and remove Storage object when path is under admin-owned prefixes.
- *
- * For `sourceCollection === "products"` the order is:
- *   1. Delete the `products/{id}` Firestore doc (source of truth — must succeed).
- *   2. Best-effort: recursively wipe `products/{slug}/{productId}/` in Storage
- *      (catches both the originals and the generated `thumbnails/` subfolder),
- *      sweep any explicit legacy paths from `images[].storagePath`, then also
- *      try the predicted `products/thumbnails/{stem}_400x400.jpeg` companion
- *      for each legacy flat upload at `products/{filename}.{ext}`.
- *   3. Best-effort: delete the matching `inspiration_gallery` mirror doc(s)
- *      and any inspiration-gallery-owned storage objects they reference.
- *
- * Cleanup steps 2 and 3 never throw — the product is already "deleted" from
- * the admin's perspective once step 1 succeeds.
- *
- * @param {string|object} itemOrId
- * @param {string} [storagePath]
- * @param {{ sourceCollection?: string, sourceDocId?: string }} [options]
- */
-export async function deleteInspirationGalleryItem(itemOrId, storagePath, options = {}) {
+/** Withdraw discovery records atomically while preserving purchased media. */
+export async function deleteInspirationGalleryItem(itemOrId, _storagePath, options = {}) {
   const item = typeof itemOrId === "object" && itemOrId ? itemOrId : null;
-  const sourceCollection =
-    options.sourceCollection ??
-    item?.sourceCollection ??
-    INSPIRATION_GALLERY_COLLECTION;
-  const sourceDocId = options.sourceDocId ?? item?.sourceDocId ?? (item ? item.id : itemOrId);
-  if (!sourceDocId) throw new Error("Missing gallery item id.");
-
-  if (sourceCollection === "products") {
-    const productSnap = await getDoc(doc(db, "products", sourceDocId));
-    const product = productSnap.exists() ? productSnap.data() : null;
-
-    // Every storage path we know about: explicit images[] + optional fallback.
-    const knownStoragePaths = new Set();
-    const fallbackPath = String(storagePath ?? item?.storagePath ?? "").trim();
-    if (fallbackPath) knownStoragePaths.add(fallbackPath);
-    if (Array.isArray(product?.images)) {
-      product.images.forEach((img) => {
-        const p = String(img?.storagePath ?? "").trim();
-        if (p) knownStoragePaths.add(p);
-      });
-    }
-
-    // Derive the folder prefix `products/{slug}/{productId}/` from the first
-    // known nested path; falls back to null for legacy flat uploads at
-    // `products/{filename}.png`. When non-null this wipes the originals AND
-    // the generated `thumbnails/` subfolder in one recursive call.
-    let folderPrefix = null;
-    for (const p of knownStoragePaths) {
-      const segs = p.split("/");
-      if (segs.length >= 4 && segs[0] === "products" && segs[2] === sourceDocId) {
-        folderPrefix = `${segs[0]}/${segs[1]}/${segs[2]}/`;
-        break;
-      }
-    }
-
-    // STEP 1 — Firestore source-of-truth deletion. Must succeed; throws on failure.
-    await deleteDoc(doc(db, "products", sourceDocId));
-
-    // STEP 2 — Storage cleanup. Best-effort: log on failure, never throw.
-    try {
-      let deletedCount = 0;
-      if (folderPrefix) {
-        deletedCount += await _deleteStorageFolderRecursive(folderPrefix);
-      }
-      for (const p of knownStoragePaths) {
-        if (!p.startsWith("products/") && !p.startsWith("inspiration_gallery/")) continue;
-        // Skip paths already covered by the recursive folder wipe above.
-        if (folderPrefix && p.startsWith(folderPrefix)) continue;
-        try {
-          await deleteObject(ref(storage, p));
-          deletedCount++;
-        } catch {
-          // Object already gone or never existed — keep going.
-        }
-      }
-      // Legacy flat uploads at `products/{filename}.{ext}` have their generated
-      // thumbnail at `products/thumbnails/{stem}_400x400.jpeg`. The recursive
-      // wipe can't cover that path (it's a shared folder), so delete per-file.
-      for (const p of knownStoragePaths) {
-        const segs = p.split("/");
-        if (segs.length !== 2 || segs[0] !== "products") continue;
-        const filename = segs[1];
-        const dot = filename.lastIndexOf(".");
-        if (dot <= 0) continue;
-        const stem = filename.slice(0, dot);
-        const thumbPath = `products/thumbnails/${stem}_400x400.jpeg`;
-        try {
-          await deleteObject(ref(storage, thumbPath));
-          deletedCount++;
-        } catch {
-          // Thumbnail never generated, already removed, or path mismatch — ignore.
-        }
-      }
-      console.log(`[deleteProduct] Deleted ${deletedCount} Storage file(s) for product ${sourceDocId}`);
-    } catch (err) {
-      console.warn(`[deleteProduct] Storage cleanup failed for product ${sourceDocId}:`, err);
-    }
-
-    // STEP 3 — Inspiration-gallery mirror cleanup. Best-effort: log on failure, never throw.
-    try {
-      const gallerySnap = await getDocs(
-        query(
-          collection(db, INSPIRATION_GALLERY_COLLECTION),
-          where("productId", "==", sourceDocId),
-        ),
-      );
-      await Promise.all(
-        gallerySnap.docs.map(async (d) => {
-          const linkedPath = String(d.data()?.storagePath ?? "").trim();
-          if (linkedPath.startsWith("inspiration_gallery/")) {
-            try {
-              await deleteObject(ref(storage, linkedPath));
-            } catch {
-              // Object already gone — keep going.
-            }
-          }
-          await deleteDoc(doc(db, INSPIRATION_GALLERY_COLLECTION, d.id));
-        }),
-      );
-      console.log(`[deleteProduct] Deleted ${gallerySnap.size} inspiration_gallery mirror doc(s) for ${sourceDocId}`);
-    } catch (err) {
-      console.warn(`[deleteProduct] inspiration_gallery cleanup failed for product ${sourceDocId}:`, err);
-    }
-
-    return;
-  }
-
-  const path = String(storagePath ?? item?.storagePath ?? "").trim();
-  if (path.startsWith("inspiration_gallery/") || path.startsWith("products/")) {
-    try {
-      await deleteObject(ref(storage, path));
-    } catch {
-      // Continue even if object already removed.
-    }
-  }
-  await deleteDoc(doc(db, INSPIRATION_GALLERY_COLLECTION, sourceDocId));
+  const sourceCollection = options.sourceCollection ?? item?.sourceCollection ?? INSPIRATION_GALLERY_COLLECTION;
+  const documentId = options.sourceDocId ?? item?.sourceDocId ?? (item ? item.id : itemOrId);
+  if (!documentId) throw new Error("Missing gallery item id.");
+  await httpsCallable(functions, "withdrawCatalogListing")({ sourceCollection, documentId });
 }
 
 export async function uploadProduct(files, metadata = {}) {
@@ -4534,6 +4378,7 @@ export async function syncProductsToGallery() {
     if (mirroredIds.has(pid)) { skipped++; continue; }
 
     const data = d.data();
+    if (isCatalogWithdrawn(data)) { skipped++; continue; }
     const sourceCategoryId = String(data.categoryId ?? "").trim();
     if (!sourceCategoryId) { skipped++; continue; }
 

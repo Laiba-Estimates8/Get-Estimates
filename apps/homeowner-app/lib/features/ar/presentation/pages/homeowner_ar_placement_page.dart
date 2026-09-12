@@ -6,7 +6,6 @@ import 'package:ar_flutter_plugin_2/datatypes/config_planedetection.dart';
 import 'package:ar_flutter_plugin_2/datatypes/hittest_result_types.dart';
 import 'package:ar_flutter_plugin_2/datatypes/node_types.dart';
 import 'package:ar_flutter_plugin_2/managers/ar_anchor_manager.dart';
-import 'package:ar_flutter_plugin_2/managers/ar_location_manager.dart';
 import 'package:ar_flutter_plugin_2/managers/ar_object_manager.dart';
 import 'package:ar_flutter_plugin_2/managers/ar_session_manager.dart';
 import 'package:ar_flutter_plugin_2/models/ar_anchor.dart';
@@ -383,7 +382,7 @@ class _HomeownerArPlacementPageState extends State<HomeownerArPlacementPage> {
         ),
       );
 
-  void _onArViewCreated(ARSessionManager session, ARObjectManager objects, ARAnchorManager anchors, ARLocationManager _) {
+  void _onArViewCreated(ARSessionManager session, ARObjectManager objects, ARAnchorManager anchors) {
     _session = session;
     _objects = objects;
     _anchors = anchors;

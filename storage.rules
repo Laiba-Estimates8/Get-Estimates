@@ -126,8 +126,8 @@ service firebase.storage {
       return isSignedIn() && (
         request.auth.uid == 'niCZUUKZkUbCvqQFTu4EjPdcFhR2' ||
         (
-          request.auth.token.email != null &&
-          request.auth.token.email.lower() == '123@getestimates.pk'
+          request.auth.token.get('email_verified', false) == true &&
+          request.auth.token.get('email', '').lower() == '123@getestimates.pk'
         )
       );
     }
@@ -231,13 +231,15 @@ service firebase.storage {
     // Publicly visible gallery assets (homeowner/fabricator read). Writes: admin-panel only.
     match /inspiration_gallery/{allPaths=**} {
       allow read: if true;
-      allow write: if isAdminOrSupport() || isMagCatalogStaff();
+      allow create, update: if isAdminOrSupport() || isMagCatalogStaff();
+      allow delete: if false;
     }
 
     // Product images from admin-panel uploadProduct (Firestore `products` + `inspiration_gallery`).
     match /products/{allPaths=**} {
       allow read: if true;
-      allow write: if isAdminOrSupport() || isMagCatalogStaff();
+      allow create, update: if isAdminOrSupport() || isMagCatalogStaff();
+      allow delete: if false;
     }
 
     // Support attachments: users upload/read their own, support/admin can read all.

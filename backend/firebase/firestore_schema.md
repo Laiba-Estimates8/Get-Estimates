@@ -48,6 +48,11 @@ entitlement reconciliation and device acceptance remain separate rollout gates.
 Source product/gallery documents and their original image fields are unchanged.
 See `migrations/2026-09-03-carousel-thumbnails.md` for full rollout details.
 
+September 10 repair restored this contract in the deployed feed API and sync
+triggers. Generation runs outside Firestore transactions; the resulting metadata
+is attached only if source and feed versions still match. A missing-only repair
+restored 113 derivatives; 17 records without usable sources remain not ready.
+
 This document describes the current shared Firestore contract exposed by the root [firestore.rules](/E:/Get-Estimates/firestore.rules).
 
 ## Coverage Notes
@@ -476,6 +481,14 @@ never passwords. All client reads/writes are denied in root rules. No composite
 index is required. See [password-change contract](office_password_change.md).
 
 ## Deny-By-Default Rule
+
+### Store Notification Recovery (2026-09-10, Pending Deployment)
+
+- `store_notification_recovery/{sha256(platform:environment:originalTransactionId)}` is server-only; all client reads/writes are denied.
+- Fields: `platform`, `status` (`pending`, `resolved`, `manual_review`), `observedAt`, verified `purchase` snapshot (ISO `expiresAt`), `attempts`, `createdAt`, `lastAttemptAt`, optional `resolvedAt`.
+- Only verified Apple/Play notifications can enqueue. The latest store observation replaces an older snapshot; replay does not reset attempts. No raw signed Apple payload or user credentials are logged.
+- Hourly recovery reads at most 50 pending records, resolves trusted account bindings/ledger ownership and applies existing transactional ordering checks. Play state is fetched again before application. After 24 unsuccessful attempts the record is retained for manual review and an error is logged.
+- Query is a single-field `status == pending` query; no composite index or Storage changes required. No TTL or automatic record/media deletion.
 
 Any Firestore path not matched by an explicit rule is denied by:
 

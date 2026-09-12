@@ -5,6 +5,8 @@ import 'package:app/features/inspiration_gallery/data/models/inspiration_gallery
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_feed_surface.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:get_estimates_media/get_estimates_media.dart'
+    show isCarouselThumbnailUri;
 
 List<InspirationGalleryItemModel> _decodeGalleryItems(String? raw) =>
     InspirationGalleryItemModel.decodeList(raw);
@@ -35,6 +37,7 @@ class InspirationGalleryLocalDataSource {
   }) : _now = now ?? DateTime.now;
 
   static const _cachedGalleryItemsKey = 'inspiration.cachedGalleryItems.v5';
+  static const _withdrawnGalleryIdsKey = 'inspiration.withdrawnGalleryIds.v1';
   static const _cachedGallerySavedAtKey =
       'inspiration.cachedGalleryItems.savedAt.v5';
   static const _cachedGalleryCompleteKey =
@@ -45,7 +48,7 @@ class InspirationGalleryLocalDataSource {
   static const _isolateEncodeItemThreshold = 200;
   static String _savedWishlistKey(String ownerId) =>
       'inspiration.savedWishlist.v2.${Uri.encodeComponent(ownerId)}';
-  static const _carouselCacheVersion = 'v1';
+  static const _carouselCacheVersion = 'spaceDesigner.v2';
 
   final Duration cacheLifetime;
   final DateTime Function() _now;
@@ -53,6 +56,26 @@ class InspirationGalleryLocalDataSource {
       StreamController<List<InspirationGalleryItemModel>>.broadcast();
   List<InspirationGalleryItemModel>? _memoryItems;
   Future<List<InspirationGalleryItemModel>>? _cacheLoadInFlight;
+  Future<void> _catalogWrites = Future<void>.value();
+  final _withdrawals = StreamController<void>.broadcast();
+  Stream<void> watchWithdrawals() => _withdrawals.stream;
+
+  Future<List<InspirationGalleryItemModel>> excludeWithdrawn(
+    List<InspirationGalleryItemModel> items,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    final ids =
+        prefs.getStringList(_withdrawnGalleryIdsKey)?.toSet() ?? <String>{};
+    return items
+        .where((item) => !ids.contains(item.id))
+        .toList(growable: false);
+  }
+
+  Future<void> _enqueueCatalogWrite(Future<void> Function() action) {
+    final next = _catalogWrites.then((_) => action());
+    _catalogWrites = next.catchError((Object _) {});
+    return next;
+  }
 
   Stream<List<InspirationGalleryItemModel>> watchGalleryItems() async* {
     yield await loadCachedGalleryItems(allowExpired: true);
@@ -72,7 +95,14 @@ class InspirationGalleryLocalDataSource {
       }
     }
     final memoryItems = _memoryItems;
-    if (memoryItems != null) return memoryItems;
+    if (memoryItems != null) {
+      final withdrawn =
+          preferences.getStringList(_withdrawnGalleryIdsKey)?.toSet() ??
+          <String>{};
+      return memoryItems
+          .where((item) => !withdrawn.contains(item.id))
+          .toList(growable: false);
+    }
 
     final existing = _cacheLoadInFlight;
     if (existing != null) return existing;
@@ -85,7 +115,13 @@ class InspirationGalleryLocalDataSource {
           );
     _cacheLoadInFlight = load;
     try {
-      final items = List<InspirationGalleryItemModel>.unmodifiable(await load);
+      final decoded = await load;
+      final withdrawn =
+          preferences.getStringList(_withdrawnGalleryIdsKey)?.toSet() ??
+          <String>{};
+      final items = List<InspirationGalleryItemModel>.unmodifiable(
+        decoded.where((item) => !withdrawn.contains(item.id)),
+      );
       _memoryItems = items;
       return items;
     } finally {
@@ -117,10 +153,29 @@ class InspirationGalleryLocalDataSource {
 
   Future<void> saveCachedGalleryItems(
     List<InspirationGalleryItemModel> items, {
+    DateTime? fetchedAt,
+    bool isComplete = true,
+  }) => _enqueueCatalogWrite(
+    () => _saveCachedGalleryItems(
+      items,
+      fetchedAt: fetchedAt,
+      isComplete: isComplete,
+    ),
+  );
+
+  Future<void> _saveCachedGalleryItems(
+    List<InspirationGalleryItemModel> items, {
+    DateTime? fetchedAt,
     bool isComplete = true,
   }) async {
     if (items.isEmpty) return;
     final preferences = await SharedPreferences.getInstance();
+    final withdrawn =
+        preferences.getStringList(_withdrawnGalleryIdsKey)?.toSet() ??
+        <String>{};
+    items = items
+        .where((item) => !withdrawn.contains(item.id))
+        .toList(growable: false);
     final frozenItems = List<InspirationGalleryItemModel>.unmodifiable(items);
     final encodedItems = items.length >= _isolateEncodeItemThreshold
         ? await compute(
@@ -131,7 +186,7 @@ class InspirationGalleryLocalDataSource {
     await preferences.setString(_cachedGalleryItemsKey, encodedItems);
     await preferences.setInt(
       _cachedGallerySavedAtKey,
-      _now().millisecondsSinceEpoch,
+      (fetchedAt ?? _now()).millisecondsSinceEpoch,
     );
     await preferences.setBool(_cachedGalleryCompleteKey, isComplete);
     await preferences.setInt(_cachedGalleryItemCountKey, items.length);
@@ -140,6 +195,25 @@ class InspirationGalleryLocalDataSource {
       _itemsController.add(frozenItems);
     }
   }
+
+  Future<void> removePublishedDesign(String publicationId) =>
+      _enqueueCatalogWrite(() async {
+        final preferences = await SharedPreferences.getInstance();
+        final cached = await loadCachedGalleryItems(allowExpired: true);
+        final ids =
+            preferences.getStringList(_withdrawnGalleryIdsKey)?.toSet() ??
+            <String>{};
+        ids.addAll([publicationId, 'gallery_$publicationId']);
+        await preferences.setStringList(_withdrawnGalleryIdsKey, ids.toList());
+        if (cached.isNotEmpty) {
+          await _saveCachedGalleryItems(
+            cached,
+            fetchedAt: await latestGalleryCachedAt(),
+            isComplete: await isGalleryCacheComplete(),
+          );
+        }
+        _withdrawals.add(null);
+      });
 
   Future<CachedInspirationCarouselPage?> loadCachedCarouselPage(
     InspirationFeedSurface surface,
@@ -151,20 +225,28 @@ class InspirationGalleryLocalDataSource {
       final decoded = jsonDecode(raw);
       if (decoded is! Map) return null;
       final data = Map<String, dynamic>.from(decoded);
-      final items = (data['items'] as List? ?? const <Object>[])
+      final rawItems = (data['items'] as List? ?? const <Object>[])
           .whereType<Map>()
           .map(
             (item) => InspirationGalleryItemModel.fromJson(
               Map<String, dynamic>.from(item),
             ),
           )
-          .where((item) => item.id.isNotEmpty && item.imageUrl.isNotEmpty)
+          .where(
+            (item) =>
+                item.id.isNotEmpty && isCarouselThumbnailUri(item.imageUrl),
+          )
           .toList(growable: false);
+      final items = await excludeWithdrawn(rawItems);
+      if (items.isEmpty) return null;
       final savedAtMs = (data['savedAtMs'] as num?)?.toInt();
-      if (items.isEmpty || savedAtMs == null) return null;
+      if (savedAtMs == null) return null;
       return CachedInspirationCarouselPage(
         items: items,
-        totalCount: (data['totalCount'] as num?)?.toInt() ?? items.length,
+        totalCount:
+            (((data['totalCount'] as num?)?.toInt() ?? rawItems.length) -
+                    (rawItems.length - items.length))
+                .clamp(0, 2147483647),
         nextCursor: (data['nextCursor'] ?? '').toString(),
         hasMore: data['hasMore'] == true,
         savedAt: DateTime.fromMillisecondsSinceEpoch(savedAtMs),

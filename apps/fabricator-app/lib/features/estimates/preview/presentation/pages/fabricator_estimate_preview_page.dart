@@ -10,6 +10,8 @@ import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.da
 import 'package:app/shared/widgets/app_success_feedback.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
+import 'package:get_estimates_pricing/get_estimates_pricing.dart';
+import 'package:app/features/estimates/shared/domain/entities/saved_estimate.dart';
 
 class FabricatorEstimatePreviewPage extends StatefulWidget {
   const FabricatorEstimatePreviewPage({
@@ -41,8 +43,36 @@ class _FabricatorEstimatePreviewPageState
       'assets/images/window_estimate_preview.png';
 
   int _selectedWindowIndex = 0;
-  List<String> _windowNames = const ['Window 1', 'Window 2', 'Window 3'];
+  List<String> _windowNames = const ['Window 1'];
   List<WindowEstimateDraft> _windowEstimatesData = const [];
+
+  SavedEstimate? get _estimate =>
+      _savedEstimatesCubit.state.findByDesignId(widget.designId);
+
+  double get _area {
+    final estimate = _estimate;
+    if (estimate == null) return 0;
+    if (estimate.windowEstimates.isNotEmpty) {
+      return estimate.windowEstimates.fold(
+        0,
+        (sum, row) => sum + WindowEstimateMaterialPricing.areaSqFt(row),
+      );
+    }
+    return WardrobePanelProductEstimate.areaSqFt(
+          widthFt: FeetInchesConverter.parseFeet(estimate.lengthText ?? ''),
+          heightFt: FeetInchesConverter.parseFeet(estimate.heightText ?? ''),
+        ) *
+        estimate.quantity;
+  }
+
+  double? get _total {
+    final snapshot = _estimate?.totalPkr;
+    if (snapshot != null && snapshot.isFinite && snapshot >= 0) return snapshot;
+    final rate = _estimate?.materialPricePerSqft;
+    return rate != null && rate.isFinite && rate > 0 && _area > 0
+        ? _area * rate
+        : null;
+  }
 
   @override
   void didChangeDependencies() {
@@ -58,6 +88,9 @@ class _FabricatorEstimatePreviewPageState
       precacheImage(AssetImage(previewAsset), context);
     }
     if (_windowEstimatesData.isEmpty && savedEstimate != null) {
+      if (savedEstimate.windowEstimates.isEmpty) {
+        _windowNames = [savedEstimate.title];
+      }
       _windowEstimatesData = savedEstimate.windowEstimates
           .map(WindowEstimateDraft.fromJson)
           .toList();
@@ -467,11 +500,17 @@ class _FabricatorEstimatePreviewPageState
             ],
           ),
           SizedBox(height: data.sy(16)),
-          _priceRow(data, 'Base Installation Fee', 'PKR. 50.00'),
+          _priceRow(data, 'Type', _estimate?.flowLabel ?? '-'),
           SizedBox(height: data.sy(8)),
-          _priceRow(data, 'Price per sq. inches', 'PKR. 15.00'),
+          _priceRow(
+            data,
+            'Price per sq. ft',
+            _estimate?.materialPricePerSqft == null
+                ? '-'
+                : 'PKR. ${_estimate!.materialPricePerSqft!.toStringAsFixed(2)}',
+          ),
           SizedBox(height: data.sy(8)),
-          _priceRow(data, 'Area (0 x 0)', '0.00 sq. inches'),
+          _priceRow(data, 'Area', '${_area.toStringAsFixed(2)} sq. ft'),
           SizedBox(height: data.sy(12)),
           Container(height: 1, color: Colors.white.withValues(alpha: 0.35)),
           SizedBox(height: data.sy(10)),
@@ -487,7 +526,7 @@ class _FabricatorEstimatePreviewPageState
               ),
               const Spacer(),
               Text(
-                'PKR. 0.00',
+                _total == null ? '-' : 'PKR. ${_total!.toStringAsFixed(2)}',
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: data.sp(24).clamp(20.0, 24.0),
@@ -626,6 +665,36 @@ class _FabricatorEstimatePreviewPageState
   }
 
   void _onEditEstimate() {
+    final estimate = _estimate;
+    if (estimate == null) return;
+    if (estimate.windowEstimates.isEmpty) {
+      final flow = (estimate.flowLabel ?? '').toLowerCase();
+      final panels = flow.contains('panel');
+      context.pushNamed(
+        panels
+            ? AppRouter.fabricatorAluminumPanels
+            : AppRouter.fabricatorSafetyGrillsDimensions,
+        extra: {
+          'designId': estimate.designId,
+          'estimateName': estimate.title,
+          'length': estimate.lengthText,
+          'height': estimate.heightText,
+          'flowKind': panels
+              ? 'aluminumPanel'
+              : flow.contains('gate')
+              ? 'mainGate'
+              : 'safetyGrills',
+          'flowLabel': estimate.flowLabel,
+          'pillarOption': estimate.pillarOption,
+          'productId': estimate.productId,
+          'materialPricePerSqft': estimate.materialPricePerSqft,
+          'previewImageAsset': estimate.previewImageAsset,
+          'folderIconId': estimate.folderIconId,
+          'panelCount': estimate.quantity,
+        },
+      );
+      return;
+    }
     context.pushNamed(
       AppRouter.fabricatorWindowEstimateDetails,
       extra: WindowEstimateDetailsRoutePayload(
@@ -636,6 +705,8 @@ class _FabricatorEstimatePreviewPageState
               )
             : _windowEstimatesData,
         selectedWindowIndex: _selectedWindowIndex,
+        materialType: estimate.flowLabel ?? 'Aluminum',
+        folderIconId: estimate.folderIconId,
       ),
     );
   }

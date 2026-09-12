@@ -7,6 +7,42 @@ import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class SavedEstimatesLocalDataSource {
+  SavedEstimatesLocalDataSource({
+    String? Function()? currentUserId,
+    Stream<String?>? authChanges,
+  }) : _currentUserId = currentUserId ?? (() => null) {
+    _authSubscription = authChanges?.listen((_) {
+      _cache = null;
+      _cacheOwner = null;
+      _showGlow = false;
+      _glowTimer?.cancel();
+      _emit();
+      unawaited(loadState().then((_) => _emit()).catchError((Object _) {}));
+    });
+  }
+
+  final String? Function() _currentUserId;
+  StreamSubscription<String?>? _authSubscription;
+  String? _cacheOwner;
+  String get _owner => _currentUserId() ?? 'guest';
+  Future<void> _writeTail = Future<void>.value();
+  Future<T> _write<T>(Future<T> Function() action) {
+    final owner = _owner;
+    final result = _writeTail.then((_) {
+      _checkOwner(owner);
+      return action();
+    });
+    _writeTail = result.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
+    return result;
+  }
+
+  void _checkOwner(String owner) {
+    if (_owner != owner) throw StateError('Account changed. Please try again.');
+  }
+
   static const String _savedEstimatesKey = 'fabricator_saved_estimates_v1';
 
   final StreamController<SavedEstimatesStateModel> _controller =
@@ -32,8 +68,15 @@ class SavedEstimatesLocalDataSource {
   Future<void> saveEstimate(
     SavedEstimateModel estimate, {
     bool triggerGlow = true,
+  }) => _write(() => _saveEstimate(estimate, triggerGlow: triggerGlow));
+
+  Future<void> _saveEstimate(
+    SavedEstimateModel estimate, {
+    required bool triggerGlow,
   }) async {
+    final owner = _owner;
     final next = List<SavedEstimateModel>.from(await _loadCache());
+    _checkOwner(owner);
     final existingIndex = next.indexWhere(
       (item) => item.designId == estimate.designId,
     );
@@ -55,11 +98,14 @@ class SavedEstimatesLocalDataSource {
       previewImageAsset: estimate.previewImageAsset,
       productId: estimate.productId,
       materialPricePerSqft: estimate.materialPricePerSqft,
+      totalPkr: estimate.totalPkr,
+      quantity: estimate.quantity,
       windowEstimates: estimate.windowEstimates,
     );
     next.insert(0, entry);
     _cache = next;
-    await _persist(next);
+    await _persist(next, owner);
+    _checkOwner(owner);
     if (triggerGlow) {
       _showGlow = true;
       _scheduleGlowAutoClear();
@@ -67,15 +113,21 @@ class SavedEstimatesLocalDataSource {
     _emit();
   }
 
-  Future<bool> deleteEstimateByDesignId(String designId) async {
+  Future<bool> deleteEstimateByDesignId(String designId) =>
+      _write(() => _deleteEstimate(designId));
+
+  Future<bool> _deleteEstimate(String designId) async {
+    final owner = _owner;
     final next = List<SavedEstimateModel>.from(await _loadCache());
+    _checkOwner(owner);
     final index = next.indexWhere((item) => item.designId == designId);
     if (index < 0) {
       return false;
     }
     next.removeAt(index);
     _cache = next;
-    await _persist(next);
+    await _persist(next, owner);
+    _checkOwner(owner);
     _emit();
     return true;
   }
@@ -91,15 +143,22 @@ class SavedEstimatesLocalDataSource {
   }
 
   void dispose() {
+    _authSubscription?.cancel();
     _glowTimer?.cancel();
     _controller.close();
   }
 
   Future<List<SavedEstimateModel>> _loadCache() async {
-    if (_cache != null) return _cache!;
+    final owner = _owner;
+    if (_cache != null && _cacheOwner == owner) return _cache!;
     final preferences = await SharedPreferences.getInstance();
+    _checkOwner(owner);
     final rawList =
-        preferences.getStringList(_savedEstimatesKey) ?? const <String>[];
+        preferences.getStringList(
+          '${_savedEstimatesKey}_${Uri.encodeComponent(owner)}',
+        ) ??
+        const <String>[];
+    _cacheOwner = owner;
     _cache = rawList
         .map(
           (item) => SavedEstimateModel.fromJson(
@@ -110,12 +169,16 @@ class SavedEstimatesLocalDataSource {
     return _cache!;
   }
 
-  Future<void> _persist(List<SavedEstimateModel> entries) async {
+  Future<void> _persist(List<SavedEstimateModel> entries, String owner) async {
     final preferences = await SharedPreferences.getInstance();
+    _checkOwner(owner);
     final payload = entries
         .map((item) => jsonEncode(item.toJson()))
         .toList(growable: false);
-    await preferences.setStringList(_savedEstimatesKey, payload);
+    await preferences.setStringList(
+      '${_savedEstimatesKey}_${Uri.encodeComponent(owner)}',
+      payload,
+    );
   }
 
   void _scheduleGlowAutoClear() {

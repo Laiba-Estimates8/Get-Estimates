@@ -22,10 +22,13 @@ class ProfessionalAccessRepositoryImpl implements ProfessionalAccessRepository {
     if (!forceRefresh && cached != null) return cached.toEntity();
     try {
       final remote = await _remote.load(role);
+      if (_remote.currentUserId != uid) {
+        return const ProfessionalAccessSnapshot.guest();
+      }
       await _local.save(role: role, model: remote);
       return remote.toEntity();
     } catch (_) {
-      if (cached != null) return cached.toEntity();
+      if (!forceRefresh && cached != null) return cached.toEntity();
       return ProfessionalAccessSnapshot(
         uid: uid,
         isAuthenticated: true,

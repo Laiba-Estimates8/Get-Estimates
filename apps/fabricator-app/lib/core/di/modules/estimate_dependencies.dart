@@ -28,8 +28,45 @@ import 'package:app/features/estimates/shared/presentation/cubit/saved_estimates
 import 'package:app/features/estimates/shared/presentation/cubit/estimate_action_cubit.dart';
 import 'package:app/features/estimates/shared/presentation/cubit/saved_projects_cubit.dart';
 import 'package:get_it/get_it.dart';
+import 'package:app/features/estimates/shared/domain/repositories/estimate_export_repository.dart';
+import 'package:app/features/estimates/shared/data/repositories/pdf_estimate_export_repository.dart';
+import 'package:app/features/estimates/shared/application/usecases/share_estimate_usecase.dart';
+import 'package:app/features/estimates/shared/domain/repositories/product_pricing_repository.dart';
+import 'package:app/features/estimates/shared/data/repositories/firestore_product_pricing_repository.dart';
+import 'package:app/features/estimates/shared/presentation/cubit/product_pricing_cubit.dart';
+import 'package:app/features/estimates/windows/domain/window_pricing_repository.dart';
+import 'package:app/features/estimates/windows/data/firestore_window_pricing_repository.dart';
+import 'package:app/features/estimates/windows/presentation/cubit/window_pricing_cubit.dart';
 
 void registerEstimateDependencies(GetIt getIt) {
+  if (!getIt.isRegistered<EstimateExportRepository>()) {
+    getIt.registerLazySingleton<EstimateExportRepository>(
+      PdfEstimateExportRepository.new,
+    );
+    getIt.registerFactory(
+      () => ShareEstimateUseCase(getIt<EstimateExportRepository>()),
+    );
+  }
+  if (!getIt.isRegistered<ProductPricingRepository>()) {
+    getIt.registerLazySingleton<ProductPricingRepository>(
+      () => FirestoreProductPricingRepository(FirebaseFirestore.instance),
+    );
+    getIt.registerFactory(
+      () => ProductPricingCubit(
+        WatchProductPriceUseCase(getIt<ProductPricingRepository>()),
+      ),
+    );
+  }
+  if (!getIt.isRegistered<WindowPricingRepository>()) {
+    getIt.registerLazySingleton<WindowPricingRepository>(
+      () => FirestoreWindowPricingRepository(FirebaseFirestore.instance),
+    );
+    getIt.registerFactory(
+      () => WindowPricingCubit(
+        WatchWindowPricingUseCase(getIt<WindowPricingRepository>()),
+      ),
+    );
+  }
   if (!getIt.isRegistered<EstimateDraftLocalDataSource>()) {
     getIt.registerLazySingleton<EstimateDraftLocalDataSource>(
       EstimateDraftLocalDataSource.new,
@@ -38,14 +75,24 @@ void registerEstimateDependencies(GetIt getIt) {
 
   if (!getIt.isRegistered<SavedEstimatesLocalDataSource>()) {
     getIt.registerLazySingleton<SavedEstimatesLocalDataSource>(
-      SavedEstimatesLocalDataSource.new,
+      () => SavedEstimatesLocalDataSource(
+        currentUserId: () => FirebaseAuth.instance.currentUser?.uid,
+        authChanges: FirebaseAuth.instance.authStateChanges().map(
+          (user) => user?.uid,
+        ),
+      ),
       dispose: (instance) => instance.dispose(),
     );
   }
 
   if (!getIt.isRegistered<SavedProjectsLocalDataSource>()) {
     getIt.registerLazySingleton<SavedProjectsLocalDataSource>(
-      SavedProjectsLocalDataSource.new,
+      () => SavedProjectsLocalDataSource(
+        currentUserId: () => FirebaseAuth.instance.currentUser?.uid,
+        authChanges: FirebaseAuth.instance.authStateChanges().map(
+          (user) => user?.uid,
+        ),
+      ),
       dispose: (instance) => instance.dispose(),
     );
   }
@@ -147,6 +194,7 @@ void registerEstimateDependencies(GetIt getIt) {
       () => SaveEstimateWithSideEffectsUseCase(
         getIt<SaveSavedEstimateUseCase>(),
         getIt<EstimatePublishRepository>(),
+        currentUserId: () => FirebaseAuth.instance.currentUser?.uid,
       ),
     );
   }

@@ -2,6 +2,18 @@ import 'package:app/features/inspiration_gallery/domain/support/inspiration_desc
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('renders Markdown automatically inside HTML description blocks', () {
+    for (final input in [
+      '<p>**Description**<br>Natural **oak** &amp; steel.</p>',
+      '<div>**Description**<br>Natural **oak** &amp; steel.</div>',
+    ]) {
+      expect(
+        adaptiveInspirationDescriptionHtml(html: input),
+        '<p><strong>Description</strong><br>Natural <strong>oak</strong> &amp; steel.</p>',
+      );
+    }
+  });
+
   test('HTML in either field hides attributes and preserves formatting', () {
     const source =
         '<h2 class="title">Features</h2>'

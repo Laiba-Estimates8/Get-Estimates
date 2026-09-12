@@ -13,6 +13,7 @@ import {onRequest} from "firebase-functions/v2/https";
 export {codebaseMemoryProxy} from "./codebase_memory_proxy";
 
 admin.initializeApp();
+export {deleteDesignerListing} from "./designer_listing_deletion";
 export {uploadCatalogDraftMedia} from "./catalog_draft_media";
 
 export {changeOfficeEmployeePassword} from "./office_password_change";
@@ -62,7 +63,9 @@ import {
   syncFabricatorSubscriptionSeedFromUser,
   syncFabricatorSubscriptionPublicMirror,
 } from "./fabricator_subscription";
-import {verifyFabricatorStoreSubscription} from "./fabricator_store_billing";
+import {verifyFabricatorStoreSubscription, prepareFabricatorStorePurchase,
+  fabricatorPlaySubscriptionNotification, fabricatorAppleSubscriptionNotification,
+  recoverFabricatorStoreNotifications} from "./fabricator_store_billing";
 import {cleanupExpiredPublishedMediaHolds} from "./published_media_retention";
 import {resolveOtpAuthResult} from "./otp_auth";
 import {onThumbnailCreated} from "./thumbnail_url_stamp";
@@ -136,6 +139,10 @@ export {
   reviewFabricatorSubscriptionPaymentRequest,
   verifyHybridOtp,
   verifyFabricatorStoreSubscription,
+  prepareFabricatorStorePurchase,
+  fabricatorPlaySubscriptionNotification,
+  fabricatorAppleSubscriptionNotification,
+  recoverFabricatorStoreNotifications,
   cleanupDeletedStoryMedia,
   cleanupExpiredStories,
   cleanupExpiredPublishedMediaHolds,
@@ -942,3 +949,4 @@ export const notifyHomeownerOnFabricatorBid = onDocumentCreated(
 );
 
 export {sendPushOnNotificationCreate} from "./notification_push";
+export {withdrawCatalogListing} from "./catalog_withdrawal";

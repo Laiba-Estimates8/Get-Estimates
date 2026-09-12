@@ -11,7 +11,7 @@ import 'package:app/features/architect_workspace/presentation/pages/architect_ac
 import 'package:app/features/architect_workspace/presentation/pages/architect_motion.dart';
 import 'architect_design_preview_page.dart';
 
-enum _DesignLibraryFilter { approved, pending }
+enum _DesignLibraryFilter { approved, pending, rejected }
 
 class ArchitectDesignLibraryPage extends StatefulWidget {
   const ArchitectDesignLibraryPage({
@@ -110,6 +110,8 @@ class _ArchitectDesignLibraryPageState
                   _EmptyLibrary(
                     title: _filter == _DesignLibraryFilter.approved
                         ? 'No approved designs yet'
+                        : _filter == _DesignLibraryFilter.rejected
+                        ? 'No rejected designs'
                         : 'No pending designs yet',
                     detail: _filter == _DesignLibraryFilter.approved
                         ? 'Approved designs will appear here after Admin review.'
@@ -231,6 +233,7 @@ class _ArchitectDesignLibraryPageState
         children: [
           _filterButton('Pending', _DesignLibraryFilter.pending),
           _filterButton('Approved', _DesignLibraryFilter.approved),
+          _filterButton('Rejected', _DesignLibraryFilter.rejected),
         ],
       ),
     ),
@@ -242,7 +245,7 @@ class _ArchitectDesignLibraryPageState
       child: GestureDetector(
         onTap: () {
           _filter = value;
-          _library.selectApproved(value == _DesignLibraryFilter.approved);
+          _library.selectStatus(value.name);
         },
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 220),
@@ -468,7 +471,7 @@ class ArchitectDesignCard extends StatelessWidget {
               style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 16),
-            if (editable) ...[
+            if (editable && !documentId.startsWith('legacy:')) ...[
               ListTile(
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
@@ -484,6 +487,8 @@ class ArchitectDesignCard extends StatelessWidget {
                 onTap: () => Navigator.pop(sheet, 'edit'),
               ),
               const SizedBox(height: 10),
+            ],
+            if (editable || status == 'approved') ...[
               ListTile(
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
@@ -501,9 +506,7 @@ class ArchitectDesignCard extends StatelessWidget {
                 onTap: () => Navigator.pop(sheet, 'delete'),
               ),
             ] else
-              const Text(
-                'This design has been approved. Contact support to request changes.',
-              ),
+              const Text('This listing is no longer available.'),
           ],
         ),
       ),
@@ -537,7 +540,9 @@ class ArchitectDesignCard extends StatelessWidget {
     final confirmed = await showArchitectDeleteSheet(
       context,
       title: 'Delete this design?',
-      message: 'This removes the design from your approval queue and library.',
+      message: status == 'approved'
+          ? 'This removes your listing from the gallery. Existing purchases will remain available to their buyers.'
+          : 'This removes the design from your approval queue and library.',
     );
     if (confirmed) {
       try {

@@ -16,11 +16,12 @@ class EstimatePublishRepositoryImpl implements EstimatePublishRepository {
       await _remoteDataSource.publishSavedProject(project);
     } catch (error, stackTrace) {
       developer.log(
-        'Estimate project publish notification failed',
+        'Estimate project publish failed',
         name: 'EstimatePublishRepository',
         error: error,
         stackTrace: stackTrace,
       );
+      rethrow;
     }
   }
 
@@ -38,6 +39,7 @@ class EstimatePublishRepositoryImpl implements EstimatePublishRepository {
         error: error,
         stackTrace: stackTrace,
       );
+      rethrow;
     }
   }
 }

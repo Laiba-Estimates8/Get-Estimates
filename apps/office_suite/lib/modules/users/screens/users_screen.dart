@@ -6,7 +6,7 @@ import 'package:office_suite/screens/employee_profile_screen.dart';
 import 'package:office_suite/services/user_management_service.dart';
 import 'package:office_suite/theme/app_theme.dart';
 import 'package:office_suite/theme/breakpoints.dart';
-import 'package:office_suite/features/employee_password/domain/change_employee_password.dart';
+import 'package:office_suite/features/user_management/domain/user_management_policy.dart';
 import 'package:office_suite/features/employee_password/presentation/change_employee_password_dialog.dart';
 
 class UsersScreen extends StatefulWidget {
@@ -15,23 +15,15 @@ class UsersScreen extends StatefulWidget {
 
     /// Pass the role of the logged-in user so the screen knows if editing is allowed.
     this.viewerRole = '',
+    this.viewerRoles = const [],
   });
 
   final String viewerRole;
+  final List<String> viewerRoles;
 
   @override
   State<UsersScreen> createState() => _UsersScreenState();
 }
-
-bool _canEditRole(String role) {
-  final r = role.toLowerCase();
-  return hasFullOfficeSuiteAccess(r) ||
-      r == 'admin' ||
-      r == 'operationsmanager' ||
-      r == 'hr';
-}
-
-bool _isExecutiveRole(String role) => hasFullOfficeSuiteAccess(role);
 
 class _UsersScreenState extends State<UsersScreen>
     with TickerProviderStateMixin {
@@ -161,12 +153,20 @@ class _UsersScreenState extends State<UsersScreen>
             animation: _ambientController,
             entrance: _entranceController,
             primary: primary,
-            onCreateEmployee: () async {
-              await Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const CreateUserScreen()),
-              );
-            },
+            onCreateEmployee:
+                !canManageOfficeUsers([
+                  widget.viewerRole,
+                  ...widget.viewerRoles,
+                ])
+                ? null
+                : () async {
+                    await Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const CreateUserScreen(),
+                      ),
+                    );
+                  },
           ),
 
           // ── Search bar ────────────────────────────────────────────────────
@@ -242,8 +242,11 @@ class _UsersScreenState extends State<UsersScreen>
                       return Center(child: Text('Error: ${snapshot.error}'));
                     }
 
-                    final isSuperAdmin = _isExecutiveRole(widget.viewerRole);
-                    final canEdit = _canEditRole(widget.viewerRole);
+                    final canEdit = canManageOfficeUsers([
+                      widget.viewerRole,
+                      ...widget.viewerRoles,
+                    ]);
+                    final isSuperAdmin = canEdit;
                     var docs = snapshot.data ?? [];
                     if (canEdit) _queueEmployeeIdRepairs(docs);
 
@@ -290,7 +293,7 @@ class _UsersScreenState extends State<UsersScreen>
                                 color: AppColors.textSecondary,
                               ),
                             ),
-                            if (_search.isEmpty) ...[
+                            if (_search.isEmpty && canEdit) ...[
                               const SizedBox(height: 8),
                               FilledButton.icon(
                                 onPressed: () => Navigator.push(
@@ -353,13 +356,9 @@ class _UsersScreenState extends State<UsersScreen>
                               service: _service,
                               animation: animation,
                               canEdit: canEdit,
-                              canEditJoinDate: canEditEmployeeJoinDate(
-                                widget.viewerRole,
-                              ),
+                              canEditJoinDate: canEdit,
                               canDelete: canDelete,
-                              canChangePassword: canManageEmployeePasswords(
-                                widget.viewerRole,
-                              ),
+                              canChangePassword: canEdit,
                             );
                           },
                         );
@@ -387,7 +386,7 @@ class _EmployeeHero extends StatelessWidget {
   final Animation<double> animation;
   final Animation<double> entrance;
   final Color primary;
-  final VoidCallback onCreateEmployee;
+  final VoidCallback? onCreateEmployee;
 
   @override
   Widget build(BuildContext context) {
@@ -573,7 +572,7 @@ class _HeroPill extends StatelessWidget {
 class _AnimatedCreateButton extends StatefulWidget {
   const _AnimatedCreateButton({required this.color, required this.onPressed});
   final Color color;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   @override
   State<_AnimatedCreateButton> createState() => _AnimatedCreateButtonState();
@@ -996,7 +995,9 @@ class _UserTile extends StatelessWidget {
                               context,
                               targetUid: docId,
                               employeeName: name,
-                              employeeId: employeeId.isEmpty ? docId : employeeId,
+                              employeeId: employeeId.isEmpty
+                                  ? docId
+                                  : employeeId,
                             );
                           } else if (action == 'deactivate') {
                             await service.deactivateUser(uid);

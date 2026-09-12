@@ -1,4 +1,5 @@
 import 'dart:async' show unawaited;
+import 'package:get_estimates_catalog/gallery_route_visibility.dart';
 
 import 'package:app/shared/models/home_owner_category_map.dart';
 import 'package:app/core/images/firestore_image_precache.dart';
@@ -52,12 +53,7 @@ bool inspirationRowIsArchitectureCategory({
   required String categoryId,
   required List<String> allTags,
 }) {
-  if (categoryId.toLowerCase().trim() == 'architecture') {
-    return true;
-  }
-  return allTags.any(
-    (t) => t.toLowerCase().trim().startsWith('exterior_plot:'),
-  );
+  return isArchitectureGalleryProduct(categoryId, allTags);
 }
 
 /// In-memory cache of inspiration gallery rows for the home search strip.

@@ -7,6 +7,7 @@ class LoadInspirationCarouselPageUseCase {
   const LoadInspirationCarouselPageUseCase(this._repository);
 
   final InspirationGalleryRepository _repository;
+  Stream<void> watchWithdrawals() => _repository.watchWithdrawals();
 
   Future<Result<InspirationCarouselPage>> call({
     String cursor = '',

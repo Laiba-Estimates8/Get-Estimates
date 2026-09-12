@@ -25,6 +25,16 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase({required String encryptionPassphrase})
     : super(_openConnection(encryptionPassphrase));
 
+  // Public catalog data is replaceable and must not share the business-data
+  // file. Reuse the existing Drift schema without moving customer records.
+  AppDatabase.galleryCache({required String encryptionPassphrase})
+    : super(
+        _openConnection(
+          encryptionPassphrase,
+          fileName: 'homeowner_gallery_cache.sqlite',
+        ),
+      );
+
   AppDatabase.forTesting(super.executor);
 
   @override
@@ -86,12 +96,13 @@ class AppDatabase extends _$AppDatabase {
   }
 }
 
-LazyDatabase _openConnection(String encryptionPassphrase) {
+LazyDatabase _openConnection(
+  String encryptionPassphrase, {
+  String fileName = 'homeowner_offline.sqlite',
+}) {
   return LazyDatabase(() async {
     final documentsDirectory = await getApplicationDocumentsDirectory();
-    final databaseFile = File(
-      path.join(documentsDirectory.path, 'homeowner_offline.sqlite'),
-    );
+    final databaseFile = File(path.join(documentsDirectory.path, fileName));
     await _prepareLegacyPlaintextDatabase(
       databaseFile: databaseFile,
       encryptionPassphrase: encryptionPassphrase,

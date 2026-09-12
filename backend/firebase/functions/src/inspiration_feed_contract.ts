@@ -39,8 +39,21 @@ export function lightweightInspirationFeedDto(
   id: string,
   data: FeedRecord,
 ): FeedRecord {
-  const previewImageUrl = String(data.previewImageUrl ?? "").trim();
-  const thumbnailUrl = String(data.thumbnailUrl ?? "").trim();
+  const thumbnail = (data.carouselThumbnail ?? {}) as FeedRecord;
+  const thumbnailUrl = String(thumbnail.url ?? "").trim();
+  const storagePath = String(thumbnail.storagePath ?? "");
+  let validUrl = false;
+  try {
+    const url = new URL(thumbnailUrl);
+    validUrl = url.protocol === "https:" && url.hostname === "firebasestorage.googleapis.com" &&
+      decodeURIComponent(url.pathname) === `/v0/b/get-estimates-pk.firebasestorage.app/o/${storagePath}` &&
+      url.searchParams.get("alt") === "media";
+  } catch (_) { /* Reject malformed or non-carousel URLs. */ }
+  const valid = data.carouselThumbnailReady === true && validUrl &&
+    /^carousel_thumbnails\/v1\/[a-f0-9]{64}\.webp$/.test(storagePath) &&
+    Number(thumbnail.width) > 0 && Number(thumbnail.width) <= 400 &&
+    Number(thumbnail.height) > 0 && Number(thumbnail.height) <= 400;
+  const imageUrl = valid ? thumbnailUrl : "";
   return {
     id,
     sourceKind: data.sourceKind,
@@ -51,16 +64,16 @@ export function lightweightInspirationFeedDto(
     categoryId: data.categoryId,
     subCategory: data.subCategory,
     subCategoryId: data.subCategoryId,
-    thumbnailUrl: previewImageUrl || thumbnailUrl,
-    tileThumbnailUrl: thumbnailUrl,
-    thumbnailStoragePath: previewImageUrl ? data.previewStoragePath : data.thumbnailStoragePath,
-    previewImageUrl: previewImageUrl || thumbnailUrl,
-    previewStoragePath: data.previewStoragePath,
-    fallbackImageUrl: data.fallbackImageUrl,
-    contentVersion: data.contentVersion,
-    previewWidth: data.previewWidth,
-    previewHeight: data.previewHeight,
-    aspectRatio: data.aspectRatio,
+    thumbnailUrl: imageUrl,
+    tileThumbnailUrl: imageUrl,
+    thumbnailStoragePath: valid ? storagePath : "",
+    previewImageUrl: imageUrl,
+    previewStoragePath: valid ? storagePath : "",
+    fallbackImageUrl: "",
+    contentVersion: valid ? thumbnail.contentVersion : "",
+    previewWidth: valid ? thumbnail.width : 0,
+    previewHeight: valid ? thumbnail.height : 0,
+    aspectRatio: valid ? Number(thumbnail.width) / Number(thumbnail.height) : 1,
     updatedAt: data.updatedAt,
   };
 }

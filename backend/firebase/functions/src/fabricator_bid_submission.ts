@@ -1,7 +1,10 @@
 import * as admin from "firebase-admin";
 import * as functions from "firebase-functions/v1";
+import {createHash} from "node:crypto";
+import {isProfessionalAccountRestricted} from "./professional_visibility";
 
 import {resolveFabricatorType} from "./bid_project_taxonomy";
+import {assertFabricatorMarketplaceAccess, canAccessFabricatorMarketplace, requireVerifiedApp} from "./fabricator_access_policy";
 
 if (!admin.apps.length) {
   admin.initializeApp();
@@ -354,13 +357,17 @@ function mapExistingResponse(
   };
 }
 
-async function upsertVendorChatSummary({
+async function persistBidChatMessage({
   bidProjectId,
   vendorId,
   projectData,
   lastMessage,
   lastMessageType,
   lastSenderId,
+  operationId,
+  text,
+  imageBase64,
+  imageMime,
 }: {
   bidProjectId: string;
   vendorId: string;
@@ -368,19 +375,56 @@ async function upsertVendorChatSummary({
   lastMessage: string;
   lastMessageType: string;
   lastSenderId: string;
+  operationId: string;
+  text: string;
+  imageBase64: string;
+  imageMime: string;
 }): Promise<void> {
+  if (!/^[A-Za-z0-9_-]{12,128}$/.test(operationId)) {
+    throw new functions.https.HttpsError("invalid-argument", "A stable message operation ID is required. Update the app and try again.");
+  }
+  if (text.length > 16000 || imageBase64.length > 800000 || !["text", "image"].includes(lastMessageType)) {
+    throw new functions.https.HttpsError("invalid-argument", "Message payload is invalid.");
+  }
   const title = trimOrEmpty(projectData.projectTitle) ||
     trimOrEmpty(projectData.scope) ||
     "Project";
   const homeownerId = trimOrEmpty(projectData.homeownerId);
   const homeownerName = trimOrEmpty(projectData.homeownerName) || "Customer";
 
-  await db
+  const chatRef = db
     .collection("bid_projects")
     .doc(bidProjectId)
     .collection("vendor_chats")
-    .doc(vendorId)
-    .set({
+    .doc(vendorId);
+  const messageRef = chatRef.collection("messages").doc(createHash("sha256").update(`${lastSenderId}:${operationId}`).digest("hex"));
+  const fingerprint = createHash("sha256").update(JSON.stringify([text, lastMessageType, imageBase64, imageMime])).digest("hex");
+  await db.runTransaction(async (transaction) => {
+    const [message, chat, project, user, verification, outbound, inbound] = await transaction.getAll(
+      messageRef, chatRef, db.collection("bid_projects").doc(bidProjectId),
+      db.collection("users").doc(lastSenderId), db.collection("fabricators_verification").doc(lastSenderId),
+      db.collection("user_blocks").doc(`${vendorId}_${homeownerId}`),
+      db.collection("user_blocks").doc(`${homeownerId}_${vendorId}`),
+    );
+    if (!project.exists || project.data()?.homeownerId !== homeownerId ||
+        (lastSenderId !== vendorId && lastSenderId !== homeownerId) ||
+        isProfessionalAccountRestricted(user.data()?.accountStatus) || outbound.exists || inbound.exists ||
+        (lastSenderId === vendorId && !canAccessFabricatorMarketplace(user.data() ?? {}, verification.data() ?? {}))) {
+      throw new functions.https.HttpsError("permission-denied", "Messages are disabled for this account or conversation.");
+    }
+    if (message.exists) {
+      if (message.data()?.payloadFingerprint !== fingerprint) {
+        throw new functions.https.HttpsError("already-exists", "This message operation already contains different content.");
+      }
+      if (chat.exists) return;
+    } else {
+      transaction.create(messageRef, {
+        senderId: lastSenderId, text, messageType: lastMessageType,
+        ...(imageBase64 ? {imageBase64} : {}), ...(imageMime ? {imageMime} : {}),
+        payloadFingerprint: fingerprint, createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      });
+    }
+    transaction.set(chatRef, {
       bidProjectId,
       homeownerId,
       homeownerName,
@@ -392,11 +436,14 @@ async function upsertVendorChatSummary({
       lastSenderId,
       updatedAt: admin.firestore.FieldValue.serverTimestamp(),
     }, {merge: true});
+  });
 }
 
 export const getFabricatorBidProjectContext = functions.https.onCall(
   async (data, context) => {
     const uid = ensureAuthenticatedCaller(context);
+    requireVerifiedApp(context);
+    await assertFabricatorMarketplaceAccess(uid);
     const projectId = trimOrEmpty(data?.projectId);
     if (!projectId) {
       throw new functions.https.HttpsError(
@@ -447,6 +494,8 @@ export const getFabricatorBidProjectContext = functions.https.onCall(
 export const submitFabricatorBid = functions.https.onCall(
   async (data, context) => {
     const uid = ensureAuthenticatedCaller(context);
+    requireVerifiedApp(context);
+    await assertFabricatorMarketplaceAccess(uid);
     const projectId = trimOrEmpty(data?.projectId);
     const customerBudget = typeof data?.customerBudget === "number" ?
       Math.round(data.customerBudget) :
@@ -465,7 +514,7 @@ export const submitFabricatorBid = functions.https.onCall(
         "projectId is required.",
       );
     }
-    if (quotationAmount <= 0) {
+    if (!Number.isFinite(quotationAmount) || quotationAmount <= 0 || !Number.isFinite(customerBudget)) {
       throw new functions.https.HttpsError(
         "invalid-argument",
         "Please enter a valid quoted price.",
@@ -486,17 +535,16 @@ export const submitFabricatorBid = functions.https.onCall(
 
     const existingResponse = await loadExistingResponse(projectId, uid);
     if (existingResponse !== null) {
-      if (trimOrEmpty(existingResponse.data.clientOperationId) === clientOperationId) {
-        return {ok: true, idempotentReplay: true};
+      if (trimOrEmpty(existingResponse.data.clientOperationId) !== clientOperationId) {
+        throw new functions.https.HttpsError(
+          "already-exists",
+          "You already submitted a bid for this project.",
+        );
       }
-      throw new functions.https.HttpsError(
-        "already-exists",
-        "You already submitted a bid for this project.",
-      );
     }
 
     const projectData = await loadProject(projectId);
-    if (!isOpenBidProject(projectData, new Date())) {
+    if (!existingResponse && !isOpenBidProject(projectData, new Date())) {
       throw new functions.https.HttpsError(
         "failed-precondition",
         "This project is no longer open for bidding.",
@@ -533,19 +581,46 @@ export const submitFabricatorBid = functions.https.onCall(
       .collection("bid_projects")
       .doc(projectId)
       .collection("responses")
-      .doc(uid);
+      .doc(existingResponse?.id ?? uid);
+    const projectRef = db.collection("bid_projects").doc(projectId);
+    const chatRef = projectRef.collection("vendor_chats").doc(uid);
 
     const idempotentReplay = await db.runTransaction(async (transaction) => {
-      const current = await transaction.get(responseRef);
-      if (current.exists) {
-        const currentOperationId = trimOrEmpty(current.data()?.clientOperationId);
-        if (currentOperationId === clientOperationId) return true;
-        throw new functions.https.HttpsError(
-          "already-exists",
-          "You already submitted a bid for this project.",
-        );
+      const [current, project, chat, user, verification, fabricator] = await transaction.getAll(
+        responseRef, projectRef, chatRef, db.collection("users").doc(uid),
+        db.collection("fabricators_verification").doc(uid),
+        db.collection("fabricators").doc(uid),
+      );
+      if (!canAccessFabricatorMarketplace(user.data() ?? {}, verification.data() ?? {})) {
+        throw new functions.https.HttpsError("permission-denied", "An approved fabricator account is required.");
       }
-      transaction.create(responseRef, {
+      const latestProject = project.data() ?? {};
+      const replay = current.exists && trimOrEmpty(current.data()?.clientOperationId) === clientOperationId;
+      if (current.exists) {
+        if (!replay) {
+          throw new functions.https.HttpsError(
+            "already-exists",
+            "You already submitted a bid for this project.",
+          );
+        }
+      } else if (!project.exists || !isOpenBidProject(latestProject, new Date())) {
+        throw new functions.https.HttpsError("failed-precondition", "This project is no longer open for bidding.");
+      }
+      if (!replay) {
+        const currentUser = user.data() ?? {};
+        const currentFabricator = fabricator.data() ?? {};
+        const homeownerId = trimOrEmpty(latestProject.homeownerId);
+        if (!homeownerId) throw new functions.https.HttpsError("failed-precondition", "Project owner is missing.");
+        const homeowner = await transaction.get(db.collection("users").doc(homeownerId));
+        const projectCity = cityFromData(latestProject) || cityFromData(homeowner.data() ?? {});
+        const vendorCity = cityFromData(currentUser) || cityFromData(currentFabricator);
+        const vendorTrade = resolveFabricatorType(currentUser) || resolveFabricatorType(currentFabricator);
+        if (latestProject.source === "fabricator_app" || latestProject.homeownerId === uid ||
+            !projectCity || projectCity !== vendorCity || !vendorTrade || vendorTrade !== resolveFabricatorType(latestProject)) {
+          throw new functions.https.HttpsError("permission-denied", "This project is not available for your profile.");
+        }
+      }
+      if (!replay) transaction.create(responseRef, {
         vendorId: uid,
         vendorName,
         companyName,
@@ -562,21 +637,25 @@ export const submitFabricatorBid = functions.https.onCall(
         source: "fabricator_app",
         clientOperationId,
       });
-      return false;
+      // Repair historical partial commits without overwriting newer chat messages.
+      if (!chat.exists) transaction.create(chatRef, {
+        bidProjectId: projectId,
+        homeownerId: trimOrEmpty(latestProject.homeownerId),
+        homeownerName: trimOrEmpty(latestProject.homeownerName) || "Customer",
+        vendorId: uid,
+        projectTitle: trimOrEmpty(latestProject.projectTitle) || trimOrEmpty(latestProject.scope) || "Project",
+        lastMessage: `Bid submitted: PKR ${Number(current.data()?.quotationAmount ?? quotationAmount).toLocaleString("en-PK")}`,
+        lastMessageType: "system_bid",
+        lastMessageAt: current.data()?.createdAt ?? admin.firestore.FieldValue.serverTimestamp(),
+        lastSenderId: uid,
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      });
+      return replay;
     });
 
     if (idempotentReplay) {
       return {ok: true, idempotentReplay: true};
     }
-
-    await upsertVendorChatSummary({
-      bidProjectId: projectId,
-      vendorId: uid,
-      projectData,
-      lastMessage: `Bid submitted: PKR ${quotationAmount.toLocaleString("en-PK")}`,
-      lastMessageType: "system_bid",
-      lastSenderId: uid,
-    });
 
     functions.logger.info("submitFabricatorBid", {
       projectId,
@@ -896,22 +975,8 @@ export const sendFabricatorBidChatMessage = functions.https.onCall(
       );
     }
 
-    await db
-      .collection("bid_projects")
-      .doc(projectId)
-      .collection("vendor_chats")
-      .doc(vendorId)
-      .collection("messages")
-      .add({
-        senderId: uid,
-        text,
-        ...(messageType !== "text" ? {messageType} : {}),
-        ...(imageBase64 ? {imageBase64} : {}),
-        ...(imageMime ? {imageMime} : {}),
-        createdAt: admin.firestore.FieldValue.serverTimestamp(),
-      });
-
-    await upsertVendorChatSummary({
+    await persistBidChatMessage({
+      operationId: trimOrEmpty(data?.clientOperationId), text, imageBase64, imageMime,
       bidProjectId: projectId,
       vendorId,
       projectData,
@@ -968,22 +1033,8 @@ export const sendHomeownerBidChatMessage = functions.https.onCall(
       );
     }
 
-    await db
-      .collection("bid_projects")
-      .doc(projectId)
-      .collection("vendor_chats")
-      .doc(vendorId)
-      .collection("messages")
-      .add({
-        senderId: uid,
-        text,
-        ...(messageType !== "text" ? {messageType} : {}),
-        ...(imageBase64 ? {imageBase64} : {}),
-        ...(imageMime ? {imageMime} : {}),
-        createdAt: admin.firestore.FieldValue.serverTimestamp(),
-      });
-
-    await upsertVendorChatSummary({
+    await persistBidChatMessage({
+      operationId: trimOrEmpty(data?.clientOperationId), text, imageBase64, imageMime,
       bidProjectId: projectId,
       vendorId,
       projectData,

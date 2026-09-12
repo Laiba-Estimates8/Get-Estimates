@@ -33,8 +33,14 @@ class ProfessionalAccessRemoteDataSource {
         ? 'architect_verification'
         : 'fabricators_verification';
     final futures = <Future<DocumentSnapshot<Map<String, dynamic>>>>[
-      _firestore.collection('users').doc(user.uid).get(),
-      _firestore.collection(verificationCollection).doc(user.uid).get(),
+      _firestore
+          .collection('users')
+          .doc(user.uid)
+          .get(const GetOptions(source: Source.server)),
+      _firestore
+          .collection(verificationCollection)
+          .doc(user.uid)
+          .get(const GetOptions(source: Source.server)),
     ];
     if (requestedRole == ProfessionalRole.fabricator) {
       futures.add(_firestore.collection('fabricators').doc(user.uid).get());
@@ -124,14 +130,24 @@ class ProfessionalAccessRemoteDataSource {
     Map<String, dynamic> roleData,
     Map<String, dynamic> user,
   ) {
+    if (const {
+      'suspended',
+      'disabled',
+      'deleted',
+      'pending_deletion',
+      'rejected',
+      'verification_rejected',
+      'verification_required',
+    }.contains(user['accountStatus']?.toString().trim().toLowerCase())) {
+      return ProfessionalVerificationStatus.rejected;
+    }
+    if (verification.isEmpty) {
+      return ProfessionalVerificationStatus.notSubmitted;
+    }
     for (final value in <Object?>[
       verification['status'],
       verification['verificationStatus'],
       verification['accountStatus'],
-      roleData['verificationStatus'],
-      roleData['kycStatus'],
-      user['verificationStatus'],
-      user['accountStatus'],
     ]) {
       final normalized = value
           ?.toString()

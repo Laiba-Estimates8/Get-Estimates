@@ -2,6 +2,7 @@ import * as admin from "firebase-admin";
 import * as functions from "firebase-functions/v1";
 
 import {resolveWorkCategoryCode} from "./bid_project_taxonomy";
+import {assertFabricatorMarketplaceAccess, requireVerifiedApp} from "./fabricator_access_policy";
 
 if (!admin.apps.length) {
   admin.initializeApp();
@@ -190,6 +191,8 @@ async function vendorAlreadyResponded(
 export const listFabricatorOpenBidProjects = functions.https.onCall(
   async (_data, context) => {
     const uid = ensureAuthenticatedCaller(context);
+    requireVerifiedApp(context);
+    await assertFabricatorMarketplaceAccess(uid);
     const accessProfile = await loadAccessProfile(uid);
 
     if (!accessProfile.cityNormalized || !accessProfile.workCategoryCode) {

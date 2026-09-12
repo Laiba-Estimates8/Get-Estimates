@@ -26,6 +26,32 @@ void main() {
     });
 
     test('keeps a fresh cached Windows catalog unchanged on refresh', () async {
+      final businessDatabase = AppDatabase.forTesting(NativeDatabase.memory());
+      await businessDatabase.ensureReady();
+      addTearDown(businessDatabase.close);
+      final now = DateTime.now();
+      await businessDatabase
+          .into(businessDatabase.homeownerEstimateDraftRecords)
+          .insert(
+            HomeownerEstimateDraftRecordsCompanion.insert(
+              draftId: 'preserved-draft',
+              ownerScopeType: 'user',
+              ownerScopeId: 'owner',
+              flowType: 'windows',
+              draftKey: 'window-draft',
+              payloadJson: '{"width":10}',
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+      // An unreadable legacy gallery table must not be consulted by the new cache.
+      await businessDatabase.customStatement(
+        'DROP TABLE homeowner_inspiration_gallery_records',
+      );
+      await expectLater(
+        InspirationGalleryLocalDatasource(businessDatabase).listAllItems(),
+        throwsA(isA<Exception>()),
+      );
       await localDatasource.replaceAll([
         HomeownerInspirationGalleryLocalModel(
           localId: 'window-1',
@@ -60,6 +86,11 @@ void main() {
       expect(streamed.single.localId, 'window-1');
       expect(streamed.single.allTags, ['Windows', 'Sliding Window']);
       expect(await repository.isCacheStale(), isFalse);
+      await localDatasource.replaceAll([]);
+      final drafts = await businessDatabase
+          .select(businessDatabase.homeownerEstimateDraftRecords)
+          .get();
+      expect(drafts.single.payloadJson, '{"width":10}');
     });
   });
 }

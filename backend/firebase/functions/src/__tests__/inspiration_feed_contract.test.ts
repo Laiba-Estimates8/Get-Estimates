@@ -29,8 +29,12 @@ test("role policies remain explicit for Homeowner, Fabricator, and Designer", ()
   assert.equal(inspirationFeedVisibilityField("designer_carousel"), "visibleToDesigner");
 });
 
-test("carousel DTO prefers the optimized preview and stays lightweight", () => {
+test("carousel DTO uses only the published derivative and stays lightweight", () => {
+  const path = `carousel_thumbnails/v1/${"a".repeat(64)}.webp`;
+  const url = `https://firebasestorage.googleapis.com/v0/b/get-estimates-pk.firebasestorage.app/o/${encodeURIComponent(path)}?alt=media&token=test`;
   const dto = lightweightInspirationFeedDto("feed-1", {
+    carouselThumbnailReady: true,
+    carouselThumbnail: {url, storagePath: path, width: 300, height: 400, contentVersion: "a"},
     sourceKind: "gallery",
     sourceId: "design-1",
     title: "Modern Gate",
@@ -45,12 +49,32 @@ test("carousel DTO prefers the optimized preview and stays lightweight", () => {
     allTags: ["internal"],
   });
 
-  assert.equal(dto.thumbnailUrl, "https://cdn.example/preview.webp");
-  assert.equal(dto.tileThumbnailUrl, "https://cdn.example/tile.webp");
+  assert.equal(dto.thumbnailUrl, url);
+  assert.equal(dto.tileThumbnailUrl, url);
+  assert.equal(dto.previewImageUrl, url);
+  assert.equal(dto.fallbackImageUrl, "");
+  assert.equal(dto.aspectRatio, 0.75);
   assert.equal("description" in dto, false);
   assert.equal("galleryImageUrls" in dto, false);
   assert.equal("searchText" in dto, false);
   assert.equal("allTags" in dto, false);
+});
+
+test("carousel DTO never falls back to private images or accepts spoofed derivatives", () => {
+  const path = `carousel_thumbnails/v1/${"b".repeat(64)}.webp`;
+  const url = `https://firebasestorage.googleapis.com/v0/b/get-estimates-pk.firebasestorage.app/o/${encodeURIComponent(path)}?alt=media`;
+  for (const overrides of [
+    {},
+    {carouselThumbnailReady: false, carouselThumbnail: {url, storagePath: path, width: 400, height: 300}},
+    {carouselThumbnailReady: true, carouselThumbnail: {url: url.replace("firebasestorage.googleapis.com", "example.com"), storagePath: path, width: 400, height: 300}},
+    {carouselThumbnailReady: true, carouselThumbnail: {url, storagePath: path, width: 960, height: 640}},
+    {carouselThumbnailReady: true, carouselThumbnail: {url: "not-a-url", storagePath: path, width: 400, height: 300}},
+  ]) {
+    const dto = lightweightInspirationFeedDto("feed", {thumbnailUrl: "private-original", previewImageUrl: "private-preview", fallbackImageUrl: "private-fallback", ...overrides});
+    assert.equal(dto.thumbnailUrl, "");
+    assert.equal(dto.previewImageUrl, "");
+    assert.equal(dto.fallbackImageUrl, "");
+  }
 });
 
 test("thumbnail and carousel WebP derivatives map to the same original", () => {

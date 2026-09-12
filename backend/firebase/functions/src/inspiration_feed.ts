@@ -1,6 +1,8 @@
 import * as admin from "firebase-admin";
 import {HttpsError, onCall} from "firebase-functions/v2/https";
 import {onDocumentWritten} from "firebase-functions/v2/firestore";
+import {isDeepStrictEqual} from "node:util";
+import {ensureCarouselThumbnail} from "./carousel_thumbnail";
 import {
   InspirationFeedSurface,
   inspirationFeedVisibility,
@@ -114,7 +116,9 @@ function buildFeedRecord(
     data.updatedAt : admin.firestore.Timestamp.now();
 
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
+    carouselThumbnailReady: false,
+    carouselThumbnail: null,
     sourceKind: kind,
     sourceId,
     productId,
@@ -147,40 +151,73 @@ function buildFeedRecord(
   };
 }
 
-async function linkedGalleryExists(productId: string): Promise<boolean> {
-  if (!productId) return false;
-  const snap = await admin.firestore().collection("inspiration_gallery")
-    .where("productId", "==", productId).limit(10).get();
-  return snap.docs.some((doc) => isActive(doc.data()));
+function catalogContentChanged(before?: SourceRecord, after?: SourceRecord): boolean {
+  const content = (record?: SourceRecord) => {
+    if (!record) return null;
+    const copy = {...record};
+    for (const key of ["updatedAt", "viewCount", "views", "lastViewedAt", "likeCount", "likes"]) delete copy[key];
+    return copy;
+  };
+  return !isDeepStrictEqual(content(before), content(after));
 }
 
-async function syncProduct(productId: string): Promise<void> {
+async function refreshCarouselThumbnail(feedRef: FirebaseFirestore.DocumentReference): Promise<void> {
+  const feed = await feedRef.get();
+  if (!feed.exists) return;
+  const record = feed.data()!;
+  const collection = record.sourceKind === "gallery" ? "inspiration_gallery" : "products";
+  const sourceRef = admin.firestore().collection(collection).doc(record.sourceId);
+  const source = await sourceRef.get();
+  if (!source.exists || !isActive(source.data()!)) return;
+  const thumbnail = await ensureCarouselThumbnail(source.data()!);
+  // Storage work stays outside the transaction; changed/withdrawn sources cannot
+  // publish a stale thumbnail or recreate a deleted feed record.
+  await admin.firestore().runTransaction(async (tx) => {
+    const currentSource = await tx.get(sourceRef);
+    const currentFeed = await tx.get(feedRef);
+    if (!currentSource.updateTime?.isEqual(source.updateTime!) ||
+        !currentFeed.updateTime?.isEqual(feed.updateTime!)) return;
+    tx.update(feedRef, thumbnail);
+  });
+}
+
+async function syncProduct(productId: string, invalidateCatalog = true): Promise<void> {
   const db = admin.firestore();
   const feedRef = db.collection(FEED_COLLECTION).doc(`product_${productId}`);
-  const product = await db.collection("products").doc(productId).get();
-  if (!product.exists || !isActive(product.data() ?? {}) || await linkedGalleryExists(productId)) {
-    await feedRef.delete().catch(() => undefined);
+  await db.runTransaction(async (tx) => {
+  const product = await tx.get(db.collection("products").doc(productId));
+  const galleries = await tx.get(db.collection("inspiration_gallery").where("productId", "==", productId).limit(10));
+  if (invalidateCatalog) tx.set(db.doc("catalog_state/current"), {updatedAt: admin.firestore.FieldValue.serverTimestamp()});
+  if (!product.exists || !isActive(product.data() ?? {}) || galleries.docs.some((doc) => isActive(doc.data()))) {
+    tx.delete(feedRef);
     return;
   }
-  await feedRef.set(buildFeedRecord("product", productId, product.data() ?? {}));
+  tx.set(feedRef, buildFeedRecord("product", productId, product.data() ?? {}));
+  });
+  await refreshCarouselThumbnail(feedRef);
 }
 
-async function syncGallery(galleryId: string, beforeProductId = ""): Promise<void> {
+async function syncGallery(galleryId: string, beforeProductId = "", invalidateCatalog = true): Promise<void> {
   const db = admin.firestore();
   const feedRef = db.collection(FEED_COLLECTION).doc(`gallery_${galleryId}`);
-  const gallery = await db.collection("inspiration_gallery").doc(galleryId).get();
+  const productId = await db.runTransaction(async (tx) => {
+  const gallery = await tx.get(db.collection("inspiration_gallery").doc(galleryId));
   const data = gallery.data() ?? {};
   const productId = text(data.productId);
+  if (invalidateCatalog) tx.set(db.doc("catalog_state/current"), {updatedAt: admin.firestore.FieldValue.serverTimestamp()});
   if (!gallery.exists || !isActive(data)) {
-    await feedRef.delete().catch(() => undefined);
+    tx.delete(feedRef);
   } else {
-    await feedRef.set(buildFeedRecord("gallery", galleryId, data));
+    tx.set(feedRef, buildFeedRecord("gallery", galleryId, data));
     if (productId) {
-      await db.collection(FEED_COLLECTION).doc(`product_${productId}`).delete().catch(() => undefined);
+      tx.delete(db.collection(FEED_COLLECTION).doc(`product_${productId}`));
     }
   }
+  return productId;
+  });
+  await refreshCarouselThumbnail(feedRef);
   for (const id of new Set([beforeProductId, productId].filter(Boolean))) {
-    await syncProduct(id);
+    await syncProduct(id, false);
   }
 }
 
@@ -188,13 +225,15 @@ export const syncInspirationFeedFromGallery = onDocumentWritten(
   "inspiration_gallery/{itemId}",
   async (event) => {
     const beforeProductId = text(event.data?.before.data()?.productId);
-    await syncGallery(String(event.params.itemId), beforeProductId);
+    await syncGallery(String(event.params.itemId), beforeProductId,
+      catalogContentChanged(event.data?.before.data(), event.data?.after.data()));
   },
 );
 
 export const syncInspirationFeedFromProduct = onDocumentWritten(
   "products/{productId}",
-  async (event) => syncProduct(String(event.params.productId)),
+  async (event) => syncProduct(String(event.params.productId),
+    catalogContentChanged(event.data?.before.data(), event.data?.after.data())),
 );
 
 function encodeCursor(updatedAtMs: number, id: string): string {
@@ -240,13 +279,12 @@ export const listInspirationFeed = onCall(async (request) => {
 
   const typedSurface = surface as InspirationFeedSurface;
   const visibilityField = inspirationFeedVisibilityField(typedSurface);
-  let baseQuery: FirebaseFirestore.Query = admin.firestore()
+  const baseQuery: FirebaseFirestore.Query = admin.firestore()
     .collection(FEED_COLLECTION)
     .where("status", "==", "active")
+    .where("carouselThumbnailReady", "==", true)
+    .where("categoryId", "==", "space_designer")
     .where(visibilityField, "==", true);
-  if (typedSurface === "homeowner_carousel") {
-    baseQuery = baseQuery.where("isArchitecture", "==", false);
-  }
   let pageQuery = baseQuery
     .orderBy("updatedAt", "desc")
     .orderBy(admin.firestore.FieldPath.documentId(), "desc");
@@ -269,7 +307,7 @@ export const listInspirationFeed = onCall(async (request) => {
   ) : "";
 
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     items: pageDocs.map((doc) => lightweightInspirationFeedDto(doc.id, doc.data())),
     totalCount: countSnapshot.data().count,
     nextCursor,

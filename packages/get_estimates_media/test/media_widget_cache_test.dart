@@ -15,6 +15,7 @@ class _CachedOnlyManager implements BaseCacheManager {
 
   final FileInfo info;
   var networkRequests = 0;
+  var streamRequests = 0;
 
   @override
   Stream<FileResponse> getFileStream(
@@ -22,7 +23,10 @@ class _CachedOnlyManager implements BaseCacheManager {
     String? key,
     Map<String, String>? headers,
     bool withProgress = false,
-  }) => Stream<FileResponse>.value(info);
+  }) {
+    streamRequests++;
+    return Stream<FileResponse>.value(info);
+  }
 
   @override
   Future<FileInfo?> getFileFromCache(
@@ -89,6 +93,54 @@ class _CachedOnlyManager implements BaseCacheManager {
 }
 
 void main() {
+  testWidgets('render and scroll remount reuse the sized image cache entry', (
+    tester,
+  ) async {
+    final file = await MemoryCacheSystem().createFile('scroll.png');
+    await file.writeAsBytes(base64Decode(_pngBytesBase64));
+    const url = 'https://offline.invalid/scroll.png';
+    final manager = _CachedOnlyManager(
+      FileInfo(
+        file,
+        FileSource.Cache,
+        DateTime.now().add(const Duration(days: 1)),
+        url,
+      ),
+    );
+    Widget tile() => MaterialApp(
+      home: FirestoreImage(
+        uri: url,
+        width: 80,
+        height: 120,
+        memCacheWidth: 160,
+        memCacheHeight: 240,
+        fadeInDuration: Duration.zero,
+        cacheManager: manager,
+      ),
+    );
+    await tester.pumpWidget(tile());
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pumpAndSettle();
+    final rendered = tester.widget<Image>(find.byType(Image).last);
+    expect(rendered.image, isA<ResizeImage>());
+    final provider = rendered.image as ResizeImage;
+    expect(provider.width, 160);
+    expect(provider.height, 240);
+    expect(manager.streamRequests, 1);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(tile());
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pumpAndSettle();
+    expect(manager.streamRequests, 1);
+    expect(manager.networkRequests, 0);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
+
   testWidgets('a persisted cached image renders without a network response', (
     tester,
   ) async {

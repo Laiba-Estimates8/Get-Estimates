@@ -6,6 +6,8 @@ import 'package:app/features/inspiration_gallery/data/support/inspiration_galler
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_gallery_item.dart';
 import 'package:app/features/inspiration_gallery/domain/repositories/inspiration_gallery_catalog_repository.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'dart:async';
+import 'package:get_estimates_catalog/get_estimates_catalog.dart';
 
 class InspirationGalleryCatalogRepositoryImpl
     implements InspirationGalleryCatalogRepository {
@@ -18,12 +20,14 @@ class InspirationGalleryCatalogRepositoryImpl
 
   final InspirationGalleryLocalDatasource _localDatasource;
   final int minimumCompleteCatalogSize;
+  final CatalogRevision _revision = CatalogRevision();
+  Future<void> _revisionRefresh = Future<void>.value();
   Future<void>? _refreshInFlight;
   Future<void>? _completeRefreshInFlight;
 
   @override
   Stream<List<InspirationGalleryItem>> watchGalleryItems() {
-    return _localDatasource.watchAllItems().map((rows) {
+    final itemsStream = _localDatasource.watchAllItems().map((rows) {
       final items = _buildBrowseItems(
         rows.map((row) => row.toEntity()).toList(growable: false),
       );
@@ -34,6 +38,27 @@ class InspirationGalleryCatalogRepositoryImpl
             .toList(growable: false),
       );
       return items;
+    });
+    return Stream.multi((controller) {
+      final items = itemsStream.listen(
+        controller.add,
+        onError: controller.addError,
+      );
+      final changes = _revision.watch().listen((revision) {
+        _revisionRefresh = _revisionRefresh
+            .then((_) async {
+              final pending = _refreshInFlight;
+              if (pending != null) await pending;
+              if (!await _revision.isApplied(revision)) {
+                await refreshGalleryItems(forceRefresh: true);
+              }
+            })
+            .catchError((Object _) {});
+      });
+      controller.onCancel = () async {
+        await items.cancel();
+        await changes.cancel();
+      };
     });
   }
 
@@ -80,7 +105,10 @@ class InspirationGalleryCatalogRepositoryImpl
         cachedItemCount < minimumCompleteCatalogSize;
     if (latestCachedAt != null && !forceRefresh && !couldBeLegacyCappedCache) {
       final cacheAge = DateTime.now().difference(latestCachedAt);
-      if (cacheAge <= cacheStaleAfter) return;
+      if (cacheAge <= cacheStaleAfter &&
+          !await _revision.hasUnappliedRevision()) {
+        return;
+      }
 
       // The caller may run this off the UI path, but the repository keeps the
       // operation awaitable so completion and failures are never lost.
@@ -118,10 +146,13 @@ class InspirationGalleryCatalogRepositoryImpl
     }
 
     final refresh = () async {
+      final fetchedAt = DateTime.now();
+      final revision = await _revision.read();
       final sources = await fetchActiveInspirationSources(
         forceRefresh: forceRefresh,
       );
-      await _replaceCachedSources(sources);
+      await _replaceCachedSources(sources, cachedAt: fetchedAt);
+      await _revision.markApplied(revision);
     }();
     _completeRefreshInFlight = refresh;
     try {
@@ -179,7 +210,8 @@ class InspirationGalleryCatalogRepositoryImpl
     if (latest == null) return true;
     final cachedItemCount = await _localDatasource.itemCount();
     if (cachedItemCount < minimumCompleteCatalogSize) return true;
-    return DateTime.now().difference(latest) > cacheStaleAfter;
+    return DateTime.now().difference(latest) > cacheStaleAfter ||
+        await _revision.hasUnappliedRevision();
   }
 
   @override

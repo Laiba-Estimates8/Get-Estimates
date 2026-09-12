@@ -51,6 +51,8 @@ class SavedEstimatesRepositoryImpl implements SavedEstimatesRepository {
         previewImageAsset: draft.previewImageAsset,
         productId: draft.productId,
         materialPricePerSqft: draft.materialPricePerSqft,
+        totalPkr: draft.totalPkr,
+        quantity: draft.quantity,
         windowEstimates: draft.windowEstimates,
       ),
       triggerGlow: triggerGlow,

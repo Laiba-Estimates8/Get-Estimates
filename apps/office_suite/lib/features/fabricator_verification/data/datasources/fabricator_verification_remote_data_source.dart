@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../../professional_review/domain/review_account_status.dart';
 
 import '../models/fabricator_verification_record_model.dart';
 
@@ -16,10 +17,12 @@ class FabricatorVerificationRemoteDataSource {
         .snapshots()
         .asyncMap((snapshot) async {
           final records = await Future.wait(
-            snapshot.docs.map(
-              (doc) =>
-                  _composeRecord(uid: doc.id, verificationData: doc.data()),
-            ),
+            snapshot.docs
+                .where((doc) => doc.data()['status'] != 'deleted')
+                .map(
+                  (doc) =>
+                      _composeRecord(uid: doc.id, verificationData: doc.data()),
+                ),
           );
           return records;
         });
@@ -85,10 +88,30 @@ class FabricatorVerificationRemoteDataSource {
   }
 
   Future<void> deleteFabricator({required String uid}) async {
-    final batch = _firestore.batch();
-    batch.delete(_firestore.collection('fabricators_verification').doc(uid));
-    batch.delete(_firestore.collection('fabricators').doc(uid));
-    await batch.commit();
+    await _firestore.runTransaction((transaction) async {
+      final userRef = _firestore.collection('users').doc(uid);
+      final user = await transaction.get(userRef);
+      if (!user.exists) throw StateError('The account no longer exists.');
+      final now = FieldValue.serverTimestamp();
+      transaction.set(userRef, {
+        'accountStatus': reviewAccountStatus(
+          user.data()?['accountStatus'],
+          'disabled',
+        ),
+        'updatedAt': now,
+      }, SetOptions(merge: true));
+      transaction
+          .set(_firestore.collection('fabricators_verification').doc(uid), {
+            'status': 'deleted',
+            'verificationStatus': 'deleted',
+            'deletedAt': now,
+            'updatedAt': now,
+          }, SetOptions(merge: true));
+      transaction.set(_firestore.collection('fabricators').doc(uid), {
+        'publicProfileEnabled': false,
+        'updatedAt': now,
+      }, SetOptions(merge: true));
+    });
   }
 
   Future<void> _writeDecision({
@@ -101,31 +124,36 @@ class FabricatorVerificationRemoteDataSource {
     String? reason,
   }) async {
     final now = FieldValue.serverTimestamp();
-    final batch = _firestore.batch();
+    await _firestore.runTransaction((batch) async {
+      final userRef = _firestore.collection('users').doc(uid);
+      final user = await batch.get(userRef);
+      if (!user.exists) throw StateError('The account no longer exists.');
 
-    batch.set(_firestore.collection('users').doc(uid), <String, dynamic>{
-      'accountStatus': accountStatus,
-      'verificationStatus': verificationStatus,
-      'updatedAt': now,
-    }, SetOptions(merge: true));
-
-    batch.set(
-      _firestore.collection('fabricators_verification').doc(uid),
-      <String, dynamic>{
-        'status': verificationStatus,
+      batch.set(userRef, <String, dynamic>{
+        'accountStatus': reviewAccountStatus(
+          user.data()?['accountStatus'],
+          accountStatus,
+        ),
         'verificationStatus': verificationStatus,
-        'reviewedAt': now,
-        'reviewedByUid': reviewerUid,
-        'reviewedByName': reviewerName,
-        'reviewedByRole': reviewerRole,
-        if (reason != null && reason.trim().isNotEmpty)
-          'reviewReason': reason.trim(),
         'updatedAt': now,
-      },
-      SetOptions(merge: true),
-    );
+      }, SetOptions(merge: true));
 
-    await batch.commit();
+      batch.set(
+        _firestore.collection('fabricators_verification').doc(uid),
+        <String, dynamic>{
+          'status': verificationStatus,
+          'verificationStatus': verificationStatus,
+          'reviewedAt': now,
+          'reviewedByUid': reviewerUid,
+          'reviewedByName': reviewerName,
+          'reviewedByRole': reviewerRole,
+          if (reason != null && reason.trim().isNotEmpty)
+            'reviewReason': reason.trim(),
+          'updatedAt': now,
+        },
+        SetOptions(merge: true),
+      );
+    });
   }
 
   Future<FabricatorVerificationRecordModel> _composeRecord({

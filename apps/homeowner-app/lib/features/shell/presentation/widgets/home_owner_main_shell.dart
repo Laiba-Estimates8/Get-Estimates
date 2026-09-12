@@ -17,6 +17,7 @@ import 'package:app/features/shell/presentation/pages/home_owner_home_page.dart'
 import 'package:app/features/shell/presentation/widgets/home_owner_floating_cart_button.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:flutter/material.dart';
+import 'retained_tab_stack.dart';
 
 class HomeOwnerMainShell extends StatefulWidget {
   const HomeOwnerMainShell({
@@ -145,30 +146,17 @@ class HomeOwnerMainShellState extends State<HomeOwnerMainShell>
   }
 
   Widget _buildTabStack() {
-    return IndexedStack(
+    return RetainedTabStack(
       index: _selectedTab.index,
-      sizing: StackFit.expand,
       children: [
-        TickerMode(
-          enabled: _selectedTab == HomeOwnerNavTab.home,
-          child: const HomeOwnerInterfacePage(key: _tab0Key),
+        const HomeOwnerInterfacePage(key: _tab0Key),
+        HomeOwnerEstimatesPage(
+          key: _tab1Key,
+          highlightEstimateId: widget.highlightEstimateId,
+          initialPrimaryTab: _savedPrimaryTab,
         ),
-        TickerMode(
-          enabled: _selectedTab == HomeOwnerNavTab.saved,
-          child: HomeOwnerEstimatesPage(
-            key: _tab1Key,
-            highlightEstimateId: widget.highlightEstimateId,
-            initialPrimaryTab: _savedPrimaryTab,
-          ),
-        ),
-        TickerMode(
-          enabled: _selectedTab == HomeOwnerNavTab.projects,
-          child: const HomeownerProjectsPage(key: _tab2Key),
-        ),
-        TickerMode(
-          enabled: _selectedTab == HomeOwnerNavTab.profile,
-          child: const HomeownerProfilePage(key: _tab3Key),
-        ),
+        const HomeownerProjectsPage(key: _tab2Key),
+        const HomeownerProfilePage(key: _tab3Key),
       ],
     );
   }

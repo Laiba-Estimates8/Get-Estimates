@@ -406,19 +406,15 @@ class _HomeOwnerInspirationGalleryPageState
   bool get _isArchitectureGalleryRoute =>
       _routeFlowKind == 'exteriorPlot' || _routeFlowKind == 'exteriorPlotAll';
 
-  bool get _isUnscopedGalleryRoute =>
-      _routeFlowKind.trim().isEmpty && !_routeWindowEstimatesPresent;
-
   bool _isArchitectureGalleryItem(_GalleryItemData item) =>
       inspirationRowIsArchitectureCategory(
         categoryId: item.categoryId,
         allTags: item.allTags,
       );
 
-  /// The main gallery shows every category. Estimate-specific routes keep
-  /// Architecture out unless the user explicitly opened a plot-size flow.
+  /// Architecture remains available only through its home category route.
   List<_GalleryItemData> _poolForCurrentRoute(List<_GalleryItemData> mapped) =>
-      _isArchitectureGalleryRoute || _isUnscopedGalleryRoute
+      _isArchitectureGalleryRoute
       ? mapped
       : mapped.where((item) => !_isArchitectureGalleryItem(item)).toList();
 
@@ -2003,7 +1999,7 @@ class _HomeOwnerInspirationGalleryPageState
                     _matchesAluminumPanelSelection(item, wardrobeSubCategoryId),
               )
               .toList()
-        : _isArchitectureGalleryRoute || _isUnscopedGalleryRoute
+        : _isArchitectureGalleryRoute
         ? _items
         : _items.where((item) => !_isArchitectureGalleryItem(item)).toList();
 

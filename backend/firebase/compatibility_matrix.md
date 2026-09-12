@@ -11,6 +11,15 @@
 
 ## App Compatibility Guidance
 
+### Pending September 10 Rollout
+
+- Deploy store verification/recovery functions and root rules before dependent client releases. Deploy `withdrawCatalogListing` before the updated Admin withdrawal client.
+- New and old Fabricator clients retain strict receipt ownership validation. A missing legacy `initiatingUid` hint is accepted, but an explicit mismatch or a previously unowned/unbound receipt is rejected.
+- Office clients must use the CTO/Admin/Super Admin user-management policy; old HR/Operations administrative writes will be denied after the rules rollout.
+- Fabricator/Designer do not gain buyer-project creation. Homeowner creation and professional bidding contracts are unchanged.
+- Run the read-only canonical KYC inventory with authorized production credentials and review evidence for flagged users before enabling stricter public projections. Never manufacture approved KYC from legacy profile flags.
+- Real store sandbox purchase/restore, webhook delivery, push and physical camera/media checks remain rollout QA; passing emulator tests is not a substitute.
+
 | App | Current Backend Posture | Mirror Files | Minimum Notes |
 | --- | --- | --- | --- |
 | `homeowner-app` | consumer and publisher of shared stories plus shared identity, bids, support, notifications, gallery, saved estimates | none | paginated home carousel requires inspiration feed contract `2026.08.29.1`; review login uses the role-scoped OTP contract `2026.08.29.2` |

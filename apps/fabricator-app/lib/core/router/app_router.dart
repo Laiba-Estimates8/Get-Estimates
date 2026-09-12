@@ -319,6 +319,10 @@ class AppRouter {
             title: RouteArgs.string(args, 'title') ?? 'Aluminum Panel Design',
             previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
             flowLabel: RouteArgs.string(args, 'flowLabel') ?? 'Aluminum Panels',
+            productId: RouteArgs.string(args, 'productId'),
+            lengthText: RouteArgs.string(args, 'length') ?? '0',
+            heightText: RouteArgs.string(args, 'height') ?? '0',
+            panelCount: RouteArgs.intValue(args, 'panelCount') ?? 1,
             folderIconId: EstimateFolderIcons.resolvedIdFromArgumentsMap(args),
           );
         },
@@ -366,6 +370,7 @@ class AppRouter {
         builder: (state) {
           final args = _args(state);
           return FabricatorMainGateEstimatePage(
+            productId: RouteArgs.string(args, 'productId'),
             estimateName: RouteArgs.string(args, 'estimateName') ?? 'Main Gate',
             lengthText: RouteArgs.string(args, 'length') ?? '0',
             heightText: RouteArgs.string(args, 'height') ?? '0',

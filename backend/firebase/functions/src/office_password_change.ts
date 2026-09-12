@@ -55,8 +55,8 @@ export function createOfficePasswordChange(deps: PasswordChangeDependencies) {
       throw new HttpsError("invalid-argument", "Use 8–128 characters with uppercase, lowercase, a number, and a special character.");
     }
     const caller = await deps.getProfile(actor.uid);
-    if (!caller || !active(caller) || !roles(caller).some((r) => r === "superadmin" || r === "cto" || r === "hr")) {
-      throw new HttpsError("permission-denied", "Only active Super Admin, CTO, and HR accounts can change employee passwords.");
+    if (!caller || !active(caller) || !roles(caller).some((r) => r === "superadmin" || r === "cto" || r === "admin")) {
+      throw new HttpsError("permission-denied", "Only active Super Admin, CTO, and Admin accounts can change employee passwords.");
     }
     const callerAccount = await deps.getAccount(actor.uid);
     const validAfter = callerAccount.tokensValidAfterTime

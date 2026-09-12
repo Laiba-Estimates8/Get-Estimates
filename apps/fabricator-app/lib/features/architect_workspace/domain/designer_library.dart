@@ -16,8 +16,13 @@ class DesignerLibraryDocument {
         : value;
   }
 
-  bool matches(String query, bool approved) =>
-      status == (approved ? 'approved' : 'pending') &&
+  bool matches(String query, bool approved, {bool rejected = false}) =>
+      status ==
+          (rejected
+              ? 'rejected'
+              : approved
+              ? 'approved'
+              : 'pending') &&
       ['title', 'fileName', 'description', 'descriptionText']
           .map((key) => _fields[key])
           .whereType<String>()

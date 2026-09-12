@@ -1,5 +1,14 @@
 # Shared Firebase Schema Changelog
 
+## 2026-09-10 - Role Policy And Store Recovery (Not Deployed)
+
+- Office user administration and password management now require active CTO/Admin/Super Admin, superseding the September 8 HR grant for these operations. Root user writes no longer inherit email/UID bypasses.
+- Added server-only `store_notification_recovery` and the hourly `recoverFabricatorStoreNotifications` function; unresolved signed store events are retained and retried rather than silently discarded.
+- Legacy clients may omit the initiating UID hint; supplied mismatches remain denied and verified store ownership remains mandatory.
+- Project posting remains Homeowner-only by owner decision. Fabricator summaries no longer expose that action; bidding, saving and sharing are unchanged.
+- Added read-only `tools/audit-professional-kyc.js`; it identifies legacy approval/canonical-KYC gaps without changing users or evidence.
+- Production access is blocked by expired Firebase CLI credentials. No production migration, deployment or store export performed.
+
 ## 2026-09-08 - Office Suite Direct Password Change
 
 - Added a recently authenticated callable for active staff passwords, available to Super Admin, CTO, and HR.

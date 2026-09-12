@@ -12,7 +12,7 @@ class PublishSavedProjectUseCase {
   final EstimatePublishRepository _publishRepository;
 
   Future<void> call(SavedProject project, {bool triggerGlow = true}) async {
-    await _saveSavedProject(project, triggerGlow: triggerGlow);
     await _publishRepository.publishSavedProject(project);
+    await _saveSavedProject(project, triggerGlow: triggerGlow);
   }
 }

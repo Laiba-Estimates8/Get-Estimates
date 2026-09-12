@@ -6,6 +6,42 @@ import 'package:app/features/estimates/shared/data/models/saved_projects_state_m
 import 'package:shared_preferences/shared_preferences.dart';
 
 class SavedProjectsLocalDataSource {
+  SavedProjectsLocalDataSource({
+    String? Function()? currentUserId,
+    Stream<String?>? authChanges,
+  }) : _currentUserId = currentUserId ?? (() => null) {
+    _authSubscription = authChanges?.listen((_) {
+      _cache = null;
+      _cacheOwner = null;
+      _showGlow = false;
+      _glowTimer?.cancel();
+      _emit();
+      unawaited(loadState().then((_) => _emit()).catchError((Object _) {}));
+    });
+  }
+
+  final String? Function() _currentUserId;
+  StreamSubscription<String?>? _authSubscription;
+  String? _cacheOwner;
+  String get _owner => _currentUserId() ?? 'guest';
+  Future<void> _writeTail = Future<void>.value();
+  Future<T> _write<T>(Future<T> Function() action) {
+    final owner = _owner;
+    final result = _writeTail.then((_) {
+      _checkOwner(owner);
+      return action();
+    });
+    _writeTail = result.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
+    return result;
+  }
+
+  void _checkOwner(String owner) {
+    if (_owner != owner) throw StateError('Account changed. Please try again.');
+  }
+
   static const String _savedProjectsKey = 'fabricator_saved_projects_v1';
 
   final StreamController<SavedProjectsStateModel> _controller =
@@ -31,8 +67,15 @@ class SavedProjectsLocalDataSource {
   Future<void> saveProject(
     SavedProjectModel project, {
     bool triggerGlow = true,
+  }) => _write(() => _saveProject(project, triggerGlow: triggerGlow));
+
+  Future<void> _saveProject(
+    SavedProjectModel project, {
+    required bool triggerGlow,
   }) async {
+    final owner = _owner;
     final next = List<SavedProjectModel>.from(await _loadCache());
+    _checkOwner(owner);
     final existingIndex = next.indexWhere(
       (item) => item.designId == project.designId,
     );
@@ -52,7 +95,8 @@ class SavedProjectsLocalDataSource {
       ),
     );
     _cache = next;
-    await _persist(next);
+    await _persist(next, owner);
+    _checkOwner(owner);
     if (triggerGlow) {
       _showGlow = true;
       _scheduleGlowAutoClear();
@@ -71,15 +115,22 @@ class SavedProjectsLocalDataSource {
   }
 
   void dispose() {
+    _authSubscription?.cancel();
     _glowTimer?.cancel();
     _controller.close();
   }
 
   Future<List<SavedProjectModel>> _loadCache() async {
-    if (_cache != null) return _cache!;
+    final owner = _owner;
+    if (_cache != null && _cacheOwner == owner) return _cache!;
     final preferences = await SharedPreferences.getInstance();
+    _checkOwner(owner);
     final rawList =
-        preferences.getStringList(_savedProjectsKey) ?? const <String>[];
+        preferences.getStringList(
+          '${_savedProjectsKey}_${Uri.encodeComponent(owner)}',
+        ) ??
+        const <String>[];
+    _cacheOwner = owner;
     _cache = rawList
         .map(
           (item) => SavedProjectModel.fromJson(
@@ -90,12 +141,16 @@ class SavedProjectsLocalDataSource {
     return _cache!;
   }
 
-  Future<void> _persist(List<SavedProjectModel> entries) async {
+  Future<void> _persist(List<SavedProjectModel> entries, String owner) async {
     final preferences = await SharedPreferences.getInstance();
+    _checkOwner(owner);
     final payload = entries
         .map((item) => jsonEncode(item.toJson()))
         .toList(growable: false);
-    await preferences.setStringList(_savedProjectsKey, payload);
+    await preferences.setStringList(
+      '${_savedProjectsKey}_${Uri.encodeComponent(owner)}',
+      payload,
+    );
   }
 
   void _scheduleGlowAutoClear() {

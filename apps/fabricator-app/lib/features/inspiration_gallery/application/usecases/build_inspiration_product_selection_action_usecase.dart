@@ -15,6 +15,7 @@ class BuildInspirationProductSelectionActionUseCase {
               details.previewImageUrl ?? details.previewImageAsset,
           'flowKind': details.isMainGateFlow ? 'mainGate' : 'safetyGrills',
           'flowLabel': details.flowLabel,
+          'productId': details.productId,
         },
       );
     }
@@ -24,8 +25,13 @@ class BuildInspirationProductSelectionActionUseCase {
         arguments: {
           'designId': details.designId,
           'title': details.title,
-          'previewImageAsset': details.previewImageAsset,
+          'previewImageAsset':
+              details.previewImageUrl ?? details.previewImageAsset,
           'flowLabel': details.flowLabel ?? 'Aluminum Panels',
+          'productId': details.productId,
+          'length': details.aluminumLengthText,
+          'height': details.aluminumHeightText,
+          'panelCount': details.aluminumPanelCount ?? 1,
         },
       );
     }

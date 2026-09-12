@@ -140,7 +140,8 @@ async function main() {
 
     await env.withSecurityRulesDisabled(async (ctx) => {
       const seed = ctx.firestore();
-      await setDoc(doc(seed, 'users', 'qa-vendor'), {role: 'fabricator', city: ' Lahore ', workCategoryCode: 'FWC-1'});
+      await setDoc(doc(seed, 'users', 'qa-vendor'), {role: 'fabricator', verificationStatus: 'approved', city: ' Lahore ', workCategoryCode: 'FWC-1'});
+      await setDoc(doc(seed, 'fabricators_verification', 'qa-vendor'), {status: 'approved'});
       await setDoc(doc(seed, 'bid_projects', 'qa-eligible-marketplace'), {
         homeownerId: 'qa-homeowner', homeownerCityNormalized: 'LAHORE',
         source: 'homeowner_app', workCategoryCode: 'FWC-1', scope: 'windows', status: 'Live',
@@ -156,7 +157,7 @@ async function main() {
       }
     });
     const {listFabricatorOpenBidProjects} = require('../functions/lib/fabricator_bid_marketplace');
-    const feed = await listFabricatorOpenBidProjects.run({}, {auth: {uid: 'qa-vendor'}});
+    const feed = await listFabricatorOpenBidProjects.run({}, {auth: {uid: 'qa-vendor'}, app: {appId: 'test'}});
     const eligible = feed.listings.find((item) => item.projectId === 'qa-eligible-marketplace');
     if (!eligible || eligible.estimatePayload.width !== 4 || eligible.estimatedAmountByApp !== 40000)
       throw new Error('Eligible marketplace project hidden behind first page or payload altered');
@@ -194,6 +195,7 @@ async function main() {
       await setDoc(doc(ctx.firestore(), 'fabricator_subscription_payment_requests', `qa-designer_${operationId}`),
         {ownerUid: 'qa-designer', status: 'submitted'});
       await updateDoc(doc(ctx.firestore(), 'users', 'qa-designer'), {accountStatus: 'approved', verificationStatus: 'approved'});
+      await setDoc(doc(ctx.firestore(), 'architect_verification', 'qa-designer'), {status: 'approved'});
     });
     await assertFails(uploadBytes(proof, new Uint8Array([4, 5, 6]), metadata));
     await assertFails(deleteObject(proof));

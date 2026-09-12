@@ -1,11 +1,12 @@
 import 'package:go_router/go_router.dart';
+import 'package:app/features/estimates/shared/application/usecases/share_estimate_usecase.dart';
 import 'package:app/core/di/injector.dart';
+import 'package:app/features/estimates/shared/presentation/support/estimate_action_feedback.dart';
 import 'package:app/core/router/app_router.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/estimates/shared/domain/entities/estimate_route_payloads.dart';
 import 'package:app/features/estimates/shared/domain/entities/estimate_draft.dart';
-import 'package:app/features/estimates/shared/domain/entities/saved_project.dart';
 import 'package:app/features/estimates/shared/domain/entities/window_estimate_draft.dart';
 import 'package:app/features/estimates/shared/presentation/cubit/estimate_action_cubit.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
@@ -13,6 +14,10 @@ import 'package:app/shared/widgets/app_success_feedback.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:intl/intl.dart';
+import 'package:get_estimates_pricing/get_estimates_pricing.dart';
+import 'package:app/features/estimates/windows/presentation/cubit/window_pricing_cubit.dart';
 
 class FabricatorWindowEstimateSummaryPage extends StatefulWidget {
   const FabricatorWindowEstimateSummaryPage({
@@ -43,6 +48,7 @@ class _FabricatorWindowEstimateSummaryPageState
     extends State<FabricatorWindowEstimateSummaryPage>
     with SingleTickerProviderStateMixin {
   final EstimateActionCubit _estimateActionCubit = getIt<EstimateActionCubit>();
+  final WindowPricingCubit _pricingCubit = getIt<WindowPricingCubit>();
 
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
@@ -53,7 +59,7 @@ class _FabricatorWindowEstimateSummaryPageState
   int _selectedWindowIndex = 0;
   bool _didInit = false;
   bool _showMoreSummaryDetails = false;
-  List<String> _windowNames = const ['Window 1', 'Window 2', 'Window 3'];
+  List<String> _windowNames = const ['Window 1'];
   List<WindowEstimateDraft> _windowEstimatesData = const [];
   late final AnimationController _estimatedBadgeController;
 
@@ -95,6 +101,10 @@ class _FabricatorWindowEstimateSummaryPageState
         }
         _windowEstimatesData = synced;
       }
+      _pricingCubit.load(
+        widget.materialType,
+        _windowEstimatesData.map((draft) => draft.toJson()).toList(),
+      );
     }
     final previewAsset = widget.previewImageAsset ?? _fallbackPreviewAsset;
     precacheImage(AssetImage(previewAsset), context);
@@ -103,6 +113,7 @@ class _FabricatorWindowEstimateSummaryPageState
   @override
   void dispose() {
     _estimatedBadgeController.dispose();
+    _pricingCubit.close();
     super.dispose();
   }
 
@@ -132,7 +143,10 @@ class _FabricatorWindowEstimateSummaryPageState
                   SizedBox(height: data.sy(16)),
                   _buildPreviewCard(data),
                   SizedBox(height: data.sy(16)),
-                  _buildEstimatedPriceCard(data),
+                  BlocBuilder<WindowPricingCubit, WindowPricingState>(
+                    bloc: _pricingCubit,
+                    builder: (context, state) => _buildEstimatedPriceCard(data),
+                  ),
                   SizedBox(height: data.sy(16)),
                   _buildBottomActions(data),
                 ],
@@ -511,11 +525,11 @@ class _FabricatorWindowEstimateSummaryPageState
             ],
           ),
           SizedBox(height: data.sy(16)),
-          _priceTile(data, name: 'Chawla', amount: 'PKR 145,000.00'),
+          _pricedTile(data, 0),
           SizedBox(height: data.sy(10)),
-          _priceTile(data, name: 'Prime', amount: 'PKR 139,000.00'),
+          _pricedTile(data, 1),
           SizedBox(height: data.sy(10)),
-          _priceTile(data, name: 'Alco', amount: 'PKR 135,000.00'),
+          _pricedTile(data, 2),
           SizedBox(height: data.sy(16)),
           Container(height: 1, color: Colors.white.withValues(alpha: 0.35)),
           SizedBox(height: data.sy(12)),
@@ -546,6 +560,33 @@ class _FabricatorWindowEstimateSummaryPageState
       ),
     );
   }
+
+  Widget _pricedTile(ResponsivePageData data, int index) {
+    final rows = _pricingCubit.state.rows;
+    final fallback = widget.materialType == 'Aluminum'
+        ? const ['Chawla', 'Prime', 'Alco']
+        : const ['Belgium', 'German', 'Turkey'];
+    return _priceTile(
+      data,
+      name: index < rows.length ? rows[index].label : fallback[index],
+      amount: index < rows.length
+          ? NumberFormat.currency(
+              locale: 'en_PK',
+              symbol: 'PKR ',
+              decimalDigits: 2,
+            ).format(rows[index].total)
+          : '-',
+    );
+  }
+
+  Map<String, dynamic> get _selectedSpecification =>
+      _windowEstimatesData.isEmpty
+      ? const {}
+      : _windowEstimatesData[_selectedWindowIndex.clamp(
+              0,
+              _windowEstimatesData.length - 1,
+            )]
+            .toJson();
 
   Widget _priceTile(
     ResponsivePageData data, {
@@ -646,16 +687,34 @@ class _FabricatorWindowEstimateSummaryPageState
           SizedBox(height: data.sy(12)),
           infoRow(
             'Dimensions',
-            '1200 x 1500 mm',
+            WindowEstimateMaterialPricing.dimensionsAreaSqFtLabel(
+              _selectedSpecification,
+            ),
             'Material',
             widget.materialType,
           ),
           SizedBox(height: data.sy(10)),
           Container(height: 1, color: Colors.white.withValues(alpha: 0.45)),
           SizedBox(height: data.sy(10)),
-          infoRow('Gauge', '0.9mm', 'Window Color', 'White'),
+          infoRow(
+            'Gauge',
+            WindowEstimateMaterialPricing.gaugeOrPlaceholder(
+              _selectedSpecification,
+              widget.materialType,
+            ),
+            'Window Color',
+            WindowEstimateMaterialPricing.frameColorLabel(
+              _selectedSpecification,
+              widget.materialType,
+            ),
+          ),
           SizedBox(height: data.sy(10)),
-          infoRow('Glazing Type', 'Single', 'Panels', '2'),
+          infoRow(
+            'Glazing Type',
+            WindowEstimateMaterialPricing.glazingLabel(_selectedSpecification),
+            'Panels',
+            '${WindowEstimateMaterialPricing.panelCount(_selectedSpecification)}',
+          ),
           AnimatedSize(
             duration: const Duration(milliseconds: 220),
             curve: Curves.easeInOut,
@@ -663,20 +722,29 @@ class _FabricatorWindowEstimateSummaryPageState
                 ? Column(
                     children: [
                       SizedBox(height: data.sy(10)),
-                      infoRow('Number of windows', '2', 'Georgian Bar', 'No'),
+                      infoRow(
+                        'Number of windows',
+                        '${_windowEstimatesData.length}',
+                        'Georgian Bar',
+                        WindowEstimateMaterialPricing.georgianBarLabel(
+                          _selectedSpecification,
+                        ),
+                      ),
                       SizedBox(height: data.sy(10)),
                       infoRow(
                         'Frame Width',
-                        'Modern',
+                        '${_selectedSpecification['frame_width'] ?? '-'}',
                         'Glass Type',
-                        'Tempered',
+                        '${_selectedSpecification['glass_type'] ?? '-'}',
                       ),
                       SizedBox(height: data.sy(10)),
                       infoRow(
                         'Frame Depth',
-                        '65 mm',
+                        '${_selectedSpecification['frame_depth'] ?? '-'}',
                         'Opening Type',
-                        'Sliding',
+                        WindowEstimateMaterialPricing.operationLabel(
+                          _selectedSpecification,
+                        ),
                       ),
                     ],
                   )
@@ -833,45 +901,12 @@ class _FabricatorWindowEstimateSummaryPageState
                 icon: Icons.download_rounded,
                 svgAsset: 'assets/images/material-symbols_download.svg',
                 label: 'Download & Share',
-                onTap: () {},
+                onTap: _shareEstimate,
               ),
             ),
           ],
         ),
-        SizedBox(height: data.sy(12)),
-        SizedBox(
-          width: double.infinity,
-          height: data.sy(46).clamp(42.0, 46.0),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: AppColors.primaryGrGradient,
-              borderRadius: BorderRadius.circular(data.sr(12)),
-            ),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(data.sr(12)),
-              onTap: _postInMarketplace,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.storefront_outlined,
-                    color: Colors.white,
-                    size: data.sr(18),
-                  ),
-                  SizedBox(width: data.sx(10)),
-                  Text(
-                    'Post in Marketplace',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: data.sp(14).clamp(12.0, 14.0),
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+
       ],
     );
   }
@@ -971,8 +1006,9 @@ class _FabricatorWindowEstimateSummaryPageState
     );
   }
 
-  Future<void> _saveEstimate() {
-    return _estimateActionCubit.saveEstimate(
+  Future<void> _saveEstimate() async {
+    if (!_validatePricing()) return;
+    final saved = await _estimateActionCubit.saveEstimate(
       EstimateDraft(
         designId: widget.designId,
         title: widget.title,
@@ -986,34 +1022,47 @@ class _FabricatorWindowEstimateSummaryPageState
               )
             : _windowEstimatesData.map((draft) => draft.toJson()).toList(),
       ),
-      total: 0,
+      total: _pricingCubit.state.total,
     );
+    if (!saved && mounted) {
+      showEstimateActionFailure(context, _estimateActionCubit.state);
+    }
   }
 
-  Future<void> _postInMarketplace() {
-    final draft = EstimateDraft(
-      designId: widget.designId,
-      title: widget.title,
-      folderIconId: widget.folderIconId,
-      flowLabel: widget.materialType,
-      previewImageAsset: widget.previewImageAsset,
-      windowEstimates: _windowEstimatesData.isEmpty
-          ? List.generate(
-              _windowNames.length,
-              (_) => WindowEstimateDraft.defaults().toJson(),
-            )
-          : _windowEstimatesData.map((draft) => draft.toJson()).toList(),
-    );
-    return _estimateActionCubit.publishProject(
-      draft: draft,
-      total: 0,
-      project: SavedProject(
-        designId: widget.designId,
+
+  Future<void> _shareEstimate() async {
+    if (!_validatePricing()) return;
+    try {
+      await getIt<ShareEstimateUseCase>()(
         title: widget.title,
-        status: 'Open',
-        windowsText: '2 windows',
+        rows: {
+          'Material': widget.materialType,
+          'Windows': '${_windowNames.length}',
+          for (final row in _pricingCubit.state.rows)
+            row.label: 'PKR ${row.total.toStringAsFixed(2)}',
+        },
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Unable to share estimate. Please try again.'),
+        ),
+      );
+    }
+  }
+
+  bool _validatePricing() {
+    if (_pricingCubit.state.ready) return true;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          _pricingCubit.state.error ??
+              'Please wait for material pricing to load.',
+        ),
       ),
     );
+    return false;
   }
 
   void _editEstimate() {

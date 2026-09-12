@@ -50,3 +50,13 @@ Unreadable sources remain unavailable instead of exposing an original image.
   and decoded as WebP bounded to 400 pixels, with no original URLs in the DTOs.
 - Backend, shared-media and focused app tests and emulator security tests passed;
   both app analyzers passed. Updated app builds still need packaging and release.
+
+## September 10 Regression Repair
+
+The deployed feed had reverted to schema 2 while clients required dedicated
+carousel thumbnails. Restored schema 3 and generation wiring without loosening
+Storage policy. `--only-missing --execute` repaired 113 of 130 missing entries;
+17 had no usable source and remain excluded. Existing 1,050 ready entries were
+not rewritten. Four carousel functions redeployed. Thirty live image checks
+across two pages per role passed HTTP and decoded-size validation. No mobile
+rebuild or original-media change was necessary; existing client caches must refresh.

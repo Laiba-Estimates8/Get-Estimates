@@ -1,4 +1,5 @@
 import 'employee_password_repository.dart';
+import '../../user_management/domain/user_management_policy.dart';
 
 String? validateEmployeePassword(String value) {
   if (value.length < 8 ||
@@ -13,10 +14,7 @@ String? validateEmployeePassword(String value) {
 }
 
 bool canManageEmployeePasswords(String role) {
-  final normalized = role.toLowerCase().replaceAll(RegExp(r'[_\s-]'), '');
-  return normalized == 'superadmin' ||
-      normalized == 'cto' ||
-      normalized == 'hr';
+  return canManageOfficeUsers([role]);
 }
 
 class ChangeEmployeePassword {

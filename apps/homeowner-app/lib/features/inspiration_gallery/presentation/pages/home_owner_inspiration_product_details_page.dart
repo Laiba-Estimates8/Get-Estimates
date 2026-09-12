@@ -2,6 +2,7 @@ import 'package:app/app/router/app_router.dart';
 import 'package:app/app/router/homeowner_shell_route_names.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:go_router/go_router.dart';
+import 'package:get_estimates_catalog/get_estimates_catalog.dart';
 import 'package:app/features/estimates/windows/presentation/support/window_estimate_new_tab_seed.dart';
 import 'package:app/features/estimates/windows/domain/support/window_product_tag_defaults.dart';
 import 'package:app/features/messaging/domain/entities/product_share.dart';
@@ -33,7 +34,6 @@ import '../support/carousel_product_route_data.dart';
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:intl/intl.dart';
 
 const double _kInspProductDetailsDesignW = 375.0;
@@ -378,6 +378,8 @@ class HomeOwnerInspirationProductDetailsPage extends StatefulWidget {
 class _HomeOwnerInspirationProductDetailsPageState
     extends State<HomeOwnerInspirationProductDetailsPage> {
   bool get _showArNavigationAction => false;
+  final _creator = createProductCreatorCubit();
+  StreamSubscription<ProductCreator?>? _creatorSubscription;
 
   _InspirationProductDetailsViewModel? _vm;
   final _carouselProduct =
@@ -738,6 +740,14 @@ class _HomeOwnerInspirationProductDetailsPageState
 
   void _parseRouteArguments() {
     if (!mounted) return;
+    _creatorSubscription ??= _creator.stream.listen((creator) {
+      if (!mounted || creator == null) return;
+      setState(() {
+        _architectUid = creator.uid;
+        _architectName = creator.name;
+        _hasArchitectTag = creator.designer;
+      });
+    });
     setState(() {
       _vm = _InspirationProductDetailsViewModel.parse(widget.routeArguments);
       _boardDesignSaved = _vm!.boardDesignInitiallySaved;
@@ -756,6 +766,11 @@ class _HomeOwnerInspirationProductDetailsPageState
     });
     _precacheAroundActiveImage();
     _resolveActiveHeroAspectRatio();
+    if (w.boardDesignMode) {
+      _creator.showPlatform();
+    } else {
+      _creator.load(w.designId);
+    }
     if (widget.routeArguments['loadSharedProduct'] == true ||
         isCarouselThumbnailUri(w.previewImageUrl ?? '')) {
       unawaited(_carouselProduct.load(w.designId));
@@ -836,7 +851,7 @@ class _HomeOwnerInspirationProductDetailsPageState
         if (slides.isNotEmpty) {
           _productGallerySlides = slides;
         }
-        if (architect.tagged) {
+        if (architect.tagged && _creator.state == null) {
           _architectUid = architect.uid;
           _architectName = architect.name;
           _hasArchitectTag = true;
@@ -1022,6 +1037,8 @@ class _HomeOwnerInspirationProductDetailsPageState
 
   @override
   void dispose() {
+    _creatorSubscription?.cancel();
+    _creator.close();
     unawaited(_carouselSubscription?.cancel());
     unawaited(_carouselProduct.close());
     DesignWishlist.instance.savedDesignsListenable.removeListener(
@@ -1664,6 +1681,21 @@ class _HomeOwnerInspirationProductDetailsPageState
             RichText(
               text: _buildDescriptionTextSpan(descriptionText, textStyle),
             ),
+          if (w.hideActionButtons && !w.boardDesignMode)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: ProductCreatorView(
+                cubit: _creator,
+                platformAvatar: Image.asset(
+                  'assets/images/get_estimates_logo.png',
+                ),
+                onOpenProfile: (creator) {
+                  _architectUid = creator.uid;
+                  _architectName = creator.name;
+                  _openArchitectProfile();
+                },
+              ),
+            ),
         ],
       ),
     );
@@ -2043,68 +2075,6 @@ class _HomeOwnerInspirationProductDetailsPageState
           ),
         ],
       ],
-    );
-  }
-
-  static const _brandLogoSvgAsset = 'assets/images/Asset_1.svg';
-
-  /// [Asset_1.png] in-repo is a solid white bitmap (invisible on the chip). This
-  /// backup has the real green mark until a proper `Asset_1.png` export exists.
-  static const _brandLogoPngAsset = 'assets/images/Asset_1_94px_backup.png';
-
-  /// Uses a PNG with real artwork; [Asset_1.svg] is a white rect only—SVG fallback
-  /// is tinted green so something shows if the raster is missing.
-  Widget _buildBrandLogoInCircle(ResponsivePageData data) {
-    final size = data.sr(40).clamp(36.0, 44.0);
-    return ClipOval(
-      child: Container(
-        width: size,
-        height: size,
-        color: const Color(0xFFE8EEEC),
-        alignment: Alignment.center,
-        child: Padding(
-          padding: EdgeInsets.all(data.sr(6)),
-          child: Image.asset(
-            _brandLogoPngAsset,
-            fit: BoxFit.contain,
-            alignment: Alignment.center,
-            filterQuality: FilterQuality.high,
-            errorBuilder: (context, error, stackTrace) {
-              return SvgPicture.asset(
-                _brandLogoSvgAsset,
-                fit: BoxFit.contain,
-                alignment: Alignment.center,
-                allowDrawingOutsideViewBox: true,
-                colorFilter: const ColorFilter.mode(
-                  AppColors.primaryGrStart,
-                  BlendMode.srcIn,
-                ),
-              );
-            },
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildArchitectAvatar(ResponsivePageData data) {
-    final size = data.sr(40).clamp(36.0, 44.0);
-    return Semantics(
-      button: true,
-      label: 'Open ${_architectName ?? 'architect'} profile',
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: _openArchitectProfile,
-        child: CircleAvatar(
-          radius: size / 2,
-          backgroundColor: const Color(0xFFE8EEEC),
-          child: Icon(
-            Icons.architecture_rounded,
-            color: AppColors.primaryGrStart,
-            size: data.sr(22),
-          ),
-        ),
-      ),
     );
   }
 
@@ -2693,21 +2663,6 @@ class _HomeOwnerInspirationProductDetailsPageState
     );
   }
 
-  Widget _estimatesHeadlineText(ResponsivePageData data) {
-    return Text(
-      w.boardDesignMode ? 'Save Design' : 'Get Estimates',
-      maxLines: 1,
-      softWrap: false,
-      style: TextStyle(
-        color: Theme.of(context).brightness == Brightness.dark
-            ? AppColors.darkText
-            : const Color(0xFF22141E),
-        fontSize: data.sp(14).clamp(12.0, 14.0),
-        fontWeight: FontWeight.w700,
-      ),
-    );
-  }
-
   Widget _buildStickyActionStrip(
     BuildContext context,
     ResponsivePageData data, {
@@ -2720,38 +2675,25 @@ class _HomeOwnerInspirationProductDetailsPageState
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        _hasArchitectTag
-            ? _buildArchitectAvatar(data)
-            : _buildBrandLogoInCircle(data),
-        SizedBox(width: data.sx(12)),
         Expanded(
           child: Row(
             children: [
-              Flexible(
-                flex: 0,
-                fit: FlexFit.loose,
-                child: _hasArchitectTag
-                    ? Text(
-                        _architectName ?? 'Architect',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: Theme.of(context).brightness == Brightness.dark
-                              ? AppColors.darkText
-                              : const Color(0xFF22141E),
-                          fontSize: data.sp(14).clamp(12.0, 14.0),
-                          fontWeight: FontWeight.w700,
-                        ),
-                      )
-                    : _estimatesHeadlineText(data),
+              Expanded(
+                child: ProductCreatorView(
+                  cubit: _creator,
+                  platformAvatar: Image.asset(
+                    'assets/images/get_estimates_logo.png',
+                  ),
+                  platformName: w.boardDesignMode
+                      ? 'Save Design'
+                      : 'Get Estimates',
+                  onOpenProfile: (creator) {
+                    _architectUid = creator.uid;
+                    _architectName = creator.name;
+                    _openArchitectProfile();
+                  },
+                ),
               ),
-              SizedBox(width: data.sx(6)),
-              Icon(
-                Icons.verified,
-                size: data.sr(20).clamp(18.0, 22.0),
-                color: AppColors.primaryGrStart,
-              ),
-              const Spacer(),
               if (_showArNavigationAction &&
                   !w.boardDesignMode &&
                   !_hasArchitectTag)
@@ -2761,7 +2703,10 @@ class _HomeOwnerInspirationProductDetailsPageState
                 context,
                 data,
                 label: ctaLabel,
-                onTap: ctaTap,
+                onTap: () {
+                  if (_creator.state?.available == false) return;
+                  ctaTap();
+                },
               ),
             ],
           ),

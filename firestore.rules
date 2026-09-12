@@ -42,6 +42,22 @@ service cloud.firestore {
         );
     }
 
+    function accountCanSendMessages() {
+      let user = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      return !(user.get('accountStatus', '').lower() in [
+        'suspended', 'disabled', 'deleted', 'pending_deletion', 'rejected',
+        'verification_rejected', 'verification_required'
+      ]);
+    }
+
+    function designerCanSendMessages() {
+      let user = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      let verification = get(/databases/$(database)/documents/architect_verification/$(request.auth.uid)).data;
+      return (user.get('role', '').lower() in ['architect', 'designer'] ||
+        user.get('roles', []).hasAny(['architect', 'designer'])) && accountCanSendMessages() &&
+        verification.get('status', verification.get('verificationStatus', '')).lower() == 'approved';
+    }
+
     function fabricatorPublicDirectoryReady() {
       return exists(
           /databases/$(database)/documents/app_config/fabricator_public_profile_rollout
@@ -127,6 +143,15 @@ service cloud.firestore {
 
     // Admin means shared support/admin authority, plus CTO as an operational
     // superuser across admin-panel and shared backend maintenance.
+    function canManageOfficeUsers() {
+      let allowed = ['cto', 'admin', 'superadmin', 'super_admin', 'super admin', 'super-admin'];
+      return isSignedIn() && userDocExists() &&
+        userDoc().data.get('isActive', true) != false &&
+        !(userDoc().data.get('accountStatus', '').lower() in
+          ['disabled', 'inactive', 'suspended', 'blocked', 'deleted', 'pending_deletion']) &&
+        (userRole() in allowed || roleListHasAnyIgnoreCase(allowed, userRolesList()));
+    }
+
     function isAdmin() {
       return hasAnyRole(['admin', 'super_admin', 'superadmin']) ||
         hasRole('cto');
@@ -229,8 +254,8 @@ service cloud.firestore {
       return isSignedIn() && (
         request.auth.uid == 'niCZUUKZkUbCvqQFTu4EjPdcFhR2' ||
         (
-          request.auth.token.email != null &&
-          request.auth.token.email.lower() == '123@getestimates.pk'
+          request.auth.token.get('email_verified', false) == true &&
+          request.auth.token.get('email', '').lower() == '123@getestimates.pk'
         )
       );
     }
@@ -245,7 +270,8 @@ service cloud.firestore {
 
     // Legacy super-admin email escape hatch retained for historical ops flows.
     function isEmailSuperAdmin() {
-      return isSignedIn() && request.auth.token.email == 'davidfromkba@gmail.com';
+      return isSignedIn() && request.auth.token.get('email_verified', false) == true &&
+        request.auth.token.get('email', '') == 'davidfromkba@gmail.com';
     }
 
     // Some admin checks must always honor the hard-coded project admin uid.
@@ -296,6 +322,7 @@ service cloud.firestore {
     /// false but the account is still a company employee.
     function isOfficeSuiteEmail() {
       return isSignedIn() &&
+        request.auth.token.get('email_verified', false) == true &&
         request.auth.token.email != null &&
         (
           request.auth.token.email.lower().matches('.*@getestimates\\.pk$') ||
@@ -408,6 +435,7 @@ service cloud.firestore {
     // a safety fallback when user-doc role state is incomplete.
     function isHrInboxStaffEmail() {
       return isSignedIn() &&
+        request.auth.token.get('email_verified', false) == true &&
         request.auth.token.email != null &&
         request.auth.token.email is string &&
         (
@@ -1104,20 +1132,20 @@ service cloud.firestore {
       }
       allow get: if isSignedIn() && (
         request.auth.uid == uid ||
+        canManageOfficeUsers() ||
         isProjectAdminUid() ||
         isEmailSuperAdmin() ||
         isOfficeSuiteEmail()
       );
       allow list: if isSignedIn() && (
         request.auth.uid == uid ||
+        canManageOfficeUsers() ||
         isProjectAdminUid() ||
         isEmailSuperAdmin() ||
         isOfficeSuiteEmail()
       );
       allow create: if isSignedIn() && (
-        isProjectAdminUid() ||
-        isEmailSuperAdmin() ||
-        isOfficeSuiteEmail() ||
+        canManageOfficeUsers() ||
         (
           request.auth.uid == uid &&
           request.resource.data.keys().hasOnly([
@@ -1146,16 +1174,15 @@ service cloud.firestore {
         )
       );
       allow update: if isSignedIn() && (
-        isProjectAdminUid() ||
-        isEmailSuperAdmin() ||
-        isOfficeSuiteEmail() ||
+        canManageOfficeUsers() ||
         (
           request.auth.uid == uid &&
           request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'fullName', 'name', 'city', 'phoneE164', 'phoneNumber', 'phone',
             'photoUrl', 'profileImageUrl', 'photoStoragePath', 'updatedAt',
             'fcmTokens', 'fcmTokenLastUpdatedAt',
-            'savedDesignStrings', 'contactEmail', 'about'
+            'savedDesignStrings', 'contactEmail', 'about',
+            'cnic', 'address', 'bankName', 'accountNumber', 'dateOfBirth', 'dob', 'birthday'
           ])
         ) ||
         (
@@ -1234,8 +1261,7 @@ service cloud.firestore {
           request.resource.data.accountStatus == 'pending_deletion'
         )
       );
-      allow delete: if isProjectAdminUid() ||
-        isEmailSuperAdmin();
+      allow delete: if canManageOfficeUsers();
 
       // Immutable owner-scoped retry receipts survive later project edits or
       // deletion, preventing a replay from resurrecting an old upload.
@@ -1252,12 +1278,31 @@ service cloud.firestore {
     }
 
     // Public gallery. Only admin/support can curate gallery items.
+    match /catalog_state/{documentId} {
+      allow get: if documentId == 'current';
+      allow list, write: if false;
+    }
+
+    match /store_account_bindings/{id} {
+      allow read, write: if false;
+    }
+    match /store_purchase_chains/{id} {
+      allow read, write: if false;
+    }
+    match /store_notification_recovery/{id} {
+      allow read, write: if false;
+    }
+
     match /inspiration_gallery/{itemId} {
       allow read: if true;
-      allow create, update, delete: if
+      allow create: if
         isAdminOrSupport() ||
         isEmailSuperAdmin() ||
         isMagCatalogStaff();
+      allow update: if resource.data.get('status', '') != 'deleted' &&
+        !('deletedAt' in resource.data) &&
+        (isAdminOrSupport() || isEmailSuperAdmin() || isMagCatalogStaff());
+      allow delete: if false;
     }
 
     // Server-maintained, deduplicated card feed. Mobile clients access it via
@@ -1271,10 +1316,14 @@ service cloud.firestore {
     // homeowner/fabricator apps can load pricing; writes stay admin-only.
     match /products/{productId} {
       allow read: if true;
-      allow create, update, delete: if
+      allow create: if
         isAdminOrSupport() ||
         isEmailSuperAdmin() ||
         isMagCatalogStaff();
+      allow update: if resource.data.get('status', '') != 'deleted' &&
+        !('deletedAt' in resource.data) &&
+        (isAdminOrSupport() || isEmailSuperAdmin() || isMagCatalogStaff());
+      allow delete: if false;
     }
 
     // Admin design drafts pending review/publish.
@@ -1425,8 +1474,10 @@ service cloud.firestore {
     // request; only that homeowner and the addressed architect can read it.
     match /architect_inquiries/{inquiryId} {
       allow create: if isSignedIn() &&
+        accountCanSendMessages() &&
         request.resource.data.homeownerUid == request.auth.uid &&
         request.resource.data.architectUid is string &&
+        !usersBlocked(request.auth.uid, request.resource.data.architectUid) &&
         request.resource.data.status == 'new' &&
         !request.resource.data.keys().hasAny([
           'architectMessage', 'lastMessageAt', 'lastMessageSenderId',
@@ -1439,8 +1490,6 @@ service cloud.firestore {
         isEmailSuperAdmin()
       );
       allow update: if isSignedIn() && (
-        isAdminOrSupport() ||
-        isEmailSuperAdmin() ||
         (
           resource.data.homeownerUid == request.auth.uid &&
           request.resource.data.homeownerUid == resource.data.homeownerUid &&
@@ -1453,8 +1502,11 @@ service cloud.firestore {
                 'homeownerUnread', 'architectUnread'
               ]) &&
               request.resource.data.status == 'awaiting_response' &&
+              accountCanSendMessages() &&
+              !usersBlocked(resource.data.homeownerUid, resource.data.architectUid) &&
               request.resource.data.homeownerMessage is string &&
               request.resource.data.homeownerMessage.size() > 0 &&
+              request.resource.data.homeownerMessage.size() <= 16000 &&
               request.resource.data.lastMessageSenderId == request.auth.uid &&
               request.resource.data.lastMessageSenderRole == 'homeowner' &&
               request.resource.data.homeownerUnread == false &&
@@ -1480,8 +1532,11 @@ service cloud.firestore {
                 'homeownerUnread', 'architectUnread'
               ]) &&
               request.resource.data.status == 'responded' &&
+              designerCanSendMessages() &&
+              !usersBlocked(resource.data.homeownerUid, resource.data.architectUid) &&
               request.resource.data.architectMessage is string &&
               request.resource.data.architectMessage.size() > 0 &&
+              request.resource.data.architectMessage.size() <= 16000 &&
               request.resource.data.lastMessageSenderId == request.auth.uid &&
               request.resource.data.lastMessageSenderRole == 'architect' &&
               request.resource.data.homeownerUnread == true &&
@@ -1494,7 +1549,7 @@ service cloud.firestore {
               request.resource.data.architectUnread == false
             )
           )
-        )
+        ) || isAdminOrSupport() || isEmailSuperAdmin()
       );
       // Parent deletion leaves messages behind and permits identity reuse.
       // Account deletion must recursively remove the entire thread server-side.
@@ -1519,6 +1574,11 @@ service cloud.firestore {
 
       allow read: if inquiryParticipant() || isAdminOrSupport() || isEmailSuperAdmin();
       allow create: if inquiryParticipant() && validProfessionalMessage(request.resource.data) &&
+        accountCanSendMessages() &&
+        !usersBlocked(
+          get(/databases/$(database)/documents/architect_inquiries/$(inquiryId)).data.homeownerUid,
+          get(/databases/$(database)/documents/architect_inquiries/$(inquiryId)).data.architectUid
+        ) &&
         request.resource.data.senderId == request.auth.uid &&
         (
           (
@@ -1531,8 +1591,7 @@ service cloud.firestore {
             get(
               /databases/$(database)/documents/architect_inquiries/$(inquiryId)
             ).data.architectUid == request.auth.uid &&
-            get(/databases/$(database)/documents/users/$(request.auth.uid)).data.accountStatus in ['approved', 'active'] &&
-            get(/databases/$(database)/documents/users/$(request.auth.uid)).data.verificationStatus == 'approved' &&
+            designerCanSendMessages() &&
             request.resource.data.senderRole == 'architect'
           )
         ) &&
@@ -2077,7 +2136,10 @@ service cloud.firestore {
 
     function fabricatorReplyEntitled(fabricatorId) {
       let user = get(/databases/$(database)/documents/users/$(fabricatorId)).data;
-      return user.accountStatus in ['approved', 'active'] &&
+      let verification = get(/databases/$(database)/documents/fabricators_verification/$(fabricatorId)).data;
+      return (user.get('role', '').lower() == 'fabricator' || user.get('roles', []).hasAny(['fabricator'])) &&
+        verification.get('status', verification.get('verificationStatus', '')).lower() == 'approved' &&
+        user.accountStatus in ['approved', 'active'] &&
         user.verificationStatus == 'approved' &&
         fabricatorSubscriptionExists(fabricatorId) && (
         (

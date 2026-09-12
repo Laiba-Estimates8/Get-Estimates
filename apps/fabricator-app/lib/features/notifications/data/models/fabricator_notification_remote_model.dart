@@ -1,5 +1,6 @@
 class FabricatorNotificationRemoteModel {
   const FabricatorNotificationRemoteModel({
+    this.navigationData = const {},
     required this.id,
     required this.title,
     required this.body,
@@ -12,6 +13,7 @@ class FabricatorNotificationRemoteModel {
   });
 
   final String id;
+  final Map<String, String> navigationData;
   final String title;
   final String body;
   final String type;

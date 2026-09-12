@@ -64,7 +64,7 @@ class FirebaseEmployeePasswordRepository implements EmployeePasswordRepository {
     } on FirebaseFunctionsException catch (error) {
       throw PasswordChangeFailure(switch (error.code) {
         'permission-denied' =>
-          'Only active Super Admin, CTO, and HR accounts can change passwords for active Office Suite staff.',
+          'Only active Super Admin, CTO, and Admin accounts can change passwords for active Office Suite staff.',
         'unauthenticated' =>
           'Your verification expired. Enter your current password and try again.',
         'failed-precondition' =>

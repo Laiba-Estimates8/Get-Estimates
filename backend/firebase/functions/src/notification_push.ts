@@ -9,8 +9,14 @@ function toDataString(value: unknown): string {
   return "";
 }
 /** FCM `data` payload values must be strings. */
-function buildDataPayload(n: Record<string, unknown>): Record<string, string> {
+export function buildDataPayload(n: Record<string, unknown>): Record<string, string> {
   return {
+    notificationId: toDataString(n.notificationId),
+    route: toDataString(n.route),
+    deepLink: toDataString(n.deepLink),
+    storyId: toDataString(n.storyId),
+    ownerId: toDataString(n.ownerId),
+    inquiryId: toDataString(n.inquiryId),
     action: toDataString(n.action),
     savedEstimateDocId: toDataString(n.savedEstimateDocId),
     designId: toDataString(n.designId),
@@ -64,7 +70,7 @@ export const sendPushOnNotificationCreate = onDocumentCreated(
       toDataString(n.body) ||
       "You have a new notification.";
 
-    const data = buildDataPayload(n);
+    const data = buildDataPayload({...n, notificationId: snap.id});
 
     try {
       const result = await sendPushToDevices(messaging, tokens, title, body, data);
