@@ -4,6 +4,8 @@ This folder tracks day-wise changes for `apps/admin-panel`.
 
 ## Latest Entries
 
+- [2026-09-12](./2026-09-12.md) - Preserve catalog withdrawal behavior during calculator merge integration.
+
 - [2026-09-11](./2026-09-11.md) - Added configurable gauge and weight product pricing with saved calculations.
 
 - [2026-09-10](./2026-09-10.md) - Load linked product prices on Inspiration Gallery cards.

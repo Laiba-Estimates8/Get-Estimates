@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:office_suite/firebase_options.dart';
+import 'package:office_suite/features/user_management/domain/user_management_policy.dart';
 
 /// Canonical, lowercased, space-stripped role key. The Firestore security
 /// rules + `modulesForRoles` all key off this exact form.
@@ -200,8 +201,7 @@ bool hasFullOfficeSuiteAccess(String? role) {
 }
 
 bool canEditEmployeeJoinDate(String role) {
-  final r = role.trim().toLowerCase().replaceAll(' ', '');
-  return hasFullOfficeSuiteAccess(r) || r == 'hr';
+  return canManageOfficeUsers([role]);
 }
 
 /// Human-readable label for [role]. Accepts both canonical lowercase keys
@@ -248,6 +248,18 @@ String officeRoleDisplayName(String role) {
 class UserManagementService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
 
+  Future<void> _requireUserManager() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final profile = uid == null
+        ? null
+        : (await _db.collection('users').doc(uid).get()).data();
+    if (!canManageOfficeUserDocument(profile)) {
+      throw StateError(
+        'Only CTO, Admin, and Super Admin can manage users and roles.',
+      );
+    }
+  }
+
   bool _isOfficeStaffDoc(Map<String, dynamic>? data) {
     final roles = userRolesFromDoc(data);
     if (roles.isEmpty) return false;
@@ -269,11 +281,15 @@ class UserManagementService {
 
   /// Returns office-staff user documents, supporting both legacy single `role`
   /// storage and multi-role `roles` arrays with inconsistent casing.
-  Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>> getOfficeStaffStream() =>
-      _db
-          .collection('users')
-          .snapshots()
-          .map((snap) => snap.docs.where((doc) => _isOfficeStaffDoc(doc.data())).toList(growable: false));
+  Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
+  getOfficeStaffStream() => _db
+      .collection('users')
+      .snapshots()
+      .map(
+        (snap) => snap.docs
+            .where((doc) => _isOfficeStaffDoc(doc.data()))
+            .toList(growable: false),
+      );
 
   /// Fetches a single user document by uid.
   Future<DocumentSnapshot<Map<String, dynamic>>> getUser(String uid) =>
@@ -303,6 +319,7 @@ class UserManagementService {
     double baseSalary = 0,
   }) async {
     final normalizedEmail = email.trim().toLowerCase();
+    await _requireUserManager();
     final loginEmail = normalizedEmail.isNotEmpty
         ? normalizedEmail
         : employeeIdToEmail(employeeId);
@@ -406,6 +423,34 @@ class UserManagementService {
 
   /// Updates a subset of a user's Firestore profile fields.
   Future<void> updateUserProfile(String uid, Map<String, dynamic> data) async {
+    const selfFields = {
+      'fullName',
+      'name',
+      'city',
+      'phoneE164',
+      'phoneNumber',
+      'phone',
+      'photoUrl',
+      'profileImageUrl',
+      'photoStoragePath',
+      'updatedAt',
+      'fcmTokens',
+      'fcmTokenLastUpdatedAt',
+      'savedDesignStrings',
+      'contactEmail',
+      'about',
+      'cnic',
+      'address',
+      'bankName',
+      'accountNumber',
+      'dateOfBirth',
+      'dob',
+      'birthday',
+    };
+    if (uid != FirebaseAuth.instance.currentUser?.uid ||
+        !data.keys.every(selfFields.contains)) {
+      await _requireUserManager();
+    }
     final payload = Map<String, dynamic>.from(data);
     payload['updatedAt'] = FieldValue.serverTimestamp();
     await _db.collection('users').doc(uid).update(payload);
@@ -418,6 +463,7 @@ class UserManagementService {
     required Map<String, dynamic> data,
   }) async {
     final role = (data['role'] as String? ?? '').trim();
+    await _requireUserManager();
     if (role.isEmpty) return null;
     final current = (data['employeeId'] as String? ?? '').trim();
     if (looksLikeGeneratedOfficeEmployeeId(current, role)) return null;
@@ -435,19 +481,25 @@ class UserManagementService {
   }
 
   /// Soft-deletes a user by marking them inactive.
-  Future<void> deactivateUser(String uid) =>
-      _db.collection('users').doc(uid).update({'isActive': false});
+  Future<void> deactivateUser(String uid) async {
+    await _requireUserManager();
+    await _db.collection('users').doc(uid).update({'isActive': false});
+  }
 
   /// Reactivates a previously deactivated user.
-  Future<void> reactivateUser(String uid) =>
-      _db.collection('users').doc(uid).update({'isActive': true});
+  Future<void> reactivateUser(String uid) async {
+    await _requireUserManager();
+    await _db.collection('users').doc(uid).update({'isActive': true});
+  }
 
   /// Hard-deletes the Firestore profile for [uid]. The Firebase Auth account
   /// is intentionally left behind — security rules will deny it any access
   /// once its `users/{uid}` doc is gone. Auth records can be removed from the
   /// Firebase Console if needed.
-  Future<void> deleteUser(String uid) =>
-      _db.collection('users').doc(uid).delete();
+  Future<void> deleteUser(String uid) async {
+    await _requireUserManager();
+    await _db.collection('users').doc(uid).delete();
+  }
 
   /// Returns true if [data] looks like a legacy demo / portal-seeded employee
   /// record. Used by the Employees screen "Clean up" banner.

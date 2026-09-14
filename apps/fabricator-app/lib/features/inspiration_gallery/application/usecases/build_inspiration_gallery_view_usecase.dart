@@ -1,4 +1,5 @@
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_gallery_filters.dart';
+import 'package:get_estimates_catalog/gallery_route_visibility.dart';
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_gallery_item.dart';
 import 'package:app/features/inspiration_gallery/domain/support/fabricator_category_tag_contract.dart';
 
@@ -24,7 +25,16 @@ class BuildInspirationGalleryViewUseCase {
         : availableFilters
               .where((filter) => filter.toLowerCase() != 'all')
               .toList(growable: false);
-    final baseItems = _baseItemsForRoute(items, routeContext);
+    final routeItems = items
+        .where(
+          (item) => isProductVisibleInGalleryRoute(
+            flowKind: routeContext.flowKind,
+            categoryId: item.categoryId,
+            tags: item.allTags,
+          ),
+        )
+        .toList(growable: false);
+    final baseItems = _baseItemsForRoute(routeItems, routeContext);
     final advancedItems = _applyAdvancedFilters(baseItems, filters);
     final visibleItems = advancedItems
         .where((item) {

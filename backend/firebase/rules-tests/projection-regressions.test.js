@@ -41,6 +41,19 @@ async function main() {
   const fabricator = (await db.collection("fabricators").doc(fid).get()).data();
   assert.equal(fabricator.photoUrl, undefined);
   assert.equal(fabricator.slug, "keep-this-slug");
+  assert.equal(fabricator.publicProfileEnabled, true);
+  await db.doc(`users/${fid}`).update({verificationStatus: 'approved'});
+  await db.doc(`fabricators_verification/${fid}`).delete();
+  await mirrorPublicProfile(fid);
+  assert.equal((await db.doc(`fabricators/${fid}`).get()).data().publicProfileEnabled, false);
+  await db.doc(`users/${uid}`).update({accountStatus: 'approved', verificationStatus: 'approved'});
+  await db.doc(`architect_verification/${uid}`).delete();
+  await syncDesignerPublicProfile(uid);
+  assert.equal((await profile.get()).data().verificationStatus, 'pending');
+  await db.doc(`architect_verification/${uid}`).set({status: 'approved'});
+  await db.doc(`users/${uid}`).update({role: 'homeowner'});
+  await syncDesignerPublicProfile(uid);
+  assert.equal((await profile.get()).data().verificationStatus, 'restricted');
   console.log("PASS compiled Fabricator projection: avatar removal and URL identity");
 
   await db.collection("users").doc("qa-legacy-designer").set({role: "architect", architectWorkspace: {profileName: "Legacy identity"}});

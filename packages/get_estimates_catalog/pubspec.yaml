@@ -1,0 +1,15 @@
+name: get_estimates_catalog
+description: Shared product creator identity and presentation for Get Estimates.
+publish_to: none
+version: 0.1.0
+environment:
+  sdk: ^3.11.0
+dependencies:
+  flutter:
+    sdk: flutter
+  cloud_firestore: ^6.4.0
+  flutter_bloc: ^9.1.1
+  shared_preferences: ^2.5.3
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

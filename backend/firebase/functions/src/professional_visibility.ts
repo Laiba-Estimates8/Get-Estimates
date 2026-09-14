@@ -15,8 +15,19 @@ export function designerPublicStatus(
   verification: Record<string, unknown>,
 ): string {
   if (isProfessionalAccountRestricted(user.accountStatus)) return "restricted";
-  return String(verification.status ?? verification.verificationStatus ??
-    user.verificationStatus ?? "pending").trim().toLowerCase();
+  if (!hasProfessionalRole(user, ["architect", "designer"])) return "restricted";
+  return String(verification.status ?? verification.verificationStatus ?? "pending").trim().toLowerCase();
+}
+
+export function hasProfessionalRole(user: Record<string, unknown>, allowed: string[]): boolean {
+  return [user.role, ...(Array.isArray(user.roles) ? user.roles : [])]
+    .some((value) => allowed.includes(String(value ?? "").trim().toLowerCase()));
+}
+
+export function fabricatorPublicEnabled(user: Record<string, unknown>, verification: Record<string, unknown>): boolean {
+  return hasProfessionalRole(user, ["fabricator"]) &&
+    !isProfessionalAccountRestricted(user.accountStatus) &&
+    String(verification.status ?? verification.verificationStatus ?? "").trim().toLowerCase() === "approved";
 }
 export interface ProjectionAuditOptions {
   dryRun?: boolean;

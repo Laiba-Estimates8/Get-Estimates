@@ -1,4 +1,8 @@
 import 'package:app/core/router/app_router.dart';
+import 'dart:async';
+import 'package:app/core/di/injector.dart';
+import 'package:app/features/auth/domain/entities/auth_session_user.dart';
+import 'package:app/features/auth/domain/repositories/auth_session_repository.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/features/auth/domain/entities/professional_access.dart';
 import 'package:app/features/auth/presentation/widgets/professional_access_coordinator.dart';
@@ -59,6 +63,31 @@ class _FabricatorProtectedRouteGateState
     extends State<FabricatorProtectedRouteGate> {
   bool _prompted = false;
   bool _granted = false;
+  StreamSubscription<AuthSessionUser?>? _sessionSubscription;
+  int _sessionGeneration = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    final repository = getIt<AuthSessionRepository>();
+    var owner = repository.currentUser?.uid;
+    _sessionSubscription = repository.authStateChanges.listen((user) {
+      if (owner == user?.uid) return;
+      owner = user?.uid;
+      _sessionGeneration++;
+      if (!mounted) return;
+      setState(() => _granted = false);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) context.goNamed(widget.fallbackRouteName);
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _sessionSubscription?.cancel();
+    super.dispose();
+  }
 
   @override
   void didChangeDependencies() {
@@ -68,6 +97,8 @@ class _FabricatorProtectedRouteGateState
     }
     _prompted = true;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      final sessionGeneration = _sessionGeneration;
       if (!mounted) return;
       final guardedLocation = GoRouterState.of(context).matchedLocation;
       final selectedRole = ProfessionalRole.fromBackend(
@@ -90,6 +121,7 @@ class _FabricatorProtectedRouteGateState
         message: widget.message,
       );
       if (!mounted) return;
+      if (sessionGeneration != _sessionGeneration) return;
       if (granted) {
         setState(() => _granted = true);
       } else if (GoRouterState.of(context).matchedLocation == guardedLocation) {

@@ -24,11 +24,16 @@ class DesignerAccessRepositoryImpl implements DesignerAccessRepository {
     }
     try {
       final remote = await _remote.load();
+      if (_remote.currentUserId != currentUserId) {
+        return const ProfessionalAccessSnapshot.guest();
+      }
       await _local.save(remote);
       return remote.toEntity();
     } catch (_) {
       final cached = await _local.load(currentUserId);
-      if (cached?.uid == currentUserId) return cached!.toEntity();
+      if (!forceRefresh && cached?.uid == currentUserId) {
+        return cached!.toEntity();
+      }
       rethrow;
     }
   }

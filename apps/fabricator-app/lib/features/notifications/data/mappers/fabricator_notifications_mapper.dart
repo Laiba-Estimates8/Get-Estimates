@@ -5,6 +5,7 @@ extension FabricatorNotificationRemoteModelMapper
     on FabricatorNotificationRemoteModel {
   FabricatorNotificationItem toEntity() {
     return FabricatorNotificationItem(
+      navigationData: navigationData,
       id: id,
       title: title,
       body: body,

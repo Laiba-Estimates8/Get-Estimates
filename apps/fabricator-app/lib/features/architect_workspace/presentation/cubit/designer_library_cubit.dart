@@ -10,12 +10,14 @@ class DesignerLibraryState {
     this.failed = false,
     this.query = '',
     this.approved = false,
+    this.rejected = false,
   });
   final List<DesignerLibraryDocument> documents;
-  final bool loading, signedIn, failed, approved;
+  final bool loading, signedIn, failed, approved, rejected;
   final String query;
-  List<DesignerLibraryDocument> get visible =>
-      documents.where((row) => row.matches(query, approved)).toList();
+  List<DesignerLibraryDocument> get visible => documents
+      .where((row) => row.matches(query, approved, rejected: rejected))
+      .toList();
 }
 
 class DesignerLibraryCubit extends Cubit<DesignerLibraryState> {
@@ -31,6 +33,7 @@ class DesignerLibraryCubit extends Cubit<DesignerLibraryState> {
             signedIn: rows != null,
             query: state.query,
             approved: state.approved,
+            rejected: state.rejected,
           ),
         );
       },
@@ -42,6 +45,7 @@ class DesignerLibraryCubit extends Cubit<DesignerLibraryState> {
             failed: true,
             query: state.query,
             approved: state.approved,
+            rejected: state.rejected,
           ),
         );
       },
@@ -52,15 +56,15 @@ class DesignerLibraryCubit extends Cubit<DesignerLibraryState> {
   final Map<String, Future<void>> _deletions = {};
   Future<void> deleteDraft(String documentId) => _deletions.putIfAbsent(
     documentId,
-    () => Future<void>.sync(
-      () => _delete(documentId),
-    ).whenComplete(() {
+    () => Future<void>.sync(() => _delete(documentId)).whenComplete(() {
       _deletions.remove(documentId);
     }),
   );
-  void search(String query) => _filter(query, state.approved);
-  void selectApproved(bool approved) => _filter(state.query, approved);
-  void _filter(String query, bool approved) => emit(
+  void search(String query) => _filter(query, state.approved, state.rejected);
+  void selectApproved(bool approved) => _filter(state.query, approved, false);
+  void selectStatus(String status) =>
+      _filter(state.query, status == 'approved', status == 'rejected');
+  void _filter(String query, bool approved, bool rejected) => emit(
     DesignerLibraryState(
       documents: state.documents,
       loading: state.loading,
@@ -68,6 +72,7 @@ class DesignerLibraryCubit extends Cubit<DesignerLibraryState> {
       failed: state.failed,
       query: query,
       approved: approved,
+      rejected: rejected,
     ),
   );
   @override

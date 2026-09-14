@@ -109,7 +109,9 @@ String adaptiveInspirationDescriptionHtml({
       html.trim().isNotEmpty ? html.trim() : text.trim(),
     ),
   );
-  if (_containsHtmlElement(htmlCandidate)) return htmlCandidate;
+  if (_containsHtmlElement(htmlCandidate)) {
+    return _renderMarkdownInsideHtml(htmlCandidate);
+  }
 
   final source = htmlCandidate.isNotEmpty ? htmlCandidate : text.trim();
   if (source.isEmpty) return '';
@@ -232,6 +234,19 @@ bool _containsHtmlElement(String value) {
     r'<\s*/?\s*[a-z][a-z0-9-]*(?:\s+[^<>]*?)?\s*/?\s*>',
     caseSensitive: false,
   ).hasMatch(value);
+}
+
+String _renderMarkdownInsideHtml(String html) {
+  String render(Node node) {
+    if (node is Text) return _inlineMarkdownToHtml(node.data);
+    if (node is! Element) return '';
+    if (node.localName == 'br') return '<br>';
+    final content = node.nodes.map(render).join();
+    return '<${node.localName}>$content</${node.localName}>';
+  }
+
+  // Normalize mixed editor content without changing the stored description.
+  return parseFragment(html).nodes.map(render).join();
 }
 
 String _inlineMarkdownToHtml(String value) {

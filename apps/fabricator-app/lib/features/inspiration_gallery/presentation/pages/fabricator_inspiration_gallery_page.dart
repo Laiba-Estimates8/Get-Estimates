@@ -1,4 +1,5 @@
 import 'dart:async' show unawaited;
+import 'package:get_estimates_catalog/gallery_route_visibility.dart';
 
 import 'package:go_router/go_router.dart';
 import 'package:app/core/router/app_router.dart';
@@ -101,20 +102,22 @@ class _FabricatorInspirationGalleryPageState
       (_filterSubCategoryId.isNotEmpty ? 1 : 0) +
       _filterSelectedTags.length;
 
-  List<_FilterOption> get _categoryOptions => const [
-    _FilterOption(id: 'main_gate', label: 'Main Gates'),
-    _FilterOption(id: 'entrance_door', label: 'Entrance Doors'),
-    _FilterOption(id: 'room_door', label: 'Room Doors'),
-    _FilterOption(id: 'windows', label: 'Windows'),
-    _FilterOption(id: 'railings', label: 'Railings'),
-    _FilterOption(id: 'safety_grills', label: 'Safety Grills'),
-    _FilterOption(id: 'kitchen_cabinets', label: 'Kitchen Cabinets'),
-    _FilterOption(id: 'clothing_wardrobe', label: 'Clothing Wardrobe'),
-    _FilterOption(id: 'wardrobe_panels', label: 'Wardrobe Panels'),
-    _FilterOption(id: 'space_designer', label: 'Space Designer'),
-    _FilterOption(id: 'ceilings', label: 'Ceilings'),
-    _FilterOption(id: 'architecture', label: 'Architecture'),
-  ];
+  List<_FilterOption> get _categoryOptions =>
+      isArchitectureGalleryRoute(_galleryCubit.state.routeContext.flowKind)
+      ? const [_FilterOption(id: 'architecture', label: 'Architecture')]
+      : const [
+          _FilterOption(id: 'main_gate', label: 'Main Gates'),
+          _FilterOption(id: 'entrance_door', label: 'Entrance Doors'),
+          _FilterOption(id: 'room_door', label: 'Room Doors'),
+          _FilterOption(id: 'windows', label: 'Windows'),
+          _FilterOption(id: 'railings', label: 'Railings'),
+          _FilterOption(id: 'safety_grills', label: 'Safety Grills'),
+          _FilterOption(id: 'kitchen_cabinets', label: 'Kitchen Cabinets'),
+          _FilterOption(id: 'clothing_wardrobe', label: 'Clothing Wardrobe'),
+          _FilterOption(id: 'wardrobe_panels', label: 'Wardrobe Panels'),
+          _FilterOption(id: 'space_designer', label: 'Space Designer'),
+          _FilterOption(id: 'ceilings', label: 'Ceilings'),
+        ];
 
   List<_FilterOption> _subCategoryOptionsFor(String categoryId) {
     switch (categoryId) {

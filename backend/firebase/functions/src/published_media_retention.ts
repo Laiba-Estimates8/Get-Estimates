@@ -46,12 +46,6 @@ export async function retainPublishedMedia(
   return retained || (await hold.get()).exists;
 }
 
-async function deleteStoragePrefix(prefix: string): Promise<void> {
-  const bucket = admin.storage().bucket();
-  const [files] = await bucket.getFiles({prefix});
-  await Promise.all(files.map((file) => file.delete({ignoreNotFound: true})));
-}
-
 export const cleanupExpiredPublishedMediaHolds = onSchedule(
   {schedule: "every day 04:30", timeZone: "Asia/Karachi"},
   async () => {
@@ -61,18 +55,15 @@ export const cleanupExpiredPublishedMediaHolds = onSchedule(
       .limit(50)
       .get();
     for (const hold of expired.docs) {
-      const products = await hold.ref.collection("products").get();
-      for (const product of products.docs) {
-        const productPath = String(product.data().productPath ?? "").trim();
-        if (productPath) {
-          await dbForCleanup().doc(productPath).delete().catch(() => undefined);
-        }
-      }
-      for (const root of PUBLISHED_MEDIA_ROOTS) {
-        await deleteStoragePrefix(`${root}/${hold.id}/`);
-      }
-      await dbForCleanup().recursiveDelete(hold.ref);
-      logger.info("Expired published media hold removed", {holdId: hold.id});
+      // The deadline starts review, not deletion: paid assets can reference
+      // these originals long after the seller's account has been removed.
+      await hold.ref.set({
+        status: "manual_review",
+        reviewDueAt: hold.data().expiresAt,
+        expiresAt: admin.firestore.FieldValue.delete(),
+        reviewRequestedAt: admin.firestore.FieldValue.serverTimestamp(),
+      }, {merge: true});
+      logger.info("Published media hold requires retention review", {holdId: hold.id});
     }
   },
 );

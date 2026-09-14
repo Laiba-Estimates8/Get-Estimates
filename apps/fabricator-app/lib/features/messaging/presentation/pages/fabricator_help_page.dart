@@ -54,7 +54,7 @@ class _FabricatorHelpPageState extends State<FabricatorHelpPage> {
     _FaqItem(
       'How can I hire a vendor?',
       answer:
-          'After creating an estimate, post it to the marketplace. Verified vendors will send bids, and you can compare prices, ratings, and previous work before hiring.',
+          'Project posting and hiring are available in the Get Estimates Homeowner app. In this app, you can save and share estimates and submit bids on eligible homeowner projects.',
     ),
   ];
 

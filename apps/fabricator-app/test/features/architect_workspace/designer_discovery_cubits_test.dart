@@ -32,6 +32,21 @@ class _Leads implements DesignerInquiriesRepository {
 }
 
 void main() {
+  test('rejected designs are reachable and deleted listings stay hidden', () async {
+    final repository = _Library();
+    final cubit = DesignerLibraryCubit(WatchDesignerLibrary(repository));
+    repository.rows.add([
+      DesignerLibraryDocument('rejected', {'status': 'rejected', 'title': 'Door'}, DateTime(2026)),
+      DesignerLibraryDocument('deleted', {'status': 'deleted', 'title': 'Door'}, DateTime(2026)),
+    ]);
+    await Future<void>.delayed(Duration.zero);
+    cubit.selectStatus('rejected');
+    expect(cubit.state.visible.single.id, 'rejected');
+    cubit.search('door');
+    expect(cubit.state.visible.single.id, 'rejected');
+    await cubit.close();
+    await repository.rows.close();
+  });
   test(
     'library deletion uses the repository and rejects invalid IDs',
     () async {

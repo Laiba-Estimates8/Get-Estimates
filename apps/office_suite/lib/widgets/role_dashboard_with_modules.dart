@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:office_suite/features/user_management/domain/user_management_policy.dart';
 import 'package:office_suite/core/logging/office_suite_logger.dart';
 import 'package:office_suite/core/logging/route_logging.dart';
 import 'package:office_suite/services/user_management_service.dart';
@@ -36,6 +37,11 @@ import 'package:office_suite/modules/daily_tasks/screens/daily_tasks_screen.dart
 
 /// Dashboard with drawer navigation to modules. Shows home view or selected module.
 class RoleDashboardWithModules extends StatefulWidget {
+  static bool canManageUsers(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<_RoleDashboardScope>()
+          ?.canManageUsers ??
+      false;
   const RoleDashboardWithModules({
     super.key,
     required this.title,
@@ -188,7 +194,7 @@ class _RoleDashboardWithModulesState extends State<RoleDashboardWithModules> {
     );
     switch (route) {
       case routeUsers:
-        return UsersScreen(viewerRole: role);
+        return UsersScreen(viewerRole: role, viewerRoles: _liveExtraRoles);
       case routeLeads:
         if (role.toLowerCase() == 'fse') {
           // FSE should work from tasks only.
@@ -397,6 +403,7 @@ class _RoleDashboardWithModulesState extends State<RoleDashboardWithModules> {
     );
     return _RoleDashboardScope(
       onSelect: _handleModuleSelected,
+      canManageUsers: canManageOfficeUsers([widget.role, ..._liveExtraRoles]),
       role: widget.role,
       selectedRoute: _selectedRoute,
       child: DashboardScaffold(
@@ -422,14 +429,17 @@ class _RoleDashboardScope extends InheritedWidget {
     required this.onSelect,
     required this.role,
     required this.selectedRoute,
+    required this.canManageUsers,
   });
 
   final void Function(String route) onSelect;
   final String role;
   final String? selectedRoute;
+  final bool canManageUsers;
 
   @override
   bool updateShouldNotify(covariant _RoleDashboardScope oldWidget) =>
+      oldWidget.canManageUsers != canManageUsers ||
       oldWidget.onSelect != onSelect ||
       oldWidget.role != role ||
       oldWidget.selectedRoute != selectedRoute;

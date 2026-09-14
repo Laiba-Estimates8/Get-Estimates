@@ -113,7 +113,7 @@ check_fabricator_android_privacy() {
 }
 
 check_release_policy_artifacts() {
-  grep -q '^version: 1.5.2+38$' apps/homeowner-app/pubspec.yaml &&
+  grep -q '^version: 1.5.3+40$' apps/homeowner-app/pubspec.yaml &&
     grep -q 'request account deletion' apps/homeowner-app/PRIVACY_POLICY.md &&
     test -f docs/production/homeowner-release-readiness.md &&
     test -f docs/production/homeowner-production-qa-matrix.md &&

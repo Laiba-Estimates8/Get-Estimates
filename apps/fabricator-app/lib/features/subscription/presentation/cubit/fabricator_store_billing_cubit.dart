@@ -134,7 +134,6 @@ class FabricatorStoreBillingCubit extends Cubit<FabricatorStoreBillingState> {
   @override
   Future<void> close() async {
     await _purchaseSubscription.cancel();
-    await _repository.dispose();
     return super.close();
   }
 }

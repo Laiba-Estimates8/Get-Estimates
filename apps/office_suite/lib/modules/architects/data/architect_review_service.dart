@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../../../features/professional_review/domain/review_account_status.dart';
 
 class ArchitectReviewService {
   ArchitectReviewService({FirebaseFirestore? firestore, FirebaseAuth? auth})
@@ -27,6 +28,9 @@ class ArchitectReviewService {
     await _firestore
         .runTransaction((transaction) async {
           final snapshot = await transaction.get(verificationRef);
+          final userRef = _firestore.collection('users').doc(uid);
+          final user = await transaction.get(userRef);
+          if (!user.exists) throw StateError('The account no longer exists.');
           final data = snapshot.data() ?? {};
           if (data['status'] != 'pending' ||
               ((data['submissionRevision'] as num?)?.toInt() ?? 0) !=
@@ -49,12 +53,13 @@ class ArchitectReviewService {
             'reviewedCredentialStoragePath': expectedStoragePath,
             'updatedAt': now,
           });
-          transaction.set(_firestore.collection('users').doc(uid), {
+          transaction.set(userRef, {
             'role': 'architect',
             'roles': FieldValue.arrayUnion(const ['architect']),
-            'accountStatus': decision == 'approved'
-                ? 'approved'
-                : 'verification_rejected',
+            'accountStatus': reviewAccountStatus(
+              user.data()?['accountStatus'],
+              decision == 'approved' ? 'approved' : 'verification_rejected',
+            ),
             'verificationStatus': decision,
             'updatedAt': now,
           }, SetOptions(merge: true));

@@ -21,6 +21,7 @@ class HomeownerOfflineBootstrap {
   late final HomeownerHiveStorage hiveStorage;
   late final HomeownerOwnerScopeResolver ownerScopeResolver;
   late final AppDatabase database;
+  late final AppDatabase galleryDatabase;
   late final SyncHandlerRegistry syncHandlerRegistry;
   late final DriftSyncQueue syncQueue;
   late final SyncManager syncManager;
@@ -37,15 +38,17 @@ class HomeownerOfflineBootstrap {
     hiveStorage = await HomeownerHiveStorage.initialize(
       encryptionKeyBytes: encryptionKeys.hiveAesKeyBytes,
     );
-    ownerScopeResolver = HomeownerOwnerScopeResolver(
-      hiveStorage: hiveStorage,
-    );
+    ownerScopeResolver = HomeownerOwnerScopeResolver(hiveStorage: hiveStorage);
     await ownerScopeResolver.ensureInitialized();
 
     database = AppDatabase(
       encryptionPassphrase: encryptionKeys.databasePassphrase,
     );
     await database.ensureReady();
+
+    galleryDatabase = AppDatabase.galleryCache(
+      encryptionPassphrase: encryptionKeys.databasePassphrase,
+    );
 
     syncHandlerRegistry = SyncHandlerRegistry();
     syncQueue = DriftSyncQueue(database);
@@ -65,10 +68,7 @@ class HomeownerOfflineBootstrap {
     }
     await ensureInitialized();
     await database.clearHomeownerBusinessDataForOwnerScope(
-      HomeownerOwnerScope(
-        type: HomeownerOwnerScopeType.user,
-        id: trimmed,
-      ),
+      HomeownerOwnerScope(type: HomeownerOwnerScopeType.user, id: trimmed),
     );
   }
 }

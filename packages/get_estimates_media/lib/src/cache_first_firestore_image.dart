@@ -245,7 +245,13 @@ class _NetworkImageState extends State<_NetworkImage> {
           (_) => _reportFirstFrame(),
         );
         return Image(
-          image: provider,
+          // The builder receives the original provider, not OctoImage's sized
+          // provider. Reuse its resize key to avoid a second full-size decode.
+          image: ResizeImage.resizeIfNeeded(
+            widget.cacheWidth,
+            widget.cacheHeight,
+            provider,
+          ),
           fit: widget.fit,
           width: widget.width,
           height: widget.height,

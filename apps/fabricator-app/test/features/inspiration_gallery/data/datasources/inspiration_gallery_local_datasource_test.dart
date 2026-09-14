@@ -19,6 +19,66 @@ void main() {
     expect(await source.isGalleryCacheComplete(), isTrue);
   });
 
+  test(
+    'empty and private-image carousel caches trigger a fresh load',
+    () async {
+      final source = InspirationGalleryLocalDataSource(now: () => now);
+      final privateItem = InspirationGalleryItemModel.fromJson({
+        ..._item.toJson(),
+        'imageUrl': 'https://example.com/private.jpg',
+      });
+      for (final items in [
+        <InspirationGalleryItemModel>[],
+        [privateItem],
+      ]) {
+        await source.saveCachedCarouselPage(
+          InspirationFeedSurface.fabricator,
+          items: items,
+          totalCount: 100,
+          nextCursor: 'stale',
+          hasMore: true,
+        );
+        expect(
+          await source.loadCachedCarouselPage(
+            InspirationFeedSurface.fabricator,
+          ),
+          isNull,
+        );
+      }
+    },
+  );
+
+  test(
+    'withdrawals invalidate both carousels and survive stale writes',
+    () async {
+      final source = InspirationGalleryLocalDataSource();
+      final event = source.watchWithdrawals().first;
+      for (final surface in InspirationFeedSurface.values) {
+        await source.saveCachedCarouselPage(
+          surface,
+          items: [_item],
+          totalCount: 1,
+          nextCursor: 'next',
+          hasMore: true,
+        );
+      }
+      await source.removePublishedDesign(_item.id);
+      await event;
+      for (final surface in InspirationFeedSurface.values) {
+        await source.saveCachedCarouselPage(
+          surface,
+          items: [_item],
+          totalCount: 1,
+          nextCursor: 'next',
+          hasMore: true,
+        );
+        final page = await InspirationGalleryLocalDataSource()
+            .loadCachedCarouselPage(surface);
+        expect(page, isNull);
+      }
+    },
+  );
+
   test('marks a fast preview as incomplete', () async {
     final source = InspirationGalleryLocalDataSource(now: () => now);
     await source.saveCachedGalleryItems(<InspirationGalleryItemModel>[
@@ -28,6 +88,25 @@ void main() {
     expect(await source.loadCachedGalleryItems(), hasLength(1));
     expect(await source.isGalleryCacheComplete(), isFalse);
   });
+
+  test(
+    'withdrawn designs cannot return from a stale refresh or restart',
+    () async {
+      final source = InspirationGalleryLocalDataSource(now: () => now);
+      await source.saveCachedGalleryItems([_item]);
+      final pending = source.saveCachedGalleryItems([_item]);
+      await source.removePublishedDesign(_item.id);
+      await pending;
+      expect(await source.loadCachedGalleryItems(allowExpired: true), isEmpty);
+      await source.saveCachedGalleryItems([_item]);
+      final reopened = InspirationGalleryLocalDataSource(now: () => now);
+      expect(
+        await reopened.loadCachedGalleryItems(allowExpired: true),
+        isEmpty,
+      );
+      expect(await reopened.cachedGalleryItemCount(), 0);
+    },
+  );
 
   test(
     'expires the gallery snapshot so newly published products can load',
@@ -109,7 +188,8 @@ const _item = InspirationGalleryItemModel(
   categoryId: 'windows',
   subCategory: 'Sliding',
   subCategoryId: 'sliding',
-  imageUrl: 'https://example.com/window.jpg',
+  imageUrl:
+      'https://firebasestorage.googleapis.com/v0/b/get-estimates-pk.firebasestorage.app/o/carousel_thumbnails%2Fv1%2Faaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.webp?alt=media',
   fallbackImageUrl: '',
   galleryImageUrls: <String>['https://example.com/window.jpg'],
   productId: 'product-1',

@@ -5,6 +5,7 @@ import 'package:app/core/theme/app_colors.dart';
 import 'package:app/shared/widgets/estimate_folder_icon_anchor_menu.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
+import 'package:app/core/navigation/route_args.dart';
 
 class FabricatorAluminumPanelsPage extends StatefulWidget {
   const FabricatorAluminumPanelsPage({super.key});
@@ -31,6 +32,22 @@ class _FabricatorAluminumPanelsPageState
   int _panelCount = 1;
   String _selectedFolderIconId = EstimateFolderIcons.defaultId;
   final GlobalKey _folderIconButtonKey = GlobalKey();
+  bool _didReadDraft = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_didReadDraft) return;
+    _didReadDraft = true;
+    final args = RouteArgs.fromContext(context);
+    _lengthController.text = RouteArgs.string(args, 'length') ?? '0ft';
+    _heightController.text = RouteArgs.string(args, 'height') ?? '0ft';
+    _estimateNameController.text = RouteArgs.string(args, 'estimateName') ?? '';
+    _selectedFolderIconId = EstimateFolderIcons.resolvedIdFromArgumentsMap(
+      args,
+    );
+    _panelCount = (RouteArgs.intValue(args, 'panelCount') ?? 1).clamp(1, 1000);
+  }
 
   void _increasePanelCount({bool selectNewPanel = false}) {
     setState(() {

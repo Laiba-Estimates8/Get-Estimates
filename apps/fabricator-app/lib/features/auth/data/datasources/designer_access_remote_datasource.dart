@@ -29,8 +29,14 @@ class DesignerAccessRemoteDataSource {
     }
 
     final snapshots = await Future.wait([
-      _firestore.collection('users').doc(user.uid).get(),
-      _firestore.collection('architect_verification').doc(user.uid).get(),
+      _firestore
+          .collection('users')
+          .doc(user.uid)
+          .get(const GetOptions(source: Source.server)),
+      _firestore
+          .collection('architect_verification')
+          .doc(user.uid)
+          .get(const GetOptions(source: Source.server)),
     ]);
     final userData = snapshots[0].data() ?? const <String, dynamic>{};
     final verificationData = snapshots[1].data() ?? const <String, dynamic>{};
@@ -105,12 +111,24 @@ class DesignerAccessRemoteDataSource {
     Map<String, dynamic> verification,
     Map<String, dynamic> user,
   ) {
+    if (const {
+      'suspended',
+      'disabled',
+      'deleted',
+      'pending_deletion',
+      'rejected',
+      'verification_rejected',
+      'verification_required',
+    }.contains(user['accountStatus']?.toString().trim().toLowerCase())) {
+      return ProfessionalVerificationStatus.rejected;
+    }
+    if (verification.isEmpty) {
+      return ProfessionalVerificationStatus.notSubmitted;
+    }
     final values = [
       verification['status'],
       verification['verificationStatus'],
       verification['accountStatus'],
-      user['verificationStatus'],
-      user['accountStatus'],
     ];
     for (final value in values) {
       final normalized = value

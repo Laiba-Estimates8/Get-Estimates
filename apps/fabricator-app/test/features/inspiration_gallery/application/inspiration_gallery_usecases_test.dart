@@ -11,6 +11,51 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   group('BuildInspirationGalleryViewUseCase', () {
     test(
+      'architecture cannot enter general gallery through search or filters',
+      () {
+        const architecture = InspirationGalleryItem(
+          id: 'architecture',
+          title: 'Architecture',
+          tag: '',
+          allTags: ['exterior_plot:5_marla'],
+          displayTags: [],
+          description: '',
+          category: 'Architecture',
+          categoryId: 'architecture',
+          subCategory: '',
+          subCategoryId: '5_marla',
+          imageUrl: 'https://example.com/architecture.jpg',
+        );
+        const useCase = BuildInspirationGalleryViewUseCase();
+        for (final filters in [
+          const InspirationGalleryFilters(),
+          const InspirationGalleryFilters(searchQuery: 'Architecture'),
+          const InspirationGalleryFilters(categoryId: 'architecture'),
+        ]) {
+          expect(
+            useCase(
+              items: [architecture],
+              availableFilters: ['All'],
+              filters: filters,
+              routeContext: const InspirationGalleryRouteContext(),
+            ).visibleItems,
+            isEmpty,
+          );
+        }
+        expect(
+          useCase(
+            items: [architecture],
+            availableFilters: ['All'],
+            filters: const InspirationGalleryFilters(),
+            routeContext: const InspirationGalleryRouteContext(
+              flowKind: 'exteriorPlotAll',
+            ),
+          ).visibleItems,
+          [architecture],
+        );
+      },
+    );
+    test(
       'applies route-aware window filtering and hides All off direct entry',
       () {
         const useCase = BuildInspirationGalleryViewUseCase();
@@ -276,7 +321,9 @@ void main() {
           categoryId: 'architecture',
           subCategoryId: '5_marla',
         ),
-        routeContext: const InspirationGalleryRouteContext(),
+        routeContext: const InspirationGalleryRouteContext(
+          flowKind: 'exteriorPlotAll',
+        ),
       );
 
       expect(

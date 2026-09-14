@@ -10,7 +10,7 @@ class HomeownerInspirationGalleryFeatureAccess {
   static final InspirationGalleryCatalogRepositoryImpl _catalogRepository =
       InspirationGalleryCatalogRepositoryImpl(
         localDatasource: InspirationGalleryLocalDatasource(
-          HomeownerOfflineBootstrap.instance.database,
+          HomeownerOfflineBootstrap.instance.galleryDatabase,
         ),
       );
 

@@ -69,10 +69,14 @@ class _OpsHomeView extends StatelessWidget {
                 final action = _HoverButton(
                   label: 'New Employee',
                   icon: Icons.person_add_outlined,
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const CreateUserScreen()),
-                  ),
+                  onTap: !RoleDashboardWithModules.canManageUsers(context)
+                      ? null
+                      : () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const CreateUserScreen(),
+                          ),
+                        ),
                 );
                 if (compact) {
                   return Column(
@@ -557,7 +561,7 @@ class _HoverButton extends StatefulWidget {
   });
   final String label;
   final IconData icon;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   State<_HoverButton> createState() => _HoverButtonState();

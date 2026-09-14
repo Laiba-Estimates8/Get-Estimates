@@ -57,12 +57,18 @@ class EstimateActionCubit extends Cubit<EstimateActionState> {
   final PublishSavedProjectUseCase _publishSavedProject;
   final DeleteSavedEstimateUseCase _deleteSavedEstimate;
 
+  bool get _busy =>
+      state.status == EstimateActionStatus.saving ||
+      state.status == EstimateActionStatus.publishing ||
+      state.status == EstimateActionStatus.deleting;
+
   Future<bool> saveEstimate(
     EstimateDraft draft, {
     required double total,
     bool triggerGlow = true,
     String? successMessage,
   }) async {
+    if (_busy) return false;
     emit(
       state.copyWith(
         status: EstimateActionStatus.saving,
@@ -102,6 +108,7 @@ class EstimateActionCubit extends Cubit<EstimateActionState> {
     required SavedProject project,
     String? successMessage,
   }) async {
+    if (_busy) return false;
     emit(
       state.copyWith(
         status: EstimateActionStatus.publishing,
@@ -141,6 +148,7 @@ class EstimateActionCubit extends Cubit<EstimateActionState> {
     String? successMessage,
     String? notFoundMessage,
   }) async {
+    if (_busy) return false;
     emit(
       state.copyWith(
         status: EstimateActionStatus.deleting,

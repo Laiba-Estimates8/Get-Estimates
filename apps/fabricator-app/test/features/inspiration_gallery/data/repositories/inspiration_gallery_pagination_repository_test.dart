@@ -9,9 +9,64 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class _MockRemote extends Mock implements InspirationGalleryRemoteDataSource {}
 
-class _MockLocal extends Mock implements InspirationGalleryLocalDataSource {}
+class _MockLocal extends Mock implements InspirationGalleryLocalDataSource {
+  _MockLocal() {
+    when(() => excludeWithdrawn(any())).thenAnswer(
+      (invocation) async =>
+          invocation.positionalArguments.first
+              as List<InspirationGalleryItemModel>,
+    );
+  }
+}
 
 void main() {
+  test('stale cache refresh is returned to the current screen', () async {
+    final remote = _MockRemote();
+    final local = _MockLocal();
+    final repository = InspirationGalleryRepositoryImpl(remote, local);
+    when(
+      () => local.loadCachedCarouselPage(InspirationFeedSurface.fabricator),
+    ).thenAnswer(
+      (_) async => CachedInspirationCarouselPage(
+        items: [_item],
+        totalCount: 1,
+        nextCursor: 'old',
+        hasMore: false,
+        savedAt: DateTime.now().subtract(const Duration(minutes: 6)),
+      ),
+    );
+    when(
+      () => remote.loadCarouselPage(
+        cursor: '',
+        pageSize: 10,
+        surface: InspirationFeedSurface.fabricator,
+      ),
+    ).thenAnswer(
+      (_) async => const InspirationFeedPageModel(
+        items: [_item],
+        totalCount: 400,
+        nextCursor: 'fresh',
+        hasMore: true,
+      ),
+    );
+    when(
+      () => local.saveCachedCarouselPage(
+        InspirationFeedSurface.fabricator,
+        items: any(named: 'items'),
+        totalCount: any(named: 'totalCount'),
+        nextCursor: any(named: 'nextCursor'),
+        hasMore: any(named: 'hasMore'),
+      ),
+    ).thenAnswer((_) async {});
+    final result = await repository.loadCarouselPage();
+    result.when(
+      success: (page) {
+        expect(page.nextCursor, 'fresh');
+        expect(page.totalCount, 400);
+      },
+      failure: (error) => fail(error.message),
+    );
+  });
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
   });
@@ -78,7 +133,7 @@ void main() {
       when(
         () => local.saveCachedGalleryItems(const <InspirationGalleryItemModel>[
           _item,
-        ]),
+        ], fetchedAt: any(named: 'fetchedAt')),
       ).thenAnswer((_) async {});
 
       final result = await repository.loadGallery();

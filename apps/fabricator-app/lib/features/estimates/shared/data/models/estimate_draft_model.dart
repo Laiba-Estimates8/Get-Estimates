@@ -12,6 +12,8 @@ class EstimateDraftModel {
     this.previewImageAsset,
     this.productId,
     this.materialPricePerSqft,
+    this.totalPkr,
+    this.quantity = 1,
     this.windowEstimates = const <Map<String, dynamic>>[],
   });
 
@@ -25,6 +27,8 @@ class EstimateDraftModel {
   final String? previewImageAsset;
   final String? productId;
   final double? materialPricePerSqft;
+  final double? totalPkr;
+  final int quantity;
   final List<Map<String, dynamic>> windowEstimates;
 
   EstimateDraft toEntity() {
@@ -39,6 +43,8 @@ class EstimateDraftModel {
       previewImageAsset: previewImageAsset,
       productId: productId,
       materialPricePerSqft: materialPricePerSqft,
+      totalPkr: totalPkr,
+      quantity: quantity,
       windowEstimates: windowEstimates,
     );
   }
@@ -55,6 +61,8 @@ class EstimateDraftModel {
       previewImageAsset: entity.previewImageAsset,
       productId: entity.productId,
       materialPricePerSqft: entity.materialPricePerSqft,
+      totalPkr: entity.totalPkr,
+      quantity: entity.quantity,
       windowEstimates: entity.windowEstimates,
     );
   }
@@ -71,6 +79,8 @@ class EstimateDraftModel {
       'previewImageAsset': previewImageAsset,
       'productId': productId,
       'materialPricePerSqft': materialPricePerSqft,
+      'totalPkr': totalPkr,
+      'quantity': quantity,
       'windowEstimates': windowEstimates,
     };
   }
@@ -87,6 +97,8 @@ class EstimateDraftModel {
       previewImageAsset: json['previewImageAsset']?.toString(),
       productId: json['productId']?.toString(),
       materialPricePerSqft: (json['materialPricePerSqft'] as num?)?.toDouble(),
+      totalPkr: (json['totalPkr'] as num?)?.toDouble(),
+      quantity: (json['quantity'] as num?)?.toInt() ?? 1,
       windowEstimates: ((json['windowEstimates'] as List?) ?? const [])
           .map(
             (item) => Map<String, dynamic>.from(

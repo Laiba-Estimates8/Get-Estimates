@@ -11,6 +11,8 @@ class SavedEstimate {
     this.previewImageAsset,
     this.productId,
     this.materialPricePerSqft,
+    this.totalPkr,
+    this.quantity = 1,
     this.windowEstimates = const <Map<String, dynamic>>[],
   });
 
@@ -25,5 +27,7 @@ class SavedEstimate {
   final String? previewImageAsset;
   final String? productId;
   final double? materialPricePerSqft;
+  final double? totalPkr;
+  final int quantity;
   final List<Map<String, dynamic>> windowEstimates;
 }

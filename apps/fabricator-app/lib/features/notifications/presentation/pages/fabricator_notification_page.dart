@@ -7,6 +7,7 @@ import 'package:app/features/notifications/domain/entities/notifications_snapsho
 import 'package:app/features/notifications/presentation/cubit/notifications_cubit.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
+import 'package:app/features/notifications/application/notification_destination.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:get_estimates_stories/get_estimates_stories.dart';
 import 'package:go_router/go_router.dart';
@@ -146,6 +147,12 @@ class _NotificationCard extends StatelessWidget {
             ownerId: item.ownerId,
           );
           context.goNamed(AppRouter.fabricatorInterface);
+        } else if (notificationDestination(item.navigationData) !=
+            AppRouter.fabricatorNotifications) {
+          context.push(
+            notificationDestination(item.navigationData),
+            extra: notificationArguments(item.navigationData),
+          );
         } else {
           showDialog<void>(
             context: context,

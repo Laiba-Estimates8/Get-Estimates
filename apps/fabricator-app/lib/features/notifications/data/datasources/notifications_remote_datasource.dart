@@ -91,6 +91,8 @@ class NotificationsRemoteDataSource {
     var activeUserId = '';
     var activeTraceId = '';
     var activeStopwatch = Stopwatch();
+    var generation = 0;
+    var listening = false;
 
     List<String> currentTypes() {
       final types = mergedItems.values.map((item) => item.type).toSet().toList()
@@ -143,21 +145,17 @@ class NotificationsRemoteDataSource {
       emitMerged();
     }
 
-    Future<void> clearSubscriptions() async {
-      await targetSubscription?.cancel();
-      targetSubscription = null;
-      mergedItems.clear();
-      activeUserId = '';
-    }
-
-    void listenForUser(String userId) {
+    void listenForUser(String userId, int session) {
       targetSubscription = _firestore
           .collection('notifications')
           .where('targetUserId', isEqualTo: userId)
           .snapshots()
           .listen(
-            replaceItems,
+            (snapshot) {
+              if (listening && session == generation) replaceItems(snapshot);
+            },
             onError: (Object error, StackTrace stackTrace) {
+              if (!listening || session != generation) return;
               _logFirestoreEvent(
                 'firestore_query_error',
                 _firestoreLogFields(
@@ -171,16 +169,24 @@ class NotificationsRemoteDataSource {
                 error: error,
                 stackTrace: stackTrace,
               );
-              controller.addError(error, stackTrace);
+              if (!controller.isClosed) controller.addError(error, stackTrace);
             },
           );
     }
 
     controller = StreamController<NotificationsRemoteSnapshot>.broadcast(
       onListen: () {
+        listening = true;
         authSubscription = _auth.authStateChanges().listen(
           (user) async {
-            await clearSubscriptions();
+            final session = ++generation;
+            final previous = targetSubscription;
+            targetSubscription = null;
+            mergedItems.clear();
+            activeUserId = user?.uid ?? '';
+            emitMerged();
+            await previous?.cancel();
+            if (!listening || session != generation) return;
             if (user == null) {
               final traceId = _traceId('watch_notifications_signed_out');
               _logFirestoreEvent(
@@ -215,7 +221,7 @@ class NotificationsRemoteDataSource {
                 uid: user.uid,
               ),
             );
-            listenForUser(user.uid);
+            listenForUser(user.uid, session);
           },
           onError: (Object error, StackTrace stackTrace) {
             final traceId = _traceId('watch_notifications_auth_state');
@@ -230,13 +236,23 @@ class NotificationsRemoteDataSource {
               error: error,
               stackTrace: stackTrace,
             );
-            controller.addError(error, stackTrace);
+            if (listening && !controller.isClosed) {
+              controller.addError(error, stackTrace);
+            }
           },
         );
       },
       onCancel: () async {
-        await authSubscription?.cancel();
-        await clearSubscriptions();
+        listening = false;
+        generation++;
+        final previousAuth = authSubscription;
+        final previousTarget = targetSubscription;
+        authSubscription = null;
+        targetSubscription = null;
+        mergedItems.clear();
+        activeUserId = '';
+        await previousAuth?.cancel();
+        await previousTarget?.cancel();
       },
     );
 
@@ -256,6 +272,22 @@ class NotificationsRemoteDataSource {
     final createdAt = _parseDateTime(data['createdAt']);
     final isRead = data['isRead'] == true || data['read'] == true;
     return FabricatorNotificationRemoteModel(
+      navigationData: {
+        for (final key in [
+          'action',
+          'route',
+          'deepLink',
+          'storyId',
+          'ownerId',
+          'inquiryId',
+          'bidProjectId',
+          'vendorId',
+          'peerTitle',
+          'productId',
+          'designId',
+        ])
+          key: '${data[key] ?? ''}',
+      },
       id: doc.id,
       title: title,
       body: body,

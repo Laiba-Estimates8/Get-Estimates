@@ -1,0 +1,6 @@
+name: get_estimates_pricing
+description: Shared deterministic material pricing and window calculations.
+version: 0.1.0
+publish_to: none
+environment:
+  sdk: ^3.11.0

@@ -1508,6 +1508,10 @@ class _TexturedActionButton extends StatelessWidget {
                   imageAsset,
                   width: data.sr(imageSize),
                   height: data.sr(imageSize),
+                  cacheWidth:
+                      (data.sr(imageSize) *
+                              MediaQuery.devicePixelRatioOf(context))
+                          .ceil(),
                   fit: BoxFit.contain,
                   filterQuality: FilterQuality.high,
                 ),
@@ -1669,6 +1673,7 @@ class _InspirationGalleryCardState extends State<_InspirationGalleryCard>
   String _carouselCursor = '';
   int _carouselTotalCount = 0;
   String _lastCarouselWarmupSignature = '';
+  StreamSubscription<void>? _withdrawals;
 
   void _warmUpcomingCarouselImages({int? fromIndex}) {
     if (!mounted || _slides.isEmpty) return;
@@ -1707,6 +1712,9 @@ class _InspirationGalleryCardState extends State<_InspirationGalleryCard>
     );
     _configureAutoSlide();
     _loadRandomGallerySlides();
+    _withdrawals = getIt<LoadInspirationCarouselPageUseCase>()
+        .watchWithdrawals()
+        .listen((_) => unawaited(_loadRandomGallerySlides()));
   }
 
   @override
@@ -1844,6 +1852,7 @@ class _InspirationGalleryCardState extends State<_InspirationGalleryCard>
   @override
   void dispose() {
     widget.homeListIsScrolling.removeListener(_onHomeListScrollActivity);
+    _withdrawals?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     _pageController.dispose();

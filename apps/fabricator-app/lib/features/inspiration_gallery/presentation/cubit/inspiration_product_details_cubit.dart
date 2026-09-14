@@ -57,6 +57,7 @@ class InspirationProductDetailsCubit
   final LoadCarouselProductUseCase? _loadCarouselProduct;
   int _generation = 0;
   InspirationProductDetailsRoutePayload? _lastPayload;
+  String get sourceDesignId => _lastPayload?.designId ?? '';
 
   final BuildInspirationProductDetailsUseCase _buildDetails;
   final BuildInspirationProductSelectionActionUseCase _buildSelectionAction;

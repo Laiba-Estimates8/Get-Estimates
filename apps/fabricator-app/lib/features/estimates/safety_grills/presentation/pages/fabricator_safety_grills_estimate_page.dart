@@ -1,8 +1,11 @@
+import 'dart:async';
 import 'package:app/core/di/injector.dart';
+import 'package:app/features/estimates/shared/presentation/support/estimate_action_feedback.dart';
+import 'package:app/features/estimates/shared/presentation/cubit/product_pricing_cubit.dart';
+import 'package:get_estimates_pricing/get_estimates_pricing.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/estimates/shared/domain/entities/estimate_draft.dart';
-import 'package:app/features/estimates/shared/domain/entities/saved_project.dart';
 import 'package:app/features/estimates/shared/presentation/cubit/estimate_action_cubit.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
 import 'package:app/shared/widgets/app_success_feedback.dart';
@@ -52,14 +55,56 @@ class _FabricatorSafetyGrillsEstimatePageState
     extends State<FabricatorSafetyGrillsEstimatePage> {
   static const _fallbackPreviewImageAsset =
       'assets/images/placeholder_image.png';
-  static const _defaultPricePerSqft = 15.0;
+  final ProductPricingCubit _pricing = getIt<ProductPricingCubit>();
+  StreamSubscription<double?>? _priceChanges;
+
+  double? get _ratePerSqft => (widget.productId ?? '').isNotEmpty
+      ? _pricing.state
+      : widget.materialPricePerSqft;
+
+  @override
+  void initState() {
+    super.initState();
+    _priceChanges = _pricing.stream.listen((_) {
+      if (mounted) setState(() {});
+    });
+    _pricing.load(widget.productId ?? '');
+  }
+
+  @override
+  void dispose() {
+    _priceChanges?.cancel();
+    _pricing.close();
+    super.dispose();
+  }
+
+  bool _validatePricing() {
+    final rate = _ratePerSqft;
+    final area =
+        _parseDimension(widget.lengthText) * _parseDimension(widget.heightText);
+    if (rate != null &&
+        rate.isFinite &&
+        rate > 0 &&
+        area.isFinite &&
+        area > 0) {
+      return true;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Product pricing or valid dimensions are unavailable. Please try again.',
+        ),
+      ),
+    );
+    return false;
+  }
 
   @override
   Widget build(BuildContext context) {
     final length = _parseDimension(widget.lengthText);
     final height = _parseDimension(widget.heightText);
     final areaSqft = length * height;
-    final ratePerSqft = widget.materialPricePerSqft ?? _defaultPricePerSqft;
+    final ratePerSqft = _ratePerSqft ?? 0;
     final total = (areaSqft * ratePerSqft);
 
     return ResponsivePage(
@@ -313,7 +358,7 @@ class _FabricatorSafetyGrillsEstimatePageState
                 _priceRow(
                   data,
                   'Dimensions (${widget.lengthText} × ${widget.heightText})',
-                  '${area.toStringAsFixed(2)} sq. inches',
+                  '${area.toStringAsFixed(2)} sq. ft',
                 ),
               ],
             ),
@@ -344,7 +389,9 @@ class _FabricatorSafetyGrillsEstimatePageState
                     ),
                   ),
                   Text(
-                    'PKR. ${NumberFormat('#,##0.00').format(total)}',
+                    _ratePerSqft == null
+                        ? '-'
+                        : 'PKR. ${NumberFormat('#,##0.00').format(total)}',
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: data.sp(24).clamp(20.0, 24.0),
@@ -430,40 +477,7 @@ class _FabricatorSafetyGrillsEstimatePageState
             ),
           ],
         ),
-        SizedBox(height: data.sy(12)),
-        SizedBox(
-          width: double.infinity,
-          height: data.sy(46).clamp(42.0, 46.0),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: AppColors.primaryGrGradient,
-              borderRadius: BorderRadius.circular(data.sr(12)),
-            ),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(data.sr(12)),
-              onTap: _postInMarketplace,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.storefront_outlined,
-                    color: Colors.white,
-                    size: data.sr(18),
-                  ),
-                  SizedBox(width: data.sx(10)),
-                  Text(
-                    'Post in Marketplace',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: data.sp(14).clamp(12.0, 14.0),
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+
       ],
     );
   }
@@ -564,8 +578,7 @@ class _FabricatorSafetyGrillsEstimatePageState
   }
 
   double _parseDimension(String raw) {
-    final normalized = raw.replaceAll(RegExp(r'[^0-9.]'), '');
-    return double.tryParse(normalized) ?? 0;
+    return FeetInchesConverter.parseFeet(raw);
   }
 
   EstimateDraft _buildEstimateDraft({
@@ -584,7 +597,7 @@ class _FabricatorSafetyGrillsEstimatePageState
           ? widget.previewImageAsset!.trim()
           : null,
       productId: widget.productId,
-      materialPricePerSqft: widget.materialPricePerSqft,
+      materialPricePerSqft: _ratePerSqft,
     );
   }
 
@@ -592,17 +605,18 @@ class _FabricatorSafetyGrillsEstimatePageState
     final length = _parseDimension(widget.lengthText);
     final height = _parseDimension(widget.heightText);
     final areaSqft = length * height;
-    final ratePerSqft = widget.materialPricePerSqft ?? _defaultPricePerSqft;
+    final ratePerSqft = _ratePerSqft ?? 0;
     return areaSqft * ratePerSqft;
   }
 
-  Future<bool> _saveEstimateToSharedFlow({bool triggerGlow = true}) {
+  Future<bool> _saveEstimateToSharedFlow({bool triggerGlow = true}) async {
+    if (!_validatePricing()) return false;
     final flowLabel = widget.flowLabel ?? 'Railings & Grills';
     final normalizedFlow = flowLabel.toLowerCase().replaceAll(' ', '-');
     final title = widget.estimateName.trim().isEmpty
         ? flowLabel
         : widget.estimateName.trim();
-    return getIt<EstimateActionCubit>().saveEstimate(
+    final saved = await getIt<EstimateActionCubit>().saveEstimate(
       _buildEstimateDraft(
         flowLabel: flowLabel,
         normalizedFlow: normalizedFlow,
@@ -611,6 +625,10 @@ class _FabricatorSafetyGrillsEstimatePageState
       total: _estimateTotal(),
       triggerGlow: triggerGlow,
     );
+    if (!saved && mounted) {
+      showEstimateActionFailure(context, getIt<EstimateActionCubit>().state);
+    }
+    return saved;
   }
 
   Future<void> _saveEstimate() async {
@@ -630,7 +648,7 @@ class _FabricatorSafetyGrillsEstimatePageState
     final length = _parseDimension(widget.lengthText);
     final height = _parseDimension(widget.heightText);
     final areaSqft = length * height;
-    final ratePerSqft = widget.materialPricePerSqft ?? _defaultPricePerSqft;
+    final ratePerSqft = _ratePerSqft ?? 0;
     final total = areaSqft * ratePerSqft;
 
     final doc = pw.Document();
@@ -656,7 +674,7 @@ class _FabricatorSafetyGrillsEstimatePageState
               pw.Text(
                 'Dimensions: ${widget.lengthText} x ${widget.heightText}',
               ),
-              pw.Text('Area: ${areaSqft.toStringAsFixed(2)} sq. inches'),
+              pw.Text('Area: ${areaSqft.toStringAsFixed(2)} sq. ft'),
               pw.SizedBox(height: 20),
               pw.Text(
                 'Total Price: PKR. ${NumberFormat('#,##0.00').format(total)}',
@@ -677,32 +695,5 @@ class _FabricatorSafetyGrillsEstimatePageState
     );
   }
 
-  Future<void> _postInMarketplace() async {
-    final flowLabel = widget.flowLabel ?? 'Railings & Grills';
-    final normalizedFlow = flowLabel.toLowerCase().replaceAll(' ', '-');
-    final title = widget.estimateName.trim().isEmpty
-        ? flowLabel
-        : widget.estimateName.trim();
-    final published = await getIt<EstimateActionCubit>().publishProject(
-      draft: _buildEstimateDraft(
-        flowLabel: flowLabel,
-        normalizedFlow: normalizedFlow,
-        title: title,
-      ),
-      total: _estimateTotal(),
-      project: SavedProject(
-        designId: '$normalizedFlow-estimate',
-        title: title,
-        status: 'Open',
-        windowsText: '2 windows',
-      ),
-    );
-    if (!published || !mounted) return;
 
-    if (!mounted) return;
-    await AppSuccessFeedback.show(
-      context,
-      'Saved to your projects. Marketplace bid listings are posted from the homeowner app only.',
-    );
-  }
 }

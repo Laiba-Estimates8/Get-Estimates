@@ -912,11 +912,15 @@ class _ArchitectInspirationCarouselState
   String _lastWarmupSignature = '';
   List<InspirationGalleryItem> _items = const <InspirationGalleryItem>[];
   bool _loading = true;
+  StreamSubscription<void>? _withdrawals;
 
   @override
   void initState() {
     super.initState();
     unawaited(_load());
+    _withdrawals = getIt<LoadInspirationCarouselPageUseCase>()
+        .watchWithdrawals()
+        .listen((_) => unawaited(_load()));
   }
 
   Future<void> _load() async {
@@ -973,6 +977,7 @@ class _ArchitectInspirationCarouselState
   @override
   void dispose() {
     _autoSlideTimer?.cancel();
+    _withdrawals?.cancel();
     _controller.dispose();
     super.dispose();
   }

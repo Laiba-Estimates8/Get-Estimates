@@ -4,6 +4,7 @@ import 'package:app/features/inspiration_gallery/domain/entities/inspiration_car
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_feed_surface.dart';
 
 abstract class InspirationGalleryRepository {
+  Stream<void> watchWithdrawals();
   Stream<List<InspirationGalleryItem>> watchGalleryItems();
 
   Future<Result<List<InspirationGalleryItem>>> loadGallery({

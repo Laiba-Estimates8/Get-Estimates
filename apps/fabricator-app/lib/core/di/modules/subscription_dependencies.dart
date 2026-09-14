@@ -101,10 +101,11 @@ void registerSubscriptionDependencies(GetIt getIt) {
     );
   }
   if (!getIt.isRegistered<FabricatorStoreBillingRepository>()) {
-    getIt.registerFactory<FabricatorStoreBillingRepository>(
+    getIt.registerLazySingleton<FabricatorStoreBillingRepository>(
       () => FabricatorStoreBillingRepositoryImpl(
         InAppPurchase.instance,
         FirebaseFunctions.instance,
+        getIt<FirebaseAuth>(),
       ),
     );
   }

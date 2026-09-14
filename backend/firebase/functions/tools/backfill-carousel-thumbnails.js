@@ -3,13 +3,14 @@ const admin = require('firebase-admin');
 const {ensureCarouselThumbnail, carouselSourceCandidates} = require('../lib/carousel_thumbnail');
 admin.initializeApp({projectId: 'get-estimates-pk'});
 const execute = process.argv.includes('--execute');
+const onlyMissing = process.argv.includes('--only-missing');
 const limitArg = process.argv.find(x => x.startsWith('--limit='));
 const limit = limitArg ? Number(limitArg.split('=')[1]) : Infinity;
 
 (async () => {
   const db = admin.firestore();
   const feed = await db.collection('inspiration_feed').get();
-  const docs = feed.docs.slice(0, limit);
+  const docs = feed.docs.filter(doc => !onlyMissing || doc.get('carouselThumbnailReady') !== true).slice(0, limit);
   const refs = [...new Map(docs.map(doc => {
     const row = doc.data();
     const collection = row.sourceKind === 'gallery' ? 'inspiration_gallery' : 'products';

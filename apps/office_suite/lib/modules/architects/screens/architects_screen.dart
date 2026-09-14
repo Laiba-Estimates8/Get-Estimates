@@ -56,6 +56,7 @@ class _ArchitectsScreenState extends State<ArchitectsScreen> {
               pending: pending,
               onSearch: (v) => setState(() => _search = v),
               onFilter: (v) => setState(() => _filter = v),
+              onAdd: () => _showCreateDialog(context),
             ),
             const Divider(height: 1),
             if (snapshot.hasError)
@@ -75,7 +76,10 @@ class _ArchitectsScreenState extends State<ArchitectsScreen> {
                 child: ListView.builder(
                   padding: EdgeInsets.all(adaptivePagePadding(context)),
                   itemCount: docs.length,
-                  itemBuilder: (_, i) => _ArchitectCard(document: docs[i]),
+                  itemBuilder: (_, i) => _ArchitectCard(
+                    document: docs[i],
+                    onDelete: () => _confirmDelete(context, docs[i]),
+                  ),
                 ),
               ),
           ],
@@ -85,17 +89,60 @@ class _ArchitectsScreenState extends State<ArchitectsScreen> {
   );
 }
 
+Future<void> _showCreateDialog(BuildContext context) async {
+  await showDialog<void>(
+    context: context,
+    builder: (_) => const _CreateArchitectDialog(),
+  );
+}
+
+Future<void> _confirmDelete(
+  BuildContext context,
+  QueryDocumentSnapshot<Map<String, dynamic>> document,
+) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('Delete architect?'),
+      content: const Text(
+        'This removes the verification record. The sign-in account is not deleted.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext, false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(dialogContext, true),
+          child: const Text('Delete'),
+        ),
+      ],
+    ),
+  );
+  if (confirmed != true) {
+    return;
+  }
+  await document.reference.delete();
+  if (context.mounted) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Architect removed.')));
+  }
+}
+
 class _Header extends StatelessWidget {
   const _Header({
     required this.filter,
     required this.pending,
     required this.onSearch,
     required this.onFilter,
+    required this.onAdd,
   });
   final String filter;
   final int pending;
   final ValueChanged<String> onSearch;
   final ValueChanged<String> onFilter;
+  final VoidCallback onAdd;
   @override
   Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.fromLTRB(
@@ -126,9 +173,10 @@ class _Header extends StatelessWidget {
                 ],
               ),
             ),
-            Chip(
-              label: Text('$pending pending'),
-              avatar: const Icon(Icons.pending_actions, size: 16),
+            FilledButton.icon(
+              onPressed: onAdd,
+              icon: const Icon(Icons.add),
+              label: const Text('Add Architect'),
             ),
           ],
         ),
@@ -137,7 +185,7 @@ class _Header extends StatelessWidget {
           onChanged: onSearch,
           decoration: const InputDecoration(
             prefixIcon: Icon(Icons.search),
-            hintText: 'Search Designers...',
+            hintText: 'Search architects...',
           ),
         ),
         const SizedBox(height: 12),
@@ -167,8 +215,9 @@ class _Message extends StatelessWidget {
 }
 
 class _ArchitectCard extends StatelessWidget {
-  const _ArchitectCard({required this.document});
+  const _ArchitectCard({required this.document, required this.onDelete});
   final QueryDocumentSnapshot<Map<String, dynamic>> document;
+  final VoidCallback onDelete;
   Future<void> _decide(BuildContext context, String status) async {
     try {
       await ArchitectReviewService().review(
@@ -231,7 +280,7 @@ class _ArchitectCard extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: GestureDetector(
-        onDoubleTap: () => _showDetails(context),
+        onTap: () => _showDetails(context),
         child: HoverCard(
           padding: const EdgeInsets.all(16),
           child: Row(
@@ -252,7 +301,7 @@ class _ArchitectCard extends StatelessWidget {
                     if (location.isNotEmpty)
                       Text(location, style: AppText.bodySmall),
                     Text(
-                      'Double-click to review full profile and document',
+                      'Open to review full profile and document',
                       style: AppText.label.copyWith(color: AppColors.primary),
                     ),
                   ],
@@ -274,6 +323,11 @@ class _ArchitectCard extends StatelessWidget {
                   icon: const Icon(Icons.cancel, color: AppColors.error),
                 ),
               ],
+              IconButton(
+                tooltip: 'Delete architect',
+                onPressed: onDelete,
+                icon: const Icon(Icons.delete_outline, color: AppColors.error),
+              ),
             ],
           ),
         ),
@@ -387,6 +441,7 @@ class _ArchitectDetailsDialog extends StatelessWidget {
                         Navigator.pop(context);
                         await _ArchitectCard(
                           document: document,
+                          onDelete: () {},
                         )._decide(context, 'rejected');
                       },
                       icon: const Icon(Icons.close),
@@ -398,6 +453,7 @@ class _ArchitectDetailsDialog extends StatelessWidget {
                         Navigator.pop(context);
                         await _ArchitectCard(
                           document: document,
+                          onDelete: () {},
                         )._decide(context, 'approved');
                       },
                       icon: const Icon(Icons.check),
@@ -499,5 +555,85 @@ class _DocumentPreviewState extends State<_DocumentPreview> {
           ),
       ],
     ),
+  );
+}
+
+class _CreateArchitectDialog extends StatefulWidget {
+  const _CreateArchitectDialog();
+  @override
+  State<_CreateArchitectDialog> createState() => _CreateArchitectDialogState();
+}
+
+class _CreateArchitectDialogState extends State<_CreateArchitectDialog> {
+  final _name = TextEditingController();
+  final _studio = TextEditingController();
+  final _phone = TextEditingController();
+  final _location = TextEditingController();
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _studio.dispose();
+    _phone.dispose();
+    _location.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_name.text.trim().isEmpty || _saving) return;
+    setState(() => _saving = true);
+    await FirebaseFirestore.instance.collection('architect_verification').add({
+      'fullName': _name.text.trim(),
+      'studioName': _studio.text.trim(),
+      'phone': _phone.text.trim(),
+      'location': _location.text.trim(),
+      'status': 'pending',
+      'verificationStatus': 'pending',
+      'accountStatus': 'pending',
+      'createdAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+    if (mounted) Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Add Architect'),
+    content: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: _name,
+            decoration: const InputDecoration(labelText: 'Full name *'),
+          ),
+          TextField(
+            controller: _studio,
+            decoration: const InputDecoration(labelText: 'Studio / firm'),
+          ),
+          TextField(
+            controller: _phone,
+            decoration: const InputDecoration(labelText: 'Phone'),
+          ),
+          TextField(
+            controller: _location,
+            decoration: const InputDecoration(labelText: 'Location'),
+          ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: _saving ? null : () => Navigator.pop(context),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(
+        onPressed: _saving ? null : _save,
+        child: _saving
+            ? const CircularProgressIndicator()
+            : const Text('Create'),
+      ),
+    ],
   );
 }

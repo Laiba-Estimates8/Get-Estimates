@@ -3328,6 +3328,10 @@ class _HomeTexturedFeatureCard extends StatelessWidget {
                     imageAsset!,
                     width: data.sr(imageSize),
                     height: data.sr(imageSize),
+                    cacheWidth:
+                        (data.sr(imageSize) *
+                                MediaQuery.devicePixelRatioOf(context))
+                            .ceil(),
                     fit: BoxFit.contain,
                     filterQuality: FilterQuality.high,
                   ),

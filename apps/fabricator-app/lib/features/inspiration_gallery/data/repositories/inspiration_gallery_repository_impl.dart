@@ -10,6 +10,7 @@ import 'package:app/features/inspiration_gallery/domain/entities/inspiration_car
 import 'package:app/features/inspiration_gallery/domain/entities/inspiration_feed_surface.dart';
 import 'package:app/features/inspiration_gallery/domain/repositories/inspiration_gallery_repository.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:get_estimates_catalog/get_estimates_catalog.dart';
 
 class InspirationGalleryRepositoryImpl implements InspirationGalleryRepository {
   InspirationGalleryRepositoryImpl(this._remote, this._local);
@@ -19,14 +20,38 @@ class InspirationGalleryRepositoryImpl implements InspirationGalleryRepository {
 
   final InspirationGalleryRemoteDataSource _remote;
   final InspirationGalleryLocalDataSource _local;
+  final CatalogRevision _revision = CatalogRevision();
+  Future<void> _revisionRefresh = Future<void>.value();
   Future<void>? _refreshInFlight;
-  final Map<InspirationFeedSurface, Future<void>> _carouselRefreshes = {};
+
+  @override
+  Stream<void> watchWithdrawals() => _local.watchWithdrawals();
 
   @override
   Stream<List<InspirationGalleryItem>> watchGalleryItems() =>
-      _local.watchGalleryItems().map(
-        (items) => items.map((item) => item.toEntity()).toList(growable: false),
-      );
+      Stream.multi((controller) {
+        final items = _local.watchGalleryItems().listen(
+          (items) => controller.add(
+            items.map((item) => item.toEntity()).toList(growable: false),
+          ),
+          onError: controller.addError,
+        );
+        final changes = _revision.watch().listen((revision) {
+          _revisionRefresh = _revisionRefresh
+              .then((_) async {
+                final pending = _refreshInFlight;
+                if (pending != null) await pending;
+                if (!await _revision.isApplied(revision)) {
+                  await refreshGalleryItems(forceRefresh: true);
+                }
+              })
+              .catchError((Object _) {});
+        });
+        controller.onCancel = () async {
+          await items.cancel();
+          await changes.cancel();
+        };
+      });
 
   @override
   Future<Result<List<InspirationGalleryItem>>> loadGallery({
@@ -52,8 +77,11 @@ class InspirationGalleryRepositoryImpl implements InspirationGalleryRepository {
         }
       }
 
+      final fetchedAt = DateTime.now();
+      final revision = await _revision.read();
       final remoteItems = await _remote.loadGallery(forceRefresh: forceRefresh);
-      await _local.saveCachedGalleryItems(remoteItems);
+      await _local.saveCachedGalleryItems(remoteItems, fetchedAt: fetchedAt);
+      if (remoteItems.isNotEmpty) await _revision.markApplied(revision);
       return Success(
         remoteItems.map((item) => item.toEntity()).toList(growable: false),
       );
@@ -78,7 +106,8 @@ class InspirationGalleryRepositoryImpl implements InspirationGalleryRepository {
         !await _local.isGalleryCacheComplete()) {
       return true;
     }
-    return DateTime.now().difference(savedAt) > cacheStaleAfter;
+    return DateTime.now().difference(savedAt) > cacheStaleAfter ||
+        await _revision.hasUnappliedRevision();
   }
 
   @override
@@ -100,8 +129,11 @@ class InspirationGalleryRepositoryImpl implements InspirationGalleryRepository {
   }
 
   Future<void> _refreshRemoteGallery() async {
+    final fetchedAt = DateTime.now();
+    final revision = await _revision.read();
     final remoteItems = await _remote.loadGallery(forceRefresh: true);
-    await _local.saveCachedGalleryItems(remoteItems);
+    await _local.saveCachedGalleryItems(remoteItems, fetchedAt: fetchedAt);
+    if (remoteItems.isNotEmpty) await _revision.markApplied(revision);
   }
 
   @override
@@ -142,22 +174,25 @@ class InspirationGalleryRepositoryImpl implements InspirationGalleryRepository {
     int pageSize = 10,
     InspirationFeedSurface surface = InspirationFeedSurface.fabricator,
   }) async {
+    CachedInspirationCarouselPage? fallback;
     if (cursor.isEmpty) {
       final cached = await _local.loadCachedCarouselPage(surface);
-      if (cached != null) {
-        if (DateTime.now().difference(cached.savedAt) >
+      if (cached != null && cached.items.isNotEmpty) {
+        if (DateTime.now().difference(cached.savedAt) <=
             carouselCacheStaleAfter) {
-          unawaited(_refreshCarouselPage(surface, pageSize));
+          return Success(_carouselPageFromCache(cached));
         }
-        return Success(_carouselPageFromCache(cached));
+        fallback = cached;
       }
     }
     try {
-      final page = await _remote.loadCarouselPage(
-        cursor: cursor,
-        pageSize: pageSize,
-        surface: surface,
-      );
+      final page = await _remote
+          .loadCarouselPage(
+            cursor: cursor,
+            pageSize: pageSize,
+            surface: surface,
+          )
+          .timeout(const Duration(seconds: 15));
       if (cursor.isEmpty) {
         await _local.saveCachedCarouselPage(
           surface,
@@ -167,15 +202,19 @@ class InspirationGalleryRepositoryImpl implements InspirationGalleryRepository {
           hasMore: page.hasMore,
         );
       }
+      final visibleItems = await _local.excludeWithdrawn(page.items);
       return Success(
         InspirationCarouselPage(
-          items: page.items.map((item) => item.toEntity()).toList(),
-          totalCount: page.totalCount,
+          items: visibleItems.map((item) => item.toEntity()).toList(),
+          totalCount:
+              (page.totalCount - (page.items.length - visibleItems.length))
+                  .clamp(0, page.totalCount),
           nextCursor: page.nextCursor,
           hasMore: page.hasMore,
         ),
       );
     } catch (error) {
+      if (fallback != null) return Success(_carouselPageFromCache(fallback));
       return ResultFailure(_mapFailure(error));
     }
   }
@@ -188,39 +227,6 @@ class InspirationGalleryRepositoryImpl implements InspirationGalleryRepository {
     nextCursor: cached.nextCursor,
     hasMore: cached.hasMore,
   );
-
-  Future<void> _refreshCarouselPage(
-    InspirationFeedSurface surface,
-    int pageSize,
-  ) async {
-    final existing = _carouselRefreshes[surface];
-    if (existing != null) return existing;
-    final refresh = () async {
-      try {
-        final page = await _remote.loadCarouselPage(
-          pageSize: pageSize,
-          surface: surface,
-        );
-        await _local.saveCachedCarouselPage(
-          surface,
-          items: page.items,
-          totalCount: page.totalCount,
-          nextCursor: page.nextCursor,
-          hasMore: page.hasMore,
-        );
-      } catch (_) {
-        // A stale first page is still usable; the next request retries.
-      }
-    }();
-    _carouselRefreshes[surface] = refresh;
-    try {
-      await refresh;
-    } finally {
-      if (identical(_carouselRefreshes[surface], refresh)) {
-        _carouselRefreshes.remove(surface);
-      }
-    }
-  }
 
   Failure _mapFailure(Object error) {
     if (error is FirebaseException) {

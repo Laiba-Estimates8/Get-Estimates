@@ -12,6 +12,7 @@ class WindowEstimateDraft {
     required this.glassColorIndex,
     required this.glassThickness,
     required this.gauge,
+    this.pricingFields = const {},
   });
 
   factory WindowEstimateDraft.defaults() {
@@ -34,6 +35,7 @@ class WindowEstimateDraft {
   factory WindowEstimateDraft.fromJson(Map<String, dynamic> json) {
     final defaults = WindowEstimateDraft.defaults();
     return WindowEstimateDraft(
+      pricingFields: Map<String, dynamic>.from(json),
       windowName: (json['window_name'] ?? defaults.windowName).toString(),
       width: (json['width'] ?? defaults.width).toString(),
       height: (json['height'] ?? defaults.height).toString(),
@@ -72,6 +74,7 @@ class WindowEstimateDraft {
   final int glassColorIndex;
   final String glassThickness;
   final String gauge;
+  final Map<String, dynamic> pricingFields;
 
   String displayLabel(int index) {
     final trimmed = windowName.trim();
@@ -95,6 +98,7 @@ class WindowEstimateDraft {
   }) {
     return WindowEstimateDraft(
       windowName: windowName ?? this.windowName,
+      pricingFields: pricingFields,
       width: width ?? this.width,
       height: height ?? this.height,
       glazingIndex: glazingIndex ?? this.glazingIndex,
@@ -113,6 +117,7 @@ class WindowEstimateDraft {
 
   Map<String, dynamic> toJson() {
     return <String, dynamic>{
+      ...pricingFields,
       'window_name': windowName,
       'width': width,
       'height': height,

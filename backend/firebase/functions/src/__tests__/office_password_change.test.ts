@@ -25,7 +25,7 @@ test("requires authentication and recent reauthentication", async () => {
   assert.equal(f.events.length, 0);
 });
 test("denies other roles, inactive callers, and customer targets before any mutation", async () => {
-  for (const profile of [{role: "admin"}, {role: "fse"}, {role: "cto", isActive: false}, {role: "hr", isActive: false}, {role: "hr", accountStatus: "suspended"}]) {
+  for (const profile of [{role: "hr"}, {role: "operationsmanager"}, {role: "support"}, {role: "fse"}, {role: "cto", isActive: false}, {role: "admin", isActive: false}, {role: "admin", accountStatus: "suspended"}]) {
     const f = fixture({getProfile: async () => profile});
     await assert.rejects(f.run(input, actor), {code: "permission-denied"});
     assert.equal(f.events.length, 0);
@@ -33,12 +33,12 @@ test("denies other roles, inactive callers, and customer targets before any muta
   const f = fixture({getProfile: async (uid) => ({role: uid === "actor" ? "cto" : "homeowner"})});
   await assert.rejects(f.run(input, actor), {code: "permission-denied"});
 });
-test("allows active HR including secondary roles and records the actor role", async () => {
-  for (const profile of [{role: "HR"}, {role: "fse", roles: ["HR"]}]) {
+test("allows only approved managers including secondary roles", async () => {
+  for (const profile of [{role: "Admin"}, {role: "CTO"}, {role: "super admin"}, {role: "fse", roles: ["Admin"]}]) {
     const f = fixture({getProfile: async (uid) => uid === "actor" ? profile : {role: "fse"}});
     const result = await f.run(input, actor);
     assert.equal(result.status, "changed");
-    assert.ok((f.events[0].actorRoles as string[]).includes("hr"));
+    assert.ok((f.events[0].actorRoles as string[]).some((r) => ["admin", "cto", "superadmin"].includes(r)));
     assert.deepEqual(f.events[1], {updated: "target"});
   }
 });

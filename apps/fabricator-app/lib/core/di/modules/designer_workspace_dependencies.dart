@@ -2,6 +2,7 @@ import 'package:app/features/architect_workspace/data/designer_library_repositor
 import 'package:app/features/architect_workspace/domain/designer_library.dart';
 import 'package:app/features/architect_workspace/presentation/cubit/designer_library_cubit.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:app/features/inspiration_gallery/data/datasources/inspiration_gallery_local_datasource.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:get_it/get_it.dart';
@@ -19,6 +20,8 @@ void registerDesignerWorkspaceDependencies(GetIt getIt) {
       getIt<FirebaseAuth>(),
       getIt<FirebaseFirestore>(),
       getIt<FirebaseStorage>(),
+      onPublicationDeleted: (id) =>
+          getIt<InspirationGalleryLocalDataSource>().removePublishedDesign(id),
     ),
   );
   getIt.registerFactory<DesignerLibraryCubit>(

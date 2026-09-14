@@ -52,6 +52,8 @@ async function main() {
     assert.equal(draft.status, "approved");
     assert.equal(draft.publishedProductId, products.docs[0].id);
     assert.equal(products.docs[0].data().description, "Original description");
+    assert.equal(products.docs[0].data().creatorUid, "qa-designer");
+    assert.equal(products.docs[0].data().creatorRole, "designer");
     const legacyProductId = await publish("qa-legacy-publish", {
       sourceCollection: "drafts",
       sourceDocId: "qa-legacy-publish",
@@ -76,6 +78,12 @@ async function main() {
     await assertFails(firestore.deleteDoc(firestore.doc(owner, "product_drafts", "qa-publish")));
     await assertFails(firestore.updateDoc(firestore.doc(owner, "drafts", "qa-legacy-publish"), {description: "Bypass review"}));
     await assertFails(firestore.deleteDoc(firestore.doc(owner, "drafts", "qa-legacy-publish")));
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await firestore.updateDoc(firestore.doc(ctx.firestore(), "product_drafts", "qa-publish"), {
+        status: "deleted", deletedAt: firestore.Timestamp.now(),
+      });
+    });
+    await assert.rejects(publish("qa-publish"), /removed this listing/);
     console.log("PASS simultaneous publish, retry idempotency, current/legacy canonical identity and published-draft immutability");
   } finally { await env.cleanup(); }
 }

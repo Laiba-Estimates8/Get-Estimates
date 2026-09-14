@@ -62,12 +62,16 @@ class _HRHomeViewState extends State<_HRHomeView> {
                 ),
               ),
               FilledButton.icon(
-                onPressed: () async {
-                  await Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const CreateUserScreen()),
-                  );
-                },
+                onPressed: !RoleDashboardWithModules.canManageUsers(context)
+                    ? null
+                    : () async {
+                        await Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const CreateUserScreen(),
+                          ),
+                        );
+                      },
                 icon: const Icon(Icons.person_add_outlined, size: 16),
                 label: const Text('New Employee'),
                 style: FilledButton.styleFrom(
@@ -1536,8 +1540,8 @@ class _EmployeeAttendanceCard extends StatelessWidget {
               role: role,
               employeeId: employeeId,
               overrideBaseSalary: baseSalary,
-              canEdit: true,
-              canEditJoinDate: true,
+              canEdit: RoleDashboardWithModules.canManageUsers(context),
+              canEditJoinDate: RoleDashboardWithModules.canManageUsers(context),
             ),
           ),
         );

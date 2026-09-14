@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:get_estimates_chat/get_estimates_chat.dart';
 
 import 'package:app/core/logging/fabricator_logger.dart';
 import 'package:app/core/sync/fabricator_operation_outbox.dart';
@@ -825,14 +826,31 @@ class FirestoreFabricatorBidProjectsRepository
     );
     try {
       final callable = _functions.httpsCallable('sendFabricatorBidChatMessage');
-      await callable.call<Map<String, dynamic>>(<String, dynamic>{
-        'projectId': bidProjectId,
-        'vendorId': vendorId,
-        'text': text,
-        'messageType': messageType,
-        'imageBase64': imageBase64,
-        'imageMime': imageMime,
-      });
+      await MessageOperationStore.instance.send(
+        identity: [
+          uid,
+          bidProjectId,
+          vendorId,
+          text,
+          messageType,
+          imageBase64,
+          imageMime,
+        ],
+        submit: (operationId) async {
+          if (_auth.currentUser?.uid != uid) {
+            throw StateError('Account changed. Try again.');
+          }
+          await callable.call<Map<String, dynamic>>(<String, dynamic>{
+            'clientOperationId': operationId,
+            'projectId': bidProjectId,
+            'vendorId': vendorId,
+            'text': text,
+            'messageType': messageType,
+            'imageBase64': imageBase64,
+            'imageMime': imageMime,
+          });
+        },
+      );
       FabricatorLogger.httpResponseSuccess(
         feature: 'bid_projects',
         route: '/projects/bids/chat',

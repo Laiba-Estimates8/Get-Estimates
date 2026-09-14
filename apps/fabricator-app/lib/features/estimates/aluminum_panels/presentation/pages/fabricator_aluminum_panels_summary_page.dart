@@ -1,14 +1,18 @@
 import 'package:app/core/di/injector.dart';
+import 'package:app/features/estimates/shared/presentation/support/estimate_action_feedback.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/estimates/shared/domain/entities/estimate_draft.dart';
-import 'package:app/features/estimates/shared/domain/entities/saved_project.dart';
 import 'package:app/features/estimates/shared/presentation/cubit/estimate_action_cubit.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:get_estimates_pricing/get_estimates_pricing.dart';
+import '../../../shared/presentation/cubit/product_pricing_cubit.dart';
+import 'package:app/features/estimates/shared/application/usecases/share_estimate_usecase.dart';
 
 class FabricatorAluminumPanelsSummaryPage extends StatefulWidget {
   const FabricatorAluminumPanelsSummaryPage({
@@ -20,6 +24,8 @@ class FabricatorAluminumPanelsSummaryPage extends StatefulWidget {
     this.lengthText = '0',
     this.heightText = '0',
     this.folderIconId = EstimateFolderIcons.defaultId,
+    this.productId,
+    this.panelCount = 1,
   });
 
   static const _designWidth = 375.0;
@@ -32,6 +38,8 @@ class FabricatorAluminumPanelsSummaryPage extends StatefulWidget {
   final String lengthText;
   final String heightText;
   final String folderIconId;
+  final String? productId;
+  final int panelCount;
 
   @override
   State<FabricatorAluminumPanelsSummaryPage> createState() =>
@@ -42,16 +50,42 @@ class _FabricatorAluminumPanelsSummaryPageState
     extends State<FabricatorAluminumPanelsSummaryPage> {
   static const _fallbackPreviewImageAsset =
       'assets/images/placeholder_image.png';
-  static const _baseFee = 50.0;
-  static const _pricePerSqUnit = 15.0;
+  final ProductPricingCubit _pricing = getIt<ProductPricingCubit>();
+
+  double get _area =>
+      WardrobePanelProductEstimate.areaSqFt(
+        widthFt: _parseDimension(widget.lengthText),
+        heightFt: _parseDimension(widget.heightText),
+      ) *
+      widget.panelCount;
+  double get _total => _area * (_pricing.state ?? 0);
+
+  @override
+  void initState() {
+    super.initState();
+    _pricing.load(widget.productId ?? '');
+  }
+
+  @override
+  void dispose() {
+    _pricing.close();
+    super.dispose();
+  }
+
+  bool _validatePricing() {
+    if (_pricing.state != null && _area.isFinite && _area > 0) return true;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Product pricing or valid dimensions are unavailable. Please try again.',
+        ),
+      ),
+    );
+    return false;
+  }
 
   @override
   Widget build(BuildContext context) {
-    final length = _parseDimension(widget.lengthText);
-    final height = _parseDimension(widget.heightText);
-    final area = length * height;
-    final total = _baseFee + (area * _pricePerSqUnit);
-
     return ResponsivePage(
       designWidth: FabricatorAluminumPanelsSummaryPage._designWidth,
       designHeight: FabricatorAluminumPanelsSummaryPage._designHeight,
@@ -76,7 +110,11 @@ class _FabricatorAluminumPanelsSummaryPageState
                 SizedBox(height: data.sy(24)),
                 _buildDesignPreviewCard(data),
                 SizedBox(height: data.sy(18)),
-                _buildPriceCard(data, area, total),
+                BlocBuilder<ProductPricingCubit, double?>(
+                  bloc: _pricing,
+                  builder: (context, rate) =>
+                      _buildPriceCard(data, _area, _total),
+                ),
                 SizedBox(height: data.sy(16)),
                 _buildBottomActions(data),
               ],
@@ -198,10 +236,12 @@ class _FabricatorAluminumPanelsSummaryPageState
             child: SizedBox(
               width: double.infinity,
               height: data.sy(105).clamp(96.0, 110.0),
-              child: Image.asset(
-                widget.previewImageAsset ?? _fallbackPreviewImageAsset,
-                fit: BoxFit.cover,
-              ),
+              child: (widget.previewImageAsset ?? '').startsWith('https://')
+                  ? Image.network(widget.previewImageAsset!, fit: BoxFit.cover)
+                  : Image.asset(
+                      widget.previewImageAsset ?? _fallbackPreviewImageAsset,
+                      fit: BoxFit.cover,
+                    ),
             ),
           ),
         ],
@@ -272,14 +312,20 @@ class _FabricatorAluminumPanelsSummaryPageState
             ),
             child: Column(
               children: [
-                _priceRow(data, 'Base Installation Fee', 'PKR. 50.00'),
+                _priceRow(data, 'Base Installation Fee', 'PKR. 0.00'),
                 SizedBox(height: data.sy(8)),
-                _priceRow(data, 'Price per sq. inches', 'PKR. 15.00'),
+                _priceRow(
+                  data,
+                  'Price per sq. ft',
+                  _pricing.state == null
+                      ? '-'
+                      : 'PKR. ${_pricing.state!.toStringAsFixed(2)}',
+                ),
                 SizedBox(height: data.sy(8)),
                 _priceRow(
                   data,
                   'Area (${widget.lengthText} x ${widget.heightText})',
-                  '${area.toStringAsFixed(2)} sq. inches',
+                  '${area.toStringAsFixed(2)} sq. ft',
                 ),
               ],
             ),
@@ -299,7 +345,9 @@ class _FabricatorAluminumPanelsSummaryPageState
               ),
               const Spacer(),
               Text(
-                'PKR. ${total.toStringAsFixed(2)}',
+                _pricing.state == null
+                    ? '-'
+                    : 'PKR. ${total.toStringAsFixed(2)}',
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: data.sp(40).clamp(26.0, 40.0),
@@ -378,45 +426,12 @@ class _FabricatorAluminumPanelsSummaryPageState
                 icon: Icons.download_rounded,
                 svgAsset: 'assets/images/material-symbols_download.svg',
                 label: 'Download & Share',
-                onTap: () {},
+                onTap: _shareEstimate,
               ),
             ),
           ],
         ),
-        SizedBox(height: data.sy(12)),
-        SizedBox(
-          width: double.infinity,
-          height: data.sy(46).clamp(42.0, 46.0),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: AppColors.primaryGrGradient,
-              borderRadius: BorderRadius.circular(data.sr(12)),
-            ),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(data.sr(12)),
-              onTap: _postInMarketplace,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.storefront_outlined,
-                    color: Colors.white,
-                    size: data.sr(18),
-                  ),
-                  SizedBox(width: data.sx(10)),
-                  Text(
-                    'Post in Marketplace',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: data.sp(14).clamp(12.0, 14.0),
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+
       ],
     );
   }
@@ -517,54 +532,56 @@ class _FabricatorAluminumPanelsSummaryPageState
   }
 
   double _parseDimension(String raw) {
-    final normalized = raw.replaceAll(RegExp(r'[^0-9.]'), '');
-    return double.tryParse(normalized) ?? 0;
+    return FeetInchesConverter.parseFeet(raw);
   }
 
-  Future<void> _saveEstimate() {
-    return getIt<EstimateActionCubit>().saveEstimate(
+  Future<void> _shareEstimate() async {
+    if (!_validatePricing()) return;
+    try {
+      await getIt<ShareEstimateUseCase>()(
+        title: widget.title,
+        rows: {
+          'Type': widget.flowLabel,
+          'Dimensions': '${widget.lengthText} x ${widget.heightText}',
+          'Quantity': '${widget.panelCount}',
+          'Area': '${_area.toStringAsFixed(2)} sq ft',
+          'Rate per sq ft': 'PKR ${_pricing.state!.toStringAsFixed(2)}',
+          'Total': 'PKR ${_total.toStringAsFixed(2)}',
+        },
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Unable to share estimate. Please try again.'),
+        ),
+      );
+    }
+  }
+
+  Future<void> _saveEstimate() async {
+    if (!_validatePricing()) return;
+    final saved = await getIt<EstimateActionCubit>().saveEstimate(
       EstimateDraft(
         designId: widget.designId,
         title: widget.title,
         folderIconId: widget.folderIconId,
         flowLabel: widget.flowLabel,
+        productId: widget.productId,
+        materialPricePerSqft: _pricing.state,
+        quantity: widget.panelCount,
         lengthText: widget.lengthText,
         heightText: widget.heightText,
         previewImageAsset: widget.previewImageAsset?.trim().isNotEmpty == true
             ? widget.previewImageAsset!.trim()
             : null,
       ),
-      total:
-          _baseFee +
-          (_parseDimension(widget.lengthText) *
-              _parseDimension(widget.heightText) *
-              _pricePerSqUnit),
+      total: _total,
     );
+    if (!saved && mounted) {
+      showEstimateActionFailure(context, getIt<EstimateActionCubit>().state);
+    }
   }
 
-  Future<void> _postInMarketplace() {
-    final draft = EstimateDraft(
-      designId: widget.designId,
-      title: widget.title,
-      folderIconId: widget.folderIconId,
-      flowLabel: widget.flowLabel,
-      lengthText: widget.lengthText,
-      heightText: widget.heightText,
-      previewImageAsset: widget.previewImageAsset?.trim().isNotEmpty == true
-          ? widget.previewImageAsset!.trim()
-          : null,
-    );
-    final area =
-        _parseDimension(widget.lengthText) * _parseDimension(widget.heightText);
-    return getIt<EstimateActionCubit>().publishProject(
-      draft: draft,
-      total: _baseFee + (area * _pricePerSqUnit),
-      project: SavedProject(
-        designId: widget.designId,
-        title: widget.title,
-        status: 'Open',
-        windowsText: '2 windows',
-      ),
-    );
-  }
+
 }

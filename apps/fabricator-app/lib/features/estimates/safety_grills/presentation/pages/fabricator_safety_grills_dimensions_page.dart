@@ -37,6 +37,23 @@ class _FabricatorSafetyGrillsDimensionsPageState
   ];
   String _selectedPillarOption = _pillarOptions.first;
   late final TapGestureRecognizer _reachTeamRecognizer;
+  bool _didReadDraft = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_didReadDraft) return;
+    _didReadDraft = true;
+    final args = RouteArgs.fromContext(context);
+    _lengthController.text = RouteArgs.string(args, 'length') ?? '0ft';
+    _heightController.text = RouteArgs.string(args, 'height') ?? '0ft';
+    _estimateNameController.text = RouteArgs.string(args, 'estimateName') ?? '';
+    _selectedFolderIconId = EstimateFolderIcons.resolvedIdFromArgumentsMap(
+      args,
+    );
+    final pillar = RouteArgs.string(args, 'pillarOption');
+    if (_pillarOptions.contains(pillar)) _selectedPillarOption = pillar!;
+  }
 
   @override
   void initState() {
@@ -745,6 +762,11 @@ class _FabricatorSafetyGrillsDimensionsPageState
                           'previewImageAsset',
                         ),
                         'flowLabel': RouteArgs.string(args, 'flowLabel'),
+                        'productId': RouteArgs.string(args, 'productId'),
+                        'materialPricePerSqft': RouteArgs.doubleValue(
+                          args,
+                          'materialPricePerSqft',
+                        ),
                         'folderIconId': _selectedFolderIconId,
                       },
                     );

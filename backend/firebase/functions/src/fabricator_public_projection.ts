@@ -1,6 +1,6 @@
 import * as admin from "firebase-admin";
 import {onDocumentWritten} from "firebase-functions/v2/firestore";
-import {isProfessionalAccountRestricted, ProjectionAuditOptions} from "./professional_visibility";
+import {fabricatorPublicEnabled, ProjectionAuditOptions} from "./professional_visibility";
 
 const db = admin.firestore();
 const publicProfileBaseUrl = "https://getestimates.pk/profile/fabricator";
@@ -96,7 +96,6 @@ export async function mirrorPublicProfile(uid: string, options: ProjectionAuditO
     const existingSlug = text(current.slug);
     const slugBase = slugify(businessName || displayName || "fabricator");
     const slug = existingSlug || `${slugBase || "fabricator"}-${uid.slice(-6).toLowerCase()}`;
-    const verificationStatus = first(verification.status, user.verificationStatus).toLowerCase();
 
     const patch: Record<string, unknown> = {};
     for (const field of preservedPublicFields) {
@@ -109,8 +108,7 @@ export async function mirrorPublicProfile(uid: string, options: ProjectionAuditO
       source: "server_public_projection",
       slug,
       shareUrl: `${publicProfileBaseUrl}/${slug}`,
-      publicProfileEnabled: userSnap.exists && verificationStatus === "approved" &&
-        !isProfessionalAccountRestricted(user.accountStatus),
+      publicProfileEnabled: fabricatorPublicEnabled(user, verification),
       createdAt: current.createdAt ?? admin.firestore.FieldValue.serverTimestamp(),
       updatedAt: admin.firestore.FieldValue.serverTimestamp(),
     });

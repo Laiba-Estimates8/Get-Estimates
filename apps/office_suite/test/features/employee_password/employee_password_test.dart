@@ -39,11 +39,11 @@ void main() {
       expect(validateEmployeePassword(value), isNotNull);
     }
   });
-  test('executive and HR roles expose password management', () {
+  test('only owner-approved management roles expose password management', () {
     expect(canManageEmployeePasswords('super_admin'), isTrue);
     expect(canManageEmployeePasswords('CTO'), isTrue);
-    expect(canManageEmployeePasswords('HR'), isTrue);
-    for (final role in ['admin', 'mag', '', 'homeowner']) {
+    expect(canManageEmployeePasswords('admin'), isTrue);
+    for (final role in ['HR', 'operationsmanager', 'mag', '', 'homeowner']) {
       expect(canManageEmployeePasswords(role), isFalse);
     }
   });

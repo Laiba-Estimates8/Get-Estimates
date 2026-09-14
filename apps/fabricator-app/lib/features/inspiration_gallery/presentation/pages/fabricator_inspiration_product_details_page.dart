@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import 'package:get_estimates_catalog/get_estimates_catalog.dart';
 import 'dart:async' show unawaited;
 
 import 'package:app/core/router/app_router.dart';
@@ -41,6 +42,7 @@ class FabricatorInspirationProductDetailsPage extends StatefulWidget {
 class _FabricatorInspirationProductDetailsPageState
     extends State<FabricatorInspirationProductDetailsPage> {
   bool get _showArNavigationAction => false;
+  final _creator = createProductCreatorCubit();
 
   InspirationProductDetails? get _details =>
       context.read<InspirationProductDetailsCubit>().state.details;
@@ -133,6 +135,7 @@ class _FabricatorInspirationProductDetailsPageState
 
   @override
   void dispose() {
+    _creator.close();
     _imagePageController.dispose();
     _pageScrollController.dispose();
     super.dispose();
@@ -153,6 +156,9 @@ class _FabricatorInspirationProductDetailsPageState
     if (details == null || !mounted) return;
     if (_initializedDesignId == details.designId) return;
     _initializedDesignId = details.designId;
+    _creator.load(
+      context.read<InspirationProductDetailsCubit>().sourceDesignId,
+    );
     final maxIndex = _galleryImages.isEmpty ? 0 : _galleryImages.length - 1;
     final initialIndex = details.selectedWindowIndexForGallery.clamp(
       0,
@@ -202,10 +208,12 @@ class _FabricatorInspirationProductDetailsPageState
           }
 
           final showActionSection = !w.hideActionButtons;
+          _primeDetailPresentation();
           final safeBottomInset = MediaQuery.paddingOf(context).bottom;
-          final stickyActionFloaterReserve = showActionSection
-              ? data.sy(170).clamp(150.0, 190.0)
-              : 0.0;
+          final stickyActionFloaterReserve =
+              showActionSection && _showArNavigationAction
+              ? data.sy(150).clamp(130.0, 170.0)
+              : data.sy(80).clamp(72.0, 90.0);
           final gapBetweenContainers = data.sy(24);
           final responsiveNavSpacer = data.sy(18);
           final stackedBottomInset = safeBottomInset + data.sy(8);
@@ -232,39 +240,58 @@ class _FabricatorInspirationProductDetailsPageState
                   ],
                 ),
               ),
-              if (showActionSection)
-                Positioned(
-                  left: data.sx(8),
-                  right: data.sx(8),
-                  bottom: stackedBottomInset,
-                  child: Material(
-                    color: Colors.transparent,
-                    child: Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: data.sx(12),
-                        vertical: data.sy(10),
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.surfaceFor(context),
-                        borderRadius: BorderRadius.circular(data.sr(16)),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x14000000),
-                            blurRadius: 24,
-                            offset: Offset(0, 10),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        children: [
-                          _buildStoreSection(data),
-                          SizedBox(height: data.sy(12)),
-                          _buildActionButtons(context, data),
-                        ],
-                      ),
+              Positioned(
+                left: data.sx(20),
+                right: data.sx(20),
+                bottom: stackedBottomInset,
+                child: Material(
+                  color: Colors.transparent,
+                  child: Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: data.sx(12),
+                      vertical: data.sy(16),
                     ),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? AppColors.darkSurfaceElevated
+                          : Colors.white,
+                      borderRadius: BorderRadius.circular(
+                        data.sr(28).clamp(22.0, 34.0),
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Theme.of(context).brightness == Brightness.dark
+                              ? const Color(0x33000000)
+                              : const Color(0x140F172A),
+                          blurRadius: 16,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: showActionSection && _showArNavigationAction
+                        ? Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _buildStoreSection(data),
+                              SizedBox(height: data.sy(12)),
+                              _buildActionButtons(context, data),
+                            ],
+                          )
+                        : Row(
+                            children: [
+                              Expanded(child: _buildStoreSection(data)),
+                              if (showActionSection) ...[
+                                SizedBox(width: data.sx(8)),
+                                SizedBox(
+                                  width: data.sx(124),
+                                  child: _buildActionButtons(context, data),
+                                ),
+                              ],
+                            ],
+                          ),
                   ),
                 ),
+              ),
             ],
           );
         },
@@ -628,63 +655,17 @@ class _FabricatorInspirationProductDetailsPageState
     return next;
   }
 
-  Widget _buildStoreSection(ResponsivePageData data) {
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: data.sx(16)),
-      child: Row(
-        children: [
-          CircleAvatar(
-            radius: data.sr(20),
-            backgroundColor: const Color(0xFFE8EEEC),
-            child: Icon(
-              Icons.storefront_outlined,
-              color: AppColors.primaryGrStart,
-              size: data.sr(20),
-            ),
-          ),
-          SizedBox(width: data.sx(12)),
-          Expanded(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Text(
-                  'Get Estimates',
-                  style: TextStyle(
-                    color: const Color(0xFF22141E),
-                    fontSize: data.sp(14).clamp(12.0, 14.0),
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                SizedBox(width: data.sx(8)),
-                Container(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: data.sx(6),
-                    vertical: data.sy(2),
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF059669),
-                    borderRadius: BorderRadius.circular(data.sr(16)),
-                  ),
-                  child: Text(
-                    'Verified',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: data.sp(9).clamp(8.0, 9.0),
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _buildStoreSection(ResponsivePageData data) => ProductCreatorView(
+    cubit: _creator,
+    platformAvatar: Image.asset('assets/images/get_estimates_logo.png'),
+    platformVerified: true,
+  );
 
   Widget _buildActionButtons(BuildContext context, ResponsivePageData data) {
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: data.sx(16)),
+      padding: EdgeInsets.symmetric(
+        horizontal: _showArNavigationAction ? data.sx(16) : 0,
+      ),
       child: Row(
         children: [
           Expanded(
@@ -692,6 +673,7 @@ class _FabricatorInspirationProductDetailsPageState
               color: Colors.transparent,
               child: InkWell(
                 onTap: () {
+                  if (_creator.state?.available == false) return;
                   final action = context
                       .read<InspirationProductDetailsCubit>()
                       .buildSelectionAction();

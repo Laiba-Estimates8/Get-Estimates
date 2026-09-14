@@ -90,6 +90,7 @@ async function main() {
         roles: ["architect"],
         verificationStatus: "approved", accountStatus: "approved",
       });
+      await setDoc(doc(db, "architect_verification", ARCHITECT), {status: "approved"});
       await setDoc(doc(db, "users", CTO), {
         role: "cto",
         roles: ["cto"],

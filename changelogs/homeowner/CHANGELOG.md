@@ -4,6 +4,8 @@ This folder tracks day-wise changes for `apps/homeowner-app`.
 
 ## Latest Entries
 
+- [2026-09-10](./2026-09-10.md) - Display live designer identity on product details.
+
 - [2026-09-09](./2026-09-09.md) - Installed the latest iOS simulator build and aligned Android promotion geometry with iPhone.
 - [2026-09-08](./2026-09-08.md) - Publish admin estimates to homeowners and display their original itemized amounts.
 

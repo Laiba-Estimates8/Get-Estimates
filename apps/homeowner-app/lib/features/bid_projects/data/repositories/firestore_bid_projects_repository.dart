@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:get_estimates_chat/get_estimates_chat.dart';
 
 import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/features/bid_projects/domain/entities/bid_project_models.dart';
@@ -8,21 +9,6 @@ import 'package:app/shared/widgets/summary/home_owner_summary_image_uris.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:intl/intl.dart';
-
-String _normalizeBidProjectTitleFallback(String value) {
-  final cleaned = value
-      .trim()
-      .replaceAll(RegExp(r'[_-]+'), ' ')
-      .replaceAll(RegExp(r'\s+'), ' ');
-  if (cleaned.isEmpty) return value.trim();
-  return cleaned
-      .split(' ')
-      .map((word) {
-        if (word.isEmpty) return word;
-        return '${word[0].toUpperCase()}${word.substring(1).toLowerCase()}';
-      })
-      .join(' ');
-}
 
 class FirestoreHomeownerBidProjectsRepository
     implements HomeownerBidProjectsRepositoryContract {
@@ -144,58 +130,6 @@ class FirestoreHomeownerBidProjectsRepository
     );
   }
 
-  Future<void> _upsertVendorChatSummary({
-    required String bidProjectId,
-    required String vendorId,
-    required String lastMessage,
-    required String lastMessageType,
-    required String lastSenderId,
-  }) async {
-    final activeUid =
-        HomeownerAuthSessionUseCase.instance.authenticatedUser?.uid ?? '';
-    if (activeUid.isEmpty) {
-      throw StateError('Sign in to update vendor chat summary.');
-    }
-    final projectSnap = await _firestore
-        .collection('bid_projects')
-        .doc(bidProjectId)
-        .get();
-    final project = projectSnap.data();
-    if (project == null) return;
-    final homeownerId = (project['homeownerId'] ?? '').toString().trim();
-    if (homeownerId.isEmpty || homeownerId != activeUid) {
-      throw StateError(
-        'You can only update vendor chats for your own bid project.',
-      );
-    }
-    final projectTitle =
-        (project['projectTitle'] ?? project['scope'] ?? 'Project')
-            .toString()
-            .trim();
-    final homeownerName = (project['homeownerName'] ?? 'Customer')
-        .toString()
-        .trim();
-    await _firestore
-        .collection('bid_projects')
-        .doc(bidProjectId)
-        .collection('vendor_chats')
-        .doc(vendorId)
-        .set({
-          'bidProjectId': bidProjectId,
-          'homeownerId': homeownerId,
-          'homeownerName': homeownerName,
-          'vendorId': vendorId,
-          'projectTitle': projectTitle.isEmpty
-              ? 'Project'
-              : _normalizeBidProjectTitleFallback(projectTitle),
-          'lastMessage': lastMessage,
-          'lastMessageType': lastMessageType,
-          'lastMessageAt': FieldValue.serverTimestamp(),
-          'lastSenderId': lastSenderId,
-          'updatedAt': FieldValue.serverTimestamp(),
-        }, SetOptions(merge: true));
-  }
-
   List<HomeownerBidChatMessage> _homeownerBidChatMessagesFromCallablePayload(
     Object? raw,
   ) {
@@ -247,14 +181,33 @@ class FirestoreHomeownerBidProjectsRepository
     required String imageMime,
   }) async {
     final callable = _functions.httpsCallable('sendHomeownerBidChatMessage');
-    await callable.call<Map<String, dynamic>>(<String, dynamic>{
-      'projectId': bidProjectId,
-      'vendorId': vendorId,
-      'text': text,
-      'messageType': messageType,
-      'imageBase64': imageBase64,
-      'imageMime': imageMime,
-    });
+    final uid = HomeownerAuthSessionUseCase.instance.authenticatedUser?.uid;
+    if (uid == null) throw StateError('Sign in again to continue.');
+    await MessageOperationStore.instance.send(
+      identity: [
+        uid,
+        bidProjectId,
+        vendorId,
+        text,
+        messageType,
+        imageBase64,
+        imageMime,
+      ],
+      submit: (operationId) async {
+        if (HomeownerAuthSessionUseCase.instance.authenticatedUser?.uid != uid) {
+          throw StateError('Account changed. Try again.');
+        }
+        await callable.call<Map<String, dynamic>>(<String, dynamic>{
+          'clientOperationId': operationId,
+          'projectId': bidProjectId,
+          'vendorId': vendorId,
+          'text': text,
+          'messageType': messageType,
+          'imageBase64': imageBase64,
+          'imageMime': imageMime,
+        });
+      },
+    );
   }
 
   @override
@@ -778,13 +731,6 @@ class FirestoreHomeownerBidProjectsRepository
       messageType: messageType,
       imageBase64: imageBase64.trim(),
       imageMime: imageMime.trim(),
-    );
-    await _upsertVendorChatSummary(
-      bidProjectId: bidProjectId,
-      vendorId: vendorId,
-      lastMessage: text.trim().isNotEmpty ? text.trim() : 'Photo',
-      lastMessageType: messageType,
-      lastSenderId: uid,
     );
   }
 
