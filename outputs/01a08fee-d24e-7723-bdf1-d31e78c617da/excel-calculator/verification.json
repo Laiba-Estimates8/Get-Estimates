@@ -1,0 +1,26 @@
+[
+  {
+    "material": "Mild steel",
+    "gauge": "14 Gauge",
+    "actual": 187000,
+    "expected": 187000
+  },
+  {
+    "material": "Mild steel",
+    "gauge": "16 Gauge",
+    "actual": 286290,
+    "expected": 286290
+  },
+  {
+    "material": "Wrought Iron",
+    "gauge": "2 Sutar",
+    "actual": 2174900,
+    "expected": 2174900
+  },
+  {
+    "material": "Wrought Iron",
+    "gauge": "4 Sutar",
+    "actual": 4322880,
+    "expected": 4322880
+  }
+]
