@@ -34,6 +34,25 @@ export function FeaturedSection() {
             <button type="button" className="est-furn-featured__cta">
               {FEATURED.cta}
             </button>
+            <p className="est-furn-featured__resource">
+              Planning a house in Lahore? Review the{" "}
+              <a href="https://lda.gop.pk/" target="_blank" rel="noopener noreferrer">
+                Lahore Development Authority building and zoning regulations
+              </a>{" "}
+              or the{" "}
+              <a
+                href="https://dhalahore.org/wp-content/uploads/2026/08/Updated-DHA-Const-Dev-Byelaws-2026.pdf"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                DHA Lahore construction and development bylaws (PDF)
+              </a>
+              . For Lake City, contact the{" "}
+              <a href="https://www.lakecitylahore.com/contact-us" target="_blank" rel="noopener noreferrer">
+                Lake City office to request current building regulations
+              </a>
+              . Confirm the requirements for your plot with your architect before planning.
+            </p>
           </div>
           <div className="est-furn-featured__stage">
             <div className="est-furn-featured__photo" role="img" aria-label="Front elevation examples">

@@ -250,11 +250,14 @@ service firebase.storage {
 
     // Fabricator license/KYC documents uploaded by the fabricator app or admin.
     match /fabricators/licenses/{uid}/{allPaths=**} {
-      allow read: if isSignedIn() && (request.auth.uid == uid || isAdminOrSupport());
-      allow write: if isSignedIn() &&
-        (canWriteOwnFabricatorLicense(uid) || isAdminOrSupport()) &&
+      allow read: if isSignedIn() && (request.auth.uid == uid || canManageFabricatorStorage());
+      // Each submission already uses a new timestamped object path. Never replace
+      // evidence at a reviewed path; trusted backend cleanup uses the Admin SDK.
+      allow create: if isSignedIn() && resource == null &&
+        (canWriteOwnFabricatorLicense(uid) || canManageFabricatorStorage()) &&
         isAllowedFabricatorLicenseSize() &&
         isAllowedFabricatorRegistrationDocumentType();
+      allow update, delete: if false;
     }
 
     // Fabricator past-project media is owner-managed, unlike the broader
@@ -580,6 +583,24 @@ service firebase.storage {
       // Every submission uses a new object. Reviewed evidence is immutable.
       allow update: if false;
       allow delete: if isAdminOrSupport();
+    }
+
+    // Private layout references and immutable staff-delivered PDFs. No public URLs.
+    match /layout_plans/{uid}/{planId}/references/{fileName} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isAdminOrSupport());
+      allow create: if resource == null && isSignedIn() && request.auth.uid == uid &&
+        request.auth.token.firebase.sign_in_provider != 'anonymous' &&
+        request.resource.size > 0 && request.resource.size <= 10 * 1024 * 1024 &&
+        request.resource.contentType in ['image/jpeg', 'image/png'];
+      allow update, delete: if false;
+    }
+    match /layout_plans/{uid}/{planId}/deliveries/{fileName} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isAdminOrSupport());
+      allow create: if resource == null && isAdminOrSupport() &&
+        firestore.get(/databases/(default)/documents/layout_plan_requests/$(planId)).data.ownerUid == uid &&
+        request.resource.size > 0 && request.resource.size <= 20 * 1024 * 1024 &&
+        request.resource.contentType == 'application/pdf' && fileName.matches('.*[.]pdf');
+      allow update, delete: if false;
     }
 
     // Default deny

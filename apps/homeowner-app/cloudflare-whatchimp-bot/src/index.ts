@@ -1,3 +1,5 @@
+import {providerAccepted} from "./provider-response";
+
 export interface Env {
   AI?: Ai;
   RATE_LIMITER?: {
@@ -17,6 +19,7 @@ export interface Env {
   CHAT_RATE_LIMIT_PER_MINUTE?: string;
   REQUIRE_DURABLE_RATE_LIMITER?: string;
   WHATCHIMP_WEBHOOK_SECRET?: string;
+  WHATCHIMP_FLOW_VERSION?: string;
 }
 
 type ChatRole = "user" | "assistant" | "system";
@@ -1992,6 +1995,7 @@ async function sendWhatChimpReply(
   const response = await fetch(env.WHATCHIMP_SEND_URL, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
+    signal: AbortSignal.timeout(8_000),
     body,
   });
   const responseText = await response.text().catch(() => "");
@@ -2010,7 +2014,7 @@ async function sendWhatChimpReply(
   }
 
   return {
-    sent: response.ok && whatChimpStatus !== "0",
+    sent: providerAccepted(response.ok, (() => { try { return JSON.parse(responseText); } catch { return null; } })()),
     status: response.status,
     whatChimpStatus,
     whatChimpMessage,
@@ -2130,13 +2134,14 @@ async function assignWhatChimpSupportTeam(
       const response = await fetch(endpoint, {
         method: "POST",
         headers: { "content-type": "application/x-www-form-urlencoded" },
+        signal: AbortSignal.timeout(8_000),
         body,
       });
       const responseText = await response.text().catch(() => "");
 
       return {
         teamMemberId,
-        assigned: response.ok,
+        assigned: providerAccepted(response.ok, (() => { try { return JSON.parse(responseText); } catch { return null; } })()),
         status: response.status,
         response: responseText.slice(0, 500),
       };
@@ -2176,6 +2181,67 @@ async function isFirstWhatChimpContact(target: {
 // Request handlers
 // ---------------------------------------------------------------------------
 
+async function botStateRequest(env: Env, payload: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const endpoint = normalizeText(env.WHATCHIMP_CONVERSATION_INGRESS_URL);
+  const secret = normalizeText(env.WHATCHIMP_WEBHOOK_SECRET);
+  if (!endpoint || !secret) throw new Error("missing_bot_state_config");
+  const body = JSON.stringify(payload);
+  const timestamp = String(Date.now());
+  const signature = await hmacSha256Hex(secret, `${timestamp}.${body}`);
+  const response = await fetch(endpoint, {method: "POST", headers: {
+    "content-type": "application/json", "x-get-estimates-timestamp": timestamp,
+    "x-get-estimates-signature": `sha256=${signature}`,
+  }, body, signal: AbortSignal.timeout(8_000)});
+  const result = await response.json() as Record<string, unknown>;
+  if (!response.ok || result.ok !== true) throw new Error("bot_state_unavailable");
+  return result;
+}
+
+async function handleStatefulWhatChimp(payload: unknown, incoming: ReturnType<typeof extractWebhookMessage>, env: Env): Promise<Response> {
+  const record = payload && typeof payload === "object" ? payload as Record<string, unknown> : {};
+  const eventType = String(record.event ?? record.event_type ?? record.type ?? "").toLowerCase();
+  if (record.is_echo === true || record.from_me === true || record.direction === "outbound" || /status|delivery|read|sent|outgoing/.test(eventType)) {
+    return jsonResponse({ok: true, ignored: "non_customer_event"});
+  }
+  const phone = normalizeCustomerPhone(incoming.phone);
+  if (!/^\d{10,15}$/.test(phone) || !incoming.providerMessageId) {
+    return jsonResponse({ok: false, error: "customer_phone_and_message_id_required"}, {status: 422});
+  }
+  const contactIdentity = incoming.subscriberId || phone;
+  const contactKey = await hmacSha256Hex(env.WHATCHIMP_WEBHOOK_SECRET!, contactIdentity);
+  const context = {contactKey, eventId: incoming.providerMessageId};
+  const attachments = ["media_url", "image_url", "document_url", "audio_url", "attachment_url"]
+    .map(key => pickFirstStringDeep(payload, [key])).filter(value => /^https:\/\//.test(value));
+  let prepared: Record<string, unknown>;
+  try {
+    prepared = await botStateRequest(env, {action: "bot_prepare", ...context, phoneNumber: phone, inboundText: incoming.text, attachments, leadIntake: true});
+  } catch {
+    return jsonResponse({ok: false, error: "bot_state_unavailable"}, {status: 503});
+  }
+  if (prepared.duplicate || prepared.suppressed) return jsonResponse({ok: true, duplicate: !!prepared.duplicate, suppressed: !!prepared.suppressed});
+  const decision: ChatDecision = {mode: prepared.handoff ? "Support Team" : "AI Assistant", reply: String(prepared.reply || ""), handoff: prepared.handoff === true, reason: String(prepared.reason || "")};
+  let assigned = false;
+  if (decision.handoff) {
+    try { assigned = (await assignWhatChimpSupportTeam(env, incoming, decision)).assigned; }
+    catch { /* Saved queue remains visible to staff. Never claim assigned. */ }
+  }
+  let claim: Record<string, unknown>;
+  try {
+    claim = await botStateRequest(env, {action: "bot_delivery_claim", ...context, token: prepared.token, assigned, assignedMemberId: assigned ? env.WHATCHIMP_SUPPORT_TEAM_MEMBER_IDS : ""});
+  } catch { return jsonResponse({ok: false, error: "delivery_claim_unavailable"}, {status: 503}); }
+  if (claim.duplicate) return jsonResponse({ok: true, duplicate: true});
+  decision.reply = String(claim.reply || "");
+  let delivered = false;
+  try { delivered = (await sendWhatChimpReply(env, incoming, decision)).sent; } catch { /* Reconcile ambiguous delivery with staff, never blindly resend. */ }
+  try {
+    await botStateRequest(env, {action: "bot_complete", ...context, token: prepared.token, delivered});
+  } catch {
+    console.error(JSON.stringify({event: "whatchimp_bot_completion_pending", eventKey: await sha256Hex(incoming.providerMessageId)}));
+  }
+  console.log(JSON.stringify({event: "whatchimp_bot_v2_processed", handoff: decision.handoff, assigned, delivered}));
+  return jsonResponse({ok: true, handoff: decision.handoff, assigned, delivered});
+}
+
 async function handleWhatChimpWebhook(request: Request, env: Env) {
   const rawBody = await request.text();
   if (new TextEncoder().encode(rawBody).byteLength > MAX_WEBHOOK_BODY_BYTES) {
@@ -2184,8 +2250,10 @@ async function handleWhatChimpWebhook(request: Request, env: Env) {
   if (!(await verifyWhatChimpWebhook(request, rawBody, env))) {
     return jsonResponse({ ok: false, error: "invalid_webhook_signature" }, { status: 401 });
   }
-  const payload = JSON.parse(rawBody) as unknown;
+  let payload: unknown;
+  try { payload = JSON.parse(rawBody); } catch { return jsonResponse({ok:false,error:"invalid_json"},{status:400}); }
   const incoming = extractWebhookMessage(payload);
+  if (env.WHATCHIMP_FLOW_VERSION === "2") return handleStatefulWhatChimp(payload, incoming, env);
   const decision = await decideReply(incoming.text, env);
   const chatId = buildChatId(incoming.subscriberId || incoming.phone || "whatchimp");
   const ticketId = decision.handoff ? buildTicketId(chatId) : "";

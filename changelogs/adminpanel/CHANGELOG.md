@@ -4,6 +4,8 @@ This folder tracks day-wise changes for `apps/admin-panel`.
 
 ## Latest Entries
 
+- [2026-10-08](./2026-10-08.md) - Load Inspiration Gallery designs progressively and limit initial card rendering.
+
 - [2026-09-12](./2026-09-12.md) - Preserve catalog withdrawal behavior during calculator merge integration.
 
 - [2026-09-11](./2026-09-11.md) - Added configurable gauge and weight product pricing with saved calculations.

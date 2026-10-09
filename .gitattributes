@@ -1,0 +1,2 @@
+# Preserve document bytes and PDF cross-reference offsets on every platform.
+*.pdf -text -diff

@@ -2,6 +2,8 @@ import * as admin from "firebase-admin";
 import {logger} from "firebase-functions";
 import {defineSecret} from "firebase-functions/params";
 import {HttpsError, onCall} from "firebase-functions/v2/https";
+import {reconcileBotOperation} from "./whatchimp_bot_maintenance";
+import {saveInquiryForm, updateInquiry} from "./whatchimp_lead_service";
 
 const WHATCHIMP_API_TOKEN = defineSecret("WHATCHIMP_API_TOKEN");
 const WHATSAPP_PHONE_NUMBER_ID = defineSecret("WHATSAPP_PHONE_NUMBER_ID");
@@ -12,6 +14,22 @@ const supportRoles = new Set([
   "superadmin", "super_admin", "cto", "operationsmanager",
   "admin", "support", "cx",
 ]);
+
+export const updateWhatChimpLead = onCall(async request=>{
+  await requireSupportUser(request.auth?.uid);
+  try {
+    await updateInquiry(text(request.data?.leadId,40),text(request.data?.stage,40),request.auth!.uid,
+      request.data?.visitAt, text(request.data?.assignedTo,128)||undefined);
+    return {ok:true};
+  } catch(error) {throw new HttpsError("failed-precondition",error instanceof Error?error.message:"lead_update_failed");}
+});
+export const importWhatChimpLeadForm = onCall(async request=>{
+  await requireSupportUser(request.auth?.uid);
+  try {
+    await saveInquiryForm(text(request.data?.threadId,80),text(request.data?.formId,100),request.data?.fields || {},request.auth!.uid);
+    return {ok:true};
+  } catch(error) {throw new HttpsError("failed-precondition",error instanceof Error?error.message:"form_import_failed");}
+});
 
 function text(value: unknown, maxLength = 4000): string {
   return typeof value === "string" ? value.trim().slice(0, maxLength) : "";
@@ -31,6 +49,16 @@ async function requireSupportUser(uid: string | undefined): Promise<void> {
     throw new HttpsError("permission-denied", "A Support Desk account is required.");
   }
 }
+
+export const reviewWhatChimpBotOperation=onCall(async request=>{
+  await requireSupportUser(request.auth?.uid);
+  try {
+    await reconcileBotOperation(text(request.data?.operationId,100),text(request.data?.outcome,20),request.auth!.uid,text(request.data?.note,1000));
+    return {ok:true};
+  } catch {
+    throw new HttpsError("failed-precondition","Provide an operation awaiting review, an accepted/not_sent outcome and a review note.");
+  }
+});
 
 function secretConfig(): {apiToken: string; phoneNumberId: string} {
   const apiToken = WHATCHIMP_API_TOKEN.value();
@@ -231,6 +259,9 @@ export const runWhatChimpSubscriberAction = onCall(
       throw new HttpsError("invalid-argument", "The requested WhatChimp action is incomplete or unsupported.");
     }
     const provider = await providerPost(operation.path, {...base, ...operation.fields});
+    const sharedUpdate=action==="assignTeam"?{handlingMode:"human",botReplyEnabled:false,aiReplyEnabled:false,assignmentStatus:"assigned"}:
+      action==="resolve"?{status:"closed"}:action==="reopen"?{status:"open",handlingMode:"human",botReplyEnabled:false,aiReplyEnabled:false}:null;
+    if(sharedUpdate) await db.collection("support_threads").doc(threadId).set({...sharedUpdate,updatedAt:admin.firestore.FieldValue.serverTimestamp()},{merge:true});
     return {ok: true, action, message: text(provider.message, 300)};
   },
 );

@@ -29,6 +29,7 @@ import { auth, db, storage, functions, resolvedFirebaseConfig } from "./config";
 import { httpsCallable } from "firebase/functions";
 import { prepareProductImageFileForUpload } from "../utils/categoryImageUpload.js";
 import { collectAllFirestorePages } from "../utils/firestorePagination.js";
+import { loadGalleryProgressively } from "../utils/progressiveGallery.js";
 import { isCatalogWithdrawn } from "../utils/catalogLifecycle.js";
 import { computeWindowsBudgetPkrFromBidData } from "./windowBidBudget.js";
 import {
@@ -2840,13 +2841,27 @@ export async function ensureGalleryProductForPriceManagement(row) {
   return productRef.id;
 }
 
+export async function streamInspirationGalleryItems(options = {}) {
+  return loadGalleryProgressively(async ({ cursor, pageSize }) => {
+    let pageInfo;
+    const items = await listInspirationGalleryItems(pageSize, {
+      includeProducts: false,
+      hydrateLinkedProducts: true,
+      startAfterDoc: cursor,
+      onPage: (info) => { pageInfo = info; },
+    });
+    return { items, ...pageInfo };
+  }, options);
+}
+
 export async function listInspirationGalleryItems(maxItems = 500, options = {}) {
   const cap = Math.max(1, Number(maxItems) || 500);
   const pageSize = 500;
   const includeProducts = options?.includeProducts === true;
   const hydrateLinkedProducts = options?.hydrateLinkedProducts !== false;
   const galleryDocs = [];
-  let lastGalleryDoc = null;
+  let lastGalleryDoc = options.startAfterDoc ?? null;
+  let hasMore = true;
   while (galleryDocs.length < cap) {
     const pageLimit = Math.min(pageSize, cap - galleryDocs.length);
     const galleryQuery = lastGalleryDoc
@@ -2862,11 +2877,18 @@ export async function listInspirationGalleryItems(maxItems = 500, options = {}) 
           limit(pageLimit),
         );
     const galleryRes = await getDocs(galleryQuery);
-    if (galleryRes.empty) break;
+    if (galleryRes.empty) {
+      hasMore = false;
+      break;
+    }
     galleryDocs.push(...galleryRes.docs.filter((d) => !isCatalogWithdrawn(d.data())));
     lastGalleryDoc = galleryRes.docs[galleryRes.docs.length - 1] ?? null;
-    if (galleryRes.docs.length < pageLimit || !lastGalleryDoc) break;
+    if (galleryRes.docs.length < pageLimit || !lastGalleryDoc) {
+      hasMore = false;
+      break;
+    }
   }
+  options.onPage?.({ cursor: lastGalleryDoc, hasMore });
 
   const galleryItems = galleryDocs.map((d) => {
     const data = d.data();

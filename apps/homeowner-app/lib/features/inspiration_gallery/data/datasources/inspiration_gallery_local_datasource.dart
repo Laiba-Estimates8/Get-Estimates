@@ -105,41 +105,59 @@ class InspirationGalleryLocalDatasource {
         )..where((row) => row.localId.isNotIn(ids.toList()))).go();
       }
 
-      await _database.batch((batch) {
-        batch.insertAllOnConflictUpdate(
-          _database.homeownerInspirationGalleryRecords,
-          models
-              .map(
-                (model) => HomeownerInspirationGalleryRecordsCompanion.insert(
-                  localId: model.localId,
-                  sourceCollection: model.sourceCollection,
-                  sourceDocumentId: model.sourceDocumentId,
-                  title: model.title,
-                  tag: model.tag,
-                  allTagsJson: model.allTagsJson,
-                  displayTagsJson: model.displayTagsJson,
-                  description: model.description,
-                  category: model.category,
-                  categoryId: model.categoryId,
-                  subCategory: model.subCategory,
-                  subCategoryId: model.subCategoryId,
-                  galleryImageUrlsJson: model.galleryImageUrlsJson,
-                  architectureImageKindsJson: model.architectureImageKindsJson,
-                  architectureLayoutLockedJson:
-                      model.architectureLayoutLockedJson,
-                  aspectRatio: model.aspectRatio,
-                  isArchitecture: Value(model.isArchitecture),
-                  sourcePayloadJson: model.sourcePayloadJson,
-                  cachedAt: model.cachedAt,
-                  heroImageUrl: Value(model.heroImageUrl),
-                  fallbackImageUrl: Value(model.fallbackImageUrl),
-                  productId: Value(model.productId),
-                  sourceUpdatedAt: Value(model.sourceUpdatedAt),
-                ),
-              )
-              .toList(growable: false),
+      await upsertAll(models);
+    });
+  }
+
+  /// Keep the existing catalog visible, but never mark partial sync as complete.
+  Future<void> markRefreshIncomplete() async {
+    await _database
+        .update(_database.homeownerInspirationGalleryRecords)
+        .write(
+          HomeownerInspirationGalleryRecordsCompanion(
+            cachedAt: Value(DateTime.fromMillisecondsSinceEpoch(0)),
+          ),
         );
-      });
+  }
+
+  /// Insert a fetched page without deleting designs from other pages/categories.
+  Future<void> upsertAll(
+    List<HomeownerInspirationGalleryLocalModel> models,
+  ) async {
+    await _database.batch((batch) {
+      batch.insertAllOnConflictUpdate(
+        _database.homeownerInspirationGalleryRecords,
+        models
+            .map(
+              (model) => HomeownerInspirationGalleryRecordsCompanion.insert(
+                localId: model.localId,
+                sourceCollection: model.sourceCollection,
+                sourceDocumentId: model.sourceDocumentId,
+                title: model.title,
+                tag: model.tag,
+                allTagsJson: model.allTagsJson,
+                displayTagsJson: model.displayTagsJson,
+                description: model.description,
+                category: model.category,
+                categoryId: model.categoryId,
+                subCategory: model.subCategory,
+                subCategoryId: model.subCategoryId,
+                galleryImageUrlsJson: model.galleryImageUrlsJson,
+                architectureImageKindsJson: model.architectureImageKindsJson,
+                architectureLayoutLockedJson:
+                    model.architectureLayoutLockedJson,
+                aspectRatio: model.aspectRatio,
+                isArchitecture: Value(model.isArchitecture),
+                sourcePayloadJson: model.sourcePayloadJson,
+                cachedAt: model.cachedAt,
+                heroImageUrl: Value(model.heroImageUrl),
+                fallbackImageUrl: Value(model.fallbackImageUrl),
+                productId: Value(model.productId),
+                sourceUpdatedAt: Value(model.sourceUpdatedAt),
+              ),
+            )
+            .toList(growable: false),
+      );
     });
   }
 }

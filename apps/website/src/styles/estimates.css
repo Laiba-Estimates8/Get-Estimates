@@ -1841,6 +1841,22 @@
   transform: translateY(-2px);
   background: #f0efe9;
 }
+.est-furn-featured__resource {
+  margin: 16px 0 0;
+  max-width: 58ch;
+  color: rgba(255,255,255,.82);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.est-furn-featured__resource a {
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.est-furn-featured__resource a:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
 .est-furn-featured__stage {
   display: flex;
   justify-content: flex-end;

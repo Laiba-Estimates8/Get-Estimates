@@ -11,6 +11,7 @@ import 'package:office_suite/services/user_management_service.dart';
 import 'package:office_suite/theme/app_theme.dart';
 import 'package:office_suite/theme/breakpoints.dart';
 import 'package:office_suite/widgets/animated_card.dart';
+import 'package:office_suite/features/estimation_inquiry/presentation/inquiry_panel.dart';
 
 final _dateFmt = DateFormat('dd/MM/yyyy');
 
@@ -1655,6 +1656,8 @@ class _LeadDetailSheetState extends State<_LeadDetailSheet> {
               value: lead.address,
               icon: Icons.location_on_outlined,
             ),
+          if (RegExp(r'^GE-[A-F0-9]{16}$').hasMatch(lead.id))
+            InquiryPanel(leadId: lead.id, canEdit: widget.canEdit),
           _DetailRow(
             label: 'Assigned To',
             value: lead.assignedTo ?? 'Unassigned',

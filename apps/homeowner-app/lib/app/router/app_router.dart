@@ -65,10 +65,12 @@ import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/navigation/route_to_frame_instrumentation.dart';
 import 'package:app/features/auth/presentation/navigation/homeowner_auth_gate.dart';
 import 'package:flutter/foundation.dart';
+import 'package:app/features/layout_plans/layout_plans_feature.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 class AppRouter {
+  static const homeOwnerLayoutPlans = '/role/home-owner/layout-plans';
   static const homeOwnerAdminEstimate = '/homeowner/admin-estimate';
   static const splash = '/';
   static const testWatermark = '/debug/test-watermark';
@@ -454,6 +456,15 @@ class AppRouter {
         return const HomeOwnerSpaceDesignerPage();
       case homeOwnerExteriorPlotSizes:
         return const HomeOwnerExteriorPlotSizesPage();
+      case homeOwnerLayoutPlans:
+        return LayoutPlansFeature(
+          claimGuestDraft:
+              RouteArgs.boolValue(
+                RouteArgs.fromObject(arguments),
+                'claimGuestDraft',
+              ) ??
+              false,
+        );
       case homeOwnerCeilings:
         final args = RouteArgs.fromObject(arguments);
         return HomeOwnerCeilingsPage(

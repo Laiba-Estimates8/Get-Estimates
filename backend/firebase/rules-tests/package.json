@@ -3,6 +3,7 @@
   "private": true,
   "type": "commonjs",
   "scripts": {
+    "test:layout-plans": "firebase emulators:exec --config ../../../firebase.layout-test.json --project demo-get-estimates --only firestore,storage \"node layout-plans.test.js\"",
     "pretest": "npm --prefix ../functions run build",
     "test": "firebase emulators:exec --config ../../../firebase.rules-test.json --project demo-get-estimates --only firestore,storage \"node security-rules.test.js && node professional-regressions.test.js && node publishing-regressions.test.js && node projection-regressions.test.js && node lifecycle-regressions.test.js && node designer-kyc-cleanup.test.js && node designer-listing-deletion.test.js && node interconnectivity-regressions.test.js && node system-integration.test.js && node carousel-wiring.test.js\""
   },

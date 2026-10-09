@@ -17,12 +17,14 @@ export const SEO_SITE = {
 export const HOME_SEO = {
   path: "/",
   title: "Home Project Cost Estimates Pakistan | Get Estimates",
+  heading: "Home project estimates in Pakistan, made clear",
   description:
     "Plan gates, doors, windows, wardrobes, ceilings and room projects with cost estimate tools, design inspiration and fabricator bids across Pakistan.",
   image: "/home-space-designer.jpg",
   type: "website",
   changefreq: "weekly",
   priority: "1.0",
+  fallbackBodyHtml: `<main><article><h1>Home project estimates in Pakistan, made clear</h1><p>Plan gates, doors, windows, wardrobes, ceilings and room projects with preliminary cost tools, design inspiration and local fabricator bids across Pakistan.</p><p><a href="/inspiration-gallery/">Explore design inspiration</a> or <a href="/resources/home-project-planning-checklist/">prepare a clearer project brief</a>.</p></article></main>`,
 };
 
 export const STATIC_PAGE_SEO = {

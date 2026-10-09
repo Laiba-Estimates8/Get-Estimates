@@ -30,6 +30,11 @@ const Duration _firestoreGalleryFetchTimeout = Duration(seconds: 30);
 const int _completeGalleryReadPageSize = 80;
 const int _initialGalleryReadLimit = 80;
 
+typedef InspirationDocumentBatchCallback =
+    Future<void> Function(
+      List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+    );
+
 List<QueryDocumentSnapshot<Map<String, dynamic>>>? _cachedGalleryDocs;
 DateTime? _cachedGalleryDocsAt;
 Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>? _galleryDocsInFlight;
@@ -47,35 +52,44 @@ void invalidateActiveInspirationGalleryDocumentCache() {
 }
 
 Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
-fetchActiveInspirationGalleryDocuments({bool forceRefresh = false}) async {
+fetchActiveInspirationGalleryDocuments({
+  bool forceRefresh = false,
+  InspirationDocumentBatchCallback? onBatch,
+}) async {
   if (!forceRefresh &&
       _cachedGalleryDocs != null &&
       _cachedGalleryDocsAt != null &&
       DateTime.now().difference(_cachedGalleryDocsAt!) < _galleryDocsCacheTtl) {
+    await onBatch?.call(_cachedGalleryDocs!);
     return _cachedGalleryDocs!;
   }
 
   if (_galleryDocsInFlight != null) {
-    return _galleryDocsInFlight!;
+    final docs = await _galleryDocsInFlight!;
+    await onBatch?.call(docs);
+    return docs;
   }
 
-  _galleryDocsInFlight = _fetchActiveInspirationGalleryDocuments()
-      .then((docs) {
-        _cachedGalleryDocs = docs;
-        _cachedGalleryDocsAt = DateTime.now();
-        _galleryDocsInFlight = null;
-        return docs;
-      })
-      .catchError((Object e) {
-        _galleryDocsInFlight = null;
-        throw e;
-      });
+  _galleryDocsInFlight =
+      _fetchActiveInspirationGalleryDocuments(onBatch: onBatch)
+          .then((docs) {
+            _cachedGalleryDocs = docs;
+            _cachedGalleryDocsAt = DateTime.now();
+            _galleryDocsInFlight = null;
+            return docs;
+          })
+          .catchError((Object e) {
+            _galleryDocsInFlight = null;
+            throw e;
+          });
 
   return _galleryDocsInFlight!;
 }
 
 Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
-_fetchActiveInspirationGalleryDocuments() async {
+_fetchActiveInspirationGalleryDocuments({
+  InspirationDocumentBatchCallback? onBatch,
+}) async {
   final col = FirebaseFirestore.instance.collection('inspiration_gallery');
   final startedAt = DateTime.now();
   HomeownerLogger.repositoryLoadStart(
@@ -99,13 +113,18 @@ _fetchActiveInspirationGalleryDocuments() async {
       if (lastDocument != null) {
         pageQuery = pageQuery.startAfterDocument(lastDocument);
       }
-      final snapshot = await pageQuery.get().timeout(
-        _firestoreGalleryFetchTimeout,
-        onTimeout: () =>
-            throw TimeoutException('Firestore gallery fetch timed out'),
-      );
+      final snapshot = await pageQuery
+          .get(const GetOptions(source: Source.server))
+          .timeout(
+            _firestoreGalleryFetchTimeout,
+            onTimeout: () =>
+                throw TimeoutException('Firestore gallery fetch timed out'),
+          );
       if (snapshot.docs.isEmpty) break;
       docs.addAll(snapshot.docs);
+      await onBatch?.call(
+        snapshot.docs.where((doc) => _isActiveForGallery(doc.data())).toList(),
+      );
       lastDocument = snapshot.docs.last;
       if (snapshot.docs.length < _completeGalleryReadPageSize) {
         break;
@@ -161,35 +180,44 @@ _fetchActiveInspirationGalleryDocuments() async {
 }
 
 Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
-fetchActiveInspirationProductDocuments({bool forceRefresh = false}) async {
+fetchActiveInspirationProductDocuments({
+  bool forceRefresh = false,
+  InspirationDocumentBatchCallback? onBatch,
+}) async {
   if (!forceRefresh &&
       _cachedProductDocs != null &&
       _cachedProductDocsAt != null &&
       DateTime.now().difference(_cachedProductDocsAt!) < _galleryDocsCacheTtl) {
+    await onBatch?.call(_cachedProductDocs!);
     return _cachedProductDocs!;
   }
 
   if (_productDocsInFlight != null) {
-    return _productDocsInFlight!;
+    final docs = await _productDocsInFlight!;
+    await onBatch?.call(docs);
+    return docs;
   }
 
-  _productDocsInFlight = _fetchActiveInspirationProductDocuments()
-      .then((docs) {
-        _cachedProductDocs = docs;
-        _cachedProductDocsAt = DateTime.now();
-        _productDocsInFlight = null;
-        return docs;
-      })
-      .catchError((Object e) {
-        _productDocsInFlight = null;
-        throw e;
-      });
+  _productDocsInFlight =
+      _fetchActiveInspirationProductDocuments(onBatch: onBatch)
+          .then((docs) {
+            _cachedProductDocs = docs;
+            _cachedProductDocsAt = DateTime.now();
+            _productDocsInFlight = null;
+            return docs;
+          })
+          .catchError((Object e) {
+            _productDocsInFlight = null;
+            throw e;
+          });
 
   return _productDocsInFlight!;
 }
 
 Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
-_fetchActiveInspirationProductDocuments() async {
+_fetchActiveInspirationProductDocuments({
+  InspirationDocumentBatchCallback? onBatch,
+}) async {
   final col = FirebaseFirestore.instance.collection('products');
   final startedAt = DateTime.now();
   HomeownerLogger.repositoryLoadStart(
@@ -213,13 +241,18 @@ _fetchActiveInspirationProductDocuments() async {
       if (lastDocument != null) {
         pageQuery = pageQuery.startAfterDocument(lastDocument);
       }
-      final snapshot = await pageQuery.get().timeout(
-        _firestoreGalleryFetchTimeout,
-        onTimeout: () =>
-            throw TimeoutException('Firestore products fetch timed out'),
-      );
+      final snapshot = await pageQuery
+          .get(const GetOptions(source: Source.server))
+          .timeout(
+            _firestoreGalleryFetchTimeout,
+            onTimeout: () =>
+                throw TimeoutException('Firestore products fetch timed out'),
+          );
       if (snapshot.docs.isEmpty) break;
       docs.addAll(snapshot.docs);
+      await onBatch?.call(
+        snapshot.docs.where((doc) => _isActiveForGallery(doc.data())).toList(),
+      );
       lastDocument = snapshot.docs.last;
       if (snapshot.docs.length < _completeGalleryReadPageSize) {
         break;
@@ -278,6 +311,13 @@ typedef ActiveInspirationFirestoreSources = ({
   List<QueryDocumentSnapshot<Map<String, dynamic>>> galleryDocs,
   List<QueryDocumentSnapshot<Map<String, dynamic>>> productDocs,
 });
+
+typedef ActiveInspirationSourceLoader =
+    Future<ActiveInspirationFirestoreSources> Function({
+      bool forceRefresh,
+      bool includeProducts,
+      Future<void> Function(ActiveInspirationFirestoreSources batch)? onBatch,
+    });
 
 /// Fast first-paint read used when the local catalog is empty. The complete
 /// catalog is refreshed separately in the background by the repository.
@@ -338,6 +378,7 @@ _fetchInitialCollection(String collectionName) async {
 Future<ActiveInspirationFirestoreSources> fetchActiveInspirationSources({
   bool forceRefresh = false,
   bool includeProducts = true,
+  Future<void> Function(ActiveInspirationFirestoreSources batch)? onBatch,
 }) async {
   if (forceRefresh) {
     invalidateActiveInspirationGalleryDocumentCache();
@@ -346,6 +387,9 @@ Future<ActiveInspirationFirestoreSources> fetchActiveInspirationSources({
   if (!includeProducts) {
     final galleryDocs = await fetchActiveInspirationGalleryDocuments(
       forceRefresh: forceRefresh,
+      onBatch: onBatch == null
+          ? null
+          : (docs) => onBatch((galleryDocs: docs, productDocs: const [])),
     );
     return (
       galleryDocs: galleryDocs,
@@ -354,8 +398,18 @@ Future<ActiveInspirationFirestoreSources> fetchActiveInspirationSources({
   }
 
   final results = await Future.wait([
-    fetchActiveInspirationGalleryDocuments(forceRefresh: forceRefresh),
-    fetchActiveInspirationProductDocuments(forceRefresh: forceRefresh),
+    fetchActiveInspirationGalleryDocuments(
+      forceRefresh: forceRefresh,
+      onBatch: onBatch == null
+          ? null
+          : (docs) => onBatch((galleryDocs: docs, productDocs: const [])),
+    ),
+    fetchActiveInspirationProductDocuments(
+      forceRefresh: forceRefresh,
+      onBatch: onBatch == null
+          ? null
+          : (docs) => onBatch((galleryDocs: const [], productDocs: docs)),
+    ),
   ]);
   return (galleryDocs: results[0], productDocs: results[1]);
 }

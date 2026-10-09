@@ -30,6 +30,14 @@
       ],
       "rewrites": [
         {
+          "source": "/estimate-request",
+          "destination": "/index.html"
+        },
+        {
+          "source": "/estimate-request/**",
+          "destination": "/index.html"
+        },
+        {
           "source": "qr/**",
           "function": "trackSocialQr"
         },

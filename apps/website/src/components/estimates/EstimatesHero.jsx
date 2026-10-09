@@ -3,8 +3,8 @@ import { useEffect, useRef } from "react";
 const HERO_VIDEO = "/hero-video.mp4";
 const HERO_POSTER = "/home-space-designer.jpg";
 const HERO_VIDEO_PLAYBACK_RATE = 0.65;
-const APP_STORE_URL = "https://apps.apple.com/";
-const GOOGLE_PLAY_URL = "https://play.google.com/store/apps";
+const APP_STORE_URL = "https://apps.apple.com/pk/app/get-estimates/id6768656026";
+const GOOGLE_PLAY_URL = "https://play.google.com/store/apps/details?id=app.getestimates.hw";
 const APP_STORE_ICON = "/app-store-transparent.png";
 const GOOGLE_PLAY_ICON = "/playstore.png";
 

@@ -3,6 +3,7 @@ import {createHmac, timingSafeEqual} from "node:crypto";
 import {logger} from "firebase-functions";
 import {defineSecret} from "firebase-functions/params";
 import {onRequest} from "firebase-functions/v2/https";
+import {processBotAction} from "./whatchimp_bot_service";
 
 const WHATCHIMP_WEBHOOK_SECRET = defineSecret("WHATCHIMP_WEBHOOK_SECRET");
 
@@ -64,6 +65,16 @@ export const whatchimpConversationIngress = onRequest(
     }
 
     const body = (req.body ?? {}) as Record<string, unknown>;
+    if (typeof body.action === "string" && body.action.startsWith("bot_")) {
+      try {
+        const result = await processBotAction(body);
+        res.status(result.busy ? 409 : result.ok ? 200 : 400).json(result);
+      } catch {
+        logger.error("WhatChimp bot action failed", {action: body.action});
+        res.status(503).json({ok: false, error: "bot_state_unavailable"});
+      }
+      return;
+    }
     const contactKey = text(body.contactKey, 64).toLowerCase();
     if (!/^[a-f0-9]{64}$/.test(contactKey)) {
       res.status(400).json({error: "Invalid contact key"});
@@ -111,7 +122,7 @@ export const whatchimpConversationIngress = onRequest(
             customerName: "WhatsApp Customer",
             providerContactKey: contactKey,
             chatId,
-            supportTicketId: ticketId,
+            supportTicketId: ticketId || threadSnap.data()?.supportTicketId || "",
             lastMessage: inboundText || outboundText,
             unreadCount: inboundText ?
               admin.firestore.FieldValue.increment(1) :
@@ -120,9 +131,9 @@ export const whatchimpConversationIngress = onRequest(
               lastCustomerMessageAt: now,
               sessionExpiresAt: serviceWindowExpiry,
             } : {}),
-            handlingMode: handoff ? "human" : "ai",
-            botReplyEnabled: !handoff,
-            aiReplyEnabled: !handoff,
+            handlingMode: handoff ? "human" : threadSnap.data()?.handlingMode || "ai",
+            botReplyEnabled: handoff ? false : threadSnap.data()?.botReplyEnabled ?? true,
+            aiReplyEnabled: handoff ? false : threadSnap.data()?.aiReplyEnabled ?? true,
             lastDeliveryStatus: deliveryStatus,
             updatedAt: now,
             createdAt: threadSnap.data()?.createdAt ?? now,

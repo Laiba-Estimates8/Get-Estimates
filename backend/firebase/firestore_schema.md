@@ -1,5 +1,12 @@
 # Firestore Schema
 
+## Homeowner Layout Planning (2026-10-09; Rules Deployed)
+
+`layout_plan_requests` adds owner-private briefs, immutable version/response
+subcollections, and protected reference/delivery files. See
+[layout planning contract](layout-plans.md) for validation, statuses, staff delivery,
+idempotent submission and deployment prerequisites.
+
 ## Designer KYC Upload Leases (Not Deployed)
 
 New opt-in uploads use the durable `designer_kyc_upload_leases` ledger and atomic
@@ -500,3 +507,21 @@ That means undocumented new collections are not valid production backend contrac
 2. root indexes are reviewed
 3. this schema document is updated
 4. app compatibility is reviewed
+
+
+## 2026-09-18 - WhatsApp bot v2 and operation recovery (staged rollout)
+
+The shared bot contract adds private state/operation documents under existing server-only support_message_operations. Operation states are prepared, delivery_started, needs_review and complete. Private wa_maintenance_cursor stores bounded recovery pagination. Existing support_threads gain botFlowVersion, botService, botRequestSummary, botNeedsAttention, botOperationStatus, assignmentStatus, assignmentError, handoffReason and supportRating. Recovery audit notes use the existing internal_notes subcollection.
+
+A 15-minute scheduled function flags interrupted or failed sends older than two minutes without resending. The role-authorized reviewWhatChimpBotOperation callable records a staff-reviewed accepted/not_sent outcome and an audit note. Completed operation message bodies, decisions, tokens and review notes are redacted after 30 days; minimal deduplication tombstones remain, unresolved operations remain intact, and conversation/attachment retention is unchanged. The job processes 200 records per invocation with a durable cursor.
+
+Office Suite provider assignment/resolve/reopen actions mirror their successful outcome into shared thread ownership/status. Direct changes in the WhatChimp dashboard still require provider-event integration and are not automatically synchronized by this patch. No rules, indexes or Storage policy changes; existing root rules deny client access to control and destination records. See migrations/2026-09-18-001-whatchimp-bot-v2.md.
+
+## Estimation inquiry extension (local candidate)
+`leads/GE-{16 uppercase hex}` records are created in the same transaction as the final intake operation. Fields include customerName, phone, address, service, appInstalled, preferredTime, referencePhotos, conversationId, reference, sourceChannel=whatchimp, leadSource=Social media, assignedTo (Firebase UID, initially null), providerAssignedTo (provider ID, initially null), assignmentStatus, inquiryStage, legacy status, visitConfirmed, createdAt and updatedAt. Service uses the existing design/interior/architecture/estimate codes.
+
+`inquiryStage`: New Lead → Contacted → Visit Pending → Visit Scheduled → Visit Completed → Estimate Sent. Scheduling requires an assignee and a future visitAt timestamp. Changes are audited in support_threads/{id}/internal_notes. Preferred time is free text and is not a booking.
+
+Authenticated staff callable importWhatChimpLeadForm associates validated name/phone/site_address/app_installed/preferred_time with one explicit conversation and form ID. It refuses a different form association or a lead already saved. It is not a Meta webhook connector. updateWhatChimpLead validates stages and staff scheduling. No new client collection grants or indexes are introduced.
+
+No deployment of this extension has occurred. Provider callback verification, exact ad/form mapping, raw location mapping and new-project lifecycle acceptance remain release gates.

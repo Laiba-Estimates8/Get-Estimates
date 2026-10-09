@@ -1,4 +1,5 @@
 import 'dart:async' show StreamSubscription, unawaited;
+import 'package:app/features/layout_plans/presentation/widgets/plan_your_layout_button.dart';
 import 'package:app/shared/models/homeowner_subcategory_visibility.dart';
 
 import 'package:app/app/router/app_router.dart';
@@ -742,7 +743,9 @@ class _HomeOwnerInspirationGalleryPageState
       case 'space_designer':
       case 'ceilings':
         return _kRoomGallerySubCategoryOptions
-            .where((option) => isHomeownerSubcategoryVisible(categoryId, option.id))
+            .where(
+              (option) => isHomeownerSubcategoryVisible(categoryId, option.id),
+            )
             .toList(growable: false);
       default:
         return const [];
@@ -1139,7 +1142,6 @@ class _HomeOwnerInspirationGalleryPageState
       _filters = ['All', ...availableTags];
       _activeFilter = nextFilter;
       _loading = false;
-      _refreshing = false;
 
       if (usedRouteFallback) {
         _filterCategoryId = '';
@@ -1329,9 +1331,11 @@ class _HomeOwnerInspirationGalleryPageState
       }
 
       // Truly empty cache: must wait for network to get anything to show.
+      if (mounted) setState(() => _refreshing = true);
       await HomeownerInspirationGalleryFeatureAccess.refreshGalleryItems(
         forceRefresh: forceRefresh,
       );
+      if (mounted) setState(() => _refreshing = false);
       HomeownerLogger.repositoryLoadSuccess(
         feature: _feature,
         route: _route,
@@ -1363,7 +1367,7 @@ class _HomeOwnerInspirationGalleryPageState
         _loading = false;
         _refreshing = false;
         if (_items.isNotEmpty) {
-          _error = '';
+          _error = 'Some designs could not be loaded. Pull down to retry.';
         } else if (isInspirationGalleryFailedPrecondition(e)) {
           _error =
               'Search index is still building. Try again in a few minutes, or ask your admin to deploy Firestore indexes.';
@@ -1389,7 +1393,12 @@ class _HomeOwnerInspirationGalleryPageState
       final stale =
           await HomeownerInspirationGalleryFeatureAccess.isCacheStale();
       if (!stale || !mounted) return;
-      if (mounted) setState(() => _refreshing = true);
+      if (mounted) {
+        setState(() {
+          _refreshing = true;
+          _error = '';
+        });
+      }
       await HomeownerInspirationGalleryFeatureAccess.refreshGalleryItems();
       HomeownerLogger.repositoryLoadSuccess(
         feature: _feature,
@@ -1410,6 +1419,11 @@ class _HomeOwnerInspirationGalleryPageState
         stackTrace: st,
         fields: <String, Object?>{'source': 'background_stale_refresh'},
       );
+      if (mounted) {
+        setState(() {
+          _error = 'Some designs could not be loaded. Pull down to retry.';
+        });
+      }
     } finally {
       if (mounted) setState(() => _refreshing = false);
     }
@@ -2050,7 +2064,6 @@ class _HomeOwnerInspirationGalleryPageState
       _filterSubCategoryId,
       _filterSelectedTags.toList()..sort(),
       flowKind ?? '',
-      filteredItems.length,
     ].join('|');
     final paginationChanged = nextPaginationSignature != _paginationSignature;
     final effectiveVisibleLimit = paginationChanged
@@ -2114,6 +2127,16 @@ class _HomeOwnerInspirationGalleryPageState
                             child: _buildHeader(context, data),
                           ),
                           SizedBox(height: data.sy(12)),
+                          if (_isArchitectureGalleryRoute)
+                            Padding(
+                              padding: EdgeInsets.fromLTRB(
+                                data.sx(12),
+                                0,
+                                data.sx(12),
+                                data.sy(12),
+                              ),
+                              child: const PlanYourLayoutButton(),
+                            ),
                           Padding(
                             padding: EdgeInsets.symmetric(
                               horizontal: data.sx(8),

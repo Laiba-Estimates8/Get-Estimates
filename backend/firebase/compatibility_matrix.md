@@ -11,6 +11,16 @@
 
 ## App Compatibility Guidance
 
+### October 9 Layout Planning Rules Deployed; App Release Pending
+
+- New Homeowner Architecture entry depends on the new root Firestore and Storage
+  rules for `layout_plan_requests` and `layout_plans`. Both were deployed and read back on October 9; the app release is pending.
+- Existing Homeowner, Fabricator, Website and Office routes are unchanged; these
+  collections and paths are additive. No new composite indexes are needed.
+- Staff delivery uses the documented admin/support contract. A dedicated admin
+  delivery dashboard and push delivery notifications are not part of this app slice.
+- Local/emulator verification does not establish physical-device or live readiness.
+
 ### Pending September 10 Rollout
 
 - Deploy store verification/recovery functions and root rules before dependent client releases. Deploy `withdrawCatalogListing` before the updated Admin withdrawal client.
@@ -50,3 +60,15 @@ These remain app-specific and are not version-locked to the shared schema docume
 - iOS `GoogleService-Info.plist`
 - app-local web environment bootstrap
 - package ids, bundle ids, and platform capabilities
+
+
+## 2026-09-18 - WhatsApp bot v2 and operation recovery (staged rollout)
+
+The shared bot contract adds private state/operation documents under existing server-only support_message_operations. Operation states are prepared, delivery_started, needs_review and complete. Private wa_maintenance_cursor stores bounded recovery pagination. Existing support_threads gain botFlowVersion, botService, botRequestSummary, botNeedsAttention, botOperationStatus, assignmentStatus, assignmentError, handoffReason and supportRating. Recovery audit notes use the existing internal_notes subcollection.
+
+A 15-minute scheduled function flags interrupted or failed sends older than two minutes without resending. The role-authorized reviewWhatChimpBotOperation callable records a staff-reviewed accepted/not_sent outcome and an audit note. Completed operation message bodies, decisions, tokens and review notes are redacted after 30 days; minimal deduplication tombstones remain, unresolved operations remain intact, and conversation/attachment retention is unchanged. The job processes 200 records per invocation with a durable cursor.
+
+Office Suite provider assignment/resolve/reopen actions mirror their successful outcome into shared thread ownership/status. Direct changes in the WhatChimp dashboard still require provider-event integration and are not automatically synchronized by this patch. No rules, indexes or Storage policy changes; existing root rules deny client access to control and destination records. See migrations/2026-09-18-001-whatchimp-bot-v2.md.
+
+### Estimation inquiry candidate (not deployed)
+Existing lead readers retain legacy status fields. Office Suite inquiry panel additionally consumes inquiryStage, preferredTime, visitAt, providerAssignedTo and referencePhotos. Deploy updateWhatChimpLead before publishing the panel. Automatic Meta form import and authenticated provider callbacks are not yet connected; the Worker gate remains version 1.

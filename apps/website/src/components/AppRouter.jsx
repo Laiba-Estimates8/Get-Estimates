@@ -9,6 +9,7 @@ import { PrivacyPolicy } from "./legal/PrivacyPolicy";
 import { TermsConditions } from "./legal/TermsConditions";
 import { AccountDeletion } from "./legal/AccountDeletion";
 import { QrPortalPage } from "./QrPortalPage";
+import { EstimateRequestPage } from "./estimate-request/EstimateRequestPage";
 import { ChatWidget } from "./chat/ChatWidget";
 import { FabricatorPublicProfilePage } from "./profile/FabricatorPublicProfilePage";
 import { HOME_FAQS } from "../data/homeFaqs";
@@ -34,6 +35,7 @@ const KNOWN_ROUTES = new Set([
   "/inspiration-gallery",
   "/inspiration-gallery/details",
   "/qr-portal",
+  "/estimate-request",
 ]);
 
 function normalizeRoutePath(path = "/") {
@@ -90,6 +92,11 @@ export function AppRouter() {
 
   useEffect(() => {
     const seoByPath = {
+      "/estimate-request": {
+        title: "Request an Estimate | Get Estimates",
+        description: "Share your project measurements and requirements for Support to review.",
+        robots: "noindex,follow",
+      },
       "/privacy-policy": {
         ...getStaticPageSeo("/privacy-policy"),
         structuredData: [
@@ -230,6 +237,8 @@ export function AppRouter() {
     }
 
     switch (currentPath) {
+    case '/estimate-request':
+      return <EstimateRequestPage />;
     case '/privacy-policy':
       return (
         <div>
@@ -354,7 +363,7 @@ export function AppRouter() {
     <>
       {isPageLoading || !isKnownRoute ? <PageLoader /> : null}
       {renderPage()}
-      <ChatWidget />
+      {currentPath !== '/estimate-request' && <ChatWidget />}
     </>
   );
 }

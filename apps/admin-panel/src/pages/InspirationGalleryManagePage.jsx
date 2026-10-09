@@ -4,10 +4,9 @@ import { successfulWithdrawalIds } from "../utils/catalogLifecycle.js";
 import {
   deleteInspirationGalleryItem,
   backfillGalleryDescriptionHtml,
-  countInspirationGalleryItems,
   ensureGalleryProductForPriceManagement,
   getHomeownerCategoriesAdminView,
-  listInspirationGalleryItems,
+  streamInspirationGalleryItems,
   listProductsForPriceManagement,
   normalizeMaterialPricePerSqft,
   normalizeMaterialPricesByPillar,
@@ -39,8 +38,6 @@ import {
   toggleDraftCategoryTag,
 } from "../data/draftCategoryDisplayTags.js";
 import { buildWindowDraftTags, parseWindowDraftOptions, validateWindowDraftOptions } from "../utils/windowDraftMetadata.js";
-
-const INITIAL_GALLERY_FETCH_ITEMS = 120;
 
 function parseTagsInput(value) {
   return String(value ?? "")
@@ -842,12 +839,13 @@ function GalleryEditDraggableThumbnails({
 }
 
 function InspirationGalleryManagePage() {
-  const INITIAL_VISIBLE_GALLERY_ITEMS = 24;
+  const INITIAL_VISIBLE_GALLERY_ITEMS = 1000;
   const GALLERY_ITEMS_PER_BATCH = 24;
   const { userProfile } = useOutletContext() ?? {};
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
+  const galleryLoadGenerationRef = useRef(0);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [search, setSearch] = useState("");
@@ -907,53 +905,38 @@ function InspirationGalleryManagePage() {
   });
 
   const loadItems = useCallback(async () => {
+    const generation = ++galleryLoadGenerationRef.current;
+    const isCancelled = () => generation !== galleryLoadGenerationRef.current;
+    let receivedBatch = false;
     setLoading(true);
     setLoadingMore(false);
+    setPricingItemsLoaded("");
     setError("");
     try {
-      const galleryCountPromise = countInspirationGalleryItems();
-      const initialList = await listInspirationGalleryItems(INITIAL_GALLERY_FETCH_ITEMS, {
-        includeProducts: false,
-        hydrateLinkedProducts: true,
-      });
-      setItems(initialList);
-      setLoading(false);
-
-      const galleryCount = await galleryCountPromise;
-      if (galleryCount > initialList.length) {
-        setLoadingMore(true);
-        try {
-          const completeList = await listInspirationGalleryItems(Math.max(galleryCount, initialList.length), {
-            includeProducts: false,
-            hydrateLinkedProducts: true,
+      await streamInspirationGalleryItems({
+        isCancelled,
+        onBatch: (batch, { firstPage, hasMore }) => {
+          receivedBatch = true;
+          setItems((current) => {
+            if (firstPage) return batch;
+            const existingIds = new Set(current.map((row) => row.id));
+            return [...current, ...batch.filter((row) => !existingIds.has(row.id))];
           });
-          setItems(completeList);
-        } catch (err) {
-          setError(toFriendlyError(err, "Gallery loaded, but the remaining designs could not be refreshed."));
-        } finally {
-          setLoadingMore(false);
-        }
-      }
-
-      setPricingItemsLoading(true);
-      setPricingItems([]);
-      try {
-        const products = await listProductsForPriceManagement(5000, {
-          onBatch: (batch, loadedCount) => {
-            setPricingItems((current) => (loadedCount === batch.length ? batch : [...current, ...batch]));
-          },
-        });
-        setPricingItems(products);
-        setPricingItemsLoaded("direct_products_v2");
-      } catch (err) {
-        setError(toFriendlyError(err, "Gallery loaded, but product prices could not be refreshed."));
-      } finally {
-        setPricingItemsLoading(false);
-      }
+          setLoading(false);
+          setLoadingMore(hasMore);
+        },
+      });
     } catch (err) {
-      setError(toFriendlyError(err, "Failed to load gallery."));
+      if (!isCancelled()) {
+        setError(toFriendlyError(err, receivedBatch
+          ? "Gallery loaded, but the remaining designs could not be refreshed."
+          : "Failed to load gallery."));
+      }
     } finally {
-      setLoading(false);
+      if (!isCancelled()) {
+        setLoading(false);
+        setLoadingMore(false);
+      }
     }
   }, []);
 
@@ -970,6 +953,7 @@ function InspirationGalleryManagePage() {
       setPricingItems(list);
       setPricingItemsLoaded("direct_products_v2");
     } catch (err) {
+      setPricingItemsLoaded("failed");
       setError(toFriendlyError(err, "Failed to load product prices."));
     } finally {
       setPricingItemsLoading(false);
@@ -978,10 +962,11 @@ function InspirationGalleryManagePage() {
 
   useEffect(() => {
     loadItems();
+    return () => { galleryLoadGenerationRef.current += 1; };
   }, [loadItems]);
 
   useEffect(() => {
-    if (productPricesOpen && pricingItemsLoaded !== "direct_products_v2" && !pricingItemsLoading) {
+    if (productPricesOpen && pricingItemsLoaded === "" && !pricingItemsLoading) {
       loadPricingItems();
     }
   }, [productPricesOpen, pricingItemsLoaded, pricingItemsLoading, loadPricingItems]);
@@ -1180,7 +1165,10 @@ function InspirationGalleryManagePage() {
   );
 
   useEffect(() => {
-    setTagFilters((prev) => prev.filter((t) => tagOptions.includes(t)));
+    setTagFilters((prev) => {
+      const next = prev.filter((t) => tagOptions.includes(t));
+      return next.length === prev.length ? prev : next;
+    });
   }, [tagOptions]);
 
   const deferredSearch = useDeferredValue(search);
@@ -1209,17 +1197,7 @@ function InspirationGalleryManagePage() {
 
   useEffect(() => {
     setVisibleCount(INITIAL_VISIBLE_GALLERY_ITEMS);
-  }, [deferredSearch, categoryFilter, subCategoryFilter, tagFilters, items.length]);
-
-  useEffect(() => {
-    if (filteredItems.length <= visibleCount) return undefined;
-    const timer = window.setTimeout(() => {
-      startTransition(() => {
-        setVisibleCount((prev) => Math.min(filteredItems.length, prev + GALLERY_ITEMS_PER_BATCH));
-      });
-    }, 120);
-    return () => window.clearTimeout(timer);
-  }, [filteredItems.length, visibleCount]);
+  }, [deferredSearch, categoryFilter, subCategoryFilter, tagFilters]);
 
   const visibleItems = useMemo(
     () => filteredItems.slice(0, visibleCount),
@@ -1982,7 +1960,10 @@ function InspirationGalleryManagePage() {
           <button
             className="btn btn-accent shrink-0"
             type="button"
-            onClick={() => setProductPricesOpen((open) => !open)}
+            onClick={() => {
+              if (!productPricesOpen && pricingItemsLoaded === "failed") setPricingItemsLoaded("");
+              setProductPricesOpen((open) => !open);
+            }}
             aria-expanded={productPricesOpen}
           >
             {productPricesOpen ? "Close prices" : "Manage prices"}

@@ -12,6 +12,16 @@ This folder tracks day-wise changes for `apps/website`.
 
 ## Latest Entries
 
+- [2026-10-08](./2026-10-08.md) - Added official DHA Lahore bylaws and Lake City regulations-request resources to the house planning section; not deployed.
+- [2026-10-06](./2026-10-06.md) - Corrected and deployed homepage App Store and Google Play links; verified both app listings through browser clicks.
+- [2026-09-22](./2026-09-22.md) - Revalidated SEO health; 160 pending sitemap URLs remain blocked behind concurrent website work.
+- [2026-09-21](./2026-09-21.md) - Revalidated SEO health; deployment remains withheld to protect concurrent website work.
+- [2026-09-20](./2026-09-20.md) - Revalidated SEO health and withheld deployment to protect concurrent unreviewed website work.
+- [2026-09-19](./2026-09-19.md) - Deployed the crawler-visible homepage H1 and refreshed 4,400-URL production sitemap.
+- [2026-09-18](./2026-09-18.md) - Revalidated SEO health; the homepage H1 and expanded sitemap remain ready but blocked from deployment by Firebase authentication.
+- [2026-09-17](./2026-09-17.md) - Added a crawler-visible homepage H1 and concise server-delivered planning introduction, pending deployment.
+- [2026-09-16](./2026-09-16.md) - Revalidated SEO health; publishing refreshed snapshots remains blocked by missing Firebase authentication.
+- [2026-09-15](./2026-09-15.md) - Regenerated and audited current SEO snapshots; deployment is blocked by Firebase CLI authentication.
 - [2026-09-10](./2026-09-10.md) - Strengthened five estimate pages for a measured 30-day keyword ranking sprint.
 - [2026-09-09](./2026-09-09.md) - Issued the off-page SEO management report and refreshed, audited, and deployed current website SEO snapshots.
 - [2026-09-08](./2026-09-08.md) - Added public account-deletion guidance and aligned privacy and subscription terms with mobile release behavior.

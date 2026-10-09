@@ -950,3 +950,6 @@ export const notifyHomeownerOnFabricatorBid = onDocumentCreated(
 
 export {sendPushOnNotificationCreate} from "./notification_push";
 export {withdrawCatalogListing} from "./catalog_withdrawal";
+export {reviewWhatChimpBotOperation} from "./whatchimp_operations";
+export {updateWhatChimpLead, importWhatChimpLeadForm} from "./whatchimp_operations";
+export {reconcileWhatChimpBotOperations} from "./whatchimp_bot_schedule";

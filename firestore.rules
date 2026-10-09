@@ -1117,6 +1117,25 @@ service cloud.firestore {
     // Owners manage their own row; limited office/admin fallbacks keep sign-in
     // and internal directory flows working during role-claim lag.
     match /users/{uid} {
+      // Attendance pointers are a cache of an existing owner attendance record.
+      function validOwnAttendancePointer() {
+        let next = request.resource.data;
+        let id = next.get('activeAttendanceId', null);
+        return request.auth.uid == uid && isOfficeStaffPrimaryRole() &&
+          next.diff(resource.data).affectedKeys().hasOnly([
+            'activeAttendanceId', 'activeAttendanceStatus',
+            'activeAttendanceCheckIn', 'activeAttendanceUserId', 'updatedAt'
+          ]) && (
+            (id == null && next.get('activeAttendanceStatus', null) == null &&
+              next.get('activeAttendanceCheckIn', null) == null &&
+              next.get('activeAttendanceUserId', null) == null) ||
+            (id is string &&
+              get(/databases/$(database)/documents/attendance/$(id)).data.userId == uid &&
+              next.activeAttendanceUserId == uid &&
+              next.activeAttendanceStatus == get(/databases/$(database)/documents/attendance/$(id)).data.status &&
+              next.activeAttendanceCheckIn == get(/databases/$(database)/documents/attendance/$(id)).data.checkIn)
+          );
+      }
       function validIdentityWorkspace() {
         return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['architectWorkspace']) ||
           (request.resource.data.selectedRole == 'architect' &&
@@ -1175,6 +1194,7 @@ service cloud.firestore {
       );
       allow update: if isSignedIn() && (
         canManageOfficeUsers() ||
+        validOwnAttendancePointer() ||
         (
           request.auth.uid == uid &&
           request.resource.data.diff(resource.data).affectedKeys().hasOnly([
@@ -2371,7 +2391,18 @@ service cloud.firestore {
         request.auth.uid == verificationId &&
         request.resource.data.uid == request.auth.uid &&
         request.resource.data.fabricatorId == request.auth.uid &&
-        request.resource.data.status == resource.data.status &&
+        // Reviewed identity and evidence are immutable to the applicant.
+        resource.data.status in ['pending', 'rejected', 'verification_rejected', 'declined'] &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['createdAt']) &&
+        (
+          request.resource.data.status == resource.data.status ||
+          (
+            resource.data.status in ['rejected', 'verification_rejected', 'declined'] &&
+            request.resource.data.status == 'pending' &&
+            request.resource.data.updatedAt == request.time &&
+            !request.resource.data.diff(resource.data).affectedKeys().hasAny(['createdAt'])
+          )
+        ) &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'uid',
           'fabricatorId',
@@ -3219,6 +3250,100 @@ service cloud.firestore {
     // Credentials are never recorded; client accounts cannot alter audit evidence.
     match /office_security_audit/{document=**} {
       allow read, write: if false;
+    }
+
+    // Homeowner layout planning: clients submit briefs, staff deliver concepts.
+    match /layout_plan_requests/{planId} {
+      function owner() {
+        return isSignedIn() && resource.data.ownerUid == request.auth.uid;
+      }
+      function validBrief(b) {
+        return b is map && b.keys().hasOnly([
+          'city', 'width', 'depth', 'unit', 'roadSide', 'floors', 'bedrooms',
+          'bathrooms', 'kitchens', 'parking', 'household', 'budget', 'notes', 'preferences'
+        ]) && b.keys().hasAll([
+          'city', 'width', 'depth', 'unit', 'roadSide', 'floors', 'bedrooms',
+          'bathrooms', 'kitchens', 'parking', 'household', 'budget', 'notes', 'preferences'
+        ]) && b.city is string && b.city.size() > 0 && b.city.size() <= 100 &&
+          b.width is number && b.width > 0 && b.width <= 1000 &&
+          b.depth is number && b.depth > 0 && b.depth <= 1000 &&
+          b.unit in ['ft', 'm'] && b.roadSide in ['North', 'South', 'East', 'West', 'Not sure'] &&
+          b.floors is int && b.floors >= 1 && b.floors <= 4 &&
+          b.bedrooms is int && b.bedrooms >= 1 && b.bedrooms <= 20 &&
+          b.bathrooms is int && b.bathrooms >= 1 && b.bathrooms <= 20 &&
+          b.kitchens is int && b.kitchens >= 1 && b.kitchens <= 10 &&
+          b.parking is int && b.parking >= 0 && b.parking <= 10 &&
+          b.household is int && b.household >= 1 && b.household <= 50 &&
+          b.budget is string && b.budget.size() <= 100 &&
+          b.notes is string && b.notes.size() <= 3000 &&
+          b.preferences is string && b.preferences.size() <= 1000;
+      }
+      function validReference(p) {
+        return p is string && p.matches('layout_plans/' + request.auth.uid + '/' + planId + '/references/[^/]+');
+      }
+      function validReferences(r) {
+        return r is list && r.size() <= 5 &&
+          (r.size() < 1 || validReference(r[0])) && (r.size() < 2 || validReference(r[1])) &&
+          (r.size() < 3 || validReference(r[2])) && (r.size() < 4 || validReference(r[3])) &&
+          (r.size() < 5 || validReference(r[4]));
+      }
+      allow read: if owner() || isAdminOrSupport();
+      allow get: if isSignedIn() && resource == null;
+      allow create: if isSignedIn() && request.auth.token.firebase.sign_in_provider != 'anonymous' &&
+        request.resource.data.keys().hasOnly(['ownerUid', 'brief', 'references', 'status',
+          'createdAt', 'updatedAt', 'latestVersionId', 'responseNote', 'respondedVersionId']) &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        validBrief(request.resource.data.brief) && validReferences(request.resource.data.references) &&
+        request.resource.data.status == 'submitted' &&
+        request.resource.data.latestVersionId == '' && request.resource.data.responseNote == '' &&
+        request.resource.data.respondedVersionId == '' &&
+        request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time;
+      allow update: if (isAdminOrSupport() &&
+          request.resource.data.ownerUid == resource.data.ownerUid &&
+          request.resource.data.brief == resource.data.brief &&
+          request.resource.data.references == resource.data.references &&
+          request.resource.data.createdAt == resource.data.createdAt) ||
+        (owner() && resource.data.status == 'delivered' && resource.data.latestVersionId != '' &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'status', 'responseNote', 'respondedVersionId', 'updatedAt']) &&
+          request.resource.data.status in ['revision_requested', 'completed'] &&
+          request.resource.data.respondedVersionId == resource.data.latestVersionId &&
+          request.resource.data.responseNote is string && request.resource.data.responseNote.size() <= 3000 &&
+          (request.resource.data.status == 'completed' || request.resource.data.responseNote.size() > 0) &&
+          request.resource.data.updatedAt == request.time &&
+          existsAfter(/databases/$(database)/documents/layout_plan_requests/$(planId)/responses/$(resource.data.latestVersionId)) &&
+          getAfter(/databases/$(database)/documents/layout_plan_requests/$(planId)/responses/$(resource.data.latestVersionId)).data.status == request.resource.data.status &&
+          getAfter(/databases/$(database)/documents/layout_plan_requests/$(planId)/responses/$(resource.data.latestVersionId)).data.note == request.resource.data.responseNote &&
+          getAfter(/databases/$(database)/documents/layout_plan_requests/$(planId)/responses/$(resource.data.latestVersionId)).data.createdAt == request.time);
+      allow delete: if false;
+
+      match /versions/{versionId} {
+        function parent() { return get(/databases/$(database)/documents/layout_plan_requests/$(planId)).data; }
+        allow read: if isSignedIn() && (parent().ownerUid == request.auth.uid || isAdminOrSupport());
+        allow create: if isAdminOrSupport() &&
+          request.resource.data.keys().hasOnly(['title', 'notes', 'pdfPath', 'createdAt']) &&
+          request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 100 &&
+          request.resource.data.notes is string && request.resource.data.notes.size() <= 3000 &&
+          request.resource.data.pdfPath is string && request.resource.data.pdfPath.matches(
+            'layout_plans/' + parent().ownerUid + '/' + planId + '/deliveries/[^/]+[.]pdf') &&
+          request.resource.data.createdAt == request.time;
+        allow update, delete: if false;
+      }
+      match /responses/{versionId} {
+        function parent() { return get(/databases/$(database)/documents/layout_plan_requests/$(planId)).data; }
+        function nextParent() { return getAfter(/databases/$(database)/documents/layout_plan_requests/$(planId)).data; }
+        allow read: if isSignedIn() && (parent().ownerUid == request.auth.uid || isAdminOrSupport());
+        allow create: if isSignedIn() && parent().ownerUid == request.auth.uid &&
+          parent().status == 'delivered' && parent().latestVersionId == versionId &&
+          request.resource.data.keys().hasOnly(['status', 'note', 'createdAt']) &&
+          request.resource.data.status in ['revision_requested', 'completed'] &&
+          request.resource.data.note is string && request.resource.data.note.size() <= 3000 &&
+          (request.resource.data.status == 'completed' || request.resource.data.note.size() > 0) &&
+          nextParent().status == request.resource.data.status &&
+          nextParent().responseNote == request.resource.data.note &&
+          nextParent().respondedVersionId == versionId && request.resource.data.createdAt == request.time;
+        allow update, delete: if false;
+      }
     }
 
     // Default deny for any future collection until rules are defined.

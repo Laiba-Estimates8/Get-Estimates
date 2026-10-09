@@ -4,6 +4,14 @@ This folder tracks day-wise changes for `apps/homeowner-app`.
 
 ## Latest Entries
 
+- [2026-10-09](./2026-10-09.md) - Added Architecture layout requests with saved drafts, references, tracking and delivered PDF review; Firebase rules deployed, new app build pending.
+
+- [2026-10-08](./2026-10-08.md) - Reproduced the six-design Safety Grills preview, added progressive catalog loading with retry guidance, and built universal test APK 1.5.3 (42).
+
+- [2026-09-19](./2026-09-19.md) - Hardened Android startup against missing Flutter native-library failures.
+
+- [2026-09-18](./2026-09-18.md) - WhatsApp bot redesign candidate; live activation pending.
+
 - [2026-09-10](./2026-09-10.md) - Display live designer identity on product details.
 
 - [2026-09-09](./2026-09-09.md) - Installed the latest iOS simulator build and aligned Android promotion geometry with iPhone.

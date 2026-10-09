@@ -4,6 +4,8 @@ This folder tracks day-wise changes for `apps/fabricator-app`.
 
 ## Latest Entries
 
+- [2026-09-14](./2026-09-14.md) - Restored the local Fabricator Android release keystore and signing metadata path so the repo’s existing Gradle release gate can proceed to the next packaging step.
+
 - [2026-09-10](./2026-09-10.md) - Delivered complete gallery loading, faster verification uploads, and reliable photo/video status workflows.
 - [2026-09-09](./2026-09-09.md) - Removed the duplicate native logo frame, clarified professional role descriptions, moved WhatsApp OTP feedback inline, enabled simulator review login, aligned the shared inspiration journey, and matched Homeowner back-button styling.
 - [2026-09-07](./2026-09-07.md) - Added Projects scroll clearance above the navigation bar; rechecked local image AI, which remains unreliable.

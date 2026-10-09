@@ -5,6 +5,7 @@ import 'package:app/features/shell/presentation/widgets/home_owner_bottom_nav.da
 import 'package:app/shared/widgets/home_owner_mint_sheet_layout.dart';
 import 'package:app/shared/presentation/responsive_page.dart';
 import 'package:flutter/gestures.dart';
+import 'package:app/features/layout_plans/presentation/widgets/plan_your_layout_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -220,6 +221,8 @@ class _HomeOwnerExteriorPlotSizesPageState
                 data,
               ),
               children: [
+                const PlanYourLayoutButton(),
+                SizedBox(height: data.sy(16)),
                 for (var i = 0; i < _plots.length; i++) ...[
                   if (i > 0) SizedBox(height: data.sy(10)),
                   _PlotRowCard(

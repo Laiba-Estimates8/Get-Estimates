@@ -14,12 +14,14 @@ class InspirationGalleryCatalogRepositoryImpl
   InspirationGalleryCatalogRepositoryImpl({
     required this._localDatasource,
     this.minimumCompleteCatalogSize = 961,
+    this._loadSources = fetchActiveInspirationSources,
   });
 
   static const Duration cacheStaleAfter = Duration(hours: 6);
 
   final InspirationGalleryLocalDatasource _localDatasource;
   final int minimumCompleteCatalogSize;
+  final ActiveInspirationSourceLoader _loadSources;
   final CatalogRevision _revision = CatalogRevision();
   Future<void> _revisionRefresh = Future<void>.value();
   Future<void>? _refreshInFlight;
@@ -148,8 +150,12 @@ class InspirationGalleryCatalogRepositoryImpl
     final refresh = () async {
       final fetchedAt = DateTime.now();
       final revision = await _revision.read();
-      final sources = await fetchActiveInspirationSources(
+      await _localDatasource.markRefreshIncomplete();
+      final sources = await _loadSources(
         forceRefresh: forceRefresh,
+        onBatch: (batch) => _localDatasource.upsertAll(
+          _modelsFromSources(batch, DateTime.fromMillisecondsSinceEpoch(0)),
+        ),
       );
       await _replaceCachedSources(sources, cachedAt: fetchedAt);
       await _revision.markApplied(revision);
@@ -169,7 +175,24 @@ class InspirationGalleryCatalogRepositoryImpl
     DateTime? cachedAt,
   }) async {
     final cacheTimestamp = cachedAt ?? DateTime.now();
-    final models = <HomeownerInspirationGalleryLocalModel>[
+    final models = _modelsFromSources(sources, cacheTimestamp);
+    await _localDatasource.replaceAll(models);
+    final items = _buildBrowseItems(
+      models.map((model) => model.toEntity()).toList(growable: false),
+    );
+    InspirationRepository.replaceAll(
+      items
+          .where((item) => !item.isArchitecture)
+          .map(_toCompatibilityProduct)
+          .toList(growable: false),
+    );
+  }
+
+  List<HomeownerInspirationGalleryLocalModel> _modelsFromSources(
+    ActiveInspirationFirestoreSources sources,
+    DateTime cacheTimestamp,
+  ) {
+    return <HomeownerInspirationGalleryLocalModel>[
       ...sources.galleryDocs.map(
         (doc) => _mapRemoteDoc(
           doc: doc,
@@ -192,16 +215,6 @@ class InspirationGalleryCatalogRepositoryImpl
         ),
       ),
     ];
-    await _localDatasource.replaceAll(models);
-    final items = _buildBrowseItems(
-      models.map((model) => model.toEntity()).toList(growable: false),
-    );
-    InspirationRepository.replaceAll(
-      items
-          .where((item) => !item.isArchitecture)
-          .map(_toCompatibilityProduct)
-          .toList(growable: false),
-    );
   }
 
   @override

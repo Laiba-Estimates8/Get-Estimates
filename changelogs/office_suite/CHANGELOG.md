@@ -4,6 +4,8 @@ This folder tracks day-wise changes for `apps/office_suite`.
 
 ## Latest Entries
 
+- [2026-09-18](./2026-09-18.md) - WhatsApp bot redesign candidate; live activation pending.
+
 - [2026-09-10](./2026-09-10.md) - Preserved account restrictions during verification and retained Fabricator review history; cross-app audit and QA.
 
 - [2026-09-08](./2026-09-08.md) - Read-only August payroll and administrator logging review; historical change attribution remains unverified.

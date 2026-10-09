@@ -92,9 +92,10 @@ extensions.configure<ApplicationExtension> {
 
     packaging {
         jniLibs {
-            // Aligns with Android 15+ 16 KB page-size guidance (see android:extractNativeLibs="false").
-            // Legacy packaging can prevent proper JNI layout in the APK; disable unless a device fails install.
-            useLegacyPackaging = false
+            // Extract JNI libraries at install time. This avoids device-specific Flutter startup
+            // failures where the package loader cannot resolve libflutter.so from an ABI split.
+            // The shipped ELF files must still pass the Android 16 KB alignment release gate.
+            useLegacyPackaging = true
             // Vulkan validation layer from transitive 3D stacks is unused at runtime for this app.
             excludes += "**/libVkLayer_khronos_validation.so"
         }

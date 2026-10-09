@@ -1,5 +1,17 @@
 # Shared Firebase Schema Changelog
 
+## 2026-10-09 - Homeowner Layout Planning (Rules Deployed)
+
+- Added owner-private `layout_plan_requests` with validated briefs and immutable
+  delivered versions and homeowner responses. Requests use stable IDs for retry.
+- Added private JPEG/PNG references and immutable staff-delivered PDFs under
+  `layout_plans/{uid}/{requestId}` with explicit file-size limits.
+- Homeowners may accept or request revisions only for the current delivered
+  version through an atomic response/parent update. Staff prepares actual plans.
+- Root rules must be deployed before releasing the new Homeowner feature; no
+  new composite indexes, Cloud Functions, CORS or Hosting configuration required.
+- Contract: [layout-plans.md](layout-plans.md).
+
 ## 2026-09-10 - Role Policy And Store Recovery (Not Deployed)
 
 - Office user administration and password management now require active CTO/Admin/Super Admin, superseding the September 8 HR grant for these operations. Root user writes no longer inherit email/UID bypasses.
@@ -1162,3 +1174,14 @@ Owner explicitly approved area-based weight: height × width × quantity × kg/s
 ## 2026-09-11 - Labour Per Square Foot
 
 Current calculation inputs use charges.labour.mode per_sqft; labour total is value × height × width × quantity. Existing snapshot maps support the additive mode without changing root access rules. Discounts use the subtotal including labour. Historical totals remain unchanged.
+
+
+## 2026-09-18 - WhatsApp bot v2 and operation recovery (staged rollout)
+
+The shared bot contract adds private state/operation documents under existing server-only support_message_operations. Operation states are prepared, delivery_started, needs_review and complete. Private wa_maintenance_cursor stores bounded recovery pagination. Existing support_threads gain botFlowVersion, botService, botRequestSummary, botNeedsAttention, botOperationStatus, assignmentStatus, assignmentError, handoffReason and supportRating. Recovery audit notes use the existing internal_notes subcollection.
+
+A 15-minute scheduled function flags interrupted or failed sends older than two minutes without resending. The role-authorized reviewWhatChimpBotOperation callable records a staff-reviewed accepted/not_sent outcome and an audit note. Completed operation message bodies, decisions, tokens and review notes are redacted after 30 days; minimal deduplication tombstones remain, unresolved operations remain intact, and conversation/attachment retention is unchanged. The job processes 200 records per invocation with a durable cursor.
+
+Office Suite provider assignment/resolve/reopen actions mirror their successful outcome into shared thread ownership/status. Direct changes in the WhatChimp dashboard still require provider-event integration and are not automatically synchronized by this patch. No rules, indexes or Storage policy changes; existing root rules deny client access to control and destination records. See migrations/2026-09-18-001-whatchimp-bot-v2.md.
+
+- 2026-09-18: Local estimation inquiry extension adds optional fields to existing leads and support threads; no historical data backfill or rule/index change. Ordered staff stages and form-prefill association are implemented as authenticated callables. Not deployed; see firestore_schema.md and the bot contract.
