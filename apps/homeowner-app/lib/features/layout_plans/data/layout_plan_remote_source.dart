@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import '../domain/layout_plan.dart';
@@ -10,12 +11,15 @@ class LayoutPlanRemoteSource {
     FirebaseFirestore? firestore,
     FirebaseAuth? auth,
     FirebaseStorage? storage,
+    FirebaseFunctions? functions,
   }) : db = firestore ?? FirebaseFirestore.instance,
        auth = auth ?? FirebaseAuth.instance,
-       storage = storage ?? FirebaseStorage.instance;
+       storage = storage ?? FirebaseStorage.instance,
+       functions = functions ?? FirebaseFunctions.instance;
   final FirebaseFirestore db;
   final FirebaseAuth auth;
   final FirebaseStorage storage;
+  final FirebaseFunctions functions;
   String? get uid =>
       auth.currentUser?.isAnonymous == false ? auth.currentUser?.uid : null;
   Stream<String?> get ownerChanges => auth
@@ -86,6 +90,14 @@ class LayoutPlanRemoteSource {
       });
     });
     return ref.id;
+  }
+
+  Future<void> generateConcept(String owner, String requestId) async {
+    checkOwner(owner);
+    await functions.httpsCallable('generateHomeownerLayoutConcept').call({
+      'requestId': requestId,
+    });
+    checkOwner(owner);
   }
 
   Stream<List<LayoutPlanRequest>> watch(String owner) => requests

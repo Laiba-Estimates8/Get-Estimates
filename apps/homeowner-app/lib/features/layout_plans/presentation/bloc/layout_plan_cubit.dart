@@ -18,12 +18,15 @@ class LayoutPlanState {
     this.saved = false,
     this.signedIn = false,
     this.versionsLoading = false,
+    this.generating = false,
+    this.generationError,
   });
   final LayoutDraft? draft;
   final List<LayoutPlanRequest> requests;
   final List<LayoutPlanVersion> versions;
   final bool loading, busy, editing, saved, signedIn, versionsLoading;
-  final String? selectedId, error;
+  final bool generating;
+  final String? selectedId, error, generationError;
   LayoutPlanRequest? get selected {
     for (final request in requests) {
       if (request.id == selectedId) return request;
@@ -44,6 +47,9 @@ class LayoutPlanState {
     bool? saved,
     bool? signedIn,
     bool? versionsLoading,
+    bool? generating,
+    String? generationError,
+    bool clearGenerationError = false,
   }) => LayoutPlanState(
     draft: draft ?? this.draft,
     requests: requests ?? this.requests,
@@ -56,6 +62,8 @@ class LayoutPlanState {
     saved: saved ?? this.saved,
     signedIn: signedIn ?? this.signedIn,
     versionsLoading: versionsLoading ?? this.versionsLoading,
+    generating: generating ?? this.generating,
+    generationError: clearGenerationError ? null : generationError ?? this.generationError,
   );
 }
 
@@ -68,6 +76,7 @@ class LayoutPlanCubit extends Cubit<LayoutPlanState> {
   int _generation = 0;
   int _saveRevision = 0;
   String? _owner;
+  final Set<String> _generationAttempts = {};
   bool _active(int generation) => !isClosed && generation == _generation;
   String _message(Object e) => e is FormatException
       ? e.message
@@ -78,6 +87,7 @@ class LayoutPlanCubit extends Cubit<LayoutPlanState> {
   Future<void> initialize({bool claimGuestDraft = false}) async {
     final generation = ++_generation;
     _owner = repository.ownerUid;
+    _generationAttempts.clear();
     await _requests?.cancel();
     await _versions?.cancel();
     if (!_active(generation)) return;
@@ -265,6 +275,7 @@ class LayoutPlanCubit extends Cubit<LayoutPlanState> {
       if (!_active(generation)) return;
       emit(state.copy(busy: false, editing: false, selectedId: id));
       select(id);
+      unawaited(_generateConcept(id));
       final next = await LoadLayoutDraft(repository)();
       if (_active(generation)) emit(state.copy(draft: next, saved: false));
     } catch (e) {
@@ -284,6 +295,8 @@ class LayoutPlanCubit extends Cubit<LayoutPlanState> {
         selectedId: id,
         versions: [],
         versionsLoading: true,
+        generating: false,
+        clearGenerationError: true,
       ),
     );
     _versions = WatchLayoutPlans(repository)
@@ -298,6 +311,7 @@ class LayoutPlanCubit extends Cubit<LayoutPlanState> {
                   error: state.error,
                 ),
               );
+              _maybeGenerate(id, versions);
             }
           },
           onError: (Object e) {
@@ -311,6 +325,43 @@ class LayoutPlanCubit extends Cubit<LayoutPlanState> {
             }
           },
         );
+  }
+
+  void _maybeGenerate(String id, List<LayoutPlanVersion> versions) {
+    if (versions.isNotEmpty) return;
+    final request = state.selected;
+    if (request == null || request.id != id) return;
+    if (request.status != 'submitted' && request.status != 'in_design') return;
+    unawaited(_generateConcept(id));
+  }
+
+  Future<void> _generateConcept(String id) async {
+    if (!_generationAttempts.add(id)) return;
+    final generation = _generation;
+    if (_active(generation) && state.selectedId == id) {
+      emit(state.copy(generating: true, clearGenerationError: true));
+    }
+    try {
+      await GenerateLayoutConcept(repository)(id);
+    } catch (_) {
+      _generationAttempts.remove(id);
+      if (_active(generation) && state.selectedId == id) {
+        emit(state.copy(
+          generating: false,
+          generationError: 'We could not generate your concept. Check your connection and retry.',
+        ));
+      }
+      return;
+    }
+    if (_active(generation) && state.selectedId == id) {
+      emit(state.copy(generating: false));
+    }
+  }
+
+  Future<void> retryGeneration() async {
+    final id = state.selectedId;
+    if (id == null || state.generating) return;
+    await _generateConcept(id);
   }
 
   Future<void> respond({required bool accept, String note = ''}) async {

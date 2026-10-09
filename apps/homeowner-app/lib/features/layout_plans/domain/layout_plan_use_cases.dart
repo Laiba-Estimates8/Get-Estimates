@@ -31,6 +31,17 @@ class SubmitLayoutPlan {
   }
 }
 
+class GenerateLayoutConcept {
+  const GenerateLayoutConcept(this.repository);
+  final LayoutPlanRepository repository;
+  Future<void> call(String requestId) {
+    if (repository.ownerUid == null) {
+      throw StateError('Sign in to generate your layout concept.');
+    }
+    return repository.generateConcept(requestId);
+  }
+}
+
 class WatchLayoutPlans {
   const WatchLayoutPlans(this.repository);
   final LayoutPlanRepository repository;

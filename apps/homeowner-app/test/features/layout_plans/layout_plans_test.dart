@@ -27,7 +27,7 @@ class FakePlans implements LayoutPlanRepository {
   LayoutDraft draft = LayoutDraft(id: 'draft-1', brief: validBrief());
   List<LayoutPlanRequest> requests = [];
   List<LayoutPlanVersion> versions = [];
-  int submissions = 0, responses = 0;
+  int submissions = 0, responses = 0, generations = 0;
   bool failSubmit = false, failSave = false;
   Completer<String>? pendingSubmit;
   @override
@@ -50,6 +50,11 @@ class FakePlans implements LayoutPlanRepository {
     if (failSubmit) throw Exception('offline');
     if (pendingSubmit != null) return pendingSubmit!.future;
     return draft.id;
+  }
+
+  @override
+  Future<void> generateConcept(String requestId) async {
+    generations++;
   }
 
   @override
@@ -76,6 +81,17 @@ class FakePlans implements LayoutPlanRepository {
 }
 
 void main() {
+  test('submitted requirements automatically request a generated concept', () async {
+    final repo = FakePlans();
+    final cubit = LayoutPlanCubit(repo);
+    await cubit.initialize();
+    await cubit.submit();
+    await Future<void>.delayed(Duration.zero);
+    expect(repo.submissions, 1);
+    expect(repo.generations, 1);
+    await cubit.close();
+    await repo.dispose();
+  });
   test(
     'brief rejects non-finite dimensions, invalid counts and long notes',
     () {

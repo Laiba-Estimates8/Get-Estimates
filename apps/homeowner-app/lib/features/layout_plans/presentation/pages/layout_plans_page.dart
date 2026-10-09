@@ -612,7 +612,7 @@ class LayoutPlansPage extends StatelessWidget {
               color: i <= progress ? _green : Colors.grey,
             ),
             title: Text(
-              ['Submitted', 'In design', 'Under review', 'Ready for review'][i],
+              ['Submitted', 'Generating concept', 'Under review', 'Concept ready'][i],
             ),
           ),
         if (request.staffNote.isNotEmpty) _Notice(text: request.staffNote),
@@ -631,10 +631,27 @@ class LayoutPlansPage extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         if (state.versionsLoading) const LinearProgressIndicator(),
-        if (!state.versionsLoading && state.versions.isEmpty)
+        if (state.generating || request.status == 'in_design')
           const _Notice(
-            text:
-                'Your delivered layout will appear here after the team prepares and reviews it.',
+            text: 'Generating a preliminary concept from your requirements. This usually takes a short time.',
+          ),
+        if (state.generationError != null) ...[
+          _Notice(text: state.generationError!),
+          TextButton.icon(
+            onPressed: state.generating
+                ? null
+                : context.read<LayoutPlanCubit>().retryGeneration,
+            icon: const Icon(Icons.refresh),
+            label: const Text('Retry generation'),
+          ),
+        ],
+        if (!state.versionsLoading &&
+            !state.generating &&
+            state.generationError == null &&
+            state.versions.isEmpty &&
+            request.status == 'submitted')
+          const _Notice(
+            text: 'Your preliminary layout concept is being generated automatically from this brief.',
           ),
         for (final version in state.versions)
           Card(

@@ -19,6 +19,7 @@ export {uploadCatalogDraftMedia} from "./catalog_draft_media";
 export {changeOfficeEmployeePassword} from "./office_password_change";
 
 export {cleanupOrphanDesignerKycUploads} from "./designer_kyc_upload_cleanup";
+export {generateHomeownerLayoutConcept, autoGenerateHomeownerLayoutOnSubmit} from "./layout_plan_generation";
 
 export {
   syncDesignerPublicProjectionFromUser,

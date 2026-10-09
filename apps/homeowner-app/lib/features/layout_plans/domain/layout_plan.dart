@@ -172,9 +172,9 @@ class LayoutPlanRequest {
       const {
         'submitted': 'Submitted',
         'needs_information': 'Needs information',
-        'in_design': 'In design',
+        'in_design': 'Generating concept',
         'under_review': 'Under review',
-        'delivered': 'Ready for review',
+        'delivered': 'Concept ready',
         'revision_requested': 'Revision requested',
         'completed': 'Concept accepted',
       }[status] ??

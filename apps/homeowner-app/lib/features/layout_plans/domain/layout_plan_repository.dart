@@ -9,6 +9,7 @@ abstract interface class LayoutPlanRepository {
   Future<void> clearDraft();
   Future<LayoutReference?> pickReference();
   Future<String> submit(LayoutDraft draft);
+  Future<void> generateConcept(String requestId);
   Stream<List<LayoutPlanRequest>> watchRequests();
   Stream<List<LayoutPlanVersion>> watchVersions(String requestId);
   Future<void> respond(

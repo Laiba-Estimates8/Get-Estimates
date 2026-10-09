@@ -1,5 +1,14 @@
 # Shared Firebase Schema Changelog
 
+## 2026-10-09 - Automatic Homeowner Layout Concepts
+
+- Added an idempotent Cloud Function callable and Firestore create trigger that
+  generate one preliminary concept PDF per floor and publish an immutable version.
+- Existing owner-only reads and private Storage paths remain in force; the
+  generator uses Admin SDK and does not broaden client permissions.
+- Concepts are rule-based and labeled preliminary; they require professional
+  verification and are not construction drawings.
+
 ## 2026-10-09 - Homeowner Layout Planning (Rules Deployed)
 
 - Added owner-private `layout_plan_requests` with validated briefs and immutable

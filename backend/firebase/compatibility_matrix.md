@@ -11,14 +11,16 @@
 
 ## App Compatibility Guidance
 
-### October 9 Layout Planning Rules Deployed; App Release Pending
+### October 9 Layout Rules Deployed; Automatic Generator Pending
 
 - New Homeowner Architecture entry depends on the new root Firestore and Storage
   rules for `layout_plan_requests` and `layout_plans`. Both were deployed and read back on October 9; the app release is pending.
 - Existing Homeowner, Fabricator, Website and Office routes are unchanged; these
   collections and paths are additive. No new composite indexes are needed.
-- Staff delivery uses the documented admin/support contract. A dedicated admin
-  delivery dashboard and push delivery notifications are not part of this app slice.
+- New app builds call the App Check protected concept function for pending
+  requests; a Firestore create trigger covers new submissions if the app closes.
+- The deterministic PDF generator uses Admin SDK with existing private rules; no
+  new client write permissions or indexes are required.
 - Local/emulator verification does not establish physical-device or live readiness.
 
 ### Pending September 10 Rollout

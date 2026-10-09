@@ -49,6 +49,13 @@ class LayoutPlanRepositoryImpl implements LayoutPlanRepository {
   }
 
   @override
+  Future<void> generateConcept(String requestId) {
+    final owner = ownerUid;
+    if (owner == null) throw StateError('Sign in to generate your layout concept.');
+    return remote.generateConcept(owner, requestId);
+  }
+
+  @override
   Stream<List<LayoutPlanRequest>> watchRequests() =>
       ownerUid == null ? Stream.value([]) : remote.watch(ownerUid!);
   @override
