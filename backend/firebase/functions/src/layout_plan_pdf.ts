@@ -1,4 +1,6 @@
-/** Builds an intentionally schematic, rule-based residential layout concept PDF. */
+import {buildLayoutFloorPlan, PlanRoom, PlanFurniture} from "./layout_plan_geometry";
+
+/** Builds a dimensioned, rule-based residential floor-plan concept PDF. */
 export interface LayoutPlanBriefInput {
   city: string;
   width: number;
@@ -16,7 +18,7 @@ export interface LayoutPlanBriefInput {
 
 const PAGE_WIDTH = 595;
 const PAGE_HEIGHT = 842;
-const AUTO_VERSION = "rule-based-concept-v1";
+const AUTO_VERSION = "rule-based-concept-v4";
 
 function clean(value: unknown, max = 120): string {
   return String(value ?? "")
@@ -47,105 +49,216 @@ function line(commands: string[], x1: number, y1: number, x2: number, y2: number
   commands.push(`${width} w ${x1.toFixed(2)} ${y1.toFixed(2)} m ${x2.toFixed(2)} ${y2.toFixed(2)} l S`);
 }
 
-function countForFloor(total: number, floor: number, floors: number): number {
-  return Math.floor(total / floors) + (floor < total % floors ? 1 : 0);
+function rect(c: string[], x: number, y: number, w: number, h: number, fill = false): void {
+  c.push(`${x.toFixed(2)} ${y.toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re ${fill ? "f" : "S"}`);
 }
 
-function roomsForFloor(brief: LayoutPlanBriefInput, floor: number): string[] {
-  const rooms: string[] = [];
-  const bedroomCount = countForFloor(brief.bedrooms, floor, brief.floors);
-  const bathCount = countForFloor(brief.bathrooms, floor, brief.floors);
-  const kitchenCount = countForFloor(brief.kitchens, floor, brief.floors);
-  if (floor === 0) {
-    rooms.push("Entry / foyer", "Living area", "Dining area");
+function ellipse(c: string[], x: number, y: number, rx: number, ry: number): void {
+  const k = 0.55228475;
+  c.push(`${x + rx} ${y} m ${x + rx} ${y + ry * k} ${x + rx * k} ${y + ry} ${x} ${y + ry} c ${x - rx * k} ${y + ry} ${x - rx} ${y + ry * k} ${x - rx} ${y} c ${x - rx} ${y - ry * k} ${x - rx * k} ${y - ry} ${x} ${y - ry} c ${x + rx * k} ${y - ry} ${x + rx} ${y - ry * k} ${x + rx} ${y} c S`);
+}
+
+function dimension(value: number, unit: "ft" | "m"): string {
+  if (unit === "m") return `${Number(value.toFixed(2))} m`;
+  const inches = Math.round(value * 12);
+  return `${Math.floor(inches / 12)}'${inches % 12}"`;
+}
+
+function dim(c: string[], a: number, b: number, at: number, label: string, vertical = false): void {
+  c.push("0.55 G 0.35 g");
+  if (vertical) {
+    line(c, at, a, at, b, 0.35);
+    for (const y of [a, b]) line(c, at - 3, y - 2, at + 3, y + 2, 0.4);
+    const size = 7;
+    const y = (a + b) / 2 - label.length * size * 0.25;
+    c.push(`BT /F1 ${size} Tf 0 1 -1 0 ${(at - 5).toFixed(2)} ${y.toFixed(2)} Tm (${escapePdf(label)}) Tj ET`);
+  } else {
+    line(c, a, at, b, at, 0.35);
+    for (const x of [a, b]) line(c, x - 2, at - 3, x + 2, at + 3, 0.4);
+    text(c, label, (a + b) / 2, at + 5, 7, false, true);
   }
-  if (bedroomCount > 0) {
-    const start = Array.from({length: floor}, (_, i) => countForFloor(brief.bedrooms, i, brief.floors)).reduce((a, b) => a + b, 0) + 1;
-    rooms.push(bedroomCount === 1 ? `Bedroom ${start}` : `Bedrooms ${start}-${start + bedroomCount - 1}`);
+}
+
+function door(c: string[], x: number, y: number, d: number, inward: number, wall: number, horizontal = false): void {
+  // Cut the wall first; the leaf and quarter-circle swing show actual access.
+  c.push("1 G");
+  line(c, x, y, horizontal ? x + d : x, horizontal ? y : y + d, wall + 1.5);
+  c.push("0.4 G");
+  if (horizontal) {
+    line(c, x, y, x, y + inward * d, 0.6);
+    c.push(`0.45 w ${x + d} ${y} m ${x + d} ${y + inward * d * 0.5523} ${x + d * 0.5523} ${y + inward * d} ${x} ${y + inward * d} c S`);
+  } else {
+    line(c, x, y, x + inward * d, y, 0.6);
+    c.push(`0.45 w ${x} ${y + d} m ${x + inward * d * 0.5523} ${y + d} ${x + inward * d} ${y + d * 0.5523} ${x + inward * d} ${y} c S`);
   }
-  if (bathCount > 0) rooms.push(bathCount === 1 ? "Bathroom" : `${bathCount} bathrooms`);
-  if (kitchenCount > 0) rooms.push(kitchenCount === 1 ? "Kitchen" : `${kitchenCount} kitchens`);
-  if (floor === 0 && brief.parking > 0) {
-    rooms.push(brief.parking === 1 ? "Parking" : `${brief.parking} parking bays`);
+}
+
+function furniture(c: string[], f: PlanFurniture, x: number, y: number, scale: number): void {
+  const fx = x + f.x * scale, fy = y + f.y * scale, w = f.width * scale, h = f.depth * scale;
+  if (f.kind === "paving") {
+    c.push("0.75 G 0.3 w [2 2] 0 d");
+    rect(c, fx, fy, w, h);
+    c.push("[] 0 d 0.25 G");
+    const cx = fx + w / 2, top = fy + h * 0.5;
+    line(c, cx, fy + 2, cx, top, 0.7);
+    line(c, cx, top, cx - 3, top - 5, 0.7);
+    line(c, cx, top, cx + 3, top - 5, 0.7);
+    return;
   }
-  rooms.push(floor === 0 ? "Stair / circulation" : "Stair / landing");
-  if (floor > 0) rooms.push("Family lounge");
-  return rooms;
+  c.push("0.58 G 0.45 w");
+  rect(c, fx, fy, w, h);
+  switch (f.kind) {
+    case "bed":
+      rect(c, fx + 1.5, fy + h * 0.78, w - 3, h * 0.18);
+      line(c, fx, fy + h * 0.72, fx + w, fy + h * 0.72, 0.35); break;
+    case "sofa":
+      rect(c, fx + 2, fy + 2, w - 4, h - 4);
+      for (let i = 1; i < 3; i++)line(c, fx + 2, fy + h * i / 3, fx + w - 2, fy + h * i / 3, 0.3); break;
+    case "shower": line(c, fx, fy, fx + w, fy + h, 0.25); ellipse(c, fx + w / 2, fy + h / 2, 1, 1); break;
+    case "toilet": ellipse(c, fx + w / 2, fy + h * 0.4, w * 0.35, h * 0.3); line(c, fx, fy + h * 0.8, fx + w, fy + h * 0.8, 0.3); break;
+    case "sink": ellipse(c, fx + w / 2, fy + h / 2, w * 0.35, h * 0.3); break;
+    case "hob":
+      for (const cx of [fx + w * 0.28, fx + w * 0.72]) for (const cy of [fy + h * 0.28, fy + h * 0.72]) ellipse(c, cx, cy, w * 0.16, w * 0.16); break;
+    case "car":
+      rect(c, fx + w * 0.08, fy + h * 0.26, w * 0.84, h * 0.46);
+      line(c, fx, fy + h * 0.8, fx + w, fy + h * 0.8, 0.3); break;
+    case "stairs": {
+      const gap = w / 6, half = (w - gap) / 2;
+      for (let i = 1; i <= 9; i++) {
+        line(c, fx, fy + h * i / 10, fx + half, fy + h * i / 10, 0.35);
+        line(c, fx + half + gap, fy + h * i / 10, fx + w, fy + h * i / 10, 0.35);
+      }
+      line(c, fx + half, fy, fx + half, fy + h, 0.4); line(c, fx + half + gap, fy, fx + half + gap, fy + h, 0.4);
+      line(c, fx + half / 2, fy + 3, fx + half / 2, fy + h - 3, 0.6);
+      line(c, fx + half / 2, fy + h - 3, fx + half / 2 - 2, fy + h - 7, 0.6);
+      line(c, fx + half / 2, fy + h - 3, fx + half / 2 + 2, fy + h - 7, 0.6); break;
+    }
+    case "washer": ellipse(c, fx + w / 2, fy + h / 2, w * 0.35, h * 0.35); break;
+    case "wardrobe":
+      for (let i = 1; i < 3; i++)line(c, fx, fy + h * i / 3, fx + w, fy + h * i / 3, 0.3); break;
+    default: break;
+  }
+}
+
+function roomLabel(c: string[], room: PlanRoom, x: number, y: number, scale: number, unit: "ft" | "m"): void {
+  if (room.id.startsWith("side-")) return;
+  const px = x + room.labelX * scale, py = y + room.labelY * scale;
+  if (room.id === "airwell") {
+    c.push(`BT /F1 6 Tf 0 1 -1 0 ${px + 2} ${py - 14} Tm (${escapePdf(room.label)}) Tj ET`);
+    return;
+  }
+  const size = room.shortLabel ? 6 : 8;
+  const maxWidth = room.kind === "parking" ? room.width * scale * 0.35 : room.width * scale - 7;
+  const lines: string[] = [];
+  for (const word of room.label.split(" ")) {
+    const last = lines[lines.length - 1];
+    if (last && (last.length + word.length + 1) * size * 0.5 <= maxWidth) lines[lines.length - 1] += " " + word;
+    else lines.push(word);
+  }
+  c.push("0.12 g");
+  lines.forEach((value, i) => text(c, value, px, py - i * (size + 1), size, false, true));
+  if (["hall", "open-below"].includes(room.kind)) return;
+  const wall = room.outdoor ? 0 : unit === "m" ? 0.1524 : 0.5;
+  const area = Math.max(0, room.width - wall) * Math.max(0, room.depth - wall);
+  text(c, `${Math.round(area)} sq ${unit}`, px, py - lines.length * (size + 1), size - 0.5, false, true);
+  if (!room.shortLabel || room.kind === "entry") text(c, `${dimension(room.width - wall, unit)} x ${dimension(room.depth - wall, unit)}`, px, py - (lines.length + 1) * (size + 1), size - 1, false, true);
 }
 
 function pageContent(brief: LayoutPlanBriefInput, floor: number): string {
-  const commands: string[] = ["1 J 1 j", "0.12 G 0.12 g"];
+  const c: string[] = ["0 J 0 j", "0.12 G 0.12 g"];
   const city = clean(brief.city, 60) || "Home";
-  text(commands, "GET ESTIMATES | AUTOMATIC LAYOUT CONCEPT", 42, 800, 15, true);
-  text(commands, `Floor ${floor + 1} of ${brief.floors}`, 553, 800, 10, true, true);
-  line(commands, 42, 786, 553, 786, 1.2);
-  text(commands, `${city} - preliminary room arrangement`, 42, 764, 12, true);
-  text(commands, `Plot: ${brief.width} x ${brief.depth} ${brief.unit} | Road-facing: ${clean(brief.roadSide, 24)}`, 42, 744, 9);
-  text(commands, `Household: ${brief.household} | Requested floors: ${brief.floors}`, 42, 728, 9);
-  if (brief.preferences) text(commands, `Preference: ${clean(brief.preferences, 90)}`, 42, 710, 8);
+  text(c, "GET ESTIMATES", 42, 804, 11, true);
+  text(c, "RESIDENTIAL FLOOR PLAN", 42, 781, 18, true);
+  text(c, `Floor ${floor + 1} of ${brief.floors}`, 553, 785, 10, true, true);
+  line(c, 42, 768, 553, 768, 0.8);
+  text(c, `${city} - preliminary room arrangement`, 42, 748, 10);
+  text(c, `Plot: ${brief.width} x ${brief.depth} ${brief.unit} | Road-facing: ${clean(brief.roadSide, 24)}`, 42, 731, 9);
+  text(c, "PRELIMINARY CONCEPT | Dimensions and areas are approximate", 42, 714, 8, true);
 
-  const rooms = roomsForFloor(brief, floor);
-  const availableWidth = 430;
-  const availableHeight = 490;
-  const scale = Math.min(availableWidth / brief.width, availableHeight / brief.depth);
-  const plotWidth = brief.width * scale;
-  const plotHeight = brief.depth * scale;
-  const x = (PAGE_WIDTH - plotWidth) / 2;
-  const y = 166 + (availableHeight - plotHeight) / 2;
-  const columns = Math.max(1, Math.min(3, Math.ceil(Math.sqrt(rooms.length * brief.width / brief.depth))));
-  const rows = Math.ceil(rooms.length / columns);
-  const cellWidth = plotWidth / columns;
-  const cellHeight = plotHeight / rows;
-
-  text(commands, `${brief.width} ${brief.unit}`, PAGE_WIDTH / 2, y + plotHeight + 16, 9, false, true);
-  text(commands, `${brief.depth} ${brief.unit}`, x + plotWidth + 12, y + plotHeight / 2, 9, false, true);
-  commands.push("0.96 g");
-  commands.push(`${x.toFixed(2)} ${y.toFixed(2)} ${plotWidth.toFixed(2)} ${plotHeight.toFixed(2)} re f`);
-  commands.push("0.12 G 0.12 g 1.4 w");
-  commands.push(`${x.toFixed(2)} ${y.toFixed(2)} ${plotWidth.toFixed(2)} ${plotHeight.toFixed(2)} re S`);
-  for (let column = 1; column < columns; column++) {
-    line(commands, x + column * cellWidth, y, x + column * cellWidth, y + plotHeight, 1);
-  }
-  for (let row = 1; row < rows; row++) {
-    line(commands, x, y + row * cellHeight, x + plotWidth, y + row * cellHeight, 1);
-  }
-  rooms.forEach((room, index) => {
-    const column = index % columns;
-    const rowFromBottom = rows - 1 - Math.floor(index / columns);
-    const centerX = x + column * cellWidth + cellWidth / 2;
-    const centerY = y + rowFromBottom * cellHeight + cellHeight / 2;
-    const size = Math.max(7, Math.min(11, cellHeight / 5));
-    text(commands, room, centerX, centerY - size / 3, size, true, true);
-  });
-
-  if (brief.roadSide !== "Not sure") {
-    const side = brief.roadSide;
-    if (side === "North") {
-      line(commands, x, y + plotHeight + 28, x + plotWidth, y + plotHeight + 28, 1.4);
-      text(commands, "ROAD", PAGE_WIDTH / 2, y + plotHeight + 33, 8, true, true);
-    } else if (side === "South") {
-      line(commands, x, y - 26, x + plotWidth, y - 26, 1.4);
-      text(commands, "ROAD", PAGE_WIDTH / 2, y - 20, 8, true, true);
-    } else if (side === "East") {
-      line(commands, x + plotWidth + 31, y, x + plotWidth + 31, y + plotHeight, 1.4);
-      text(commands, "ROAD", x + plotWidth + 35, y + plotHeight / 2, 8, true, true);
-    } else if (side === "West") {
-      line(commands, x - 31, y, x - 31, y + plotHeight, 1.4);
-      text(commands, "ROAD", x - 27, y + plotHeight / 2, 8, true, true);
+  const plan = buildLayoutFloorPlan(brief, floor);
+  const scale = Math.min(410 / brief.width, 490 / brief.depth);
+  const pw = brief.width * scale, ph = brief.depth * scale;
+  const x = (PAGE_WIDTH - pw) / 2, y = 170 + (490 - ph) / 2;
+  const ft = brief.unit === "m" ? 0.3048 : 1;
+  const wall = Math.max(1.5, Math.min(5, 0.5 * ft * scale));
+  c.push("0.7 G 0.5 w");
+  rect(c, x, y, pw, ph);
+  for (const room of plan.rooms.filter(r => r.outdoor)) {
+    c.push("0.7 G 0.5 w"); rect(c, x + room.x * scale, y + room.y * scale, room.width * scale, room.depth * scale);
+    if (room.kind === "open-below") {
+      c.push("[2 3] 0 d");
+      line(c, x + room.x * scale + 2, y + room.y * scale + 2, x + (room.x + room.width) * scale - 2, y + (room.y + room.depth) * scale - 2, 0.3);
+      c.push("[] 0 d");
     }
   }
-
-  line(commands, 42, 100, 553, 100, 0.8);
-  text(commands, `Concept version ${AUTO_VERSION}`, 42, 82, 8);
-  text(commands, "Automatically generated from your brief. Room blocks are schematic and not construction drawings.", 42, 66, 8);
-  text(commands, "Confirm dimensions, structure, ventilation, setbacks and local approvals with a qualified architect/engineer.", 42, 52, 8);
-  return commands.join("\n");
+  c.push(`0 G ${wall} w`);
+  for (const room of plan.rooms.filter(r => !r.outdoor)) rect(c, x + room.x * scale, y + room.y * scale, room.width * scale, room.depth * scale);
+  for (const o of plan.openings) {
+    const ox = x + o.x * scale, oy = y + o.y * scale, length = o.width * scale;
+    if (o.kind === "door") {
+      door(c, ox, oy, length, o.inward, wall, o.horizontal);
+      if (floor === 0 && o.from === "porch" && o.to === "foyer") {
+        c.push("0.2 g");
+        text(c, `Main door ${dimension(o.width, brief.unit)}`, ox + length / 2, oy - ft * scale, 5.5, false, true);
+      }
+    }
+    else if (o.kind === "window") {
+      c.push("1 G"); line(c, ox, oy, o.horizontal ? ox + length : ox, o.horizontal ? oy : oy + length, wall + 2);
+      c.push("0.45 G");
+      for (const offset of [-wall / 2, 0, wall / 2]) line(c, o.horizontal ? ox : ox + offset, o.horizontal ? oy + offset : oy, o.horizontal ? ox + length : ox + offset, o.horizontal ? oy + offset : oy + length, 0.4);
+    } else {
+      c.push("1 G"); line(c, ox, oy, o.horizontal ? ox + length : ox, o.horizontal ? oy : oy + length, wall + 2);
+      if (o.kind === "gate") {c.push("0.45 G"); line(c, ox, oy, o.horizontal ? ox + length : ox, o.horizontal ? oy : oy + length, 0.35);}
+    }
+  }
+  for (const room of plan.rooms) {
+    for (const f of room.furniture) furniture(c, f, x, y, scale);
+    roomLabel(c, room, x, y, scale, brief.unit);
+  }
+  if (floor === 0) {
+    const pedestrian = plan.openings.find(o => o.from === "porch" && o.to === null && o.kind === "gate")!;
+    const vehicle = plan.openings.find(o => o.from === "front-left" && o.to === null && o.kind === "gate");
+    const entryX = x + (pedestrian.x + pedestrian.width / 2) * scale;
+    c.push("0.15 G 0.15 g");
+    line(c, entryX, y - 9, entryX, y - 1, 0.8);
+    line(c, entryX, y - 1, entryX - 2, y - 4, 0.8);
+    line(c, entryX, y - 1, entryX + 2, y - 4, 0.8);
+    text(c, "MAIN ENTRANCE", entryX, y - 18, 7, true, true);
+    if (vehicle) text(c, "Vehicle gate", x + (vehicle.x + vehicle.width / 2) * scale, y - 17, 6, false, true);
+  }
+  dim(c, x, x + pw, y - 31, dimension(brief.width, brief.unit));
+  dim(c, y, y + ph, x + pw + 24, dimension(brief.depth, brief.unit), true);
+  const side = 3 * ft;
+  const top = [0, side, brief.width / 2, brief.width - side, brief.width];
+  for (let i = 1; i < top.length; i++)dim(c, x + top[i - 1] * scale, x + top[i] * scale, y + ph + 22, dimension(top[i] - top[i - 1], brief.unit));
+  const boundaries = [...new Set(plan.rooms.filter(r => Math.abs(r.x - 3 * ft) < 0.0001 && !r.id.startsWith("side-")).flatMap(r => [r.y, r.y + r.depth]))].sort((a, b) => a - b);
+  for (let i = 1; i < boundaries.length; i++)dim(c, y + boundaries[i - 1] * scale, y + boundaries[i] * scale, x - 22, dimension(boundaries[i] - boundaries[i - 1], brief.unit), true);
+  if (brief.roadSide !== "Not sure") text(c, `FRONT / ROAD - ${brief.roadSide.toUpperCase()}`, PAGE_WIDTH / 2, y - 40, 8, true, true);
+  else text(c, "FRONT / ENTRY - road orientation to be confirmed", PAGE_WIDTH / 2, y - 40, 7, false, true);
+  if (brief.roadSide !== "Not sure") {
+    const directions: Record<string, [number, number]> = {South: [0, 1], North: [0, -1], East: [-1, 0], West: [1, 0]};
+    const [nx, ny] = directions[brief.roadSide] ?? [0, 1];
+    const cx = 540, cy = 660;
+    c.push("0.25 G 0.25 g"); line(c, cx, cy, cx + nx * 15, cy + ny * 15, 0.8);
+    line(c, cx + nx * 15, cy + ny * 15, cx + nx * 10 - ny * 3, cy + ny * 10 + nx * 3, 0.8);
+    line(c, cx + nx * 15, cy + ny * 15, cx + nx * 10 + ny * 3, cy + ny * 10 - nx * 3, 0.8);
+    text(c, "N", cx + nx * 23, cy + ny * 23 - 3, 8, true, true);
+  }
+  line(c, 42, 112, 553, 112, 0.6);
+  text(c, "REVISED SPACE PLANNING | Shared living zones and short private circulation", 42, 98, 8);
+  text(c, `Concept ${AUTO_VERSION} | Drawing fitted to page; use printed dimensions.`, 42, 84, 7);
+  const warning = "Draft assumes 3 ft side open strips. Setbacks, structure and site conditions need verification.";
+  text(c, clean(warning, 125), 42, 70, 7, true);
+  text(c, "Preliminary space study, not construction drawings. Areas allow an indicative 6-inch partition thickness.", 42, 56, 7);
+  text(c, "Confirm dimensions, structure, ventilation, setbacks and local approvals with a qualified architect/engineer.", 42, 42, 7);
+  return c.join("\n");
 }
 
 /** Returns a self-contained, multi-page PDF with one schematic page per floor. */
 export function buildLayoutConceptPdf(brief: LayoutPlanBriefInput): Buffer {
   const pageStreams = Array.from({length: brief.floors}, (_, floor) => pageContent(brief, floor));
-  const pageObjectIds = pageStreams.map((_, index) => 4 + index * 2);
+  // Objects 1-4 are the catalog, page tree and two fonts. Pages start at 5.
+  const pageObjectIds = pageStreams.map((_, index) => 5 + index * 2);
   const objects: string[] = [
     "<< /Type /Catalog /Pages 2 0 R >>",
     `<< /Type /Pages /Kids [${pageObjectIds.map((id) => `${id} 0 R`).join(" ")}] /Count ${pageStreams.length} >>`,

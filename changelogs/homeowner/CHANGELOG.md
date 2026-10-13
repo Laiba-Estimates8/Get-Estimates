@@ -4,6 +4,8 @@ This folder tracks day-wise changes for `apps/homeowner-app`.
 
 ## Latest Entries
 
+- [2026-10-13](./2026-10-13.md) - Prepared a proportioned two-floor layout correction for review after the deployed drawing update; recovered both pending layouts and prepared SMS login for build 44. Revised planning candidate, mobile rollout, gallery sync and App Review account/screenshots remain pending.
+
 - [2026-10-09](./2026-10-09.md) - Added Architecture layout requests with saved drafts, references, tracking and delivered PDF review; Firebase rules deployed, new app build pending.
 
 - [2026-10-08](./2026-10-08.md) - Reproduced the six-design Safety Grills preview, added progressive catalog loading with retry guidance, and built universal test APK 1.5.3 (42).

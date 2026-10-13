@@ -2,12 +2,16 @@ import 'dart:async';
 
 import 'package:app/features/auth/domain/models/homeowner_otp_failure.dart';
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 HomeownerOtpException mapHomeownerOtpException(
   Object error, {
   required String endpoint,
 }) {
   if (error is HomeownerOtpException) return error;
+  if (error is FirebaseAuthException) {
+    return HomeownerOtpException.phone(code: error.code, cause: error);
+  }
 
   if (error is FirebaseFunctionsException) {
     final code = error.code.trim().toLowerCase();

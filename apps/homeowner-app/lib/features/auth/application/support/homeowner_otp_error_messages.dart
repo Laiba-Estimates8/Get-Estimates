@@ -21,17 +21,17 @@ String homeownerOtpFailureMessage(
     case HomeownerOtpFailureReason.whatsappDelivery:
       return 'WhatsApp could not deliver the verification code right now. Please try again.';
     case HomeownerOtpFailureReason.invalidPhone:
-      return 'Enter a valid WhatsApp number and try again.';
+      return 'Enter a valid phone number and try again.';
     case HomeownerOtpFailureReason.otpExpired:
-      return 'This WhatsApp code has expired. Request a new code to continue.';
+      return 'This verification code has expired. Request a new code to continue.';
     case HomeownerOtpFailureReason.invalidOtp:
-      return 'The WhatsApp code is incorrect. Check it and try again.';
+      return 'The verification code is incorrect. Check it and try again.';
     case HomeownerOtpFailureReason.rateLimited:
       return 'Too many verification attempts. Please wait a few minutes before trying again.';
     case HomeownerOtpFailureReason.serverConfiguration:
       return 'Verification is temporarily unavailable. Please try again shortly.';
     case HomeownerOtpFailureReason.unknown:
     case null:
-      return 'We could not complete WhatsApp verification. Please try again.';
+      return 'We could not complete verification. Please try again.';
   }
 }

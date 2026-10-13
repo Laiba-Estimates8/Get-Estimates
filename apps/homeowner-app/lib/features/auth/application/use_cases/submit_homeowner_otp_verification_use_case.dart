@@ -2,7 +2,7 @@ import 'package:app/features/auth/application/models/homeowner_otp_result.dart';
 import 'package:app/features/auth/domain/models/homeowner_otp_auth_flow.dart';
 import 'package:app/features/auth/domain/models/otp_auth_resolution.dart';
 import 'package:app/features/auth/domain/repositories/homeowner_auth_repository.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:app/features/auth/domain/models/homeowner_otp_failure.dart';
 
 class SubmitHomeownerOtpVerificationUseCase {
   SubmitHomeownerOtpVerificationUseCase(this._repository);
@@ -23,9 +23,9 @@ class SubmitHomeownerOtpVerificationUseCase {
     if (channel == 'whatsapp') {
       final resolvedSessionId = (sessionId ?? '').trim();
       if (resolvedSessionId.isEmpty) {
-        throw FirebaseAuthException(
+        throw const HomeownerOtpException(
+          reason: HomeownerOtpFailureReason.otpExpired,
           code: 'session-expired',
-          message: 'Session expired. Please go back and resend.',
         );
       }
       final result = await _repository.verifyHybridOtp(
@@ -49,9 +49,9 @@ class SubmitHomeownerOtpVerificationUseCase {
     } else {
       final resolvedVerificationId = (verificationId ?? '').trim();
       if (resolvedVerificationId.isEmpty) {
-        throw FirebaseAuthException(
+        throw const HomeownerOtpException(
+          reason: HomeownerOtpFailureReason.otpExpired,
           code: 'session-expired',
-          message: 'Session expired. Please go back and resend.',
         );
       }
       final credential = _repository.createPhoneCredential(

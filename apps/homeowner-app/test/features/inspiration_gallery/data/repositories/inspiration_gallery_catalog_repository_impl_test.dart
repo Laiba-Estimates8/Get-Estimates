@@ -4,6 +4,7 @@ import 'package:app/core/persistence/database/app_database.dart';
 import 'package:app/features/inspiration_gallery/data/datasources/inspiration_gallery_local_datasource.dart';
 import 'package:app/features/inspiration_gallery/data/local_models/homeowner_inspiration_gallery_local_model.dart';
 import 'package:app/features/inspiration_gallery/data/repositories/inspiration_gallery_catalog_repository_impl.dart';
+import 'package:app/features/inspiration_gallery/domain/support/homeowner_category_tag_contract.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -202,6 +203,102 @@ void main() {
     );
 
     test(
+      'retains all categories across incremental gallery and product pages',
+      () async {
+        const categories = [
+          'architecture',
+          'space_designer',
+          'ceilings',
+          'railings',
+          'entrance_door',
+          'room_door',
+          'windows',
+          'main_gate',
+          'clothing_wardrobe',
+          'safety_grills',
+          'kitchen_cabinets',
+          'wardrobe_panels',
+        ];
+        await localDatasource.replaceAll([
+          cachedDesign('old-window', 'windows'),
+        ]);
+        final gallery = <GalleryDocument>[];
+        final products = <GalleryDocument>[];
+        repository = InspirationGalleryCatalogRepositoryImpl(
+          localDatasource: localDatasource,
+          minimumCompleteCatalogSize: 1,
+          loadSources:
+              ({
+                bool forceRefresh = false,
+                bool includeProducts = true,
+                onBatch,
+              }) async {
+                for (final category in categories) {
+                  final product = GalleryDocument(
+                    'product-$category',
+                    categoryId: category,
+                  );
+                  final design = GalleryDocument(
+                    'design-$category',
+                    productId: product.id,
+                    categoryId: category,
+                  );
+                  products.add(product);
+                  gallery.add(design);
+                  await onBatch!((
+                    galleryDocs: <GalleryDocument>[],
+                    productDocs: [product],
+                  ));
+                  await onBatch((
+                    galleryDocs: [design],
+                    productDocs: <GalleryDocument>[],
+                  ));
+                  final cached = await repository.getCachedGalleryItems();
+                  // Later pages must not erase categories already downloaded.
+                  expect(
+                    cached.map((row) => row.sourceDocumentId),
+                    containsAll(gallery.map((row) => row.id)),
+                  );
+                  final mapped = cached.singleWhere(
+                    (row) => row.localId == design.id,
+                  );
+                  final route = switch (category) {
+                    'kitchen_cabinets' => 'kitchen_wardrobe',
+                    'wardrobe_panels' => 'aluminum_panel',
+                    _ => category,
+                  };
+                  expect(
+                    HomeownerCategoryTagContract.matchesPromotedCategory(
+                      promotedCategoryId: route,
+                      categoryId: mapped.categoryId,
+                      subCategoryId: mapped.subCategoryId,
+                      tags: mapped.allTags,
+                    ),
+                    isTrue,
+                    reason: '$category must remain browsable after mapping',
+                  );
+                  expect(
+                    cached.where((row) => row.productId == product.id),
+                    hasLength(1),
+                  );
+                  expect(await repository.isCacheStale(), isTrue);
+                }
+                return (galleryDocs: gallery, productDocs: products);
+              },
+        );
+        await repository.refreshGalleryItems(forceRefresh: true);
+        final complete = await repository.getCachedGalleryItems();
+        expect(complete, hasLength(categories.length));
+        expect(
+          complete.map((row) => row.sourceDocumentId),
+          unorderedEquals(gallery.map((row) => row.id)),
+        );
+        expect(complete.where((row) => row.isArchitecture), hasLength(1));
+        expect(await repository.isCacheStale(), isFalse);
+      },
+    );
+
+    test(
       'gallery and product batches remain deduplicated while loading',
       () async {
         await localDatasource.replaceAll([
@@ -251,16 +348,21 @@ void main() {
 // ignore: subtype_of_sealed_class
 class GalleryDocument extends Fake
     implements QueryDocumentSnapshot<Map<String, dynamic>> {
-  GalleryDocument(this.id, {this.productId = ''});
+  GalleryDocument(
+    this.id, {
+    this.productId = '',
+    this.categoryId = 'safety_grills',
+  });
   @override
   final String id;
   final String productId;
+  final String categoryId;
   @override
   Map<String, dynamic> data() => {
     'title': id,
-    'categoryId': 'safety_grills',
+    'categoryId': categoryId,
     'status': 'active',
-    'tags': ['home_category:safety_grills'],
+    'tags': ['home_category:$categoryId'],
     'productId': productId,
     'imageUrl': 'https://example.com/grill.jpg',
   };

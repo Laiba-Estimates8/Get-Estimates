@@ -332,7 +332,10 @@ class HomeownerAuthRepositoryImpl implements HomeownerAuthRepository {
         stackTrace: stackTrace,
         fields: {'errorCode': _errorCodeOf(error)},
       );
-      rethrow;
+      throw mapHomeownerOtpException(
+        error,
+        endpoint: 'signInWithPhoneCredential',
+      );
     }
   }
 

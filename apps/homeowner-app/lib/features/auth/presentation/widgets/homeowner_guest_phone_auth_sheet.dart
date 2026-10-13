@@ -102,9 +102,7 @@ class HomeownerGuestPhoneAuthSheet extends StatefulWidget {
 }
 
 class HomeownerGuestAuthSheetResult {
-  const HomeownerGuestAuthSheetResult._({
-    required this.authenticated,
-  });
+  const HomeownerGuestAuthSheetResult._({required this.authenticated});
 
   const HomeownerGuestAuthSheetResult.dismissed()
     : this._(authenticated: false);
@@ -546,9 +544,9 @@ class _HomeownerGuestPhoneAuthSheetState
       'traceId': HomeownerLogger.ensureTraceId('auth'),
       'step': _step.name,
     });
-    Navigator.of(context).pop(
-      const HomeownerGuestAuthSheetResult.authenticated(),
-    );
+    Navigator.of(
+      context,
+    ).pop(const HomeownerGuestAuthSheetResult.authenticated());
   }
 
   Future<void> _handleSigninResolution(OtpAuthResolution resolution) async {
@@ -967,9 +965,20 @@ class _HomeownerGuestPhoneAuthSheetState
         const SizedBox(height: 12),
         _buildTermsRow(context, compact: true),
         const SizedBox(height: 14),
+        if (OtpChannelEntryOptions.showPhoneButton)
+          _buildPrimaryButton(
+            label: 'Send code by SMS',
+            isEnabled: _canSendPhone,
+            onTap: () => _submitPhone(preferredChannel: 'phone'),
+            isLoading: _isPhoneActionLoading('phone'),
+            icon: const Icon(Icons.sms_outlined, color: Colors.white),
+          ),
+        if (OtpChannelEntryOptions.showPhoneButton &&
+            OtpChannelEntryOptions.showWhatsappButton)
+          const SizedBox(height: 12),
         if (OtpChannelEntryOptions.showWhatsappButton)
           _buildPrimaryButton(
-            label: 'Send OTP',
+            label: 'Send code by WhatsApp',
             isEnabled: _canSendPhone,
             onTap: () => _submitPhone(),
             isLoading: _isPhoneActionLoading('whatsapp'),
@@ -1114,12 +1123,14 @@ class _HomeownerGuestPhoneAuthSheetState
           alignment: Alignment.centerRight,
           child: TextButton.icon(
             onPressed: _isLoading || _secondsRemaining > 0 ? null : _resendOtp,
-            icon: _buildWhatsappIcon(
-              size: 18,
-              color: _isLoading || _secondsRemaining > 0
-                  ? Theme.of(context).disabledColor
-                  : const Color(0xFF2F7C5C),
-            ),
+            icon: _otpChannel == 'phone'
+                ? const Icon(Icons.sms_outlined, size: 18)
+                : _buildWhatsappIcon(
+                    size: 18,
+                    color: _isLoading || _secondsRemaining > 0
+                        ? Theme.of(context).disabledColor
+                        : const Color(0xFF2F7C5C),
+                  ),
             label: Text(
               _secondsRemaining > 0
                   ? 'Resend OTP in ${_secondsRemaining}s'

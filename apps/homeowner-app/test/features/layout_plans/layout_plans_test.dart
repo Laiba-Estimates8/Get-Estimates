@@ -16,7 +16,7 @@ LayoutPlanRequest delivered({String status = 'delivered'}) => LayoutPlanRequest(
   brief: validBrief(),
   status: status,
   createdAt: DateTime(2026),
-  latestVersionId: 'v1',
+  latestVersionId: status == 'submitted' ? '' : 'v1',
 );
 
 class FakePlans implements LayoutPlanRepository {
@@ -81,17 +81,20 @@ class FakePlans implements LayoutPlanRepository {
 }
 
 void main() {
-  test('submitted requirements automatically request a generated concept', () async {
-    final repo = FakePlans();
-    final cubit = LayoutPlanCubit(repo);
-    await cubit.initialize();
-    await cubit.submit();
-    await Future<void>.delayed(Duration.zero);
-    expect(repo.submissions, 1);
-    expect(repo.generations, 1);
-    await cubit.close();
-    await repo.dispose();
-  });
+  test(
+    'submitted requirements automatically request a generated concept',
+    () async {
+      final repo = FakePlans();
+      final cubit = LayoutPlanCubit(repo);
+      await cubit.initialize();
+      await cubit.submit();
+      await Future<void>.delayed(Duration.zero);
+      expect(repo.submissions, 1);
+      expect(repo.generations, 1);
+      await cubit.close();
+      await repo.dispose();
+    },
+  );
   test(
     'brief rejects non-finite dimensions, invalid counts and long notes',
     () {
@@ -252,10 +255,11 @@ void main() {
     expect(find.text('View / download PDF'), findsNothing);
     expect(
       find.text(
-        'Your delivered layout will appear here after the team prepares and reviews it.',
+        'Your preliminary layout concept is being generated automatically from this brief.',
       ),
       findsOneWidget,
     );
+    expect(repo.generations, 1);
     await tester.pumpWidget(const SizedBox());
     await tester.runAsync(() async {
       await cubit.close();

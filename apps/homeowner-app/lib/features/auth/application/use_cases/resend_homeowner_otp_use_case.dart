@@ -3,6 +3,7 @@ import 'package:app/features/auth/application/models/homeowner_auth_navigation_t
 import 'package:app/features/auth/application/models/homeowner_otp_result.dart';
 import 'package:app/features/auth/domain/models/homeowner_otp_auth_flow.dart';
 import 'package:app/features/auth/domain/repositories/homeowner_auth_repository.dart';
+import 'start_homeowner_phone_verification_use_case.dart';
 
 class ResendHomeownerOtpUseCase {
   ResendHomeownerOtpUseCase(this._repository, [LocalStorageService? storage])
@@ -20,6 +21,22 @@ class ResendHomeownerOtpUseCase {
     required bool allowProfileCompletion,
     required bool phoneFallbackUnlocked,
   }) async {
+    if (currentChannel == 'phone') {
+      final result =
+          await StartHomeownerPhoneVerificationUseCase(_repository, _storage)(
+            phoneNumber: phoneNumber,
+            flow: flow,
+            fullName: fullName,
+            city: city,
+            allowProfileCompletion: allowProfileCompletion,
+            preferredChannel: 'phone',
+          );
+      return HomeownerOtpResult(
+        message: result.message,
+        navigation: result.navigation,
+        resolution: result.resolution,
+      );
+    }
     final hybridRequest = await _repository.requestHybridOtp(
       phoneNumber: phoneNumber,
       flow: flow.value,

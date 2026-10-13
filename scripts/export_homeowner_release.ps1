@@ -80,13 +80,15 @@ try {
     if ($SplitApk) {
       Write-Host 'Building Android split APKs (release, --split-per-abi)...' -ForegroundColor Cyan
       flutter build apk --release --split-per-abi
+      if ($LASTEXITCODE -ne 0) { throw "Flutter split APK build failed ($LASTEXITCODE); no artifacts exported." }
       $outDir = Join-Path (Get-Location) 'build\app\outputs\flutter-apk'
       if (-not (Test-Path $outDir)) {
         throw "APK output folder not found: $outDir"
       }
-      $apks = Get-ChildItem -Path $outDir -Filter 'app-*-release.apk' -File
-      if (-not $apks) {
-        throw "No per-ABI APKs (app-*-release.apk) under $outDir"
+      $apks = foreach ($abi in @('armeabi-v7a', 'arm64-v8a', 'x86_64')) {
+        $path = Join-Path $outDir "app-$abi-release.apk"
+        & (Join-Path $PSScriptRoot 'verify_homeowner_android_apk.ps1') -Apk $path -Version $Version -Abis @($abi) -SplitPerAbi
+        Get-Item -LiteralPath $path
       }
       foreach ($a in $apks) {
         $dest = Join-Path $AndroidDir $a.Name
@@ -97,10 +99,12 @@ try {
     else {
       Write-Host 'Building Android APK (release)...' -ForegroundColor Cyan
       flutter build apk --release
+      if ($LASTEXITCODE -ne 0) { throw "Flutter APK build failed ($LASTEXITCODE); no artifacts exported." }
       $apk = Join-Path (Get-Location) 'build\app\outputs\flutter-apk\app-release.apk'
       if (-not (Test-Path $apk)) {
         throw "APK not found at $apk"
       }
+      & (Join-Path $PSScriptRoot 'verify_homeowner_android_apk.ps1') -Apk $apk -Version $Version
       $dest = Join-Path $AndroidDir 'app-release.apk'
       Copy-Item -Path $apk -Destination $dest -Force
       Write-Host "Copied: $dest" -ForegroundColor Green
@@ -115,6 +119,7 @@ try {
     else {
       Write-Host 'Building iOS IPA (release)...' -ForegroundColor Cyan
       flutter build ipa --release
+      if ($LASTEXITCODE -ne 0) { throw "Flutter IPA build failed ($LASTEXITCODE); no artifacts exported." }
       $ipaDir = Join-Path (Get-Location) 'build\ios\ipa'
       if (-not (Test-Path $ipaDir)) {
         throw "IPA output folder not found: $ipaDir"

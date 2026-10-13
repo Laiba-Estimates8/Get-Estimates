@@ -3,6 +3,7 @@ import 'package:app/features/auth/application/models/homeowner_auth_navigation_t
 import 'package:app/features/auth/application/models/homeowner_phone_entry_result.dart';
 import 'package:app/features/auth/domain/models/homeowner_otp_auth_flow.dart';
 import 'package:app/features/auth/domain/repositories/homeowner_auth_repository.dart';
+import 'request_homeowner_sms_otp_use_case.dart';
 
 class StartHomeownerPhoneVerificationUseCase {
   StartHomeownerPhoneVerificationUseCase(
@@ -21,6 +22,9 @@ class StartHomeownerPhoneVerificationUseCase {
     bool allowProfileCompletion = false,
     String preferredChannel = 'whatsapp',
   }) async {
+    if (preferredChannel != 'whatsapp' && preferredChannel != 'phone') {
+      throw ArgumentError.value(preferredChannel, 'preferredChannel');
+    }
     await _storage.savePendingPhoneAuth(
       phoneNumber: phoneNumber,
       flow: flow.value,
@@ -29,12 +33,22 @@ class StartHomeownerPhoneVerificationUseCase {
       allowProfileCompletion: allowProfileCompletion,
     );
 
+    if (preferredChannel == 'phone') {
+      return RequestHomeownerSmsOtpUseCase(_repository, _storage)(
+        phoneNumber: phoneNumber,
+        flow: flow,
+        fullName: fullName,
+        city: city,
+        allowProfileCompletion: allowProfileCompletion,
+      );
+    }
+
     final result = await _repository.requestHybridOtp(
       phoneNumber: phoneNumber,
       flow: flow.value,
       requestedRole: 'homeowner',
       displayName: fullName,
-      preferredChannel: 'whatsapp',
+      preferredChannel: preferredChannel,
     );
 
     if (result.channel == 'whatsapp') {

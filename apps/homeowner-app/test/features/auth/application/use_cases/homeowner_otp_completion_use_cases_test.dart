@@ -14,6 +14,30 @@ void main() {
     uid: 'homeowner-1',
   );
 
+  test(
+    'manual SMS code signs in natively and finalizes exactly once',
+    () async {
+      final repository = _RecordingAuthRepository(
+        finalizeResolution: successfulResolution,
+      );
+      final result = await SubmitHomeownerOtpVerificationUseCase(repository)(
+        otp: '123456',
+        channel: 'phone',
+        phoneNumber: '+923001112233',
+        flow: HomeownerOtpAuthFlow.signin,
+        fullName: '',
+        city: '',
+        allowProfileCompletion: true,
+        verificationId: 'native-sms-id',
+      );
+      expect(repository.credentialRequests, [('native-sms-id', '123456')]);
+      expect(repository.phoneSignIns, 1);
+      expect(repository.finalizeRequests, hasLength(1));
+      expect(repository.customTokens, isEmpty);
+      expect(result.resolution, same(successfulResolution));
+    },
+  );
+
   test('WhatsApp server resolution is not finalized a second time', () async {
     final repository = _RecordingAuthRepository(
       hybridVerificationResult: const HybridOtpVerificationResult(
@@ -103,6 +127,8 @@ class _RecordingAuthRepository implements HomeownerAuthRepository {
   final OtpAuthResolution finalizeResolution;
   final List<String> customTokens = [];
   final List<OtpAuthFinalizeRequest> finalizeRequests = [];
+  final credentialRequests = <(String, String)>[];
+  int phoneSignIns = 0;
 
   @override
   Stream<User?> get authStateChanges => const Stream<User?>.empty();
@@ -115,7 +141,11 @@ class _RecordingAuthRepository implements HomeownerAuthRepository {
     required String verificationId,
     required String smsCode,
   }) {
-    throw UnimplementedError();
+    credentialRequests.add((verificationId, smsCode));
+    return PhoneAuthProvider.credential(
+      verificationId: verificationId,
+      smsCode: smsCode,
+    );
   }
 
   @override
@@ -145,7 +175,8 @@ class _RecordingAuthRepository implements HomeownerAuthRepository {
 
   @override
   Future<User> signInWithPhoneCredential(PhoneAuthCredential credential) {
-    throw UnimplementedError();
+    phoneSignIns++;
+    return Future.value(_PhoneUser());
   }
 
   @override
@@ -178,6 +209,8 @@ class _RecordingAuthRepository implements HomeownerAuthRepository {
     int? forceResendingToken,
   }) async {}
 }
+
+class _PhoneUser extends Fake implements User {}
 
 class _FakeUserCredential implements UserCredential {
   @override

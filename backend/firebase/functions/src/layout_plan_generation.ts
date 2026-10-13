@@ -3,6 +3,7 @@ import {logger} from "firebase-functions";
 import {onDocumentCreated} from "firebase-functions/v2/firestore";
 import {HttpsError, onCall} from "firebase-functions/v2/https";
 import {AUTO_LAYOUT_VERSION_ID, buildLayoutConceptPdf, LayoutPlanBriefInput} from "./layout_plan_pdf";
+import {LayoutPlanFeasibilityError} from "./layout_plan_geometry";
 
 if (!admin.apps.length) admin.initializeApp();
 
@@ -107,18 +108,26 @@ async function generateForRequest(planId: string, expectedOwner?: string): Promi
       return {status: "ready" as const, versionId: VERSION_ID};
     });
   } catch (error) {
+    const requiresPlanningReview = error instanceof LayoutPlanFeasibilityError;
     await db.runTransaction(async (transaction) => {
       const current = await transaction.get(ref);
       if (!current.exists) return;
       const data = current.data() ?? {};
       if (data.ownerUid === initial.ownerUid && data.status === "in_design" && !data.latestVersionId) {
         transaction.update(ref, {
-          status: "submitted",
-          autoGeneration: {status: "failed", version: VERSION_ID},
+          status: requiresPlanningReview ? "under_review" : "submitted",
+          autoGeneration: {
+            status: requiresPlanningReview ? "needs_review" : "failed",
+            version: VERSION_ID,
+            ...(requiresPlanningReview ? {reason: "template_constraints"} : {}),
+          },
           updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         });
       }
     });
+    if (requiresPlanningReview) {
+      throw new HttpsError("failed-precondition", error.message);
+    }
     logger.error("Automatic homeowner layout generation failed", {
       planId,
       errorType: error instanceof Error ? error.name : typeof error,
@@ -148,6 +157,16 @@ export const autoGenerateHomeownerLayoutOnSubmit = onDocumentCreated(
   {document: "layout_plan_requests/{planId}", retry: true, timeoutSeconds: 120, memory: "256MiB", maxInstances: 10},
   async (event) => {
     if (!event.data) return;
-    await generateForRequest(event.params.planId);
+    try {
+      await generateForRequest(event.params.planId);
+    } catch (error) {
+      // Invalid or unsupported briefs are permanent planning failures. Retrying
+      // the same create event cannot make the geometry fit; retain review state.
+      if (error instanceof HttpsError && error.code === "failed-precondition") {
+        logger.warn("Layout request requires planning review", {planId: event.params.planId});
+        return;
+      }
+      throw error;
+    }
   },
 );
