@@ -1,0 +1,3 @@
+META_APP_ID = 28612880348299663
+META_CLIENT_TOKEN = unconfigured
+#include? "MetaAppEvents.local.xcconfig"

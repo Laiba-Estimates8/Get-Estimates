@@ -965,17 +965,6 @@ class _HomeownerGuestPhoneAuthSheetState
         const SizedBox(height: 12),
         _buildTermsRow(context, compact: true),
         const SizedBox(height: 14),
-        if (OtpChannelEntryOptions.showPhoneButton)
-          _buildPrimaryButton(
-            label: 'Send code by SMS',
-            isEnabled: _canSendPhone,
-            onTap: () => _submitPhone(preferredChannel: 'phone'),
-            isLoading: _isPhoneActionLoading('phone'),
-            icon: const Icon(Icons.sms_outlined, color: Colors.white),
-          ),
-        if (OtpChannelEntryOptions.showPhoneButton &&
-            OtpChannelEntryOptions.showWhatsappButton)
-          const SizedBox(height: 12),
         if (OtpChannelEntryOptions.showWhatsappButton)
           _buildPrimaryButton(
             label: 'Send code by WhatsApp',

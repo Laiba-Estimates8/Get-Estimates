@@ -4,6 +4,10 @@ This folder tracks day-wise changes for `apps/fabricator-app`.
 
 ## Latest Entries
 
+- [2026-10-16](./2026-10-16.md) - Aligned dedicated reviewer verification to canonical approved status; public listing remains hidden.
+
+- [2026-10-15](./2026-10-15.md) - Prepared iPad simulator App Review tests and a private dedicated Fabricator reviewer account; runtime result recorded in the daily entry.
+
 - [2026-09-14](./2026-09-14.md) - Restored the local Fabricator Android release keystore and signing metadata path so the repo’s existing Gradle release gate can proceed to the next packaging step.
 
 - [2026-09-10](./2026-09-10.md) - Delivered complete gallery loading, faster verification uploads, and reliable photo/video status workflows.

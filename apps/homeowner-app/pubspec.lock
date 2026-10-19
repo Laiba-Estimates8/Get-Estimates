@@ -33,6 +33,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.0.3"
+  app_tracking_transparency:
+    dependency: "direct main"
+    description:
+      name: app_tracking_transparency
+      sha256: "1f71f4d8402552fbf8b191d4edab301f233c1af794878b7bc56c708470ffd74c"
+      url: "https://pub.dev"
+    source: hosted
+    version: "2.0.6+1"
   ar_flutter_plugin_2:
     dependency: "direct main"
     description:
@@ -487,6 +495,14 @@ packages:
       relative: true
     source: path
     version: "1.0.0"
+  facebook_app_events:
+    dependency: "direct main"
+    description:
+      name: facebook_app_events
+      sha256: "212a389584b0065754f48e8758de3c982b87e9c2eba66d80e2be772606e8b13c"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.31.0"
   fake_async:
     dependency: transitive
     description:

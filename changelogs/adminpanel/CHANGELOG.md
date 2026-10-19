@@ -4,6 +4,8 @@ This folder tracks day-wise changes for `apps/admin-panel`.
 
 ## Latest Entries
 
+- [2026-10-13](./2026-10-13.md) - Fix seven reported admin issues and add material price alerts with an updated verification report.
+
 - [2026-10-08](./2026-10-08.md) - Load Inspiration Gallery designs progressively and limit initial card rendering.
 
 - [2026-09-12](./2026-09-12.md) - Preserve catalog withdrawal behavior during calculator merge integration.

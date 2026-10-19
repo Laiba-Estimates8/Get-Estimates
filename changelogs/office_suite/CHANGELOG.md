@@ -4,6 +4,10 @@ This folder tracks day-wise changes for `apps/office_suite`.
 
 ## Latest Entries
 
+- [2026-10-16](./2026-10-16.md) - Corrected the dedicated demo reviewer verification badge to Approved.
+
+- [2026-10-12](./2026-10-12.md) - Backfilled 30 site visits and 11 follow-up flags into Google Sheets; continuous sync remains inactive.
+
 - [2026-09-18](./2026-09-18.md) - WhatsApp bot redesign candidate; live activation pending.
 
 - [2026-09-10](./2026-09-10.md) - Preserved account restrictions during verification and retained Fabricator review history; cross-app audit and QA.

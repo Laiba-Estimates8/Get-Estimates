@@ -2753,6 +2753,12 @@ service cloud.firestore {
       allow update: if false;
     }
 
+    // Server-created price audit alerts shared by signed-in platform admins.
+    match /admin_price_notifications/{notificationId} {
+      allow read: if isSignedIn() && (isAdminIncludingProjectUid() || isEmailSuperAdmin());
+      allow write: if false;
+    }
+
     match /notifications/{notificationId} {
       allow get: if isSignedIn() && (
         notificationOwnedByCaller(resource.data) ||

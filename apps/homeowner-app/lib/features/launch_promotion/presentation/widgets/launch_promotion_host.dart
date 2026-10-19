@@ -12,12 +12,14 @@ class LaunchPromotionHost extends StatefulWidget {
     required this.homePath,
     required this.explorePath,
     required this.child,
+    this.beforePromotion,
   });
 
   final GoRouter router;
   final String homePath;
   final String explorePath;
   final Widget child;
+  final Future<void> Function(BuildContext context)? beforePromotion;
 
   @override
   State<LaunchPromotionHost> createState() => _LaunchPromotionHostState();
@@ -69,6 +71,12 @@ class _LaunchPromotionHostState extends State<LaunchPromotionHost>
 
   Future<void> _showPromotion(NavigatorState navigator) async {
     _dialogOpen = true;
+    try {
+      await widget.beforePromotion?.call(navigator.context);
+    } catch (_) {
+      // Optional startup preferences cannot prevent navigation or promotions.
+    }
+    if (!mounted || !navigator.mounted) return;
     _cubit.presented();
     final explore = await navigator.push<bool>(
       DialogRoute<bool>(

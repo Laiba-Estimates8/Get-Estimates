@@ -4,6 +4,7 @@ import {readFileSync} from "node:fs";
 import {join} from "node:path";
 import {createRequire} from "node:module";
 import {runInNewContext} from "node:vm";
+import {AUTO_LAYOUT_VERSION_ID} from "../layout_plan_pdf";
 
 const brief = {city: "Lahore", width: 35, depth: 70, unit: "ft", roadSide: "Not sure", floors: 2, bedrooms: 4, bathrooms: 3, kitchens: 1, parking: 1, household: 4};
 class TestHttpsError extends Error {constructor(public code: string, message: string) {super(message);} }
@@ -50,11 +51,11 @@ function harness(overrides: RecordData = {}, uploadFails = false, requestOverrid
   return {request, versions, uploads, trigger: () => output.autoGenerateHomeownerLayoutOnSubmit({data: {}, params: {planId: "test-plan"}}), call: (uid = "test-owner") => output.generateHomeownerLayoutConcept({auth: {uid, token: {firebase: {sign_in_provider: "phone"}}}, data: {requestId: "test-plan"}})};
 }
 
-test("supported create event delivers a private version-4 PDF", async () => {
+test("supported create event delivers a private current-version PDF", async () => {
   const h = harness(); await h.trigger();
-  assert.equal(h.request.status, "delivered"); assert.equal(h.request.latestVersionId, "rule-based-concept-v4");
+  assert.equal(h.request.status, "delivered"); assert.equal(h.request.latestVersionId, AUTO_LAYOUT_VERSION_ID);
   assert.equal(h.uploads.length, 1); assert.ok(h.uploads[0].pdf.subarray(0, 5).equals(Buffer.from("%PDF-")));
-  assert.equal(h.uploads[0].path, "layout_plans/test-owner/test-plan/deliveries/rule-based-concept-v4.pdf");
+  assert.equal(h.uploads[0].path, `layout_plans/test-owner/test-plan/deliveries/${AUTO_LAYOUT_VERSION_ID}.pdf`);
   assert.equal(h.versions.size, 1);
 });
 
@@ -64,6 +65,17 @@ test("unsupported callable leaves the saved brief under review without uploading
   assert.equal(h.request.status, "under_review"); assert.equal(h.request.autoGeneration.status, "needs_review");
   assert.equal(h.request.brief.width, 25); assert.equal(h.request.latestVersionId, "");
   assert.equal(h.uploads.length, 0); assert.equal(h.versions.size, 0);
+});
+
+test("single-floor four-bedroom request delivers the matching program", async () => {
+  const h = harness({floors: 1}); await h.trigger();
+  assert.equal(h.request.status, "delivered");
+  assert.equal(h.uploads.length, 1);
+  const pdf = h.uploads[0].pdf.toString("ascii");
+  assert.match(pdf, /\/Count 1/);
+  assert.match(pdf, /Bedroom 4/);
+  assert.match(pdf, /Drawing room/);
+  assert.doesNotMatch(pdf, /\(Stair\)/);
 });
 
 test("permanent geometry failure acknowledges the create event instead of retrying forever", async () => {

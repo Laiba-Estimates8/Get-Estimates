@@ -90,8 +90,8 @@ function SupportPage() {
                     Updated: {formatDate(thread.updatedAt ?? thread.createdAt)}
                   </p>
                 </div>
-                <p className="muted">{thread.preview ?? thread.lastMessage ?? "No preview"}</p>
-                <label className="inline-control">
+                <p className="support-thread-preview">{thread.preview ?? thread.lastMessage ?? "No preview"}</p>
+                <label className="support-status">
                   Status
                   <select
                     value={thread.status ?? "open"}

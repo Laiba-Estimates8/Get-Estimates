@@ -2,7 +2,7 @@ import type {LayoutPlanBriefInput} from "./layout_plan_pdf";
 
 export interface PlanRect {x: number; y: number; width: number; depth: number}
 export type RoomKind = "bedroom" | "bathroom" | "kitchen" | "living" | "dining" | "parking" | "stair" | "entry" | "terrace" | "hall" | "dressing" | "store" | "laundry" | "study" | "yard" | "open-below";
-export interface PlanFurniture extends PlanRect {kind: "bed" | "sofa" | "table" | "chair" | "counter" | "sink" | "hob" | "shower" | "toilet" | "wardrobe" | "washer" | "car" | "stairs" | "paving"}
+export interface PlanFurniture extends PlanRect {kind: "bed" | "sofa" | "table" | "chair" | "counter" | "sink" | "hob" | "shower" | "toilet" | "wardrobe" | "washer" | "car" | "stairs" | "paving" | "rooflight"}
 export interface PlanRoom extends PlanRect {
   id: string;
   label: string;
@@ -49,7 +49,8 @@ export function buildLayoutFloorPlan(brief: LayoutPlanBriefInput, floor: number)
   const beds = count(brief.bedrooms, floor, brief.floors);
   const baths = count(brief.bathrooms, floor, brief.floors);
   const kitchens = count(brief.kitchens, floor, brief.floors);
-  if (plotWidth < 35 || plotWidth > 38 || D < 70 || D > 85 || beds !== 2 || baths > 2 || kitchens > 1 || brief.parking > 1) {
+  const singleStorey = brief.floors === 1 && beds === 4 && baths <= 3;
+  if (plotWidth < 35 || plotWidth > 38 || D < 70 || D > 85 || (!singleStorey && (beds !== 2 || baths > 2)) || kitchens > 1 || brief.parking > 1) {
     throw new LayoutPlanFeasibilityError("This brief does not fit the reviewed courtyard template. Manual space planning is required; room sizes will not be compressed to fit.");
   }
   const commonDepth = Math.min(21, D - 47);
@@ -90,6 +91,87 @@ export function buildLayoutFloorPlan(brief: LayoutPlanBriefInput, floor: number)
     openings.push({from: id, to: null, kind, x, y, width, horizontal, inward, clearance});
   };
 
+  if (singleStorey) {
+    // A separate four-bedroom program, rather than compressing the two-bedroom
+    // courtyard template. Coordinates are feet; side strips remain assumptions.
+    const wing = (W - 4.5) / 2, right = wing + 4.5;
+    const parking = add("front-left", brief.parking ? "Parking (1)" : "Front terrace", brief.parking ? "parking" : "terrace", 0, 0, 11, 16, 8.5, 13, true, true);
+    if (brief.parking) item(parking, "car", 1, 0.75, 6, 14);
+    const porch = add("porch", "Porch", "terrace", 11, 0, 6, 8, 14, 6.2, true, true);
+    item(porch, "paving", 12, 0.5, 4, 4);
+    add("foyer", "Lobby", "entry", 11, 8, 6, 8, 14, 14.8, false, true);
+    const drawing = add("drawing", "Drawing room", "living", 17, 0, W - 17, 16, (17 + W) / 2, 13);
+    item(drawing, "sofa", W - 4, 2, 3, 7);
+    item(drawing, "table", W - 8, 3, 2.5, 4);
+    const living = add("living", "Family living / dining", "living", 0, 16, W - 10, 14, (W - 10) / 2 + 2, 27.8);
+    item(living, "sofa", 1, 20, 3, 7);
+    item(living, "table", 4.5, 18.5, 6, 3);
+    for (const dx of [5, 8.6]) for (const dy of [17, 22]) item(living, "chair", dx, dy, 1.4, 1.4);
+    const kitchen = add("kitchen", kitchens ? "Kitchen" : "Study", kitchens ? "kitchen" : "study", W - 10, 16, 10, 14, W - 5.5, 27);
+    if (kitchens) {
+      item(kitchen, "counter", W - 2, 21.5, 2, 8.5);
+      item(kitchen, "counter", W - 7, 16, 7, 2);
+      item(kitchen, "sink", W - 1.75, 25.5, 1.5, 2);
+      item(kitchen, "hob", W - 5, 16.25, 2, 1.5);
+    }
+    add("hall", "Private passage", "hall", wing, 30, 4.5, 36, wing + 2.25, 60, false, true);
+    for (let row = 0; row < 2; row++) for (let side = 0; side < 2; side++) {
+      const x = side ? right : 0, y = row ? 52 : 30, id = `bed-${row * 2 + side}`;
+      const bed = add(id, `Bedroom ${row * 2 + side + 1}`, "bedroom", x, y, wing, 14, x + wing / 2, y + 12);
+      item(bed, "bed", side ? x + wing - 7 : x + 1, y + 1, 5, 6.5);
+      item(bed, "wardrobe", side ? x + 3.25 : wing - 5.25, y + 0.25, 2, 3.5);
+      connect("hall", id, "door", y + 3.5, 3);
+      exterior(id, side ? "right" : "left", "window", y + 8, 4);
+    }
+    const service = (id: string, x: number, width: number, index: number, upperDoor: boolean) => {
+      const bath = add(id, index < baths ? `Bath ${index + 1}` : "Store", index < baths ? "bathroom" : "store", x, 44, width, 8, x + width / 2, 48.2, false, true);
+      if (index < baths) {
+        item(bath, "shower", x + 0.25, upperDoor ? 44.25 : 48.75, 3, 3);
+        item(bath, "toilet", x + width - 2, upperDoor ? 44.5 : 49, 1.75, 2.5);
+        item(bath, "sink", x + 0.25, upperDoor ? 49.75 : 45, 1.5, 1.5);
+      }
+      return bath;
+    };
+    service("bath-0", 0, 6, 0, false);
+    service("bath-1", 6, wing - 6, 1, true);
+    room("bath-0").labelY = 47.8;
+    room("bath-1").labelY = 48.45;
+    connect("bed-0", "bath-0", "door", 3.5, 2.75);
+    connect("bed-2", "bath-1", "door", wing - 1.75, 2.75);
+    exterior("bath-0", "left", "window", 48.5, 2);
+    item(room("bath-1"), "rooflight", 6.25, 47.75, 1.5, 1.5);
+    const commonBath = add("bath-2", baths > 2 ? "Bath 3" : "Store", baths > 2 ? "bathroom" : "store", right, 44, 6, 8, right + 3.25, 48, false, true);
+    if (baths > 2) {
+      item(commonBath, "shower", right + 2.75, 48.75, 3, 3);
+      item(commonBath, "toilet", right + 4, 44.5, 1.75, 2.5);
+      item(commonBath, "sink", right + 0.5, 49.75, 1.5, 1.5);
+    }
+    connect("hall", "bath-2", "door", 46.25, 2.75);
+    exterior("bath-2", "right", "window", 49.5, 2);
+    const court = add("utility", "Utility court", "yard", right + 6, 44, wing - 6, 8, right + 6 + (wing - 6) / 2, 50, true, true);
+    item(court, "washer", W - 3.25, 44.5, 2.5, 2.5);
+    add("rear", "Rear open area", "yard", 0, 66, W, D - 66, W / 4, 66 + (D - 66) / 2 + 0.6, true, true);
+    add("side-left", "Side open strip", "yard", -3, 0, 3, D, -1.5, D / 2, true, true);
+    add("side-right", "Side open strip", "yard", W, 0, 3, D, W + 1.5, D / 2, true, true);
+    exterior("front-left", "bottom", brief.parking ? "gate" : "open", 5.5, 9);
+    exterior("porch", "bottom", "gate", 14, 4);
+    connect("front-left", "porch", "open", 4, 5);
+    connect("porch", "foyer", "door", 14, 4);
+    connect("foyer", "drawing", "door", 11, 3);
+    connect("foyer", "living", "open", 14, 5);
+    connect("living", "hall", "open", wing + 2.25, 3.5);
+    connect("living", "kitchen", "door", 19.5, 3);
+    connect("hall", "rear", "door", wing + 2.25, 3, "rear");
+    exterior("drawing", "bottom", "window", (17 + W) / 2, 5);
+    exterior("living", "left", "window", 24, 5);
+    exterior("kitchen", "right", "window", 25, 4);
+    exterior("kitchen", "right", "door", 19.5, 3, -1);
+    exterior("utility", "right", "open", 48.5, 4);
+    exterior("side-left", "bottom", "open", -1.5, 2.5);
+    exterior("side-right", "bottom", "open", W + 1.5, 2.5);
+    connect("side-left", "rear", "open", D - 2, 3);
+    connect("side-right", "rear", "open", D - 2, 3);
+  } else {
   const parking = add("front-left", floor === 0 && brief.parking > 0 ? "Parking (1)" : "Front terrace", floor === 0 && brief.parking > 0 ? "parking" : "terrace", 0, 0, frontLeft, 16, floor === 0 && brief.parking > 0 ? 9 : 5.5, floor === 0 && brief.parking > 0 ? 13 : 14.5, true, true);
   if (parking.kind === "parking") item(parking, "car", 1, 0.75, 6, 14);
   const porch = add("porch", floor === 0 ? "Porch" : "Balcony", "terrace", frontLeft, 0, stairX - frontLeft, 8, (frontLeft + stairX) / 2, 5.2, true, true);
@@ -172,6 +254,7 @@ export function buildLayoutFloorPlan(brief: LayoutPlanBriefInput, floor: number)
   exterior("living", "left", "window", 22, 5);
   exterior("dining", "left", "window", privateStart - 5, 4);
   exterior("kitchen", "right", "window", 24.5, 4);
+  }
   for (const r of rooms) for (const f of r.furniture) {
     if (f.x < r.x || f.y < r.y || f.x + f.width > r.x + r.width + 0.01 || f.y + f.depth > r.y + r.depth + 0.01) throw new LayoutPlanFeasibilityError(`Furniture does not fit ${r.label}.`);
     for (const o of openings) if (o.clearance && overlap(f, o.clearance)) throw new LayoutPlanFeasibilityError(`Door clearance obstructed in ${r.label}.`);

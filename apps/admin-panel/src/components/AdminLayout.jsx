@@ -1,4 +1,5 @@
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import MaterialPriceAlerts from "./MaterialPriceAlerts";
 
 function displayNameFromEmail(email) {
   if (!email || typeof email !== "string") return "Admin";
@@ -765,6 +766,7 @@ function AdminLayout({ user, userProfile }) {
             sign in with your admin email to make updates.
           </div>
         ) : null}
+        {!isDemoAdminUser(user) && (user?.uid === PROJECT_OWNER_UID || userHasAnyRole(userProfile, ['admin', 'superadmin', 'cto'])) ? <MaterialPriceAlerts /> : null}
         <Outlet context={{ user, userProfile }} />
       </section>
     </main>

@@ -1,4 +1,6 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/features/app_measurement/data/meta_measurement_repository_impl.dart';
+import 'package:app/features/app_measurement/presentation/widgets/meta_measurement_preferences.dart';
 import 'package:app/core/app_footer_version_label.dart';
 import 'package:app/core/logging/homeowner_logger.dart';
 import 'package:app/core/theme/app_colors.dart';
@@ -500,6 +502,18 @@ class _HomeownerProfileView extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             _sectionTitle(context, data, 'Help & Support'),
+                            if (MetaMeasurementRepositoryImpl
+                                .instance
+                                .configured)
+                              _rowItem(
+                                context: context,
+                                data: data,
+                                icon: Icons.privacy_tip_outlined,
+                                title: 'Ad measurement',
+                                subtitle: 'Manage sharing with Meta',
+                                onTap: () =>
+                                    showMetaMeasurementPreferences(context),
+                              ),
                             SizedBox(height: data.sy(16)),
                             _rowItem(
                               context: context,

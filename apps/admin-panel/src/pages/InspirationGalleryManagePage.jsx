@@ -2419,18 +2419,19 @@ function InspirationGalleryManagePage() {
 
       {editItem ? (
         <div
-          className="fixed inset-0 z-50 flex items-start justify-center overflow-auto bg-slate-950/45 p-6 backdrop-blur-[2px]"
+          className="fixed inset-0 z-50 flex items-center justify-center overflow-auto bg-slate-950/45 p-4 backdrop-blur-[2px]"
           role="presentation"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) closeEdit();
           }}
         >
           <div
-            className="w-full max-w-2xl rounded-2xl border border-[var(--admin-border)] bg-[var(--admin-bg-elevated)] p-6 shadow-2xl ring-1 ring-black/5"
+            className="gallery-edit-panel w-full max-w-2xl rounded-2xl border border-[var(--admin-border)] shadow-2xl ring-1 ring-black/5"
             role="dialog"
             aria-labelledby="ig-edit-title"
+            aria-modal="true"
           >
-            <div className="mb-6 flex items-center justify-between gap-3 border-b border-[var(--admin-border)] pb-4">
+            <div className="gallery-edit-head flex items-center justify-between gap-3 border-b border-[var(--admin-border)]">
               <h3 className="m-0 text-lg font-semibold text-[var(--admin-text)]" id="ig-edit-title">
                 Edit gallery item
               </h3>
@@ -2919,7 +2920,7 @@ function InspirationGalleryManagePage() {
                   )}
                 </section>
               )}
-              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--admin-border)] pt-5">
+              <div className="gallery-edit-actions flex flex-wrap items-center justify-end gap-2 border-t border-[var(--admin-border)]">
                 <button type="button" className="btn btn-ghost transition hover:bg-black/5" onClick={closeEdit}>
                   Cancel
                 </button>

@@ -1,4 +1,5 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/features/app_measurement/presentation/widgets/meta_measurement_preferences.dart';
 import 'package:app/features/launch_promotion/presentation/widgets/launch_promotion_host.dart';
 import 'package:app/core/l10n/app_locale_controller.dart';
 import 'package:app/core/l10n/app_localizations.dart';
@@ -81,6 +82,10 @@ class MyApp extends StatelessWidget {
                   router: _homeownerRouter,
                   homePath: AppRouter.homeOwnerInterface,
                   explorePath: AppRouter.homeOwnerInspirationGallery,
+                  beforePromotion: (context) => showMetaMeasurementPreferences(
+                    context,
+                    onlyIfUndecided: true,
+                  ),
                   child: child ?? const SizedBox.shrink(),
                 );
                 if (kIsWeb) {

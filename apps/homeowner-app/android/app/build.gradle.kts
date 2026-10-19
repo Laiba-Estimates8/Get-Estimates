@@ -20,6 +20,11 @@ plugins {
 // Register upload + Play App Signing SHA-1/SHA-256 in Firebase Console — see LAUNCH_PHONE_AUTH.md.
 val keystorePropertiesFile = rootProject.file("key.properties")
 val keystoreProperties = Properties()
+val metaProperties = Properties()
+val metaPropertiesFile = rootProject.file("meta-app-events.properties")
+if (metaPropertiesFile.exists()) {
+    metaPropertiesFile.inputStream().use { metaProperties.load(it) }
+}
 if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(keystorePropertiesFile.inputStream())
 }
@@ -40,6 +45,10 @@ extensions.configure<ApplicationExtension> {
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
+    buildFeatures {
+        resValues = true
+    }
+
     compileOptions {
         isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
@@ -55,6 +64,8 @@ extensions.configure<ApplicationExtension> {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        resValue("string", "facebook_app_id", metaProperties.getProperty("appId", "28612880348299663"))
+        resValue("string", "facebook_client_token", metaProperties.getProperty("clientToken", "unconfigured"))
     }
 
     signingConfigs {

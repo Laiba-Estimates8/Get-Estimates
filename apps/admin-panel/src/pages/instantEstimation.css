@@ -1,3 +1,7 @@
+.estimate-dimensions label { align-content: start; }
+.estimate-dimensions label > span { min-height: 2.5rem; }
+.estimate-dimensions input { height: 2.75rem; }
+
 @media print {
   body:has(#instant-estimate-print) * { visibility: hidden; position: static !important; overflow: visible !important; }
   #instant-estimate-print, #instant-estimate-print * { visibility: visible; }

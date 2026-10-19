@@ -54,7 +54,7 @@ test("every page-tree child and content reference resolves to the correct PDF ob
     for (const id of kids) {
       const page = objects.get(id)!;
       assert.match(page, /\/Type \/Page\b/, "page-tree children must be pages, never fonts or streams");
-      assert.match(page, /\/MediaBox \[0 0 595 842\]/);
+      assert.match(page, /\/MediaBox \[0 0 842 595\]/);
       const contentId = Number(page.match(/\/Contents (\d+) 0 R/)![1]);
       assert.notEqual(contentId, id, "a page cannot reference itself as its content");
       assert.match(objects.get(contentId)!, />>\nstream\n[\s\S]+\nendstream$/);
@@ -160,6 +160,56 @@ test("unsupported briefs fail explicitly instead of publishing compressed or ove
   assert.match(pdf, /Rear garden/);
   assert.match(pdf, /3 ft side open strips/);
   assert.doesNotMatch(pdf, /Compact layout/);
+});
+
+test("single-floor four-bedroom brief has a complete usable program without an invented staircase", () => {
+  const b = {...brief, floors: 1};
+  const p = buildLayoutFloorPlan(b, 0);
+  assert.equal(p.rooms.filter(r => r.kind === "bedroom").length, 4);
+  assert.equal(p.rooms.filter(r => r.kind === "bathroom").length, 3);
+  assert.equal(p.rooms.filter(r => r.kind === "kitchen").length, 1);
+  assert.equal(p.rooms.filter(r => r.kind === "parking").length, 1);
+  assert.equal(p.rooms.some(r => r.kind === "stair"), false);
+  assert.ok(p.rooms.some(r => r.id === "drawing"));
+  const hall = p.rooms.find(r => r.id === "hall")!;
+  assert.equal(hall.width, 4.5);
+  assert.equal(hall.depth, 36);
+  assert.ok(Math.abs(p.rooms.reduce((a,r) => a + r.width * r.depth, 0) - b.width * b.depth) < 1e-8);
+  for (let i = 0; i < p.rooms.length; i++) for (const r of p.rooms.slice(i + 1)) assert.equal(intersects(p.rooms[i], r), false);
+  const pdf = buildLayoutConceptPdf(b).toString("ascii");
+  assert.match(pdf, /\/Count 1/);
+  assert.match(pdf, /Bedroom 4/);
+  assert.match(pdf, /Drawing room/);
+  assert.match(pdf, /Private passage/);
+});
+
+test("single-floor program has connected access, unobstructed doors and ventilation to outdoor space or a rooflight", () => {
+  for (const width of [35,38]) for (const depth of [70,85]) {
+    const p = buildLayoutFloorPlan({...brief, floors:1, width, depth}, 0);
+    const found = new Set(["outside"]), queue = ["outside"];
+    while(queue.length) {
+      const id = queue.shift()!;
+      for(const o of p.openings.filter(o => o.kind !== "window")) {
+        const a=o.from,b=o.to??"outside",next=a===id?b:b===id?a:undefined;
+        if(next&&!found.has(next)){found.add(next);queue.push(next);}
+      }
+    }
+    for(const r of p.rooms)assert.ok(found.has(r.id), `no access to ${r.id}`);
+    const doors=p.openings.filter(o=>o.clearance);
+    for(let i=0;i<doors.length;i++)for(const other of doors.slice(i+1))assert.equal(intersects(doors[i].clearance!,other.clearance!),false,"door swings overlap");
+    for(const r of p.rooms)for(const f of r.furniture) {
+      assert.ok(f.x>=r.x&&f.y>=r.y&&f.x+f.width<=r.x+r.width+1e-8&&f.y+f.depth<=r.y+r.depth+1e-8);
+      for(const o of doors)assert.equal(intersects(f,o.clearance!),false,`${r.id}: door blocked`);
+    }
+    for(const r of p.rooms.filter(r=>r.kind==="bedroom"||r.kind==="bathroom"||r.kind==="kitchen")) {
+      const windows=p.openings.filter(o=>o.from===r.id&&o.kind==="window");
+      assert.ok(windows.length||r.furniture.some(f=>f.kind==="rooflight"),`${r.id}: no ventilation provision`);
+      for(const o of windows)assert.ok(p.rooms.some(out=>out.outdoor&&(
+        o.horizontal ? (Math.abs(out.y-o.y)<1e-8||Math.abs(out.y+out.depth-o.y)<1e-8)&&o.x>=out.x&&o.x+o.width<=out.x+out.width+1e-8
+          : (Math.abs(out.x-o.x)<1e-8||Math.abs(out.x+out.width-o.x)<1e-8)&&o.y>=out.y&&o.y+o.width<=out.y+out.depth+1e-8
+      )),`${r.id}: window does not face open space`);
+    }
+  }
 });
 
 test("the bounded template keeps furniture and access clear at its reviewed size limits", () => {

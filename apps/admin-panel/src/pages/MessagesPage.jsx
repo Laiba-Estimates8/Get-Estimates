@@ -98,7 +98,7 @@ function MessagesPage() {
   const [composeText, setComposeText] = useState("");
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState("");
-  const streamEndRef = useRef(null);
+  const streamRef = useRef(null);
 
   const loadThreads = useCallback(async (opts = {}) => {
     const silent = opts.silent === true;
@@ -230,7 +230,8 @@ function MessagesPage() {
 
   useEffect(() => {
     if (loadingMessages || !messages.length) return;
-    streamEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    const stream = streamRef.current;
+    if (stream) stream.scrollTop = stream.scrollHeight;
   }, [messages, loadingMessages]);
 
   function handleSendMessage(e) {
@@ -268,6 +269,11 @@ function MessagesPage() {
       selectThread(filtered[0], { openMobileDetail: false });
     }
   }, [loading, error, filtered, activeThread, selectThread]);
+
+  function participantNames(t) {
+    if (t.threadType === "fabricator_support") return `${t.fabricatorName || t.vendorName || "Fabricator"} ↔ Support`;
+    return `${t.homeownerName || "Homeowner"} ↔ ${t.vendorName || t.fabricatorName || "Fabricator"}`;
+  }
 
   function senderLabel(t, msg) {
     const sid = String(msg.senderId ?? "").trim();
@@ -399,7 +405,7 @@ function MessagesPage() {
                             </time>
                           </div>
                           <p className="messages-module-thread-sub">
-                            {t.homeownerName} · {t.vendorName}
+                            {participantNames(t)}
                           </p>
                           <p className="messages-module-thread-preview">{previewText(t.lastMessagePreview)}</p>
                         </div>
@@ -423,9 +429,9 @@ function MessagesPage() {
                       ← Back
                     </button>
                     <div className="messages-module-chathead-info">
-                      <h3 className="messages-module-chathead-title">{activeThread.projectTitle}</h3>
+                      <h3 className="messages-module-chathead-title">{participantNames(activeThread)}</h3>
                       <p className="messages-module-chathead-meta muted small">
-                        {activeThread.homeownerName} ↔ {activeThread.vendorName}
+                        {activeThread.projectTitle || "Conversation"}
                       </p>
                     </div>
                   </div>
@@ -461,9 +467,9 @@ function MessagesPage() {
                         <p className="muted messages-module-empty">No messages in this thread yet.</p>
                       ) : null}
                       {!loadingMessages && !messageError && messages.length > 0 ? (
-                        <ol className="messages-module-stream">
+                        <ol ref={streamRef} className="messages-module-stream">
                           {messageNodes}
-                          <li ref={streamEndRef} className="messages-module-scroll-end" aria-hidden />
+                          <li className="messages-module-scroll-end" aria-hidden />
                         </ol>
                       ) : null}
                     </div>
