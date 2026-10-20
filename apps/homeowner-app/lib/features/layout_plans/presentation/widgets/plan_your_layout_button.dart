@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:app/core/theme/app_colors.dart';
 import 'package:app/app/router/app_router.dart';
 
 class PlanYourLayoutButton extends StatelessWidget {
@@ -6,7 +7,7 @@ class PlanYourLayoutButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => FilledButton.icon(
     style: FilledButton.styleFrom(
-      backgroundColor: const Color(0xFF24866D),
+      backgroundColor: AppColors.primaryGrEnd,
       foregroundColor: Colors.white,
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
       minimumSize: const Size.fromHeight(52),

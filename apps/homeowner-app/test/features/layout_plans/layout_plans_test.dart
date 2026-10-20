@@ -253,6 +253,13 @@ void main() {
     cubit.select('request-1');
     await tester.pumpAndSettle();
     expect(find.text('View / download PDF'), findsNothing);
+    await tester.scrollUntilVisible(
+      find.text(
+        'Your preliminary layout concept is being generated automatically from this brief.',
+      ),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(
       find.text(
         'Your preliminary layout concept is being generated automatically from this brief.',

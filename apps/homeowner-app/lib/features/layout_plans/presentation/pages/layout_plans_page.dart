@@ -9,8 +9,9 @@ import 'package:app/features/auth/presentation/navigation/homeowner_auth_gate.da
 import 'package:app/shared/models/homeowner_auth_access.dart';
 import '../../domain/layout_plan.dart';
 import '../bloc/layout_plan_cubit.dart';
+import '../widgets/layout_design_system.dart';
 
-const _green = Color(0xFF24866D);
+const _green = layoutGreen;
 
 class LayoutPlansPage extends StatelessWidget {
   const LayoutPlansPage({super.key});
@@ -31,104 +32,111 @@ class LayoutPlansPage extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      BlocBuilder<LayoutPlanCubit, LayoutPlanState>(
-        builder: (context, state) {
-          final cubit = context.read<LayoutPlanCubit>();
-          final canPop =
-              !state.busy &&
-              (!state.editing || (state.draft?.step ?? 0) == 0) &&
-              state.selectedId == null;
-          return PopScope(
-            canPop: canPop,
-            onPopInvokedWithResult: (didPop, _) {
-              if (!didPop) cubit.back();
-            },
-            child: Scaffold(
-              appBar: AppBar(
-                title: Text(
-                  state.editing
-                      ? 'Plan your layout'
-                      : state.selectedId == null
-                      ? 'My layout requests'
-                      : 'Your layout request',
+  Widget build(BuildContext context) => LayoutDesignTheme(
+    child: BlocBuilder<LayoutPlanCubit, LayoutPlanState>(
+      builder: (context, state) {
+        final cubit = context.read<LayoutPlanCubit>();
+        final canPop =
+            !state.busy &&
+            (!state.editing || (state.draft?.step ?? 0) == 0) &&
+            state.selectedId == null;
+        return PopScope(
+          canPop: canPop,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) cubit.back();
+          },
+          child: Scaffold(
+            appBar: AppBar(
+              title: Text(
+                state.editing
+                    ? 'Plan your layout'
+                    : state.selectedId == null
+                    ? 'My layout requests'
+                    : 'Your layout request',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
                 ),
-                leading: BackButton(
-                  onPressed: state.busy
-                      ? null
-                      : () {
-                          if (canPop) {
-                            Navigator.of(context).maybePop();
-                          } else {
-                            cubit.back();
-                          }
-                        },
-                ),
-                actions: [
-                  if (state.editing)
-                    TextButton(
-                      onPressed: state.busy ? null : cubit.showRequests,
-                      child: const Text('My requests'),
-                    ),
-                ],
               ),
-              body: SafeArea(
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 680),
-                    child: Column(
-                      children: [
-                        if (state.busy)
-                          const LinearProgressIndicator(color: _green),
-                        if (state.error != null)
-                          Container(
-                            width: double.infinity,
-                            color: Theme.of(context).colorScheme.errorContainer,
-                            padding: const EdgeInsets.all(12),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    state.error!,
-                                    style: TextStyle(
-                                      color: Theme.of(
-                                        context,
-                                      ).colorScheme.onErrorContainer,
-                                    ),
+              leading: BackButton(
+                onPressed: state.busy
+                    ? null
+                    : () {
+                        if (canPop) {
+                          Navigator.of(context).maybePop();
+                        } else {
+                          cubit.back();
+                        }
+                      },
+              ),
+              actions: [
+                if (state.editing)
+                  TextButton(
+                    onPressed: state.busy ? null : cubit.showRequests,
+                    child: const Text('My requests'),
+                  ),
+              ],
+            ),
+            body: SafeArea(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 680),
+                  child: Column(
+                    children: [
+                      if (state.busy)
+                        const LinearProgressIndicator(color: _green),
+                      if (state.error != null)
+                        Container(
+                          width: double.infinity,
+                          color: Theme.of(context).colorScheme.errorContainer,
+                          padding: const EdgeInsets.all(12),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  state.error!,
+                                  style: TextStyle(
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onErrorContainer,
                                   ),
                                 ),
-                                TextButton(
-                                  onPressed: state.busy ? null : cubit.retry,
-                                  child: const Text('Retry'),
-                                ),
-                              ],
-                            ),
+                              ),
+                              TextButton(
+                                onPressed: state.busy ? null : cubit.retry,
+                                child: const Text('Retry'),
+                              ),
+                            ],
                           ),
-                        Expanded(
-                          child: state.loading
-                              ? const Center(child: CircularProgressIndicator())
-                              : state.draft == null
-                              ? Center(
-                                  child: FilledButton(
-                                    onPressed: cubit.initialize,
-                                    child: const Text('Reload layout planning'),
-                                  ),
-                                )
-                              : state.editing
-                              ? _wizard(context, state)
-                              : state.selectedId != null
-                              ? _details(context, state)
-                              : _requests(context, state),
                         ),
-                      ],
-                    ),
+                      Expanded(
+                        child: state.loading
+                            ? const Center(child: CircularProgressIndicator())
+                            : state.draft == null
+                            ? Center(
+                                child: FilledButton(
+                                  onPressed: cubit.initialize,
+                                  child: const Text('Reload layout planning'),
+                                ),
+                              )
+                            : state.editing
+                            ? _wizard(context, state)
+                            : state.selectedId != null
+                            ? _details(context, state)
+                            : _requests(context, state),
+                      ),
+                    ],
                   ),
                 ),
               ),
             ),
-          );
-        },
-      );
+          ),
+        );
+      },
+    ),
+  );
 
   Widget _wizard(BuildContext context, LayoutPlanState state) {
     final cubit = context.read<LayoutPlanCubit>();
@@ -142,76 +150,96 @@ class LayoutPlansPage extends StatelessWidget {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: LinearProgressIndicator(
-                      value: (draft.step + 1) / 4,
-                      color: _green,
-                      minHeight: 5,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Text('Step ${draft.step + 1} of 4'),
-                ],
-              ),
-              const SizedBox(height: 20),
-              Text(
-                titles[draft.step],
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                state.saved
-                    ? 'Draft saved on this device'
-                    : 'Your progress stays on this device',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
-          ),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
+          child: LayoutStepHeader(step: draft.step, saved: state.saved),
         ),
         Expanded(
-          child: SingleChildScrollView(
-            key: ValueKey(draft.step),
-            padding: const EdgeInsets.all(20),
-            child: AbsorbPointer(
-              absorbing: state.busy,
-              child: switch (draft.step) {
-                0 => _plot(context, draft),
-                1 => _requirements(context, draft),
-                2 => _references(context, draft),
-                _ => Column(
+          child: AnimatedSwitcher(
+            duration: layoutMotion(context),
+            switchInCurve: Curves.easeOutCubic,
+            transitionBuilder: (child, animation) => FadeTransition(
+              opacity: animation,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: const Offset(.04, 0),
+                  end: Offset.zero,
+                ).animate(animation),
+                child: child,
+              ),
+            ),
+            child: SingleChildScrollView(
+              key: ValueKey(draft.step),
+              padding: const EdgeInsets.all(20),
+              child: AbsorbPointer(
+                absorbing: state.busy,
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _brief(context, draft.brief),
-                    const SizedBox(height: 12),
-                    Text(
-                      '${draft.references.length} reference images attached',
+                    LayoutHero(
+                      eyebrow: [
+                        'A place to begin',
+                        'Designed around you',
+                        'Your vision, together',
+                        'The finishing touches',
+                      ][draft.step],
+                      title: titles[draft.step],
+                      subtitle: [
+                        'Every beautiful home starts with the right foundation.',
+                        'Thoughtful spaces for the way you love to live.',
+                        'Share the details that make a space feel like you.',
+                        'One last look before your concept takes shape.',
+                      ][draft.step],
+                      compact: true,
                     ),
-                    const SizedBox(height: 16),
-                    const _Notice(
-                      text:
-                          'Our team will review your requirements and prepare a layout concept. Delivery timing and any service charges will be confirmed by the team. This does not place a paid order.',
-                    ),
+                    const SizedBox(height: 22),
+                    switch (draft.step) {
+                      0 => _plot(context, draft),
+                      1 => _requirements(context, draft),
+                      2 => _references(context, draft),
+                      _ => Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _brief(context, draft.brief),
+                          const SizedBox(height: 12),
+                          Text(
+                            '${draft.references.length} reference images attached',
+                          ),
+                          const SizedBox(height: 16),
+                          const _Notice(
+                            text:
+                                'Our team will review your requirements and prepare a layout concept. Delivery timing and any service charges will be confirmed by the team. This does not place a paid order.',
+                          ),
+                        ],
+                      ),
+                    },
                   ],
                 ),
-              },
+              ),
             ),
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+        Container(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+          decoration: BoxDecoration(
+            color: Theme.of(context).scaffoldBackgroundColor,
+            border: Border(
+              top: BorderSide(
+                color: Theme.of(
+                  context,
+                ).colorScheme.outlineVariant.withValues(alpha: .6),
+              ),
+            ),
+          ),
           child: Row(
             children: [
               if (draft.step > 0) ...[
                 OutlinedButton(
-                  onPressed: state.busy ? null : cubit.back,
+                  onPressed: state.busy
+                      ? null
+                      : () {
+                          FocusManager.instance.primaryFocus?.unfocus();
+                          cubit.back();
+                        },
                   child: const Text('Back'),
                 ),
                 const SizedBox(width: 12),
@@ -225,7 +253,10 @@ class LayoutPlansPage extends StatelessWidget {
                   onPressed: state.busy
                       ? null
                       : draft.step < 3
-                      ? cubit.next
+                      ? () {
+                          FocusManager.instance.primaryFocus?.unfocus();
+                          cubit.next();
+                        }
                       : () async {
                           if (!state.signedIn) {
                             await _signIn(context);
@@ -273,11 +304,7 @@ class LayoutPlansPage extends StatelessWidget {
           ? TextInputType.multiline
           : TextInputType.text,
       onChanged: (value) => context.read<LayoutPlanCubit>().change(key, value),
-      decoration: InputDecoration(
-        labelText: label,
-        counterText: '',
-        border: const OutlineInputBorder(),
-      ),
+      decoration: InputDecoration(labelText: label, counterText: ''),
     ),
   );
   Widget _choice(
@@ -294,10 +321,7 @@ class LayoutPlansPage extends StatelessWidget {
           ? draft.brief[key]
           : choices.first,
       isExpanded: true,
-      decoration: InputDecoration(
-        labelText: label,
-        border: const OutlineInputBorder(),
-      ),
+      decoration: InputDecoration(labelText: label),
       items: choices
           .map((value) => DropdownMenuItem(value: value, child: Text(value)))
           .toList(),
@@ -306,52 +330,56 @@ class LayoutPlansPage extends StatelessWidget {
       },
     ),
   );
-  Widget _plot(BuildContext context, LayoutDraft draft) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      _field(context, draft, 'city', 'City / locality'),
-      _choice(context, draft, 'unit', 'Measurement unit', ['ft', 'm']),
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: _field(
-              context,
-              draft,
-              'width',
-              'Width (${draft.brief['unit']})',
-              numeric: true,
-              maxLength: 10,
+  Widget _plot(BuildContext context, LayoutDraft draft) => LayoutSection(
+    title: 'The canvas for your home',
+    icon: Icons.space_dashboard_outlined,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _field(context, draft, 'city', 'City / locality'),
+        _choice(context, draft, 'unit', 'Measurement unit', ['ft', 'm']),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: _field(
+                context,
+                draft,
+                'width',
+                'Width (${draft.brief['unit']})',
+                numeric: true,
+                maxLength: 10,
+              ),
             ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: _field(
-              context,
-              draft,
-              'depth',
-              'Depth (${draft.brief['unit']})',
-              numeric: true,
-              maxLength: 10,
+            const SizedBox(width: 12),
+            Expanded(
+              child: _field(
+                context,
+                draft,
+                'depth',
+                'Depth (${draft.brief['unit']})',
+                numeric: true,
+                maxLength: 10,
+              ),
             ),
-          ),
-        ],
-      ),
-      const Padding(
-        padding: EdgeInsets.only(bottom: 16),
-        child: Text(
-          'Enter actual plot dimensions. Changing the unit keeps the numbers you entered; check them before continuing.',
+          ],
         ),
-      ),
-      _choice(context, draft, 'roadSide', 'Road-facing side', [
-        'North',
-        'South',
-        'East',
-        'West',
-        'Not sure',
-      ]),
-      _counter(context, draft, 'floors', 'Floors (including ground)', 1, 4),
-    ],
+        const Padding(
+          padding: EdgeInsets.only(bottom: 16),
+          child: Text(
+            'Enter actual plot dimensions. Changing the unit keeps the numbers you entered; check them before continuing.',
+          ),
+        ),
+        _choice(context, draft, 'roadSide', 'Road-facing side', [
+          'North',
+          'South',
+          'East',
+          'West',
+          'Not sure',
+        ]),
+        _counter(context, draft, 'floors', 'Floors (including ground)', 1, 4),
+      ],
+    ),
   );
   Widget _counter(
     BuildContext context,
@@ -369,7 +397,15 @@ class LayoutPlansPage extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         child: Row(
           children: [
-            Expanded(child: Text(label)),
+            Expanded(
+              child: Text(
+                label,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: Theme.of(context).colorScheme.onSurface,
+                ),
+              ),
+            ),
             IconButton(
               tooltip: 'Fewer $label',
               onPressed: value > min
@@ -379,7 +415,17 @@ class LayoutPlansPage extends StatelessWidget {
             ),
             SizedBox(
               width: 28,
-              child: Text('$value', textAlign: TextAlign.center),
+              child: AnimatedSwitcher(
+                duration: layoutMotion(context, 180),
+                child: Text(
+                  '$value',
+                  key: ValueKey(value),
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
             ),
             IconButton(
               tooltip: 'More $label',
@@ -397,49 +443,65 @@ class LayoutPlansPage extends StatelessWidget {
   Widget _requirements(BuildContext context, LayoutDraft draft) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const Text('Room counts are totals across all floors.'),
-      const SizedBox(height: 12),
-      _counter(context, draft, 'bedrooms', 'Bedrooms', 1, 20),
-      _counter(context, draft, 'bathrooms', 'Bathrooms', 1, 20),
-      _counter(context, draft, 'kitchens', 'Kitchens', 1, 10),
-      _counter(context, draft, 'parking', 'Parking spaces', 0, 10),
-      _counter(context, draft, 'household', 'Household members', 1, 50),
-      const SizedBox(height: 12),
-      _field(
-        context,
-        draft,
-        'budget',
-        'Approximate construction budget (optional)',
-      ),
-      _field(
-        context,
-        draft,
-        'preferences',
-        'Preferences (optional)',
-        lines: 3,
-        maxLength: 1000,
-      ),
-      const Padding(
-        padding: EdgeInsets.only(bottom: 16),
-        child: Text(
-          'For example: open kitchen, courtyard, elderly access, privacy or a separate rental portion.',
+      LayoutSection(
+        title: 'Spaces that feel like home',
+        icon: Icons.weekend_outlined,
+        subtitle: 'Room counts are totals across all floors.',
+        child: Column(
+          children: [
+            _counter(context, draft, 'bedrooms', 'Bedrooms', 1, 20),
+            _counter(context, draft, 'bathrooms', 'Bathrooms', 1, 20),
+            _counter(context, draft, 'kitchens', 'Kitchens', 1, 10),
+            _counter(context, draft, 'parking', 'Parking spaces', 0, 10),
+            _counter(context, draft, 'household', 'Household members', 1, 50),
+          ],
         ),
       ),
-      _field(
-        context,
-        draft,
-        'notes',
-        'Site details / special requirements (optional)',
-        lines: 4,
-        maxLength: 3000,
+      LayoutSection(
+        title: 'Make it personal',
+        icon: Icons.tune_rounded,
+        subtitle: 'Your priorities help shape a more considered concept.',
+        child: Column(
+          children: [
+            _field(
+              context,
+              draft,
+              'budget',
+              'Approximate construction budget (optional)',
+            ),
+            _field(
+              context,
+              draft,
+              'preferences',
+              'Preferences (optional)',
+              lines: 3,
+              maxLength: 1000,
+            ),
+            const Padding(
+              padding: EdgeInsets.only(bottom: 16),
+              child: Text(
+                'For example: open kitchen, courtyard, elderly access, privacy or a separate rental portion.',
+              ),
+            ),
+            _field(
+              context,
+              draft,
+              'notes',
+              'Site details / special requirements (optional)',
+              lines: 4,
+              maxLength: 3000,
+            ),
+          ],
+        ),
       ),
     ],
   );
   Widget _references(BuildContext context, LayoutDraft draft) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const Text(
-        'Add photos of your plot, a sketch, or designs you like. You can also continue without references.',
+      const _Notice(
+        text:
+            'Add photos of your plot, a sketch, or designs you like. You can also continue without references.',
       ),
       const SizedBox(height: 16),
       for (var i = 0; i < draft.references.length; i++)
@@ -465,55 +527,103 @@ class LayoutPlansPage extends StatelessWidget {
             ),
           ),
         ),
-      OutlinedButton.icon(
-        onPressed: draft.references.length < 5
-            ? context.read<LayoutPlanCubit>().attach
-            : null,
-        icon: const Icon(Icons.add_photo_alternate_outlined),
-        label: const Text('Add a reference image'),
+      Container(
+        padding: const EdgeInsets.all(22),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surface,
+          border: Border.all(
+            color: Theme.of(context).colorScheme.outlineVariant,
+          ),
+          borderRadius: BorderRadius.circular(22),
+        ),
+        child: Column(
+          children: [
+            const LayoutIcon(icon: Icons.add_photo_alternate_outlined),
+            const SizedBox(height: 14),
+            Text(
+              'Bring your ideas into focus',
+              textAlign: TextAlign.center,
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '${draft.references.length} of 5 reference images added',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 18),
+            OutlinedButton.icon(
+              onPressed: draft.references.length < 5
+                  ? context.read<LayoutPlanCubit>().attach
+                  : null,
+              icon: const Icon(Icons.add_photo_alternate_outlined),
+              label: const Text('Add a reference image'),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'JPEG or PNG · Up to 10 MB each',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+        ),
       ),
-      const SizedBox(height: 8),
-      const Text('Up to 5 JPEG or PNG images • 10 MB each'),
     ],
   );
-  Widget _brief(BuildContext context, LayoutBrief brief) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Your design brief',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const Divider(),
-          Text(
-            '${brief['city']} • ${brief['width']} × ${brief['depth']} ${brief['unit']}',
-          ),
-          Text('Road-facing side: ${brief['roadSide']}'),
-          Text(
-            '${brief['floors']} floors • ${brief['bedrooms']} bedrooms • ${brief['bathrooms']} bathrooms',
-          ),
-          Text(
-            '${brief['kitchens']} kitchens • ${brief['parking']} parking spaces • ${brief['household']} household members',
-          ),
-          if (brief['budget'].isNotEmpty) Text('Budget: ${brief['budget']}'),
-          if (brief['preferences'].isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text(brief['preferences']),
+  Widget _brief(BuildContext context, LayoutBrief brief) => LayoutSection(
+    title: 'Your design brief',
+    icon: Icons.description_outlined,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '${brief['city']} • ${brief['width']} × ${brief['depth']} ${brief['unit']}',
+          style: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            LayoutBadge(label: '${brief['floors']} floors'),
+            LayoutBadge(label: '${brief['bedrooms']} bedrooms'),
+            LayoutBadge(label: '${brief['bathrooms']} bathrooms'),
           ],
-          if (brief['notes'].isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text(brief['notes']),
-          ],
+        ),
+        const SizedBox(height: 16),
+        Text('Road-facing side: ${brief['roadSide']}'),
+        Text(
+          '${brief['kitchens']} kitchens • ${brief['parking']} parking spaces • ${brief['household']} household members',
+        ),
+        if (brief['budget'].isNotEmpty) Text('Budget: ${brief['budget']}'),
+        if (brief['preferences'].isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text(brief['preferences']),
         ],
-      ),
+        if (brief['notes'].isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text(brief['notes']),
+        ],
+      ],
     ),
   );
 
   Widget _requests(BuildContext context, LayoutPlanState state) => ListView(
     padding: const EdgeInsets.all(20),
     children: [
+      const LayoutEntrance(
+        child: LayoutHero(
+          eyebrow: 'Your layout collection',
+          title: 'Great spaces.\nThoughtfully planned.',
+          subtitle:
+              'Keep your ideas, requirements and layout concepts together in one place.',
+        ),
+      ),
+      const SizedBox(height: 22),
       FilledButton.icon(
         onPressed: state.busy ? null : context.read<LayoutPlanCubit>().edit,
         icon: const Icon(Icons.add),
@@ -534,15 +644,41 @@ class LayoutPlansPage extends StatelessWidget {
           text:
               'No requests to show yet. Submit your requirements to start planning.',
         ),
+      if (state.requests.isNotEmpty) ...[
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Your requests',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+            ),
+            LayoutBadge(label: '${state.requests.length}'),
+          ],
+        ),
+        const SizedBox(height: 16),
+      ],
       for (final request in state.requests)
         Card(
           child: ListTile(
-            leading: const Icon(Icons.architecture, color: _green),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 18,
+              vertical: 12,
+            ),
+            leading: const LayoutIcon(icon: Icons.architecture),
             title: Text(
               '${request.brief['city']} · ${request.brief['width']} × ${request.brief['depth']} ${request.brief['unit']}',
             ),
-            subtitle: Text(
-              '${request.statusLabel}${request.fromCache ? ' • Saved copy' : ''}',
+            subtitle: Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  LayoutBadge(label: request.statusLabel),
+                  if (request.fromCache) const LayoutBadge(label: 'Saved copy'),
+                ],
+              ),
             ),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => context.read<LayoutPlanCubit>().select(request.id),
@@ -585,36 +721,58 @@ class LayoutPlansPage extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        Text(
-          request.statusLabel,
-          style: Theme.of(
-            context,
-          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+        LayoutEntrance(
+          child: LayoutHero(
+            eyebrow: 'Your design journey',
+            title: request.statusLabel,
+            subtitle:
+                '${request.brief['city']} · ${request.brief['width']} × ${request.brief['depth']} ${request.brief['unit']}\nYour brief and every concept, beautifully organised.',
+            compact: true,
+          ),
         ),
-        const SizedBox(height: 8),
-        SelectableText('Request ID: ${request.id}'),
+        const SizedBox(height: 18),
+        SelectableText(
+          'Request ID: ${request.id}',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
         if (request.fromCache)
           const _Notice(
             text:
                 'Showing a saved copy. Connect to the internet for the latest status.',
           ),
         const SizedBox(height: 16),
-        for (var i = 0; i < 4; i++)
-          ListTile(
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-            leading: Icon(
-              i < progress
-                  ? Icons.check_circle
-                  : i == progress
-                  ? Icons.radio_button_checked
-                  : Icons.radio_button_unchecked,
-              color: i <= progress ? _green : Colors.grey,
-            ),
-            title: Text(
-              ['Submitted', 'Generating concept', 'Under review', 'Concept ready'][i],
-            ),
+        const SizedBox(height: 8),
+        LayoutSection(
+          title: 'From idea to concept',
+          icon: Icons.route_outlined,
+          child: Column(
+            children: [
+              for (var i = 0; i < 4; i++)
+                ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(
+                    i < progress
+                        ? Icons.check_circle
+                        : i == progress
+                        ? Icons.radio_button_checked
+                        : Icons.radio_button_unchecked,
+                    color: i <= progress
+                        ? Theme.of(context).colorScheme.primary
+                        : Theme.of(context).colorScheme.outline,
+                  ),
+                  title: Text(
+                    [
+                      'Submitted',
+                      'Generating concept',
+                      'Under review',
+                      'Concept ready',
+                    ][i],
+                  ),
+                ),
+            ],
           ),
+        ),
         if (request.staffNote.isNotEmpty) _Notice(text: request.staffNote),
         if (request.status == 'needs_information')
           TextButton.icon(
@@ -633,7 +791,8 @@ class LayoutPlansPage extends StatelessWidget {
         if (state.versionsLoading) const LinearProgressIndicator(),
         if (state.generating || request.status == 'in_design')
           const _Notice(
-            text: 'Generating a preliminary concept from your requirements. This usually takes a short time.',
+            text:
+                'Generating a preliminary concept from your requirements. This usually takes a short time.',
           ),
         if (state.generationError != null) ...[
           _Notice(text: state.generationError!),
@@ -651,7 +810,8 @@ class LayoutPlansPage extends StatelessWidget {
             state.versions.isEmpty &&
             request.status == 'submitted')
           const _Notice(
-            text: 'Your preliminary layout concept is being generated automatically from this brief.',
+            text:
+                'Your preliminary layout concept is being generated automatically from this brief.',
           ),
         for (final version in state.versions)
           Card(
@@ -660,14 +820,27 @@ class LayoutPlansPage extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    version.title,
-                    style: Theme.of(context).textTheme.titleMedium,
+                  Row(
+                    children: [
+                      const LayoutIcon(icon: Icons.picture_as_pdf_outlined),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          version.title,
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ],
                   ),
-                  Text(
-                    version.id == request.latestVersionId
-                        ? 'Latest concept'
-                        : 'Previous concept',
+                  const SizedBox(height: 14),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: LayoutBadge(
+                      label: version.id == request.latestVersionId
+                          ? 'Latest concept'
+                          : 'Previous concept',
+                    ),
                   ),
                   if (version.notes.isNotEmpty) ...[
                     const SizedBox(height: 8),
@@ -763,10 +936,27 @@ class _Notice extends StatelessWidget {
     margin: const EdgeInsets.symmetric(vertical: 8),
     padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
-      color: _green.withValues(alpha: .09),
-      borderRadius: BorderRadius.circular(12),
+      color: _green.withValues(alpha: .08),
+      border: Border.all(color: _green.withValues(alpha: .15)),
+      borderRadius: BorderRadius.circular(16),
     ),
-    child: Text(text),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(
+          Icons.info_outline_rounded,
+          size: 19,
+          color: Theme.of(context).colorScheme.primary,
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            text,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(height: 1.5),
+          ),
+        ),
+      ],
+    ),
   );
 }
 
@@ -817,32 +1007,63 @@ class _LayoutPdfPage extends StatelessWidget {
   final Uint8List bytes;
   final String title;
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(title),
-      actions: [
-        IconButton(
-          tooltip: 'Save or share PDF',
-          icon: const Icon(Icons.download_outlined),
-          onPressed: () async {
-            try {
-              await Printing.sharePdf(
-                bytes: bytes,
-                filename: 'GetEstimates-layout.pdf',
-              );
-            } catch (_) {
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Could not open sharing. Please try again.'),
-                  ),
+  Widget build(BuildContext context) => LayoutDesignTheme(
+    child: Scaffold(
+      appBar: AppBar(
+        title: Text(title),
+        actions: [
+          IconButton(
+            tooltip: 'Save or share PDF',
+            icon: const Icon(Icons.download_outlined),
+            onPressed: () async {
+              try {
+                await Printing.sharePdf(
+                  bytes: bytes,
+                  filename: 'GetEstimates-layout.pdf',
                 );
+              } catch (_) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'Could not open sharing. Please try again.',
+                      ),
+                    ),
+                  );
+                }
               }
-            }
-          },
-        ),
-      ],
+            },
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+            child: Row(
+              children: [
+                const LayoutIcon(icon: Icons.architecture_outlined),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Your layout concept',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                const LayoutBadge(label: 'PDF'),
+              ],
+            ),
+          ),
+          Expanded(
+            child: ClipRRect(
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(24),
+              ),
+              child: SfPdfViewer.memory(bytes),
+            ),
+          ),
+        ],
+      ),
     ),
-    body: SfPdfViewer.memory(bytes),
   );
 }
