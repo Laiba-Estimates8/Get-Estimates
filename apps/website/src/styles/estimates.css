@@ -6199,7 +6199,7 @@
 .inspiration-detail__hero-watermark img {
   width: min(36%, 220px);
   height: auto;
-  opacity: 0.10;
+  opacity: 0.45;
   filter: brightness(1.18) saturate(1.03);
 }
 
@@ -6299,7 +6299,7 @@
 .inspiration-detail__preview-watermark img {
   width: min(32%, 220px);
   height: auto;
-  opacity: 0.22;
+  opacity: 0.45;
   filter: brightness(1.16) saturate(1.02);
 }
 .inspiration-detail__nav {

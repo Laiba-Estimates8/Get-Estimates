@@ -12,6 +12,8 @@ This folder tracks day-wise changes for `apps/website`.
 
 ## Latest Entries
 
+- [2026-10-28](./2026-10-28.md) - Increased product-image logo watermark visibility to 45%; deployed and live CSS verified.
+
 - [2026-10-08](./2026-10-08.md) - Added official DHA Lahore bylaws and Lake City regulations-request resources to the house planning section; not deployed.
 - [2026-10-06](./2026-10-06.md) - Corrected and deployed homepage App Store and Google Play links; verified both app listings through browser clicks.
 - [2026-09-22](./2026-09-22.md) - Revalidated SEO health; 160 pending sitemap URLs remain blocked behind concurrent website work.
