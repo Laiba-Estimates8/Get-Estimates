@@ -1,6 +1,7 @@
 import { access, readFile } from "node:fs/promises";
 import path from "node:path";
 import { INDEXABLE_PAGE_SEO, SEO_SITE } from "../src/data/seoMetadata.js";
+import { getSocialImageProperties, SOCIAL_IMAGE_PROPERTIES } from "../src/lib/socialPreview.js";
 
 const DIST_DIR = path.resolve("dist");
 const SEO_CACHE_PATH = path.resolve("node_modules", ".cache", "getestimates", "inspiration-seo-manifest.json");
@@ -26,6 +27,35 @@ function recordUnique(map, value, routePath, field) {
     return;
   }
   map.set(value, routePath);
+}
+
+function auditSocialPreview(html, page) {
+  const escape = (value) => String(value).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const image = new URL(page.image || page.fallbackImage || "/home-furnishing.jpg", SEO_SITE.url).href;
+  const imageProperties = getSocialImageProperties(image);
+  const expected = {
+    "og:title": page.title,
+    "og:description": page.description,
+    "og:type": page.type === "article" ? "article" : "website",
+    "og:url": canonicalUrl(page.path),
+    "og:image": image,
+    ...imageProperties,
+    "twitter:card": "summary_large_image",
+    "twitter:title": page.title,
+    "twitter:description": page.description,
+    "twitter:image": image,
+  };
+  const head = html.slice(0, html.indexOf("</head>"));
+  Object.entries(expected).forEach(([key, value]) => {
+    const attribute = key.startsWith("og:") ? "property" : "name";
+    const tags = [...head.matchAll(new RegExp(`<meta ${attribute}="${key}" content="([^"]*)"\\s*\\/>`, "g"))];
+    if (tags.length !== 1 || tags[0][1] !== escape(value)) {
+      errors.push(`${page.path} must contain exactly one matching ${key} tag in the initial HTML head`);
+    }
+  });
+  SOCIAL_IMAGE_PROPERTIES.filter((key) => !imageProperties[key]).forEach((key) => {
+    if (head.includes(`property="${key}"`)) errors.push(`${page.path} contains stale ${key} metadata`);
+  });
 }
 
 for (const page of INDEXABLE_PAGE_SEO) {
@@ -55,6 +85,7 @@ for (const page of INDEXABLE_PAGE_SEO) {
   }
 
   const html = await readFile(htmlPath, "utf8");
+  auditSocialPreview(html, page);
   const requiredFragments = [
     `<title>${page.title.replace(/&/g, "&amp;")}</title>`,
     `content="${page.description.replace(/&/g, "&amp;")}"`,
@@ -162,6 +193,7 @@ for (const route of detailRoutes) {
   }
 
   const html = await readFile(htmlPath, "utf8");
+  auditSocialPreview(html, route);
   const expected = [
     `<title>${route.title.replace(/&/g, "&amp;")}</title>`,
     `content="${route.description.replace(/&/g, "&amp;")}"`,

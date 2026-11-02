@@ -12,6 +12,10 @@ This folder tracks day-wise changes for `apps/website`.
 
 ## Latest Entries
 
+- [2026-11-02](./2026-11-02.md) - Prepared a focused website release for social link preview improvements.
+
+- [2026-11-01](./2026-11-01.md) - Completed social preview image metadata and added checks for shared page links; locally verified.
+
 - [2026-10-28](./2026-10-28.md) - Increased product-image logo watermark visibility to 45%; deployed and live CSS verified.
 
 - [2026-10-08](./2026-10-08.md) - Added official DHA Lahore bylaws and Lake City regulations-request resources to the house planning section; not deployed.

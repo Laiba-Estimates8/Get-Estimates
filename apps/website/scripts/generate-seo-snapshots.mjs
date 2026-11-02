@@ -9,6 +9,7 @@ import {
 import { fetchCompleteInspirationSeoCatalog } from "../src/lib/inspirationGalleryApi.js";
 import { buildInspirationDetailPath } from "../src/lib/inspirationRoutes.js";
 import { getInspirationDescriptionOverride } from "../src/data/inspirationSeoOverrides.js";
+import { getSocialImageProperties, SOCIAL_IMAGE_PROPERTIES } from "../src/lib/socialPreview.js";
 import {
   buildInspirationDetailSeoDescription,
   buildInspirationDetailSeoTitle,
@@ -189,6 +190,7 @@ function replaceTag(html, pattern, replacement) {
 function buildSnapshotHtml(baseHtml, route) {
   const canonical = absoluteUrl(route.path);
   const image = absoluteUrl(route.image || DEFAULT_IMAGE);
+  const escapedImage = escapeAttr(image);
   const escapedTitle = escapeAttr(route.title);
   const escapedDescription = escapeAttr(route.description);
   const robots = route.robots || "index,follow";
@@ -225,9 +227,20 @@ function buildSnapshotHtml(baseHtml, route) {
     /<meta\s+property="og:description"\s+content="[^"]*"\s*\/>/,
     `<meta property="og:description" content="${escapedDescription}" />`,
   );
-  html = replaceTag(html, /<meta property="og:type" content="[^"]*" \/>/, `<meta property="og:type" content="${route.type || "website"}" />`);
+  html = replaceTag(html, /<meta property="og:type" content="[^"]*" \/>/, `<meta property="og:type" content="${route.type === "article" ? "article" : "website"}" />`);
   html = replaceTag(html, /<meta property="og:url" content="[^"]*" \/>/, `<meta property="og:url" content="${canonical}" />`);
-  html = replaceTag(html, /<meta property="og:image" content="[^"]*" \/>/, `<meta property="og:image" content="${image}" />`);
+  html = replaceTag(html, /<meta property="og:image" content="[^"]*" \/>/, `<meta property="og:image" content="${escapedImage}" />`);
+  // Replace the base image's optional metadata for each route, including external images.
+  SOCIAL_IMAGE_PROPERTIES.forEach((property) => {
+    html = html.replace(new RegExp(`\\s*<meta property="${property}" content="[^"]*"\\s*\\/>`, "g"), "");
+  });
+  const imagePropertiesHtml = Object.entries(getSocialImageProperties(image))
+    .map(([property, content]) => `    <meta property="${property}" content="${escapeAttr(content)}" />`)
+    .join("\n");
+  html = html.replace(
+    `<meta property="og:image" content="${escapedImage}" />`,
+    `<meta property="og:image" content="${escapedImage}" />\n${imagePropertiesHtml}`,
+  );
   html = replaceTag(html, /<meta property="og:image:alt" content="[^"]*" \/>/, `<meta property="og:image:alt" content="${escapedTitle}" />`);
   html = replaceTag(html, /<meta name="twitter:title" content="[^"]*" \/>/, `<meta name="twitter:title" content="${escapedTitle}" />`);
   html = replaceTag(
@@ -235,7 +248,7 @@ function buildSnapshotHtml(baseHtml, route) {
     /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/>/,
     `<meta name="twitter:description" content="${escapedDescription}" />`,
   );
-  html = replaceTag(html, /<meta name="twitter:image" content="[^"]*" \/>/, `<meta name="twitter:image" content="${image}" />`);
+  html = replaceTag(html, /<meta name="twitter:image" content="[^"]*" \/>/, `<meta name="twitter:image" content="${escapedImage}" />`);
   html = replaceTag(html, /<meta name="twitter:image:alt" content="[^"]*" \/>/, `<meta name="twitter:image:alt" content="${escapedTitle}" />`);
 
   const schema = JSON.stringify(route.structuredData ?? []).replace(/</g, "\\u003c");

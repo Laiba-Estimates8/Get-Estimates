@@ -1,5 +1,6 @@
 import { SEO_SITE } from "../data/seoMetadata";
 import { buildInspirationDetailPath } from "./inspirationRoutes";
+import { getSocialImageProperties, SOCIAL_IMAGE_PROPERTIES } from "./socialPreview.js";
 
 const SITE_URL = SEO_SITE.url;
 const DEFAULT_IMAGE = "/home-furnishing.jpg";
@@ -82,9 +83,18 @@ export function setSeo({
   upsertMeta('meta[property="og:locale"]', { property: "og:locale", content: "en_PK" });
   upsertMeta('meta[property="og:title"]', { property: "og:title", content: title });
   upsertMeta('meta[property="og:description"]', { property: "og:description", content: description });
-  upsertMeta('meta[property="og:type"]', { property: "og:type", content: type });
+  upsertMeta('meta[property="og:type"]', { property: "og:type", content: type === "article" ? "article" : "website" });
   upsertMeta('meta[property="og:url"]', { property: "og:url", content: canonicalUrl });
   upsertMeta('meta[property="og:image"]', { property: "og:image", content: imageUrl });
+  const imageProperties = getSocialImageProperties(imageUrl);
+  SOCIAL_IMAGE_PROPERTIES.forEach((property) => {
+    const selector = `meta[property="${property}"]`;
+    if (imageProperties[property]) {
+      upsertMeta(selector, { property, content: imageProperties[property] });
+    } else {
+      document.head.querySelector(selector)?.remove();
+    }
+  });
   upsertMeta('meta[property="og:image:alt"]', { property: "og:image:alt", content: title });
   upsertMeta('meta[name="twitter:card"]', { name: "twitter:card", content: "summary_large_image" });
   upsertMeta('meta[name="twitter:site"]', { name: "twitter:site", content: "@getestimates" });
