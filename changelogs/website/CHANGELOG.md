@@ -12,7 +12,7 @@ This folder tracks day-wise changes for `apps/website`.
 
 ## Latest Entries
 
-- [2026-11-02](./2026-11-02.md) - Prepared a focused website release for social link preview improvements.
+- [2026-11-02](./2026-11-02.md) - Published social link preview improvements; live metadata and assets verified on both website hosts.
 
 - [2026-11-01](./2026-11-01.md) - Completed social preview image metadata and added checks for shared page links; locally verified.
 
