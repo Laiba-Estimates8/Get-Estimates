@@ -1,0 +1,47 @@
+{
+  "source_commit": "19a31b8dfa2de943de17f0f7886292d86d8fc8f2",
+  "sdk": {
+    "flutter": "3.47.8",
+    "dart": "3.13.7"
+  },
+  "package": "app.getestimates.fb",
+  "version": "1.0.829",
+  "build": 4,
+  "artifact": "E:\\GetEstimatesTlsReleases20261104\\GetEstimates-Fabricator-1.0.829-4-19a31b8d.apk",
+  "bytes": 168277645,
+  "sha256": "6e0d35679d51814ce54e9b0a743bbbebcdfac1317133ecad186d92a5f956c3f5",
+  "signer_sha256": "91364f36b1a669c6bfe885d7080842d308b336994ec82e504c8cf53550e56669",
+  "abis": [
+    "armeabi-v7a",
+    "arm64-v8a",
+    "x86_64"
+  ],
+  "artifact_gate": "passed: package, version, non-debuggable, signature, native ELF engine and AOT for all three ABIs",
+  "full_release_lint": "incomplete; report generation stalled during filesystem checks and was interrupted",
+  "crashlytics_mapping_upload": "not completed; DNS lookup failed; mapping retained locally",
+  "distribution": "upload only; no testers, groups, or invitations authorized",
+  "firebase_app_id": "1:420021739984:android:3cab626fc4f33f4d1a99d5",
+  "upload_status": "pending Firebase login",
+  "engine_binary_verification": [
+    {
+      "abi": "armeabi-v7a",
+      "libflutter_sha256": "8894d811f896ea4cd5d9eb18a169badea8954f76f5988b05e7172eec1991814a",
+      "gnu_build_id": "f7cb49be5c9d07cb8634eca1ba37ae02a019bc71",
+      "matches_patched_engine_build_id": true
+    },
+    {
+      "abi": "arm64-v8a",
+      "libflutter_sha256": "30aafee9297a7cd3547449efdc72dd0e55d177d82a54c85f473919e20f2a760b",
+      "gnu_build_id": "098e04d6daaf320c80f3f9de5e686dab7165ba8a",
+      "matches_patched_engine_build_id": true
+    },
+    {
+      "abi": "x86_64",
+      "libflutter_sha256": "e6beeeec001ce089cdec4c5758d146660f720afdc255e58f68d54c9652bdfdab",
+      "gnu_build_id": "40d8e7661bed9e889ce4869a2bb9a97b9a5f572f",
+      "matches_patched_engine_build_id": true
+    }
+  ],
+  "engine_revision": "cf636b1dfb818dd6a3ff16e390e93b1a036969c8",
+  "engine_note": "Packaged libraries are stripped; GNU build IDs match the patched engine Maven artifacts."
+}
