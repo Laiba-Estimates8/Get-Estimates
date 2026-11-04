@@ -4,6 +4,8 @@ This folder tracks day-wise changes for `apps/homeowner-app`.
 
 ## Latest Entries
 
+- [2026-11-04](./2026-11-04.md) - Prepare patched Firebase TLS dependencies and minimum Flutter/Dart requirements; release rollout pending.
+
 - [2026-10-20](./2026-10-20.md) - Publish premium layout UI source and verify the updated Android debug APK.
 
 - [2026-10-19](./2026-10-19.md) - Published landscape layout generation and corrected the existing 35 x 70 ft request with a new latest drawing; old PDF preserved and live delivery verified. Premium animated Plan Your Layout screens and responsive flow verification.

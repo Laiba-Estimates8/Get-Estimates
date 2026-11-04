@@ -124,7 +124,7 @@ jobs:
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: stable
-          flutter-version: '3.47.0'
+          flutter-version: '3.47.8'
           cache: true
       - name: Resolve dependencies
         working-directory: ${{ matrix.app }}
@@ -164,11 +164,13 @@ jobs:
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: stable
-          flutter-version: '3.47.0'
+          flutter-version: '3.47.8'
           cache: true
       - name: Verify fabricator iOS release compilation without distribution signing
         working-directory: apps/fabricator-app
         run: |
           xcodebuild -version
           flutter pub get
+          # Refresh the pre-patch native lock before compiling the security update.
+          (cd ios && pod update --repo-update)
           flutter build ios --release --no-codesign --no-pub

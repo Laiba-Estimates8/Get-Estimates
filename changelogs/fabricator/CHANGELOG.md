@@ -4,6 +4,8 @@ This folder tracks day-wise changes for `apps/fabricator-app`.
 
 ## Latest Entries
 
+- [2026-11-04](./2026-11-04.md) - Prepare patched Firebase TLS dependencies and minimum Flutter/Dart requirements; release rollout pending.
+
 - [2026-10-16](./2026-10-16.md) - Aligned dedicated reviewer verification to canonical approved status; public listing remains hidden.
 
 - [2026-10-15](./2026-10-15.md) - Prepared iPad simulator App Review tests and a private dedicated Fabricator reviewer account; runtime result recorded in the daily entry.

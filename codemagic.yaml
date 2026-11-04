@@ -21,7 +21,7 @@ workflows:
     integrations:
       app_store_connect: codemagic
     environment:
-      flutter: stable
+      flutter: 3.47.8
       xcode: latest
       cocoapods: default
       ios_signing:
@@ -51,7 +51,7 @@ workflows:
           export LANG=en_US.UTF-8
           export LC_ALL=en_US.UTF-8
           flutter pub get
-          cd ios && pod install
+          cd ios && pod update --repo-update
       - name: Flutter build IPA (release)
         script: |
           set -e
@@ -80,7 +80,7 @@ workflows:
     integrations:
       app_store_connect: codemagic
     environment:
-      flutter: stable
+      flutter: 3.47.8
       xcode: latest
       cocoapods: default
       ios_signing:
@@ -100,7 +100,7 @@ workflows:
           export LANG=en_US.UTF-8
           export LC_ALL=en_US.UTF-8
           flutter pub get
-          cd ios && pod install
+          cd ios && pod update --repo-update
       - name: Flutter build IPA (release)
         script: |
           set -e
