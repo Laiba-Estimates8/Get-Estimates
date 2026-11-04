@@ -43,7 +43,18 @@ Use the patched Flutter installation, not the old system Flutter. This session p
 - Android release packaging was interrupted during the resource-constrained attempt; no patched release APK is claimed. Fabricator/Office Suite release packaging was not run.
 - Native iOS locks were not regenerated, and native iOS/desktop compilation and device Firestore/authentication checks were not run on this Windows machine.
 - Source dependency/configuration remediation is complete; native release readiness remains unverified.
-- The user subsequently authorized commit, push, and deployment. Office Suite Hosting build/deployment is being prepared; mobile distribution channel and native release gates remain outstanding. Final execution evidence is recorded in the release entry below.
+- The user subsequently authorized commit, push, and deployment. Office Suite Hosting deployment is complete; mobile distribution channel and native release gates remain outstanding. Execution evidence is recorded below.
+
+## Release execution
+
+- Security source commit: `97e601b07db527f9caca14be1710d46cbc0bb367` on `codex/admin-panel-new-ui`. The commit includes only the 16 security-related files and changelog changes; unrelated shared-checkout work was preserved.
+- Git push failed: Git Credential Manager has no usable GitHub credentials (`Cannot prompt because user interactivity has been disabled`; `could not read Username`). The connected GitHub plugin also could not access `Safikhirki/Get-Estimates`. User sign-in has been requested; source is not claimed as pushed.
+- Office Suite `flutter build web --release --no-pub` passed on Flutter 3.47.8. WebAssembly dry-run warnings from the existing image dependency did not prevent the standard JavaScript release build.
+- Deployed only Firebase Hosting target `office-suite` / site `os-getestimates-pk` in project `get-estimates-pk`. Deployment configuration was generated from the committed root Firebase configuration; shared rules, functions, website, and admin targets were not deployed.
+- Live URL: https://os-getestimates-pk.web.app
+- At 2026-11-04 08:24:47 UTC (13:24:47 Asia/Karachi), `index.html`, `main.dart.js`, `flutter_bootstrap.js`, `flutter_service_worker.js`, and `version.json` all returned HTTP 200 and matched local SHA-256 hashes.
+- Evidence: `docs/testing/evidence/2026-11-04-office-suite-firebase-tls-deployment.json`.
+- Signed-in live workflows were not exercised. Native Homeowner/Fabricator/Office Suite binaries have not been published. Homeowner/Fabricator distribution-channel selection remains pending.
 
 ## Native release follow-up
 

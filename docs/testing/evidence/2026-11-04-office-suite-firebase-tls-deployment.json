@@ -1,0 +1,47 @@
+{
+  "source_commit": "97e601b07db527f9caca14be1710d46cbc0bb367",
+  "hosting_url": "https://os-getestimates-pk.web.app",
+  "verified_at_utc": "2026-11-04T08:24:47.274401+00:00",
+  "files": [
+    {
+      "file": "index.html",
+      "http_status": 200,
+      "local_sha256": "785cd09946272b0c2a16f52267fb042c5803d306a5a28b7dfc9bb7da5b590110",
+      "live_sha256": "785cd09946272b0c2a16f52267fb042c5803d306a5a28b7dfc9bb7da5b590110",
+      "matches": true,
+      "bytes": 2039
+    },
+    {
+      "file": "main.dart.js",
+      "http_status": 200,
+      "local_sha256": "3d1509d382d0b68b9c894ba9d346e9de8bf858c4e97417cdeb46fbf416ff5eab",
+      "live_sha256": "3d1509d382d0b68b9c894ba9d346e9de8bf858c4e97417cdeb46fbf416ff5eab",
+      "matches": true,
+      "bytes": 6259686
+    },
+    {
+      "file": "flutter_bootstrap.js",
+      "http_status": 200,
+      "local_sha256": "385b8d6dc0d7ccbcec6b40ae4833524cb97cf9057bb06692f8ae3e30beb3bf59",
+      "live_sha256": "385b8d6dc0d7ccbcec6b40ae4833524cb97cf9057bb06692f8ae3e30beb3bf59",
+      "matches": true,
+      "bytes": 13094
+    },
+    {
+      "file": "flutter_service_worker.js",
+      "http_status": 200,
+      "local_sha256": "dbfbe64ae5be5b462abb97338eb9af783ed4ed57a8c73a53c2a44488a26f6416",
+      "live_sha256": "dbfbe64ae5be5b462abb97338eb9af783ed4ed57a8c73a53c2a44488a26f6416",
+      "matches": true,
+      "bytes": 815
+    },
+    {
+      "file": "version.json",
+      "http_status": 200,
+      "local_sha256": "b66f25a5fec8198f79a199580d24f570a5e3ce7254a42b30fd82fcc27d2492f9",
+      "live_sha256": "b66f25a5fec8198f79a199580d24f570a5e3ce7254a42b30fd82fcc27d2492f9",
+      "matches": true,
+      "bytes": 94
+    }
+  ]
+}
