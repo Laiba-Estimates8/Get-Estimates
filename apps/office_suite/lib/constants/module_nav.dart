@@ -30,6 +30,18 @@ const String routeReachHr = '/reach_hr';
 const String routeCxVettingTask = '/cx_vetting_task';
 const String routeFinanceLedger = '/finance_ledger';
 const String routeFinancePayments = '/finance_payments';
+const String routeInvoices = '/invoices';
+
+bool canAccessInvoicesRole(String role) => const {
+  'admin',
+  'superadmin',
+  'super_admin',
+  'super admin',
+  'super-admin',
+  'cto',
+  'operationsmanager',
+  'financeaccounts',
+}.contains(role.toLowerCase());
 const String routeVettingCharges = '/vetting_charges';
 const String routeBidEye = '/bid_eye';
 const String routeApiConnections = '/api_connections';
@@ -76,8 +88,21 @@ List<ModuleNavItem> modulesForRoles(Iterable<String> roles) {
 
 /// Modules each role can access per Command & Control spec.
 List<ModuleNavItem> modulesForRole(String role) {
+  return _modulesForRole(role)
+      .where(
+        (item) => item.route != routeInvoices || canAccessInvoicesRole(role),
+      )
+      .toList();
+}
+
+List<ModuleNavItem> _modulesForRole(String role) {
   final key = role.trim().toLowerCase();
   const all = [
+    ModuleNavItem(
+      label: 'Invoices',
+      icon: Icons.receipt_long_outlined,
+      route: routeInvoices,
+    ),
     ModuleNavItem(label: 'Employees', icon: Icons.people, route: routeUsers),
     ModuleNavItem(
       label: 'Finance Ledger',
@@ -289,6 +314,11 @@ List<ModuleNavItem> modulesForRole(String role) {
     ),
   ];
   const financeModules = [
+    ModuleNavItem(
+      label: 'Invoices',
+      icon: Icons.receipt_long_outlined,
+      route: routeInvoices,
+    ),
     ModuleNavItem(
       label: 'Finance Ledger',
       icon: Icons.account_balance_wallet_outlined,

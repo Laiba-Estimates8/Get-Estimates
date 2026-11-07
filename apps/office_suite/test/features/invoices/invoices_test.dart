@@ -1,0 +1,287 @@
+import 'dart:async';
+
+import 'package:bloc_test/bloc_test.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/material.dart';
+import 'package:office_suite/constants/module_nav.dart';
+import 'package:office_suite/features/invoices/data/invoice_mapper.dart';
+import 'package:office_suite/features/invoices/domain/invoice.dart';
+import 'package:office_suite/features/invoices/domain/invoice_repository.dart';
+import 'package:office_suite/features/invoices/domain/invoice_use_cases.dart';
+import 'package:office_suite/features/invoices/presentation/invoice_cubit.dart';
+import 'package:office_suite/features/invoices/presentation/invoices_page.dart';
+
+InvoiceDraft sampleDraft({int count = 2}) => InvoiceDraft(
+  customerName: 'Test Customer',
+  customerPhone: '0300 0000000',
+  customerAddress: 'House 24, Example Street, Lahore',
+  project: 'Aluminium windows - supply & installation',
+  quotationReference: 'EST-2026-024',
+  issuerName: 'Get Estimates',
+  issuerContact: 'Lahore, Pakistan',
+  invoiceDate: '2026-11-07',
+  dueDate: '2026-11-22',
+  items: List.generate(
+    count,
+    (index) => InvoiceLine(
+      description: index.isEven
+          ? 'Aluminium sliding window with clear glass, powder coated frame, hardware and installation. Opening ${index + 1}.'
+          : 'Fixed window, clear glass and complete installation. Opening ${index + 1}.',
+      unit: 'sq ft',
+      quantityMilli: 1250,
+      rateMinor: 10050,
+    ),
+  ),
+  discountMinor: 100,
+  taxBps: 1750,
+  notes: 'Please quote the invoice number with your payment.',
+  terms: 'Payment is due by the due date. Please retain your bank transaction reference.',
+);
+
+OfficeInvoice sampleInvoice({
+  String status = 'partial',
+  int paidMinor = 1000,
+}) => OfficeInvoice(
+  id: 'test-invoice-request-001',
+  number: 'GE-INV-000001',
+  sequence: 1,
+  details: sampleDraft(),
+  status: status,
+  paidMinor: paidMinor,
+  createdBy: 'test-finance-user',
+  createdAt: DateTime(2026, 11, 7, 12),
+  voidReason: '',
+);
+
+class FakeInvoices implements InvoiceRepository {
+  final records = StreamController<InvoiceRecords>.broadcast();
+  final events = StreamController<List<InvoiceEvent>>.broadcast();
+  final requestIds = <String>[];
+  int attempts = 0;
+  @override
+  Stream<InvoiceRecords> watchRecords() => records.stream;
+  @override
+  Stream<List<InvoiceEvent>> watchEvents(String id) => events.stream;
+  @override
+  Future<InvoiceResult<IssuedInvoice>> issue(
+    InvoiceDraft draft,
+    String requestId,
+  ) async {
+    requestIds.add(requestId);
+    if (attempts++ == 0) {
+      return const InvoiceError(InvoiceFailure.unavailable, 'Retry');
+    }
+    return const InvoiceSuccess(IssuedInvoice('id', 'GE-INV-000001'));
+  }
+
+  @override
+  Future<InvoiceResult<void>> recordPayment({
+    required String invoiceId,
+    required String requestId,
+    required int amountMinor,
+    required String paymentDate,
+    required String method,
+    required String reference,
+    required String note,
+  }) async => const InvoiceSuccess(null);
+  @override
+  Future<InvoiceResult<void>> cancel(String id, String reason) async =>
+      const InvoiceSuccess(null);
+  Future<void> close() async {
+    await records.close();
+    await events.close();
+  }
+}
+
+InvoiceCubit cubit(FakeInvoices repo) => InvoiceCubit(
+  WatchInvoiceRecords(repo),
+  WatchInvoiceEvents(repo),
+  IssueOfficeInvoice(repo),
+  RecordOfficeInvoicePayment(repo),
+  CancelOfficeInvoice(repo),
+);
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  test('money, quantity parsing and half-up rounding avoid decimal drift', () {
+    expect(parseInvoiceDecimal('100.50', 2), 10050);
+    expect(parseInvoiceDecimal('1.250', 3), 1250);
+    expect(parseInvoiceDecimal('1.001', 2), isNull);
+    expect(parseInvoiceDecimal('-1', 2), isNull);
+    expect(parseInvoiceDecimal('NaN', 2), isNull);
+    final draft = sampleDraft(count: 1);
+    expect(draft.subtotalMinor, 12563);
+    expect(draft.taxMinor, 2181);
+    expect(draft.totalMinor, 14644);
+  });
+  test('status excludes paid/cancelled records from overdue and preserves partial balance', () {
+    final date = DateTime(2026, 11, 23);
+    expect(sampleInvoice().statusOn(date), 'Overdue');
+    expect(sampleInvoice().statusOn(DateTime(2026, 11, 22)), 'Part paid');
+    expect(sampleInvoice(status: 'paid').statusOn(date), 'Paid');
+    expect(sampleInvoice(status: 'void').statusOn(date), 'Cancelled');
+    expect(sampleInvoice().balanceMinor, sampleDraft().totalMinor - 1000);
+  });
+  test('invoice DTO mapping preserves issued snapshot and audit values', () {
+    final draft = sampleDraft();
+    final invoice = invoiceFromMap('request-001', {
+      ...draft.toMap(),
+      'number': 'GE-INV-000001',
+      'sequence': 1,
+      'status': 'partial',
+      'paidMinor': 1000,
+      'createdBy': 'finance-user',
+      'createdAt': Timestamp.fromDate(DateTime.utc(2026, 11, 7)),
+    });
+    expect(invoice.details.toMap(), draft.toMap());
+    expect(invoice.number, 'GE-INV-000001');
+    expect(invoice.createdAt?.toUtc(), DateTime.utc(2026, 11, 7));
+    final event = invoiceEventFromMap({
+      'type': 'void',
+      'actorUid': 'admin',
+      'reason': 'Cancelled by customer',
+    });
+    expect(event.note, 'Cancelled by customer');
+  });
+  test('invoice sidebar is available only to authorized roles, including merged roles', () {
+    for (final role in [
+      'Admin',
+      'SuperAdmin',
+      'CTO',
+      'OperationsManager',
+      'FinanceAccounts',
+    ]) {
+      expect(
+        modulesForRole(role).any((item) => item.route == routeInvoices),
+        isTrue,
+      );
+    }
+    for (final role in [
+      '',
+      'FSE',
+      'Homeowner',
+      'HR',
+      'SalesManager',
+      'Support',
+    ]) {
+      expect(
+        modulesForRole(role).any((item) => item.route == routeInvoices),
+        isFalse,
+      );
+    }
+    expect(
+      modulesForRoles(['FSE', 'FinanceAccounts'])
+          .where((item) => item.route == routeInvoices),
+      hasLength(1),
+    );
+  });
+  group('InvoiceCubit', () {
+    late FakeInvoices repo;
+    setUp(() => repo = FakeInvoices());
+    tearDown(() => repo.close());
+    blocTest<InvoiceCubit, InvoiceState>(
+      'loads cached records and exposes recovery after a stream error',
+      build: () => cubit(repo),
+      act: (bloc) async {
+        bloc.start();
+        repo.records.add(InvoiceRecords([sampleInvoice()], fromCache: true));
+        await Future<void>.delayed(Duration.zero);
+        repo.records.addError(StateError('offline'));
+      },
+      expect: () => [
+        isA<InvoiceState>().having((s) => s.loading, 'loading', true),
+        isA<InvoiceState>()
+            .having((s) => s.records.fromCache, 'cache', true)
+            .having((s) => s.loading, 'loading', false),
+        isA<InvoiceState>().having((s) => s.error, 'error', isNotNull),
+      ],
+    );
+    blocTest<InvoiceCubit, InvoiceState>(
+      'retries an uncertain issuance with the same request ID',
+      build: () => cubit(repo),
+      act: (bloc) async {
+        await bloc.issue(sampleDraft());
+        await bloc.issue(sampleDraft());
+      },
+      expect: () => [
+        isA<InvoiceState>().having((s) => s.busy, 'busy', true),
+        isA<InvoiceState>().having((s) => s.error, 'error', 'Retry'),
+        isA<InvoiceState>().having((s) => s.busy, 'busy', true),
+        isA<InvoiceState>().having(
+          (s) => s.notice,
+          'issued',
+          contains('GE-INV-000001'),
+        ),
+      ],
+      verify: (_) => expect(repo.requestIds.toSet(), hasLength(1)),
+    );
+    blocTest<InvoiceCubit, InvoiceState>(
+      'payment and cancellation commands report successful results',
+      build: () => cubit(repo),
+      act: (bloc) async {
+        expect(
+          await bloc.pay(
+            invoiceId: 'id',
+            amountMinor: 1000,
+            paymentDate: '2026-11-07',
+            method: 'cash',
+            reference: 'receipt',
+            note: '',
+          ),
+          true,
+        );
+        expect(await bloc.cancel('id', 'Customer requested'), true);
+      },
+      expect: () => [
+        isA<InvoiceState>().having((s) => s.busy, 'busy', true),
+        isA<InvoiceState>().having(
+          (s) => s.notice,
+          'notice',
+          'Payment recorded.',
+        ),
+        isA<InvoiceState>().having((s) => s.busy, 'busy', true),
+        isA<InvoiceState>().having(
+          (s) => s.notice,
+          'notice',
+          contains('cancelled'),
+        ),
+      ],
+    );
+  });
+  for (final width in [390.0, 1440.0]) {
+    testWidgets(
+      'invoice register, search and creation form fit a $width viewport',
+      (tester) async {
+        tester.view.physicalSize = Size(width, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final repo = FakeInvoices();
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(body: InvoicesPage(createCubit: () => cubit(repo))),
+          ),
+        );
+        repo.records.add(InvoiceRecords([sampleInvoice()]));
+        await tester.pumpAndSettle();
+        expect(find.text('GE-INV-000001'), findsOneWidget);
+        await tester.enterText(find.byType(TextField).first, 'no-match');
+        await tester.pumpAndSettle();
+        expect(find.text('No invoices match your search.'), findsOneWidget);
+        await tester.drag(find.byType(ListView).first, const Offset(0, 900));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Create invoice'));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Number assigned automatically when issued.'),
+          findsOneWidget,
+        );
+        expect(find.text('Customer name'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+        await repo.close();
+      },
+    );
+  }
+}

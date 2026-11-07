@@ -11,6 +11,13 @@
 
 ## App Compatibility Guidance
 
+### November 7 Office Invoice Contract v1 (Deployed)
+
+- New Office Suite invoice clients require `issueOfficeInvoice`, `recordOfficeInvoicePayment`, `voidOfficeInvoice` in `us-central1` and the root invoice Firestore rules before release.
+- Existing apps and old Office clients remain compatible; no existing collection contract is changed.
+- No composite index or Storage policy change. Financial writes require online transactions; cached register reads remain available in the current client session.
+- Contract-specific schema/template versions are `1` / `homeowner-v1`; see [invoice contract](office-invoices.md). Existing shared version rows above describe other contract areas and are unchanged.
+
 ### October 9 Layout Rules Deployed; Automatic Generator Pending
 
 - New Homeowner Architecture entry depends on the new root Firestore and Storage

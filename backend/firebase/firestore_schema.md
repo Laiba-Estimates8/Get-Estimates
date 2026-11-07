@@ -1,5 +1,10 @@
 # Firestore Schema
 
+## Office Suite invoices (deployed 2026-11-07)
+
+Adds server-owned sequential invoice snapshots, payment/cancellation events and a global counter.
+See [invoice contract v1](office-invoices.md) for fields, roles, queries, idempotency and retention.
+
 ## Homeowner Layout Planning (2026-10-09; Rules Deployed)
 
 `layout_plan_requests` adds owner-private briefs, immutable version/response

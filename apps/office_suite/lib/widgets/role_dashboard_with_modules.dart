@@ -7,6 +7,7 @@ import 'package:office_suite/core/logging/route_logging.dart';
 import 'package:office_suite/services/user_management_service.dart';
 import 'package:office_suite/widgets/dashboard_scaffold.dart';
 import 'package:office_suite/constants/module_nav.dart';
+import 'package:office_suite/features/invoices/presentation/invoices_page.dart';
 import 'package:office_suite/modules/leads/screens/leads_screen.dart';
 import 'package:office_suite/modules/tasks/screens/tasks_screen.dart';
 import 'package:office_suite/models/task_model.dart';
@@ -241,6 +242,13 @@ class _RoleDashboardWithModulesState extends State<RoleDashboardWithModules> {
         return const FinanceLedgerScreen();
       case routeFinancePayments:
         return const FinancePaymentsTrackerScreen();
+      case routeInvoices:
+        if (!mergedRoles.any(canAccessInvoicesRole)) {
+          return const Center(
+            child: Text('Your account cannot access invoices.'),
+          );
+        }
+        return const InvoicesPage();
       case routeVettingCharges:
         return const VettingChargesScreen();
       case routeBidEye:

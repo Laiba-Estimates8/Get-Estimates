@@ -14,6 +14,7 @@ export {codebaseMemoryProxy} from "./codebase_memory_proxy";
 export {reconcileOfficeVisitSheet} from "./office_visit_sheet_sync";
 
 admin.initializeApp();
+export {issueOfficeInvoice, recordOfficeInvoicePayment, voidOfficeInvoice} from "./office_invoices";
 export {notifyAdminMaterialPriceChange, notifyAdminDesignPriceChange} from "./material_price_notifications";
 export {deleteDesignerListing} from "./designer_listing_deletion";
 export {uploadCatalogDraftMedia} from "./catalog_draft_media";

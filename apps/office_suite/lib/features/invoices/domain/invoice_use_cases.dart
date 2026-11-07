@@ -1,0 +1,52 @@
+import 'invoice.dart';
+import 'invoice_repository.dart';
+
+class WatchInvoiceRecords {
+  const WatchInvoiceRecords(this.repository);
+  final InvoiceRepository repository;
+  Stream<InvoiceRecords> call() => repository.watchRecords();
+}
+
+class WatchInvoiceEvents {
+  const WatchInvoiceEvents(this.repository);
+  final InvoiceRepository repository;
+  Stream<List<InvoiceEvent>> call(String id) => repository.watchEvents(id);
+}
+
+class IssueOfficeInvoice {
+  const IssueOfficeInvoice(this.repository);
+  final InvoiceRepository repository;
+  Future<InvoiceResult<IssuedInvoice>> call(
+    InvoiceDraft draft,
+    String requestId,
+  ) => repository.issue(draft, requestId);
+}
+
+class RecordOfficeInvoicePayment {
+  const RecordOfficeInvoicePayment(this.repository);
+  final InvoiceRepository repository;
+  Future<InvoiceResult<void>> call({
+    required String invoiceId,
+    required String requestId,
+    required int amountMinor,
+    required String paymentDate,
+    required String method,
+    required String reference,
+    required String note,
+  }) => repository.recordPayment(
+    invoiceId: invoiceId,
+    requestId: requestId,
+    amountMinor: amountMinor,
+    paymentDate: paymentDate,
+    method: method,
+    reference: reference,
+    note: note,
+  );
+}
+
+class CancelOfficeInvoice {
+  const CancelOfficeInvoice(this.repository);
+  final InvoiceRepository repository;
+  Future<InvoiceResult<void>> call(String id, String reason) =>
+      repository.cancel(id, reason);
+}

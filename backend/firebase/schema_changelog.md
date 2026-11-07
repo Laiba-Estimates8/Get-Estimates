@@ -1,5 +1,11 @@
 # Shared Firebase Schema Changelog
 
+## 2026-11-07 - Office Suite invoices (deployed)
+
+- Added `office_invoices`, immutable `events`, and the server-only `office_invoice_counters/global` sequence.
+- Issuance, payment and cancellation use authorized transactional callables; clients cannot modify invoice numbers or financial snapshots.
+- Additive Office-only access; no Storage changes or composite indexes. See [invoice contract](office-invoices.md) and migration `2026-11-07-001-office-invoices.md`.
+
 ## 2026-10-09 - Automatic Homeowner Layout Concepts
 
 - Added an idempotent Cloud Function callable and Firestore create trigger that

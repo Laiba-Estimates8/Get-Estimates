@@ -3352,6 +3352,28 @@ service cloud.firestore {
       }
     }
 
+    // Office invoice numbers and financial snapshots are server-owned and immutable.
+    function canReadOfficeInvoices() {
+      let allowed = ['cto', 'admin', 'superadmin', 'super_admin', 'super admin', 'super-admin',
+        'operationsmanager', 'financeaccounts'];
+      return isSignedIn() && userDocExists() &&
+        userDoc().data.get('isActive', true) != false &&
+        !(userDoc().data.get('accountStatus', '').lower() in
+          ['disabled', 'inactive', 'suspended', 'blocked', 'deleted', 'pending_deletion']) &&
+        (userRole() in allowed || roleListHasAnyIgnoreCase(allowed, userRolesList()));
+    }
+    match /office_invoices/{invoiceId} {
+      allow read: if canReadOfficeInvoices();
+      allow write: if false;
+      match /events/{eventId} {
+        allow read: if canReadOfficeInvoices();
+        allow write: if false;
+      }
+    }
+    match /office_invoice_counters/{counterId} {
+      allow read, write: if false;
+    }
+
     // Default deny for any future collection until rules are defined.
     match /{document=**} {
       allow read, write: if false;
