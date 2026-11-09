@@ -1,10 +1,17 @@
 import * as admin from "firebase-admin";
+import {FieldValue, Timestamp} from "firebase-admin/firestore";
 import {HttpsError, onCall} from "firebase-functions/v2/https";
-import {createHash} from "node:crypto";
+import {createHash, randomInt} from "node:crypto";
 
 type Data = Record<string, unknown>;
 const roles = new Set(["admin", "cto", "superadmin", "super_admin", "super admin", "super-admin", "operationsmanager", "financeaccounts"]);
 const inactive = ["disabled", "inactive", "suspended", "blocked", "deleted", "pending_deletion"];
+const workCategories = new Set(["Main Gate", "Windows", "Safety Grills", "Railings", "Glass Work", "Shower Cabin"]);
+const invoiceIssuer = "Get Estimates";
+const invoiceBankDetails = "United Bank Limited\nAccount title: GET ESTIMATES SMC PVT LTD\nAccount number: 388646632\nBranch code: 1192";
+// Leave room for invoice fields and transaction overhead in Firestore RPCs.
+const quotationMaxBytes = 3 * 1024 * 1024;
+const quotationChunkBytes = 512 * 1024;
 export function canUseOfficeInvoices(profile: Data): boolean {
   return profile.isActive !== false && !inactive.includes(String(profile.accountStatus ?? "").toLowerCase()) &&
     [profile.role, ...(Array.isArray(profile.roles) ? profile.roles : [])].some(
@@ -36,8 +43,8 @@ function key(value: unknown): string {
   if (!/^[a-zA-Z0-9_-]{16,100}$/.test(result)) throw new HttpsError("invalid-argument", "Invalid request ID.");
   return result;
 }
-export function invoiceNumber(sequence: number): string {
-  return `GE-INV-${String(sequence).padStart(6, "0")}`;
+export function invoiceNumber(sequence: number, prefix = randomInt(1000, 10000)): string {
+  return `GE-INV-${prefix}${String(sequence).padStart(3, "0")}`;
 }
 /** PKR amounts are integer paisa; quantities are thousandths. Round half up per line. */
 export function validateInvoice(raw: Data) {
@@ -64,18 +71,39 @@ export function validateInvoice(raw: Data) {
   const invoiceDate = date(raw.invoiceDate, "invoice date");
   const dueDate = date(raw.dueDate, "due date");
   if (dueDate < invoiceDate) throw new HttpsError("invalid-argument", "Due date cannot precede invoice date.");
+  const categories = raw.categories;
+  if (categories !== undefined && (!Array.isArray(categories) ||
+      categories.length > workCategories.size ||
+      categories.some(value => typeof value !== "string" || !workCategories.has(value)) ||
+      new Set(categories).size !== categories.length)) {
+    throw new HttpsError("invalid-argument", "Select valid work categories.");
+  }
   return {customerName: text(raw.customerName, "customer name", 200, true),
     customerPhone: text(raw.customerPhone, "customer phone", 60),
-    customerAddress: text(raw.customerAddress, "billing address", 1000),
-    project: text(raw.project, "project", 200, true),
+    customerAddress: text(raw.customerAddress, "site address", 1000),
+    project: text(raw.project, "project", 200),
     quotationReference: text(raw.quotationReference, "quotation reference", 150),
-    issuerName: text(raw.issuerName, "issuer name", 200, true),
+    issuerName: text(raw.issuerName ?? invoiceIssuer, "issuer name", 200, true),
     issuerContact: text(raw.issuerContact, "issuer contact", 500),
     notes: text(raw.notes, "notes", 2000), terms: text(raw.terms, "payment terms", 2000),
-    invoiceDate, dueDate, currency: "PKR", items, subtotalMinor, discountMinor, taxBps, taxMinor, totalMinor};
+    invoiceDate, dueDate, currency: "PKR", items, subtotalMinor, discountMinor, taxBps, taxMinor, totalMinor,
+    ...(Array.isArray(categories) && categories.length ? {categories} : {})};
 }
 function hash(value: unknown): string {
   return createHash("sha256").update(JSON.stringify(value)).digest("hex");
+}
+
+export function parseInvoiceQuotation(value: unknown) {
+  if (value === undefined) return undefined;
+  const invalid = () => new HttpsError("invalid-argument", "Attach a valid quotation PDF up to 3 MB.");
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw invalid();
+  const {name, base64} = value as Data;
+  if (typeof name !== "string" || name.length > 200 || !/^[^/\\\x00-\x1f\x7f]+\.pdf$/i.test(name) ||
+      typeof base64 !== "string" || base64.length > Math.ceil(quotationMaxBytes / 3) * 4) throw invalid();
+  const bytes = Buffer.from(base64, "base64");
+  if (bytes.length > quotationMaxBytes || bytes.toString("base64") !== base64 ||
+      bytes.subarray(0, 5).toString("ascii") !== "%PDF-") throw invalid();
+  return {bytes, metadata: {name, size: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex")}};
 }
 
 /** Transactions include the role read: a concurrent role revocation cannot authorize a write. */
@@ -91,7 +119,10 @@ async function authorize(tx: admin.firestore.Transaction, db: admin.firestore.Fi
 export async function issueInvoice(db: admin.firestore.Firestore, uid: string, raw: Data) {
   const id = key(raw.requestId);
   const invoice = validateInvoice(raw);
-  const fingerprint = hash(invoice);
+  const quotation = parseInvoiceQuotation(raw.quotationAttachment);
+  const attachment = quotation ? {quotationAttachment: quotation.metadata} : {};
+  // Preserve the request hash format for retries from clients that issued without an attachment.
+  const fingerprint = hash({...invoice, ...attachment});
   const ref = db.collection("office_invoices").doc(id);
   const counter = db.doc("office_invoice_counters/global");
   return db.runTransaction(async tx => {
@@ -108,13 +139,21 @@ export async function issueInvoice(db: admin.firestore.Firestore, uid: string, r
     integer(lastSequence, "invoice counter", 0, 999999999999);
     const sequence = lastSequence + 1;
     const number = invoiceNumber(sequence);
-    const now = admin.firestore.FieldValue.serverTimestamp();
+    const now = FieldValue.serverTimestamp();
     tx.set(counter, {lastSequence: sequence, updatedAt: now});
-    tx.create(ref, {...invoice, sequence, number, schemaVersion: 1, templateVersion: "homeowner-v1",
+    tx.create(ref, {...invoice, ...attachment, issuerName: invoiceIssuer, issuerContact: "", bankDetails: invoiceBankDetails,
+      sequence, number, schemaVersion: 1, templateVersion: "homeowner-v1",
       requestHash: fingerprint, status: "issued", paidMinor: 0, createdBy: uid, createdByName: actorName, updatedBy: uid,
       createdAt: now, updatedAt: now, revision: 1});
     tx.create(ref.collection("events").doc("issued"), {type: "issued", actorUid: uid, actorName, createdAt: now,
       number, totalMinor: invoice.totalMinor});
+    if (quotation) {
+      const chunks = ref.collection("quotation_chunks");
+      for (let offset = 0; offset < quotation.bytes.length; offset += quotationChunkBytes) {
+        const chunkId = String(offset / quotationChunkBytes).padStart(2, "0");
+        tx.create(chunks.doc(chunkId), {bytes: quotation.bytes.subarray(offset, offset + quotationChunkBytes)});
+      }
+    }
     return {id, number};
   });
 }
@@ -131,6 +170,8 @@ export async function recordInvoicePayment(db: admin.firestore.Firestore, uid: s
   const fingerprint = hash(payload);
   const ref = db.collection("office_invoices").doc(id);
   const event = ref.collection("events").doc(requestId);
+  const ledgerKey = hash([id, requestId]);
+  const ledger = db.collection("finance_transactions").doc(`invoice_payment_${ledgerKey}`);
   await db.runTransaction(async tx => {
     const actorName = await authorize(tx, db, uid);
     const snap = await tx.get(ref);
@@ -146,10 +187,51 @@ export async function recordInvoicePayment(db: admin.firestore.Firestore, uid: s
     if (paymentDate < snap.get("invoiceDate")) throw new HttpsError("invalid-argument", "Payment cannot precede invoice date.");
     const paidMinor = snap.get("paidMinor") + amountMinor;
     if (paidMinor > snap.get("totalMinor")) throw new HttpsError("failed-precondition", "Payment exceeds the outstanding balance.");
-    const now = admin.firestore.FieldValue.serverTimestamp();
+    const now = FieldValue.serverTimestamp();
+    const number = snap.get("number") as string;
+    const paidAt = Timestamp.fromDate(new Date(`${paymentDate}T00:00:00+05:00`));
     tx.update(ref, {paidMinor, status: paidMinor === snap.get("totalMinor") ? "paid" : "partial",
-      updatedAt: now, updatedBy: uid, revision: admin.firestore.FieldValue.increment(1)});
-    tx.create(event, {...payload, type: "payment", requestHash: fingerprint, actorUid: uid, actorName, createdAt: now});
+      updatedAt: now, updatedBy: uid, revision: FieldValue.increment(1)});
+    tx.create(event, {...payload, type: "payment", requestHash: fingerprint, actorUid: uid, actorName,
+      createdAt: now, financeTransactionId: ledger.id});
+    tx.create(ledger, {
+      transactionId: `${number}-P${ledgerKey.slice(0, 10).toUpperCase()}`,
+      type: "incoming", category: "Invoice Payment", concernName: snap.get("customerName"),
+      amount: amountMinor / 100, amountMinor, paymentStatus: "Paid",
+      remarks: [number, method.replace("_", " "), reference, note].filter(Boolean).join(" | "),
+      invoiceId: id, invoiceNumber: number, invoicePaymentEventId: requestId,
+      createdAt: paidAt, paidAt, recordedAt: now, createdBy: uid, createdByName: actorName,
+    });
+  });
+  return {ok: true};
+}
+
+export async function recordInvoiceResponse(db: admin.firestore.Firestore, uid: string, raw: Data) {
+  const id = key(raw.invoiceId), requestId = key(raw.requestId);
+  const response = raw.response;
+  if (response !== "accepted" && response !== "rejected") {
+    throw new HttpsError("invalid-argument", "Choose Accepted or Rejected.");
+  }
+  const ref = db.collection("office_invoices").doc(id);
+  const event = ref.collection("events").doc(requestId);
+  await db.runTransaction(async tx => {
+    const actorName = await authorize(tx, db, uid);
+    const snap = await tx.get(ref);
+    const previous = await tx.get(event);
+    if (!snap.exists) throw new HttpsError("not-found", "Invoice not found.");
+    if (previous.exists) {
+      if (previous.get("type") !== response || previous.get("actorUid") !== uid) {
+        throw new HttpsError("already-exists", "This request ID belongs to another action.");
+      }
+      return;
+    }
+    if (snap.get("status") === "void") {
+      throw new HttpsError("failed-precondition", "A cancelled invoice cannot receive a customer response.");
+    }
+    const now = FieldValue.serverTimestamp();
+    tx.update(ref, {customerResponse: response, updatedAt: now, updatedBy: uid,
+      revision: FieldValue.increment(1)});
+    tx.create(event, {type: response, actorUid: uid, actorName, createdAt: now});
   });
   return {ok: true};
 }
@@ -164,9 +246,9 @@ export async function voidInvoice(db: admin.firestore.Firestore, uid: string, ra
     if (!snap.exists) throw new HttpsError("not-found", "Invoice not found.");
     if (snap.get("status") === "void") return;
     if (snap.get("paidMinor") !== 0) throw new HttpsError("failed-precondition", "Invoices with payments cannot be cancelled.");
-    const now = admin.firestore.FieldValue.serverTimestamp();
+    const now = FieldValue.serverTimestamp();
     tx.update(ref, {status: "void", voidReason: reason, updatedAt: now, updatedBy: uid,
-      revision: admin.firestore.FieldValue.increment(1)});
+      revision: FieldValue.increment(1)});
     tx.create(ref.collection("events").doc("void"), {type: "void", reason, actorUid: uid, actorName, createdAt: now});
   });
   return {ok: true};
@@ -181,5 +263,7 @@ export const issueOfficeInvoice = onCall(options, request =>
   issueInvoice(admin.firestore(), authenticated(request.auth?.uid), request.data ?? {}));
 export const recordOfficeInvoicePayment = onCall(options, request =>
   recordInvoicePayment(admin.firestore(), authenticated(request.auth?.uid), request.data ?? {}));
+export const recordOfficeInvoiceResponse = onCall(options, request =>
+  recordInvoiceResponse(admin.firestore(), authenticated(request.auth?.uid), request.data ?? {}));
 export const voidOfficeInvoice = onCall(options, request =>
   voidInvoice(admin.firestore(), authenticated(request.auth?.uid), request.data ?? {}));

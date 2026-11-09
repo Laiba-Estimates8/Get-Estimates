@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const admin = require("../functions/node_modules/firebase-admin");
 const {initializeTestEnvironment, assertFails, assertSucceeds} = require("@firebase/rules-unit-testing");
 const {doc, collection, getDoc, getDocs, setDoc, updateDoc, deleteDoc} = require("firebase/firestore");
-const {issueInvoice, recordInvoicePayment, voidInvoice} = require("../functions/lib/office_invoices");
+const {issueInvoice, recordInvoicePayment, recordInvoiceResponse, voidInvoice} = require("../functions/lib/office_invoices");
 const projectId = "demo-get-estimates-invoices";
 const input = () => ({customerName: "Emulator customer", project: "Windows", issuerName: "Get Estimates",
   invoiceDate: "2026-11-07", dueDate: "2026-11-22", items: [
@@ -29,7 +29,8 @@ async function main() {
     // Concurrent users share a single sequence, without consuming numbers on retries.
     const values = await Promise.all(Array.from({length: 4}, (_, index) => issueInvoice(db,
       index % 2 ? "admin" : "finance", {...input(), requestId: `invoice-request-${String(index).padStart(4, "0")}`})));
-    assert.deepEqual(values.map(value => Number(value.number.split("-").at(-1))).sort((a,b) => a-b), [1,2,3,4]);
+    for (const {number} of values) assert.match(number, /^GE-INV-[1-9]\d{3}00[1-4]$/);
+    assert.deepEqual(values.map(value => Number(value.number.slice(-3))).sort((a,b) => a-b), [1,2,3,4]);
     const id = "invoice-request-0000";
     const repeated = await Promise.all(Array.from({length: 3}, () => issueInvoice(db, "finance", {...input(), requestId: id})));
     repeated.forEach(value => assert.equal(value.number, values[0].number));
@@ -42,6 +43,12 @@ async function main() {
 
     const before = (await db.doc(`office_invoices/${id}`).get()).data();
     assert.equal(before.createdByName, "Finance Operator");
+    assert.equal(before.status, "issued");
+    assert.equal((await db.collection("finance_transactions").get()).size, 0);
+    const response = {invoiceId: id, requestId: "response-request-0001", response: "accepted"};
+    await Promise.all([recordInvoiceResponse(db, "finance", response), recordInvoiceResponse(db, "finance", response)]);
+    assert.equal((await db.doc(`office_invoices/${id}`).get()).get("customerResponse"), "accepted");
+    assert.equal((await db.doc(`office_invoices/${id}`).get()).get("status"), "issued");
     const payment = {invoiceId: id, requestId: "payment-request-0001", amountMinor: 1000,
       paymentDate: "2026-11-08", method: "bank_transfer", reference: "TXN-1"};
     await Promise.all([recordInvoicePayment(db, "finance", payment), recordInvoicePayment(db, "finance", payment)]);
@@ -56,7 +63,50 @@ async function main() {
     assert.deepEqual(after.items, before.items);
     assert.equal(after.totalMinor, before.totalMinor);
     assert.equal((await db.doc(`office_invoices/${id}/events/payment-request-0001`).get()).get("actorName"), "Finance Operator");
-    assert.equal((await db.collection(`office_invoices/${id}/events`).get()).size, 3);
+    assert.equal((await db.collection(`office_invoices/${id}/events`).get()).size, 4);
+    const ledger = (await db.collection("finance_transactions").get()).docs;
+    assert.equal(ledger.length, 2);
+    assert.equal(ledger.reduce((sum, row) => sum + row.get("amountMinor"), 0), before.totalMinor);
+    assert(ledger.every(row => row.get("invoiceNumber") === before.number && row.get("type") === "incoming"));
+    const finance = env.authenticatedContext("finance").firestore();
+    const quotation = Buffer.alloc(3 * 1024 * 1024, 65);
+    quotation.write("%PDF-1.7\n");
+    const withQuote = {...input(), requestId: "invoice-with-quotation-0001",
+      issuerName: "Changed by client", issuerContact: "Changed contact", bankDetails: "Changed account",
+      quotationAttachment: {name: "Site quotation.pdf", base64: quotation.toString("base64")}};
+    const issuedQuote = await issueInvoice(db, "finance", withQuote);
+    assert.match(issuedQuote.number, /^GE-INV-[1-9]\d{3}005$/);
+    assert.deepEqual(await issueInvoice(db, "finance", withQuote), issuedQuote);
+    await assert.rejects(issueInvoice(db, "finance", {...withQuote, quotationAttachment: {
+      ...withQuote.quotationAttachment, name: "Another quotation.pdf"}}), {code: "already-exists"});
+    await assert.rejects(issueInvoice(db, "finance", {...withQuote, requestId: "invalid-quotation-0001",
+      quotationAttachment: {name: "Fake.pdf", base64: Buffer.from("invalid").toString("base64")}}), {code: "invalid-argument"});
+    await assert.rejects(issueInvoice(db, "finance", {...withQuote, requestId: "oversize-quotation-0001",
+      quotationAttachment: {name: "Large.pdf", base64: Buffer.concat([quotation, Buffer.of(0)]).toString("base64")}}),
+    {code: "invalid-argument"});
+    assert.equal((await db.doc("office_invoice_counters/global").get()).get("lastSequence"), 5);
+    const quoteInvoicePath = `office_invoices/${issuedQuote.id}`;
+    const quoteRecord = (await assertSucceeds(getDoc(doc(finance, quoteInvoicePath)))).data();
+    assert.equal(quoteRecord.issuerName, "Get Estimates");
+    assert.equal(quoteRecord.issuerContact, "");
+    assert.match(quoteRecord.bankDetails, /United Bank Limited.*388646632/s);
+    assert.equal(quoteRecord.quotationReference, "");
+    assert.equal(quoteRecord.quotationAttachment.name, "Site quotation.pdf");
+    assert.equal(quoteRecord.quotationAttachment.size, quotation.length);
+    const quoteChunksPath = `${quoteInvoicePath}/quotation_chunks`;
+    const chunks = await assertSucceeds(getDocs(collection(finance, quoteChunksPath)));
+    assert.equal(chunks.size, 6);
+    assert.deepEqual(Buffer.concat(chunks.docs.map(chunk => Buffer.from(chunk.data().bytes.toUint8Array()))), quotation);
+    const firstChunk = doc(finance, `${quoteChunksPath}/00`);
+    await assertFails(updateDoc(firstChunk, {bytes: "changed"}));
+    await assertFails(deleteDoc(firstChunk));
+    await assertFails(getDocs(collection(env.authenticatedContext("homeowner").firestore(), quoteChunksPath)));
+    await assertFails(getDocs(collection(env.unauthenticatedContext().firestore(), quoteChunksPath)));
+
+    const receipt = doc(finance, `finance_transactions/${ledger[0].id}`);
+    await assertSucceeds(getDoc(receipt));
+    await assertFails(updateDoc(receipt, {amount: 1}));
+    await assertFails(deleteDoc(receipt));
 
     const cancelledId = "invoice-request-0001";
     await voidInvoice(db, "admin", {invoiceId: cancelledId, reason: "Customer cancelled"});
@@ -65,7 +115,7 @@ async function main() {
     assert.equal((await db.collection(`office_invoices/${cancelledId}/events`).get()).size, 2);
     await assert.rejects(recordInvoicePayment(db, "finance", {...payment, invoiceId: cancelledId}), {code: "failed-precondition"});
     const next = await issueInvoice(db, "multi", {...input(), requestId: "invoice-request-0005"});
-    assert.equal(next.number, "GE-INV-000005");
+    assert.match(next.number, /^GE-INV-[1-9]\d{3}006$/);
     const racingPayments = await Promise.allSettled(["a", "b"].map(suffix => recordInvoicePayment(db, "finance", {
       ...payment, invoiceId: next.id, requestId: `concurrent-payment-${suffix}`, amountMinor: 10000})));
     assert.equal(racingPayments.filter(result => result.status === "fulfilled").length, 1);
@@ -91,7 +141,7 @@ async function main() {
       await assertFails(getDocs(collection(client, `office_invoices/${id}/events`)));
     }
     await assertFails(getDocs(collection(env.unauthenticatedContext().firestore(), "office_invoices")));
-    console.log("PASS office invoices: concurrent sequence, idempotency, money, payments, cancellation, immutable records and access rules");
+    console.log("PASS office invoices: concurrent sequence, idempotency, quotations, money, payments, cancellation, immutable records and access rules");
   } finally { await env.cleanup(); await app.delete(); }
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

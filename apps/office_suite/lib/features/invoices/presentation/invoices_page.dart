@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
@@ -66,7 +69,7 @@ class _InvoiceWorkspaceState extends State<_InvoiceWorkspace> {
       final active = invoices.where((invoice) => invoice.status != 'void');
       final visible = invoices.where((invoice) {
         final text =
-            '${invoice.number} ${invoice.details.customerName} ${invoice.details.project} ${invoice.details.quotationReference}'
+            '${invoice.number} ${invoice.details.customerName} ${invoice.details.workSummary} ${invoice.details.quotationReference}'
                 .toLowerCase();
         return text.contains(query.toLowerCase()) &&
             (status == 'All' || invoice.statusOn(DateTime.now()) == status);
@@ -256,10 +259,11 @@ class _InvoiceWorkspaceState extends State<_InvoiceWorkspace> {
                               invoice.details.customerName,
                               style: AppText.h3,
                             ),
-                            Text(
-                              invoice.details.project,
-                              style: AppText.bodySmall,
-                            ),
+                            if (invoice.details.workSummary.isNotEmpty)
+                              Text(
+                                invoice.details.workSummary,
+                                style: AppText.bodySmall,
+                              ),
                           ],
                         ),
                       ),
@@ -351,18 +355,16 @@ class _Message extends StatelessWidget {
 class _LineControllers {
   final description = TextEditingController(),
       quantity = TextEditingController(text: '1');
-  final unit = TextEditingController(text: 'pcs'),
-      rate = TextEditingController(text: '0');
+  final rate = TextEditingController(text: '0');
   void dispose() {
     description.dispose();
     quantity.dispose();
-    unit.dispose();
     rate.dispose();
   }
 
   InvoiceLine value() => InvoiceLine(
     description: description.text.trim(),
-    unit: unit.text.trim(),
+    unit: 'pcs',
     quantityMilli: parseInvoiceDecimal(quantity.text, 3) ?? 0,
     rateMinor: parseInvoiceDecimal(rate.text, 2) ?? 0,
   );
@@ -379,9 +381,11 @@ class _InvoiceFormState extends State<_InvoiceForm> {
   final customer = TextEditingController(),
       phone = TextEditingController(),
       address = TextEditingController();
-  final project = TextEditingController(), quotation = TextEditingController();
-  final issuer = TextEditingController(text: 'Get Estimates'),
-      issuerContact = TextEditingController();
+  final quotation = TextEditingController();
+  final categories = <String>{};
+  InvoiceQuotation? attachment;
+  String? attachmentError;
+  bool pickingQuotation = false;
   final notes = TextEditingController(), terms = TextEditingController();
   final discount = TextEditingController(text: '0'),
       tax = TextEditingController(text: '0');
@@ -396,10 +400,7 @@ class _InvoiceFormState extends State<_InvoiceForm> {
       customer,
       phone,
       address,
-      project,
       quotation,
-      issuer,
-      issuerContact,
       notes,
       terms,
       discount,
@@ -413,24 +414,28 @@ class _InvoiceFormState extends State<_InvoiceForm> {
     super.dispose();
   }
 
+  InvoiceDraft _collectDraft() => InvoiceDraft(
+    customerName: customer.text.trim(),
+    customerPhone: phone.text.trim(),
+    customerAddress: address.text.trim(),
+    project: '',
+    categories: InvoiceDraft.workCategories.where(categories.contains).toList(),
+    quotationReference: quotation.text.trim(),
+    quotationAttachment: attachment,
+    issuerName: invoiceIssuer,
+    issuerContact: '',
+    invoiceDate: _date(invoiceDate),
+    dueDate: _date(dueDate),
+    items: lines.map((line) => line.value()).toList(),
+    discountMinor: parseInvoiceDecimal(discount.text, 2) ?? 0,
+    taxBps: parseInvoiceDecimal(tax.text, 2) ?? 0,
+    notes: notes.text.trim(),
+    terms: terms.text.trim(),
+  );
+
   InvoiceDraft? _draft() {
     if (!form.currentState!.validate()) return null;
-    final draft = InvoiceDraft(
-      customerName: customer.text.trim(),
-      customerPhone: phone.text.trim(),
-      customerAddress: address.text.trim(),
-      project: project.text.trim(),
-      quotationReference: quotation.text.trim(),
-      issuerName: issuer.text.trim(),
-      issuerContact: issuerContact.text.trim(),
-      invoiceDate: _date(invoiceDate),
-      dueDate: _date(dueDate),
-      items: lines.map((line) => line.value()).toList(),
-      discountMinor: parseInvoiceDecimal(discount.text, 2) ?? 0,
-      taxBps: parseInvoiceDecimal(tax.text, 2) ?? 0,
-      notes: notes.text.trim(),
-      terms: terms.text.trim(),
-    );
+    final draft = _collectDraft();
     final error =
         dueDate.isBefore(
           DateTime(invoiceDate.year, invoiceDate.month, invoiceDate.day),
@@ -450,6 +455,51 @@ class _InvoiceFormState extends State<_InvoiceForm> {
   Future<void> _preview() async {
     final draft = _draft();
     if (draft != null) await _showPdf(context, draft);
+  }
+
+  Future<void> _pickQuotation() async {
+    setState(() {
+      pickingQuotation = true;
+      attachmentError = null;
+    });
+    try {
+      final selection = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['pdf'],
+        withData: true,
+      );
+      if (!mounted || selection == null) return;
+      final file = selection.files.single;
+      final bytes = file.bytes;
+      if (file.name.length > 200 ||
+          !file.name.toLowerCase().endsWith('.pdf') ||
+          bytes == null ||
+          bytes.length < 5 ||
+          bytes.length > InvoiceQuotation.maxBytes ||
+          String.fromCharCodes(bytes.take(5)) != '%PDF-') {
+        setState(
+          () => attachmentError =
+              'Choose a valid PDF up to ${InvoiceQuotation.maxMegabytes} MB with a file name of 200 characters or fewer.',
+        );
+        return;
+      }
+      setState(
+        () => attachment = InvoiceQuotation(
+          file.name,
+          bytes.length,
+          bytes: bytes,
+        ),
+      );
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => attachmentError =
+              'The quotation could not be opened. Try selecting it again.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => pickingQuotation = false);
+    }
   }
 
   Future<void> _issue() async {
@@ -485,14 +535,22 @@ class _InvoiceFormState extends State<_InvoiceForm> {
     bool required = false,
     int maxLength = 200,
     int maxLines = 1,
+    double width = 340,
+    TextInputType? keyboardType,
     String? Function(String)? check,
   }) => SizedBox(
-    width: 340,
+    width: width,
     child: TextFormField(
       controller: controller,
       maxLength: maxLength,
       maxLines: maxLines,
-      decoration: InputDecoration(labelText: label, counterText: ''),
+      keyboardType: keyboardType,
+      decoration: InputDecoration(
+        labelText: label,
+        counterText: '',
+        filled: true,
+        fillColor: const Color(0xFFF1F6F3),
+      ),
       validator: (value) => required && value!.trim().isEmpty
           ? 'Required'
           : check?.call(value ?? ''),
@@ -517,48 +575,69 @@ class _InvoiceFormState extends State<_InvoiceForm> {
     }
   }
 
+  Widget _liveTotal(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([
+      discount,
+      tax,
+      for (final line in lines) ...[line.quantity, line.rate],
+    ]),
+    builder: (context, _) {
+      final draft = _collectDraft();
+      final amount =
+          draft.totalMinor >= 0 && draft.discountMinor <= draft.subtotalMinor
+          ? invoiceMoney(draft.totalMinor)
+          : 'Check the discount';
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const _InvoiceComposerIcon(Icons.receipt_long_outlined),
+          const SizedBox(width: 10),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Total payment', style: AppText.bodySmall),
+              AnimatedSwitcher(
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 160),
+                child: Text(amount, key: ValueKey(amount), style: AppText.h3),
+              ),
+            ],
+          ),
+        ],
+      );
+    },
+  );
+
   @override
   Widget build(BuildContext context) => BlocBuilder<InvoiceCubit, InvoiceState>(
     builder: (context, state) => PopScope(
       canPop: !state.busy,
       child: Dialog(
         insetPadding: const EdgeInsets.all(12),
-        child: SizedBox(
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        child: Container(
           width: 1060,
           height: MediaQuery.sizeOf(context).height * .92,
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFFE2F0E9), Color(0xFFF7FAF8), Color(0xFFE6F2EF)],
+            ),
+          ),
           child: Column(
             children: [
-              Padding(
-                padding: const EdgeInsets.all(20),
-                child: Row(
-                  children: [
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Create invoice', style: AppText.h2),
-                          Text(
-                            'Number assigned automatically when issued.',
-                            style: AppText.bodySmall,
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: state.busy
-                          ? null
-                          : () => Navigator.pop(context),
-                      icon: const Icon(Icons.close),
-                    ),
-                  ],
-                ),
+              _InvoiceComposerHeader(
+                onClose: state.busy ? null : () => Navigator.pop(context),
               ),
-              const Divider(height: 1),
               Expanded(
                 child: AbsorbPointer(
                   absorbing: state.busy,
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(20),
+                    padding: const EdgeInsets.all(16),
                     child: Form(
                       key: form,
                       child: Column(
@@ -566,205 +645,314 @@ class _InvoiceFormState extends State<_InvoiceForm> {
                         children: [
                           if (state.error != null) _Message(state.error!),
                           if (validation != null) _Message(validation!),
-                          const Text('Customer & project', style: AppText.h3),
-                          const SizedBox(height: 14),
-                          Wrap(
-                            spacing: 14,
-                            runSpacing: 14,
+                          _InvoiceComposerSection(
+                            number: '01',
+                            title: 'Customer & site',
+                            icon: Icons.person_outline_rounded,
                             children: [
-                              field(customer, 'Customer name', required: true),
-                              field(phone, 'Phone', maxLength: 60),
+                              Wrap(
+                                spacing: 14,
+                                runSpacing: 14,
+                                children: [
+                                  field(
+                                    customer,
+                                    'Customer name',
+                                    required: true,
+                                  ),
+                                  field(
+                                    phone,
+                                    'Customer phone number',
+                                    required: true,
+                                    maxLength: 60,
+                                    keyboardType: TextInputType.phone,
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 12),
                               field(
                                 address,
-                                'Billing address',
+                                'Site address',
                                 maxLength: 1000,
                                 maxLines: 2,
+                                width: double.infinity,
                               ),
-                              field(
-                                project,
-                                'Project / invoice title',
-                                required: true,
-                              ),
-                              field(
-                                quotation,
-                                'Quotation reference (optional)',
-                                maxLength: 150,
-                              ),
-                              field(issuer, 'Issued by', required: true),
-                              field(
-                                issuerContact,
-                                'Issuer contact / address',
-                                maxLength: 500,
-                                maxLines: 2,
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 14),
-                          Wrap(
-                            spacing: 20,
-                            runSpacing: 10,
-                            children: [
-                              OutlinedButton.icon(
-                                onPressed: () => _pickDate(false),
-                                icon: const Icon(Icons.calendar_today),
-                                label: Text(
-                                  'Invoice date: ${_date(invoiceDate)}',
-                                ),
-                              ),
-                              OutlinedButton.icon(
-                                onPressed: () => _pickDate(true),
-                                icon: const Icon(Icons.event),
-                                label: Text('Due date: ${_date(dueDate)}'),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 24),
-                          const Text(
-                            'Items & specifications',
-                            style: AppText.h3,
-                          ),
-                          const Text(
-                            'Quantity: up to 3 decimals. Rate: PKR per unit, up to 2 decimals.',
-                            style: AppText.bodySmall,
-                          ),
-                          ...lines.indexed.map(
-                            (entry) => Card(
-                              color: const Color(0xFFF5F9F7),
-                              margin: const EdgeInsets.only(top: 12),
-                              child: Padding(
-                                padding: const EdgeInsets.all(14),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Text(
-                                          'Item ${entry.$1 + 1}',
-                                          style: AppText.h3,
-                                        ),
-                                        const Spacer(),
-                                        IconButton(
-                                          tooltip: 'Remove item',
-                                          onPressed: lines.length == 1
-                                              ? null
-                                              : () => setState(() {
-                                                  lines
-                                                      .removeAt(entry.$1)
-                                                      .dispose();
-                                                }),
-                                          icon: const Icon(
-                                            Icons.delete_outline,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    Wrap(
-                                      spacing: 12,
-                                      runSpacing: 12,
-                                      children: [
-                                        field(
-                                          entry.$2.description,
-                                          'Description / specifications',
-                                          required: true,
-                                          maxLength: 500,
-                                          maxLines: 2,
-                                        ),
-                                        SizedBox(
-                                          width: 130,
-                                          child: field(
-                                            entry.$2.quantity,
-                                            'Quantity',
-                                            check: (value) {
-                                              final number =
-                                                  parseInvoiceDecimal(value, 3);
-                                              return number == null ||
-                                                      number <= 0 ||
-                                                      number > 100000000
-                                                  ? 'Invalid quantity'
-                                                  : null;
-                                            },
-                                          ),
-                                        ),
-                                        SizedBox(
-                                          width: 100,
-                                          child: field(
-                                            entry.$2.unit,
-                                            'Unit',
-                                            required: true,
-                                            maxLength: 30,
-                                          ),
-                                        ),
-                                        SizedBox(
-                                          width: 160,
-                                          child: field(
-                                            entry.$2.rate,
-                                            'Rate (PKR)',
-                                            check: (value) {
-                                              final number =
-                                                  parseInvoiceDecimal(value, 2);
-                                              return number == null ||
-                                                      number > 10000000000
-                                                  ? 'Invalid rate'
-                                                  : null;
-                                            },
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          OutlinedButton.icon(
-                            onPressed: lines.length >= 100
-                                ? null
-                                : () => setState(
-                                    () => lines.add(_LineControllers()),
+                              const SizedBox(height: 14),
+                              Wrap(
+                                spacing: 12,
+                                runSpacing: 8,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  field(
+                                    quotation,
+                                    'Quotation reference (optional)',
+                                    maxLength: 150,
                                   ),
-                            icon: const Icon(Icons.add),
-                            label: const Text('Add item'),
-                          ),
-                          const SizedBox(height: 24),
-                          const Text(
-                            'Totals & payment terms',
-                            style: AppText.h3,
+                                  OutlinedButton.icon(
+                                    onPressed: pickingQuotation
+                                        ? null
+                                        : _pickQuotation,
+                                    icon: const Icon(Icons.attach_file),
+                                    label: Text(
+                                      attachment == null
+                                          ? 'Attach quotation PDF'
+                                          : 'Replace quotation PDF',
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              if (attachment case final file?)
+                                ListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  leading: const Icon(
+                                    Icons.picture_as_pdf_outlined,
+                                  ),
+                                  title: Text(file.name),
+                                  trailing: IconButton(
+                                    tooltip: 'Remove draft attachment',
+                                    onPressed: pickingQuotation
+                                        ? null
+                                        : () => setState(() {
+                                            attachment = null;
+                                            attachmentError = null;
+                                          }),
+                                    icon: const Icon(Icons.close),
+                                  ),
+                                )
+                              else
+                                const Text(
+                                  'Optional · PDF up to ${InvoiceQuotation.maxMegabytes} MB',
+                                  style: AppText.bodySmall,
+                                ),
+                              if (attachmentError case final error?)
+                                _Message(error),
+                              const SizedBox(height: 14),
+                              const _InvoiceComposerTag(
+                                icon: Icons.verified_outlined,
+                                label: 'Issued by $invoiceIssuer',
+                              ),
+                              const SizedBox(height: 12),
+                              ExpansionTile(
+                                title: const Text('Work categories'),
+                                subtitle: Text(
+                                  categories.isEmpty
+                                      ? 'Select all that apply'
+                                      : categories.join(', '),
+                                ),
+                                children: [
+                                  for (final category
+                                      in InvoiceDraft.workCategories)
+                                    CheckboxListTile(
+                                      title: Text(category),
+                                      value: categories.contains(category),
+                                      onChanged: (selected) => setState(() {
+                                        if (selected == true) {
+                                          categories.add(category);
+                                        } else {
+                                          categories.remove(category);
+                                        }
+                                      }),
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(height: 14),
+                              Wrap(
+                                spacing: 20,
+                                runSpacing: 10,
+                                children: [
+                                  OutlinedButton.icon(
+                                    onPressed: () => _pickDate(false),
+                                    icon: const Icon(Icons.calendar_today),
+                                    label: Text(
+                                      'Invoice date: ${_date(invoiceDate)}',
+                                    ),
+                                  ),
+                                  OutlinedButton.icon(
+                                    onPressed: () => _pickDate(true),
+                                    icon: const Icon(Icons.event),
+                                    label: Text('Due date: ${_date(dueDate)}'),
+                                  ),
+                                ],
+                              ),
+                            ],
                           ),
                           const SizedBox(height: 14),
-                          Wrap(
-                            spacing: 14,
-                            runSpacing: 14,
+                          _InvoiceComposerSection(
+                            number: '02',
+                            title: 'Items & specifications',
+                            icon: Icons.inventory_2_outlined,
                             children: [
-                              field(
-                                discount,
-                                'Discount (PKR)',
-                                check: (value) =>
-                                    parseInvoiceDecimal(value, 2) == null
-                                    ? 'Invalid discount'
-                                    : null,
+                              const Text(
+                                'Quantity defaults to 1. Totals are calculated from quantity and rate.',
+                                style: AppText.bodySmall,
                               ),
-                              field(
-                                tax,
-                                'Tax (%)',
-                                check: (value) {
-                                  final number = parseInvoiceDecimal(value, 2);
-                                  return number == null || number > 10000
-                                      ? 'Use 0 to 100%'
-                                      : null;
-                                },
+                              ...lines.indexed.map(
+                                (entry) => _InvoiceItemEntrance(
+                                  key: ObjectKey(entry.$2),
+                                  child: Card(
+                                    elevation: 0,
+                                    color: const Color(0xFFEAF3EE),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(16),
+                                      side: const BorderSide(
+                                        color: Color(0xFFD6E7DE),
+                                      ),
+                                    ),
+                                    margin: const EdgeInsets.only(top: 12),
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(14),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Row(
+                                            children: [
+                                              Text(
+                                                'Item ${entry.$1 + 1}',
+                                                style: AppText.h3,
+                                              ),
+                                              const Spacer(),
+                                              IconButton(
+                                                tooltip: 'Remove item',
+                                                onPressed: lines.length == 1
+                                                    ? null
+                                                    : () => setState(() {
+                                                        lines
+                                                            .removeAt(entry.$1)
+                                                            .dispose();
+                                                      }),
+                                                icon: const Icon(
+                                                  Icons.delete_outline_rounded,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          Wrap(
+                                            spacing: 12,
+                                            runSpacing: 12,
+                                            children: [
+                                              field(
+                                                entry.$2.description,
+                                                'Description / specifications',
+                                                required: true,
+                                                maxLength: 500,
+                                                maxLines: 2,
+                                              ),
+                                              SizedBox(
+                                                width: 130,
+                                                child: field(
+                                                  entry.$2.quantity,
+                                                  'Quantity',
+                                                  check: (value) {
+                                                    final number =
+                                                        parseInvoiceDecimal(
+                                                          value,
+                                                          3,
+                                                        );
+                                                    return number == null ||
+                                                            number <= 0 ||
+                                                            number > 100000000
+                                                        ? 'Invalid quantity'
+                                                        : null;
+                                                  },
+                                                ),
+                                              ),
+                                              SizedBox(
+                                                width: 160,
+                                                child: field(
+                                                  entry.$2.rate,
+                                                  'Rate (PKR)',
+                                                  check: (value) {
+                                                    final number =
+                                                        parseInvoiceDecimal(
+                                                          value,
+                                                          2,
+                                                        );
+                                                    return number == null ||
+                                                            number > 10000000000
+                                                        ? 'Invalid rate'
+                                                        : null;
+                                                  },
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
                               ),
+                              const SizedBox(height: 10),
+                              OutlinedButton.icon(
+                                onPressed: lines.length >= 100
+                                    ? null
+                                    : () => setState(
+                                        () => lines.add(_LineControllers()),
+                                      ),
+                                icon: const Icon(Icons.add),
+                                label: const Text('Add item'),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 14),
+                          _InvoiceComposerSection(
+                            number: '03',
+                            title: 'Payment summary',
+                            icon: Icons.account_balance_wallet_outlined,
+                            children: [
+                              Wrap(
+                                spacing: 14,
+                                runSpacing: 14,
+                                children: [
+                                  field(
+                                    discount,
+                                    'Discount (PKR)',
+                                    check: (value) =>
+                                        parseInvoiceDecimal(value, 2) == null
+                                        ? 'Invalid discount'
+                                        : null,
+                                  ),
+                                  field(
+                                    tax,
+                                    'Tax (%)',
+                                    check: (value) {
+                                      final number = parseInvoiceDecimal(
+                                        value,
+                                        2,
+                                      );
+                                      return number == null || number > 10000
+                                          ? 'Use 0 to 100%'
+                                          : null;
+                                    },
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 24),
+                              const Text('Notes', style: AppText.h3),
+                              const SizedBox(height: 8),
                               field(
                                 notes,
-                                'Notes',
+                                'Invoice notes',
                                 maxLength: 2000,
                                 maxLines: 3,
+                                width: double.infinity,
                               ),
+                              const SizedBox(height: 18),
+                              const Text('Payment terms', style: AppText.h3),
+                              const SizedBox(height: 8),
                               field(
                                 terms,
-                                'Payment terms / bank details',
+                                'Enter payment terms and conditions',
                                 maxLength: 2000,
                                 maxLines: 3,
+                                width: double.infinity,
+                              ),
+                              const SizedBox(height: 18),
+                              const Text('Bank details', style: AppText.h3),
+                              const SizedBox(height: 8),
+                              const SelectableText(
+                                invoiceBankDetails,
+                                style: AppText.body,
                               ),
                             ],
                           ),
@@ -774,30 +962,50 @@ class _InvoiceFormState extends State<_InvoiceForm> {
                   ),
                 ),
               ),
-              const Divider(height: 1),
-              Padding(
-                padding: const EdgeInsets.all(16),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 10,
+                ),
+                decoration: const BoxDecoration(
+                  color: Color(0xFFF9FCFA),
+                  border: Border(top: BorderSide(color: Color(0xFFD6E7DE))),
+                ),
                 child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   spacing: 12,
                   runSpacing: 10,
                   children: [
-                    OutlinedButton.icon(
-                      onPressed: state.busy ? null : _preview,
-                      icon: const Icon(Icons.preview_outlined),
-                      label: const Text('Preview & totals'),
-                    ),
-                    FilledButton.icon(
-                      onPressed: state.busy ? null : _issue,
-                      icon: state.busy
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.lock_outline),
-                      label: Text(
-                        state.busy ? 'Issuing...' : 'Issue & save invoice',
-                      ),
+                    _liveTotal(context),
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 8,
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: state.busy ? null : _preview,
+                          icon: const Icon(Icons.preview_outlined),
+                          label: const Text('Preview & totals'),
+                        ),
+                        FilledButton.icon(
+                          onPressed: state.busy || pickingQuotation
+                              ? null
+                              : _issue,
+                          icon: state.busy
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.lock_outline),
+                          label: Text(
+                            state.busy ? 'Issuing...' : 'Issue & Save',
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -810,12 +1018,224 @@ class _InvoiceFormState extends State<_InvoiceForm> {
   );
 }
 
+class _InvoiceComposerHeader extends StatelessWidget {
+  const _InvoiceComposerHeader({required this.onClose});
+
+  final VoidCallback? onClose;
+
+  @override
+  Widget build(BuildContext context) => ClipRect(
+    child: DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [Color(0xFF12382F), Color(0xFF236C57), Color(0xFF357D69)],
+        ),
+      ),
+      child: Stack(
+        children: [
+          const Positioned(
+            right: 52,
+            top: -112,
+            child: IgnorePointer(
+              child: SizedBox.square(
+                dimension: 272,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Color(0x16FFFFFF),
+                    border: Border.fromBorderSide(
+                      BorderSide(color: Color(0x30FFFFFF)),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 14, 10, 14),
+            child: Row(
+              children: [
+                const _InvoiceComposerIcon(
+                  Icons.receipt_long_outlined,
+                  onDark: true,
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Create invoice',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 22,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      SizedBox(height: 3),
+                      Text(
+                        'Number assigned automatically when issued.',
+                        style: TextStyle(
+                          color: Color(0xFFDBEEE6),
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Close invoice form',
+                  onPressed: onClose,
+                  color: Colors.white,
+                  disabledColor: Colors.white38,
+                  icon: const Icon(Icons.close_rounded),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _InvoiceComposerIcon extends StatelessWidget {
+  const _InvoiceComposerIcon(this.icon, {this.onDark = false});
+
+  final IconData icon;
+  final bool onDark;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 38,
+    height: 38,
+    decoration: BoxDecoration(
+      color: onDark ? const Color(0x2EFFFFFF) : const Color(0xFFDCEEE4),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Icon(
+      icon,
+      size: 20,
+      color: onDark ? Colors.white : const Color(0xFF225D49),
+    ),
+  );
+}
+
+class _InvoiceComposerSection extends StatelessWidget {
+  const _InvoiceComposerSection({
+    required this.number,
+    required this.title,
+    required this.icon,
+    required this.children,
+  });
+
+  final String number;
+  final String title;
+  final IconData icon;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: const Color(0xEFFFFFFF),
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: const Color(0xFFD6E7DE)),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x0C12382F),
+          blurRadius: 18,
+          offset: Offset(0, 6),
+        ),
+      ],
+    ),
+    child: Material(
+      type: MaterialType.transparency,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              _InvoiceComposerIcon(icon),
+              const SizedBox(width: 10),
+              Expanded(child: Text(title, style: AppText.h3)),
+              Text(
+                number,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: Color(0xFF3B6657),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          ...children,
+        ],
+      ),
+    ),
+  );
+}
+
+class _InvoiceComposerTag extends StatelessWidget {
+  const _InvoiceComposerTag({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Chip(
+    avatar: Icon(icon, size: 16, color: const Color(0xFF225D49)),
+    backgroundColor: _tint,
+    side: BorderSide.none,
+    label: Text(label),
+  );
+}
+
+class _InvoiceItemEntrance extends StatelessWidget {
+  const _InvoiceItemEntrance({required super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    return TweenAnimationBuilder<double>(
+      duration: const Duration(milliseconds: 240),
+      curve: Curves.easeOutCubic,
+      tween: Tween(begin: 0.0, end: 1.0),
+      child: child,
+      builder: (context, progress, child) => Opacity(
+        opacity: progress,
+        child: Transform.translate(
+          offset: Offset(0, 8 * (1 - progress)),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
 Future<void> _showPdf(
   BuildContext context,
   InvoiceDraft draft, {
   OfficeInvoice? invoice,
   List<InvoiceEvent> events = const [],
+}) => _showPdfDocument(
+  context,
+  title: invoice?.number ?? 'Invoice preview - not issued',
+  fileName: '${invoice?.number ?? 'invoice-preview'}.pdf',
+  load: () => InvoicePdf.build(draft, invoice: invoice, events: events),
+);
+
+Future<void> _showPdfDocument(
+  BuildContext context, {
+  required String title,
+  required String fileName,
+  required Future<Uint8List> Function() load,
 }) async {
+  Future<Uint8List>? pdf;
   await showDialog<void>(
     context: context,
     builder: (context) => Dialog(
@@ -830,8 +1250,10 @@ Future<void> _showPdf(
                 const SizedBox(width: 16),
                 Expanded(
                   child: Text(
-                    invoice?.number ?? 'Invoice preview - not issued',
+                    title,
                     style: AppText.h3,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 IconButton(
@@ -842,17 +1264,14 @@ Future<void> _showPdf(
             ),
             Expanded(
               child: PdfPreview(
-                build: (_) =>
-                    InvoicePdf.build(draft, invoice: invoice, events: events),
-                pdfFileName: '${invoice?.number ?? 'invoice-preview'}.pdf',
+                build: (_) => pdf ??= load(),
+                pdfFileName: fileName,
                 canChangeOrientation: false,
                 canChangePageFormat: false,
                 allowPrinting: true,
                 allowSharing: true,
                 onError: (_, error) => const Center(
-                  child: Text(
-                    'PDF could not be generated. Close and try again.',
-                  ),
+                  child: Text('PDF could not be opened. Close and try again.'),
                 ),
               ),
             ),
@@ -893,112 +1312,296 @@ class _InvoiceDetail extends StatelessWidget {
           height: MediaQuery.sizeOf(context).height * .9,
           child: Column(
             children: [
-              Padding(
-                padding: const EdgeInsets.all(18),
-                child: Row(
-                  children: [
-                    Expanded(child: Text(invoice.number, style: AppText.h2)),
-                    IconButton(
-                      onPressed: state.busy
-                          ? null
-                          : () => Navigator.pop(context),
-                      icon: const Icon(Icons.close),
-                    ),
-                  ],
-                ),
+              _InvoiceDetailHeader(
+                invoice: invoice,
+                onClose: state.busy ? null : () => Navigator.pop(context),
               ),
               Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  children: [
-                    if (state.error != null) _Message(state.error!),
-                    _Message(
-                      '${invoice.statusOn(DateTime.now())} | Issued ${draft.invoiceDate} | Due ${draft.dueDate}\nInvoice number and issued details are permanent.',
-                    ),
-                    Text(draft.customerName, style: AppText.h2),
-                    Text(draft.customerPhone),
-                    Text(draft.customerAddress),
-                    const SizedBox(height: 10),
-                    Text(draft.project, style: AppText.h3),
-                    if (draft.quotationReference.isNotEmpty)
-                      Text('Quotation: ${draft.quotationReference}'),
-                    const SizedBox(height: 12),
-                    ...draft.items.map(
-                      (item) => ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(item.description),
-                        subtitle: Text(
-                          '${NumberFormat('0.###').format(item.quantityMilli / 1000)} ${item.unit} x ${invoiceMoney(item.rateMinor)}',
-                        ),
-                        trailing: Text(invoiceMoney(item.amountMinor)),
+                child: ColoredBox(
+                  color: const Color(0xFFF4F8F6),
+                  child: ListView(
+                    padding: const EdgeInsets.all(18),
+                    children: [
+                      if (state.error != null) _Message(state.error!),
+                      if (invoice.voidReason.isNotEmpty)
+                        _Message('Cancellation reason: ${invoice.voidReason}'),
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final customer = _InvoiceDetailCard(
+                            title: 'Customer & site',
+                            icon: Icons.location_on_outlined,
+                            children: [
+                              Text(draft.customerName, style: AppText.h2),
+                              const SizedBox(height: 6),
+                              if (draft.customerPhone.isNotEmpty)
+                                SelectableText(
+                                  draft.customerPhone,
+                                  style: AppText.body,
+                                ),
+                              if (draft.customerAddress.isNotEmpty)
+                                Text(
+                                  draft.customerAddress,
+                                  style: AppText.body,
+                                ),
+                              if (draft.workSummary.isNotEmpty) ...[
+                                const SizedBox(height: 10),
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 6,
+                                  children: [
+                                    for (final label
+                                        in draft.categories.isEmpty
+                                            ? [draft.workSummary]
+                                            : draft.categories)
+                                      _InvoiceDetailBadge(label: label),
+                                  ],
+                                ),
+                              ],
+                              if (draft.quotationReference.isNotEmpty) ...[
+                                const SizedBox(height: 10),
+                                Text(
+                                  'Quotation: ${draft.quotationReference}',
+                                  style: AppText.bodySmall,
+                                ),
+                              ],
+                              if (draft.quotationAttachment
+                                  case final attachment?) ...[
+                                const SizedBox(height: 8),
+                                Text(attachment.name, style: AppText.bodySmall),
+                                OutlinedButton.icon(
+                                  icon: const Icon(
+                                    Icons.picture_as_pdf_outlined,
+                                  ),
+                                  label: const Text('View quotation PDF'),
+                                  onPressed: () {
+                                    final cubit = context.read<InvoiceCubit>();
+                                    _showPdfDocument(
+                                      context,
+                                      title: attachment.name,
+                                      fileName: attachment.name,
+                                      load: () => cubit.loadQuotation(
+                                        invoice.id,
+                                        attachment.size,
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ],
+                              const SizedBox(height: 12),
+                              const Divider(),
+                              const SizedBox(height: 10),
+                              Text(
+                                'Issued by ${draft.issuerName}',
+                                style: AppText.bodySmall,
+                              ),
+                              if (draft.issuerContact.isNotEmpty)
+                                Text(
+                                  draft.issuerContact,
+                                  style: AppText.bodySmall,
+                                ),
+                            ],
+                          );
+                          final summary = _InvoiceDetailCard(
+                            title: 'Payment summary',
+                            icon: Icons.account_balance_wallet_outlined,
+                            children: [
+                              _InvoiceAmountRow(
+                                'Subtotal',
+                                draft.subtotalMinor,
+                              ),
+                              _InvoiceAmountRow(
+                                'Discount',
+                                -draft.discountMinor,
+                              ),
+                              _InvoiceAmountRow('Tax', draft.taxMinor),
+                              const Divider(),
+                              _InvoiceAmountRow(
+                                'Invoice total',
+                                draft.totalMinor,
+                                emphasized: true,
+                              ),
+                              _InvoiceAmountRow('Paid', invoice.paidMinor),
+                              const SizedBox(height: 6),
+                              DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: _tint,
+                                  borderRadius: BorderRadius.circular(9),
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 4,
+                                  ),
+                                  child: _InvoiceAmountRow(
+                                    invoice.status == 'void'
+                                        ? 'Cancelled amount'
+                                        : 'Balance due',
+                                    invoice.balanceMinor,
+                                    emphasized: true,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          );
+                          if (constraints.maxWidth < 610) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                customer,
+                                const SizedBox(height: 12),
+                                summary,
+                              ],
+                            );
+                          }
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(flex: 6, child: customer),
+                              const SizedBox(width: 12),
+                              Expanded(flex: 5, child: summary),
+                            ],
+                          );
+                        },
                       ),
-                    ),
-                    const Divider(),
-                    Text('Subtotal: ${invoiceMoney(draft.subtotalMinor)}'),
-                    Text('Discount: ${invoiceMoney(draft.discountMinor)}'),
-                    Text('Tax: ${invoiceMoney(draft.taxMinor)}'),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Total: ${invoiceMoney(draft.totalMinor)}',
-                      style: AppText.h3,
-                    ),
-                    Text('Paid: ${invoiceMoney(invoice.paidMinor)}'),
-                    Text(
-                      invoice.status == 'void'
-                          ? 'Cancelled amount: ${invoiceMoney(invoice.balanceMinor)}'
-                          : 'Balance: ${invoiceMoney(invoice.balanceMinor)}',
-                      style: AppText.h3,
-                    ),
-                    if (invoice.voidReason.isNotEmpty)
-                      Text('Cancellation: ${invoice.voidReason}'),
-                    const SizedBox(height: 14),
-                    Text(
-                      'Issued by: ${draft.issuerName}\n${draft.issuerContact}',
-                    ),
-                    if (draft.notes.isNotEmpty) ...[
-                      const SizedBox(height: 10),
-                      Text('Notes\n${draft.notes}'),
-                    ],
-                    if (draft.terms.isNotEmpty) ...[
-                      const SizedBox(height: 10),
-                      Text('Payment terms\n${draft.terms}'),
-                    ],
-                    const SizedBox(height: 20),
-                    const Text('Complete history', style: AppText.h3),
-                    if (state.eventsLoading) const LinearProgressIndicator(),
-                    if (state.eventsError != null) _Message(state.eventsError!),
-                    ...state.events.map(
-                      (event) => ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: Icon(
-                          event.type == 'payment'
-                              ? Icons.payments_outlined
-                              : event.type == 'void'
-                              ? Icons.cancel_outlined
-                              : Icons.receipt_long_outlined,
-                          color: _green,
-                        ),
-                        title: Text(
-                          event.type == 'payment'
-                              ? '${invoiceMoney(event.amountMinor)} - ${event.method.replaceAll('_', ' ')}'
-                              : event.type == 'void'
-                              ? 'Invoice cancelled'
-                              : 'Invoice issued',
-                        ),
-                        subtitle: SelectableText(
-                          '${event.paymentDate.isEmpty ? '' : '${event.paymentDate} | '}${event.reference}\n${event.note}\nRecorded ${event.createdAt?.toLocal().toString() ?? 'pending'} | ${event.actorName}',
-                        ),
+                      const SizedBox(height: 12),
+                      _InvoiceDetailCard(
+                        title: 'Items & specifications',
+                        icon: Icons.list_alt_outlined,
+                        children: [
+                          for (final (index, item) in draft.items.indexed) ...[
+                            if (index > 0) const Divider(height: 20),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        item.description,
+                                        style: AppText.body,
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        '${NumberFormat('0.###').format(item.quantityMilli / 1000)} ${item.unit == 'pcs' ? '' : '${item.unit} '}x ${invoiceMoney(item.rateMinor)}',
+                                        style: AppText.bodySmall,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Flexible(
+                                  child: Text(
+                                    invoiceMoney(item.amountMinor),
+                                    textAlign: TextAlign.end,
+                                    style: AppText.h3,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ],
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    SelectableText(
-                      'Created by ${invoice.createdByName}\nCreated ${invoice.createdAt?.toLocal().toString() ?? ''}',
-                      style: AppText.bodySmall,
-                    ),
-                    const SizedBox(height: 20),
-                  ],
+                      if (draft.notes.isNotEmpty || draft.terms.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        _InvoiceDetailCard(
+                          title: 'Notes & terms',
+                          icon: Icons.description_outlined,
+                          children: [
+                            if (draft.notes.isNotEmpty) ...[
+                              const Text('Notes', style: AppText.h3),
+                              const SizedBox(height: 4),
+                              Text(draft.notes, style: AppText.body),
+                            ],
+                            if (draft.terms.isNotEmpty) ...[
+                              if (draft.notes.isNotEmpty)
+                                const SizedBox(height: 12),
+                              const Text('Payment terms', style: AppText.h3),
+                              const SizedBox(height: 4),
+                              Text(draft.terms, style: AppText.body),
+                            ],
+                          ],
+                        ),
+                      ],
+                      const SizedBox(height: 12),
+                      _InvoiceDetailCard(
+                        title: 'Customer response',
+                        icon: Icons.chat_bubble_outline,
+                        children: [
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: _InvoiceDetailBadge(
+                              label: switch (invoice.customerResponse) {
+                                'accepted' => 'Accepted',
+                                'rejected' => 'Rejected',
+                                _ => 'Awaiting response',
+                              },
+                            ),
+                          ),
+                          if (invoice.status != 'void') ...[
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
+                              children: [
+                                for (final response in ['accepted', 'rejected'])
+                                  OutlinedButton.icon(
+                                    onPressed:
+                                        state.busy ||
+                                            invoice.customerResponse == response
+                                        ? null
+                                        : () => context
+                                              .read<InvoiceCubit>()
+                                              .respond(invoice.id, response),
+                                    icon: Icon(
+                                      response == 'accepted'
+                                          ? Icons.check
+                                          : Icons.close,
+                                      size: 16,
+                                    ),
+                                    label: Text(
+                                      response == 'accepted'
+                                          ? 'Record acceptance'
+                                          : 'Record rejection',
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      _InvoiceDetailCard(
+                        title: 'Complete history',
+                        icon: Icons.history,
+                        children: [
+                          if (state.eventsLoading)
+                            const LinearProgressIndicator(),
+                          if (state.eventsError != null)
+                            _Message(state.eventsError!),
+                          for (final (index, event)
+                              in state.events.reversed.indexed) ...[
+                            if (index > 0) const Divider(height: 20),
+                            _InvoiceHistoryEntry(event: event),
+                          ],
+                          const SizedBox(height: 12),
+                          Text(
+                            [
+                              'Created by ${invoice.createdByName}',
+                              if (invoice.createdAt case final created?)
+                                DateFormat('d MMM yyyy, h:mm a')
+                                    .format(created.toLocal()),
+                            ].join(' • '),
+                            style: AppText.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
+              const Divider(height: 1),
               Padding(
                 padding: const EdgeInsets.all(16),
                 child: Wrap(
@@ -1055,6 +1658,234 @@ class _InvoiceDetail extends StatelessWidget {
       );
     },
   );
+}
+
+class _InvoiceDetailHeader extends StatelessWidget {
+  const _InvoiceDetailHeader({required this.invoice, required this.onClose});
+
+  final OfficeInvoice invoice;
+  final VoidCallback? onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final draft = invoice.details;
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [Color(0xFF16382E), Color(0xFF24634C)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 12, 12, 16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Padding(
+              padding: EdgeInsets.only(top: 8, right: 12),
+              child: Icon(
+                Icons.receipt_long_outlined,
+                color: Color(0xFFB8F0D1),
+              ),
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'ISSUED INVOICE',
+                    style: TextStyle(
+                      color: Color(0xFFB8F0D1),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.3,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  SelectableText(
+                    invoice.number,
+                    style: AppText.h2.copyWith(color: Colors.white),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 7,
+                    runSpacing: 6,
+                    children: [
+                      _InvoiceDetailBadge(
+                        label: invoice.statusOn(DateTime.now()),
+                      ),
+                      _InvoiceDetailBadge(
+                        label: 'Issued ${draft.invoiceDate}',
+                        onDark: true,
+                      ),
+                      _InvoiceDetailBadge(
+                        label: 'Due ${draft.dueDate}',
+                        onDark: true,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              onPressed: onClose,
+              tooltip: 'Close invoice',
+              icon: const Icon(Icons.close, color: Colors.white),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _InvoiceDetailBadge extends StatelessWidget {
+  const _InvoiceDetailBadge({required this.label, this.onDark = false});
+
+  final String label;
+  final bool onDark;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: onDark ? const Color(0x267DCEAA) : _tint,
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      child: Text(
+        label,
+        style: AppText.bodySmall.copyWith(
+          color: onDark ? Colors.white : const Color(0xFF20533D),
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    ),
+  );
+}
+
+class _InvoiceDetailCard extends StatelessWidget {
+  const _InvoiceDetailCard({
+    required this.title,
+    required this.icon,
+    required this.children,
+  });
+
+  final String title;
+  final IconData icon;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: BoxDecoration(
+      color: Colors.white,
+      border: Border.all(color: const Color(0xFFDDE9E2)),
+      borderRadius: BorderRadius.circular(14),
+    ),
+    padding: const EdgeInsets.all(14),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            CircleAvatar(
+              radius: 15,
+              backgroundColor: _tint,
+              child: Icon(icon, size: 16, color: _green),
+            ),
+            const SizedBox(width: 9),
+            Expanded(child: Text(title, style: AppText.h3)),
+          ],
+        ),
+        const SizedBox(height: 12),
+        ...children,
+      ],
+    ),
+  );
+}
+
+class _InvoiceAmountRow extends StatelessWidget {
+  const _InvoiceAmountRow(this.label, this.amount, {this.emphasized = false});
+
+  final String label;
+  final int amount;
+  final bool emphasized;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = emphasized ? AppText.h3 : AppText.body;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          Expanded(child: Text(label, style: style)),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              invoiceMoney(amount),
+              style: style,
+              textAlign: TextAlign.end,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _InvoiceHistoryEntry extends StatelessWidget {
+  const _InvoiceHistoryEntry({required this.event});
+
+  final InvoiceEvent event;
+
+  @override
+  Widget build(BuildContext context) {
+    final (icon, title) = switch (event.type) {
+      'payment' => (
+        Icons.payments_outlined,
+        '${invoiceMoney(event.amountMinor)} • ${event.method.replaceAll('_', ' ')}',
+      ),
+      'accepted' => (Icons.check_circle_outline, 'Customer accepted'),
+      'rejected' => (Icons.highlight_off, 'Customer rejected'),
+      'void' => (Icons.cancel_outlined, 'Invoice cancelled'),
+      _ => (Icons.receipt_long_outlined, 'Invoice issued'),
+    };
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, color: _green, size: 19),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: AppText.h3),
+              const SizedBox(height: 4),
+              SelectableText(
+                [
+                  if (event.paymentDate.isNotEmpty)
+                    'Payment date ${event.paymentDate}',
+                  if (event.reference.isNotEmpty)
+                    'Reference ${event.reference}',
+                  if (event.note.isNotEmpty) event.note,
+                  [
+                    if (event.createdAt case final created?)
+                      DateFormat('d MMM yyyy, h:mm a').format(created.toLocal())
+                    else
+                      'Pending',
+                    event.actorName,
+                  ].join(' • '),
+                ].join('\n'),
+                style: AppText.bodySmall,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _PaymentForm extends StatefulWidget {

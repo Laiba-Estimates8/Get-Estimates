@@ -13,7 +13,6 @@ class InvoicePdf {
   static const green = PdfColor.fromInt(0xFF4C8F70);
   static const border = PdfColor.fromInt(0xFFD6E4DC);
   static const tint = PdfColor.fromInt(0xFFEAF4EF);
-
   static Future<Uint8List> build(
     InvoiceDraft draft, {
     OfficeInvoice? invoice,
@@ -136,7 +135,7 @@ class InvoicePdf {
             children: [
               pw.Divider(color: border),
               text(
-                'System generated invoice | ${invoice?.number ?? 'Preview'} | Page ${context.pageNumber} of ${context.pagesCount}',
+                'This is a system-generated invoice. No signature is required. | Page ${context.pageNumber} of ${context.pagesCount}',
                 size: 8,
                 color: PdfColors.grey700,
               ),
@@ -168,8 +167,14 @@ class InvoicePdf {
                         size: 16,
                         color: green,
                       ),
-                      pw.SizedBox(height: 3),
-                      text(draft.project, size: 10, color: PdfColors.grey700),
+                      if (draft.categories.isNotEmpty) ...[
+                        pw.SizedBox(height: 3),
+                        text(
+                          draft.categories.join(', '),
+                          size: 10,
+                          color: PdfColors.grey700,
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -193,9 +198,10 @@ class InvoicePdf {
                       text('BILL TO', bold: true, color: green),
                       pw.SizedBox(height: 5),
                       text(draft.customerName, bold: true, size: 11),
-                      text(draft.customerAddress),
                       if (draft.customerPhone.isNotEmpty)
                         text(draft.customerPhone),
+                      if (draft.customerAddress.isNotEmpty)
+                        text('Site address: ${draft.customerAddress}'),
                     ],
                   ),
                 ),
@@ -227,9 +233,8 @@ class InvoicePdf {
               0: const pw.FixedColumnWidth(32),
               1: const pw.FlexColumnWidth(3),
               2: const pw.FlexColumnWidth(.8),
-              3: const pw.FlexColumnWidth(.8),
-              4: const pw.FlexColumnWidth(1.4),
-              5: const pw.FlexColumnWidth(1.5),
+              3: const pw.FlexColumnWidth(1.4),
+              4: const pw.FlexColumnWidth(1.5),
             },
             children: [
               pw.TableRow(
@@ -240,7 +245,6 @@ class InvoicePdf {
                     '#',
                     'Description / Specifications',
                     'Qty',
-                    'Unit',
                     'Rate (PKR)',
                     'Amount (PKR)',
                   ])
@@ -258,10 +262,13 @@ class InvoicePdf {
                     cell('${entry.$1 + 1}'),
                     cell(entry.$2.description),
                     cell(
-                      NumberFormat('0.###')
-                          .format(entry.$2.quantityMilli / 1000),
+                      [
+                        NumberFormat('0.###')
+                            .format(entry.$2.quantityMilli / 1000),
+                        if (entry.$2.unit.isNotEmpty && entry.$2.unit != 'pcs')
+                          entry.$2.unit,
+                      ].join(' '),
                     ),
-                    cell(entry.$2.unit),
                     cell(invoiceMoney(entry.$2.rateMinor).substring(4)),
                     cell(invoiceMoney(entry.$2.amountMinor).substring(4)),
                   ],
@@ -301,11 +308,27 @@ class InvoicePdf {
                   child: pw.Column(
                     crossAxisAlignment: pw.CrossAxisAlignment.stretch,
                     children: [
-                      text(
-                        'Invoice Summary',
-                        bold: true,
-                        size: 11,
-                        color: green,
+                      pw.Row(
+                        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                        children: [
+                          text(
+                            'Invoice Summary',
+                            bold: true,
+                            size: 11,
+                            color: green,
+                          ),
+                          text(
+                            switch (invoice?.status) {
+                              'paid' => 'Paid',
+                              'partial' => 'Part paid',
+                              'void' => 'Cancelled',
+                              _ => 'Unpaid',
+                            },
+                            bold: true,
+                            size: 8,
+                            color: green,
+                          ),
+                        ],
                       ),
                       pw.SizedBox(height: 5),
                       amount('Subtotal', draft.subtotalMinor),
@@ -348,6 +371,32 @@ class InvoicePdf {
               pw.SizedBox(height: 4),
               text(value, overflow: pw.TextOverflow.span),
             ],
+          if (invoice == null ||
+              (invoice.status != 'void' && invoice.balanceMinor > 0)) ...[
+            pw.NewPage(freeSpace: 100),
+            pw.SizedBox(height: 12),
+            pw.Container(
+              width: double.infinity,
+              padding: const pw.EdgeInsets.all(12),
+              decoration: pw.BoxDecoration(
+                border: pw.Border.all(color: border),
+                borderRadius: pw.BorderRadius.circular(8),
+              ),
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  text(
+                    'Bank Transfer Details',
+                    bold: true,
+                    color: green,
+                    size: 10,
+                  ),
+                  pw.SizedBox(height: 5),
+                  text(draft.bankDetails),
+                ],
+              ),
+            ),
+          ],
           if (payments.isNotEmpty) ...[
             pw.NewPage(freeSpace: 86),
             pw.SizedBox(height: 16),

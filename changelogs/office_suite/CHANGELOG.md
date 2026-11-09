@@ -4,6 +4,8 @@ This folder tracks day-wise changes for `apps/office_suite`.
 
 ## Latest Entries
 
+- [2026-11-08](./2026-11-08.md) - Published and verified the redesigned invoice form, compact numbering and invoice PDF.
+
 - [2026-11-07](./2026-11-07.md) - Released the Homeowner-themed invoice workspace and verified sequential issuance in production.
 
 - [2026-11-04](./2026-11-04.md) - Published and verified the rebuilt Office Suite web app with patched Firebase dependencies; native releases pending.

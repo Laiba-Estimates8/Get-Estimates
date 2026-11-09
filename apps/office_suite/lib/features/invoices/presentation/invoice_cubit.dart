@@ -58,15 +58,20 @@ class InvoiceCubit extends Cubit<InvoiceState> {
     this.issueInvoice,
     this.recordPayment,
     this.cancelInvoice,
+    this.recordResponse,
+    this.loadQuotation,
   ) : super(const InvoiceState());
   final WatchInvoiceRecords watchRecords;
   final WatchInvoiceEvents watchEvents;
   final IssueOfficeInvoice issueInvoice;
   final RecordOfficeInvoicePayment recordPayment;
   final CancelOfficeInvoice cancelInvoice;
+  final RecordOfficeInvoiceResponse recordResponse;
+  final LoadInvoiceQuotation loadQuotation;
   StreamSubscription<InvoiceRecords>? _records;
   StreamSubscription<List<InvoiceEvent>>? _events;
   String? _issuePayload, _issueId, _paymentPayload, _paymentId;
+  String? _responsePayload, _responseId;
 
   void start() {
     _records?.cancel();
@@ -190,6 +195,28 @@ class InvoiceCubit extends Cubit<InvoiceState> {
             notice: 'Invoice cancelled. Its number and complete record are retained.',
           ),
         );
+        return true;
+      case InvoiceError<void>(:final message):
+        emit(state.copy(busy: false, error: message));
+        return false;
+    }
+  }
+
+  Future<bool> respond(String id, String response) async {
+    if (state.busy) return false;
+    final payload = '$id/$response';
+    if (_responsePayload != payload) {
+      _responsePayload = payload;
+      _responseId = newInvoiceRequestId();
+    }
+    emit(state.copy(busy: true));
+    final result = await recordResponse(id, _responseId!, response);
+    if (isClosed) return false;
+    switch (result) {
+      case InvoiceSuccess<void>():
+        _responsePayload = null;
+        _responseId = null;
+        emit(state.copy(busy: false, notice: 'Customer response recorded.'));
         return true;
       case InvoiceError<void>(:final message):
         emit(state.copy(busy: false, error: message));

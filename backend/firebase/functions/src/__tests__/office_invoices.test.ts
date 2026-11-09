@@ -8,10 +8,12 @@ export const validInvoice = () => ({customerName: "Test Customer", customerPhone
   items: [{description: "Aluminium window, clear glass", quantityMilli: 1250, unit: "sq ft", rateMinor: 10050}],
   discountMinor: 100, taxBps: 1750, notes: "", terms: ""});
 
-test("invoice numbers preserve sequential values including beyond six digits", () => {
-  assert.equal(invoiceNumber(1), "GE-INV-000001");
-  assert.equal(invoiceNumber(2), "GE-INV-000002");
-  assert.equal(invoiceNumber(1000000), "GE-INV-1000000");
+test("compact invoice numbers preserve the full sequence as it grows", () => {
+  assert.match(invoiceNumber(1), /^GE-INV-[1-9]\d{3}001$/);
+  assert.equal(invoiceNumber(2, 5824), "GE-INV-5824002");
+  assert.equal(invoiceNumber(999, 7812), "GE-INV-7812999");
+  assert.equal(invoiceNumber(1000, 7812), "GE-INV-78121000");
+  assert.equal(invoiceNumber(1000000, 7812), "GE-INV-78121000000");
 });
 test("invoice money uses integer rounding, discount before tax, and server totals", () => {
   const value = validateInvoice({...validInvoice(), totalMinor: 1, number: "forged"});
@@ -20,6 +22,13 @@ test("invoice money uses integer rounding, discount before tax, and server total
   assert.equal(value.taxMinor, 2181);
   assert.equal(value.totalMinor, 14644);
   assert.equal((value as Record<string, unknown>).number, undefined);
+});
+test("work categories support multiple selections and no separate project title", () => {
+  const value = validateInvoice({...validInvoice(), project: "", categories: ["Windows", "Shower Cabin"]});
+  assert.equal(value.project, "");
+  assert.deepEqual(value.categories, ["Windows", "Shower Cabin"]);
+  assert.throws(() => validateInvoice({...validInvoice(), categories: ["Windows", "Windows"]}),
+    {code: "invalid-argument"});
 });
 test("invalid amounts, dates, rows and excessive discounts are rejected", () => {
   for (const change of [{items: []}, {items: Array(101).fill(validInvoice().items[0])},

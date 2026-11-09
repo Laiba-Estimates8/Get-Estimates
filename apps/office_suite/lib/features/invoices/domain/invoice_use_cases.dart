@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'invoice.dart';
 import 'invoice_repository.dart';
 
@@ -20,6 +22,13 @@ class IssueOfficeInvoice {
     InvoiceDraft draft,
     String requestId,
   ) => repository.issue(draft, requestId);
+}
+
+class LoadInvoiceQuotation {
+  const LoadInvoiceQuotation(this.repository);
+  final InvoiceRepository repository;
+  Future<Uint8List> call(String id, int size) =>
+      repository.loadQuotation(id, size);
 }
 
 class RecordOfficeInvoicePayment {
@@ -49,4 +58,14 @@ class CancelOfficeInvoice {
   final InvoiceRepository repository;
   Future<InvoiceResult<void>> call(String id, String reason) =>
       repository.cancel(id, reason);
+}
+
+class RecordOfficeInvoiceResponse {
+  const RecordOfficeInvoiceResponse(this.repository);
+  final InvoiceRepository repository;
+  Future<InvoiceResult<void>> call(
+    String id,
+    String requestId,
+    String response,
+  ) => repository.recordResponse(id, requestId, response);
 }

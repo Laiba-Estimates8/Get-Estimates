@@ -11,6 +11,13 @@
 
 ## App Compatibility Guidance
 
+### November 8 Office invoice workflow revision (Deployed)
+
+- Deploy the updated Office invoice issuance and payment callables, `recordOfficeInvoiceResponse`, and root Firestore rules before the revised Office Suite client.
+- Legacy clients can read existing and new invoices and Finance Ledger entries. The revised UI hides manual edit actions for linked invoice receipts.
+- Only the revised client can attach or open a quotation PDF. The updated issuance callable and Firestore rules are required for this feature; older invoices remain readable.
+- The release requires no Storage policy changes or composite indexes. Existing invoices and payment records need no migration.
+
 ### November 7 Office Invoice Contract v1 (Deployed)
 
 - New Office Suite invoice clients require `issueOfficeInvoice`, `recordOfficeInvoicePayment`, `voidOfficeInvoice` in `us-central1` and the root invoice Firestore rules before release.

@@ -1,5 +1,12 @@
 # Shared Firebase Schema Changelog
 
+## 2026-11-08 - Office invoice workflow revision
+
+- Added optional work categories and audited customer responses to Office invoices.
+- Added optional immutable quotation PDF attachments and fixed company issuer and bank snapshots on new invoices.
+- Added server-owned Finance Ledger receipts for newly recorded invoice payments. The transaction ties each receipt to its invoice and payment event.
+- Existing invoice identifiers, data and payment events are retained. See [invoice contract](office-invoices.md) for rollout order.
+
 ## 2026-11-07 - Office Suite invoices (deployed)
 
 - Added `office_invoices`, immutable `events`, and the server-only `office_invoice_counters/global` sequence.

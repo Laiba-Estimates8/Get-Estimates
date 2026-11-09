@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 /// Currency values are PKR paisa; quantities use three decimal places.
 class InvoiceLine {
   const InvoiceLine({
@@ -18,6 +21,15 @@ class InvoiceLine {
 }
 
 class InvoiceDraft {
+  static const workCategories = [
+    'Main Gate',
+    'Windows',
+    'Safety Grills',
+    'Railings',
+    'Glass Work',
+    'Shower Cabin',
+  ];
+
   const InvoiceDraft({
     required this.customerName,
     required this.customerPhone,
@@ -33,6 +45,9 @@ class InvoiceDraft {
     required this.taxBps,
     required this.notes,
     required this.terms,
+    this.categories = const [],
+    this.quotationAttachment,
+    this.bankDetails = invoiceBankDetails,
   });
   final String customerName,
       customerPhone,
@@ -41,6 +56,11 @@ class InvoiceDraft {
       quotationReference;
   final String issuerName, issuerContact, invoiceDate, dueDate, notes, terms;
   final List<InvoiceLine> items;
+  final List<String> categories;
+  final InvoiceQuotation? quotationAttachment;
+  final String bankDetails;
+  String get workSummary =>
+      categories.isEmpty ? project : categories.join(', ');
   final int discountMinor, taxBps;
   int get subtotalMinor => items.fold(0, (sum, line) => sum + line.amountMinor);
   int get taxMinor =>
@@ -52,6 +72,11 @@ class InvoiceDraft {
     'customerAddress': customerAddress,
     'project': project,
     'quotationReference': quotationReference,
+    if (quotationAttachment?.bytes case final Uint8List bytes)
+      'quotationAttachment': {
+        'name': quotationAttachment!.name,
+        'base64': base64Encode(bytes),
+      },
     'issuerName': issuerName,
     'issuerContact': issuerContact,
     'invoiceDate': invoiceDate,
@@ -61,6 +86,7 @@ class InvoiceDraft {
     'taxBps': taxBps,
     'notes': notes,
     'terms': terms,
+    if (categories.isNotEmpty) 'categories': categories,
   };
 }
 
@@ -76,11 +102,13 @@ class OfficeInvoice {
     required this.createdAt,
     required this.voidReason,
     this.createdByName = 'Office staff',
+    this.customerResponse = '',
   });
   final String id, number, status, createdBy, voidReason, createdByName;
   final int sequence, paidMinor;
   final DateTime? createdAt;
   final InvoiceDraft details;
+  final String customerResponse;
   int get balanceMinor => details.totalMinor - paidMinor;
   String statusOn(DateTime today) {
     if (status == 'void') return 'Cancelled';
@@ -147,4 +175,21 @@ int? parseInvoiceDecimal(String input, int decimals) {
   final scale = decimals == 2 ? 100 : 1000;
   return whole * scale +
       int.parse((parts.length == 2 ? parts[1] : '').padRight(decimals, '0'));
+}
+
+const invoiceIssuer = 'Get Estimates';
+const invoiceBankDetails =
+    'United Bank Limited\n'
+    'Account title: GET ESTIMATES SMC PVT LTD\n'
+    'Account number: 388646632\n'
+    'Branch code: 1192';
+
+class InvoiceQuotation {
+  const InvoiceQuotation(this.name, this.size, {this.bytes});
+
+  static const maxMegabytes = 3;
+  static const maxBytes = maxMegabytes * 1024 * 1024;
+  final String name;
+  final int size;
+  final Uint8List? bytes;
 }

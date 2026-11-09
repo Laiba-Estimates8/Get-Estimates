@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 
@@ -9,6 +11,24 @@ class FirestoreInvoiceRepository implements InvoiceRepository {
   FirestoreInvoiceRepository(this.firestore, this.functions);
   final FirebaseFirestore firestore;
   final FirebaseFunctions functions;
+
+  @override
+  Future<Uint8List> loadQuotation(String invoiceId, int size) async {
+    final snapshot = await firestore
+        .collection('office_invoices')
+        .doc(invoiceId)
+        .collection('quotation_chunks')
+        .orderBy(FieldPath.documentId)
+        .get();
+    final builder = BytesBuilder(copy: false);
+    for (final chunk in snapshot.docs) {
+      builder.add((chunk.data()['bytes'] as Blob).bytes);
+    }
+    if (size <= 0 || builder.length != size) {
+      throw const FormatException('Incomplete quotation PDF');
+    }
+    return builder.takeBytes();
+  }
 
   @override
   Stream<InvoiceRecords> watchRecords() => firestore
@@ -106,4 +126,15 @@ class FirestoreInvoiceRepository implements InvoiceRepository {
         'invoiceId': invoiceId,
         'reason': reason,
       }, (_) {});
+
+  @override
+  Future<InvoiceResult<void>> recordResponse(
+    String invoiceId,
+    String requestId,
+    String response,
+  ) => _call<void>('recordOfficeInvoiceResponse', {
+    'invoiceId': invoiceId,
+    'requestId': requestId,
+    'response': response,
+  }, (_) {});
 }

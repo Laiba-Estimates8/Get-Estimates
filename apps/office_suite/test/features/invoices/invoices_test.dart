@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -64,6 +65,9 @@ class FakeInvoices implements InvoiceRepository {
   @override
   Stream<List<InvoiceEvent>> watchEvents(String id) => events.stream;
   @override
+  Future<Uint8List> loadQuotation(String invoiceId, int size) async =>
+      Uint8List(0);
+  @override
   Future<InvoiceResult<IssuedInvoice>> issue(
     InvoiceDraft draft,
     String requestId,
@@ -88,6 +92,12 @@ class FakeInvoices implements InvoiceRepository {
   @override
   Future<InvoiceResult<void>> cancel(String id, String reason) async =>
       const InvoiceSuccess(null);
+  @override
+  Future<InvoiceResult<void>> recordResponse(
+    String invoiceId,
+    String requestId,
+    String response,
+  ) async => const InvoiceSuccess(null);
   Future<void> close() async {
     await records.close();
     await events.close();
@@ -100,6 +110,8 @@ InvoiceCubit cubit(FakeInvoices repo) => InvoiceCubit(
   IssueOfficeInvoice(repo),
   RecordOfficeInvoicePayment(repo),
   CancelOfficeInvoice(repo),
+  RecordOfficeInvoiceResponse(repo),
+  LoadInvoiceQuotation(repo),
 );
 
 void main() {
@@ -251,7 +263,7 @@ void main() {
   });
   for (final width in [390.0, 1440.0]) {
     testWidgets(
-      'invoice register, search and creation form fit a $width viewport',
+      'invoice register, details and creation form fit a $width viewport',
       (tester) async {
         tester.view.physicalSize = Size(width, 900);
         tester.view.devicePixelRatio = 1;
@@ -266,6 +278,34 @@ void main() {
         repo.records.add(InvoiceRecords([sampleInvoice()]));
         await tester.pumpAndSettle();
         expect(find.text('GE-INV-000001'), findsOneWidget);
+        if (width < 600) {
+          await tester.drag(find.byType(ListView).first, const Offset(0, -650));
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(find.text('GE-INV-000001'));
+        await tester.pump();
+        repo.events.add([
+          const InvoiceEvent(
+            type: 'issued',
+            actorUid: 'demo',
+            createdAt: null,
+            amountMinor: 0,
+            paymentDate: '',
+            method: '',
+            reference: '',
+            note: '',
+          ),
+        ]);
+        await tester.pumpAndSettle();
+        expect(find.text('Customer & site'), findsOneWidget);
+        expect(find.text('View / download PDF'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.tap(find.byTooltip('Close invoice'));
+        await tester.pumpAndSettle();
+        if (width < 600) {
+          await tester.drag(find.byType(ListView).first, const Offset(0, 650));
+          await tester.pumpAndSettle();
+        }
         await tester.enterText(find.byType(TextField).first, 'no-match');
         await tester.pumpAndSettle();
         expect(find.text('No invoices match your search.'), findsOneWidget);

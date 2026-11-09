@@ -1,8 +1,11 @@
+import 'dart:typed_data';
+
 import 'invoice.dart';
 
 abstract interface class InvoiceRepository {
   Stream<InvoiceRecords> watchRecords();
   Stream<List<InvoiceEvent>> watchEvents(String invoiceId);
+  Future<Uint8List> loadQuotation(String invoiceId, int size);
   Future<InvoiceResult<IssuedInvoice>> issue(
     InvoiceDraft draft,
     String requestId,
@@ -17,4 +20,9 @@ abstract interface class InvoiceRepository {
     required String note,
   });
   Future<InvoiceResult<void>> cancel(String invoiceId, String reason);
+  Future<InvoiceResult<void>> recordResponse(
+    String invoiceId,
+    String requestId,
+    String response,
+  );
 }

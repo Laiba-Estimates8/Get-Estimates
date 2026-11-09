@@ -5,6 +5,7 @@ import '../domain/invoice.dart';
 OfficeInvoice invoiceFromMap(String id, Map<String, dynamic> data) {
   String str(String key) => data[key] as String? ?? '';
   int number(String key) => (data[key] as num?)?.toInt() ?? 0;
+  final attachment = data['quotationAttachment'];
   return OfficeInvoice(
     id: id,
     number: str('number'),
@@ -15,14 +16,23 @@ OfficeInvoice invoiceFromMap(String id, Map<String, dynamic> data) {
     createdByName: data['createdByName'] as String? ?? 'Office staff',
     createdAt: (data['createdAt'] as Timestamp?)?.toDate(),
     voidReason: str('voidReason'),
+    customerResponse: str('customerResponse'),
     details: InvoiceDraft(
       customerName: str('customerName'),
       customerPhone: str('customerPhone'),
       customerAddress: str('customerAddress'),
       project: str('project'),
       quotationReference: str('quotationReference'),
+      quotationAttachment: switch (attachment) {
+        {'name': final String name, 'size': final num size} => InvoiceQuotation(
+          name,
+          size.toInt(),
+        ),
+        _ => null,
+      },
       issuerName: str('issuerName'),
       issuerContact: str('issuerContact'),
+      bankDetails: data['bankDetails'] as String? ?? invoiceBankDetails,
       invoiceDate: str('invoiceDate'),
       dueDate: str('dueDate'),
       items: (data['items'] as List)
@@ -40,6 +50,11 @@ OfficeInvoice invoiceFromMap(String id, Map<String, dynamic> data) {
       taxBps: number('taxBps'),
       notes: str('notes'),
       terms: str('terms'),
+      categories:
+          (data['categories'] as List?)?.whereType<String>().toList(
+            growable: false,
+          ) ??
+          const [],
     ),
   );
 }

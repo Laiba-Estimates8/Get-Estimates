@@ -3135,11 +3135,16 @@ service cloud.firestore {
 
     match /finance_transactions/{docId} {
       allow read: if isSignedIn() && (isAdminOrSupport() || isOfficeStaff());
-      allow create, update, delete: if isSignedIn() && (
-        isAdminOrSupport() ||
-        isOfficeSuperAdmin() ||
-        hasAnyRole(['operationsmanager', 'admin', 'financeaccounts'])
-      );
+      function canManageManualFinanceTransaction() {
+        return isSignedIn() && !docId.matches('invoice_payment_.*') && (
+          isAdminOrSupport() ||
+          isOfficeSuperAdmin() ||
+          hasAnyRole(['operationsmanager', 'admin', 'financeaccounts'])
+        );
+      }
+      allow create, update: if canManageManualFinanceTransaction() &&
+        !request.resource.data.keys().hasAny(['invoiceId', 'invoiceNumber', 'invoicePaymentEventId']);
+      allow delete: if canManageManualFinanceTransaction();
     }
 
     // Office Suite project share receipts and outbound email queue.
@@ -3366,6 +3371,10 @@ service cloud.firestore {
       allow read: if canReadOfficeInvoices();
       allow write: if false;
       match /events/{eventId} {
+        allow read: if canReadOfficeInvoices();
+        allow write: if false;
+      }
+      match /quotation_chunks/{chunkId} {
         allow read: if canReadOfficeInvoices();
         allow write: if false;
       }

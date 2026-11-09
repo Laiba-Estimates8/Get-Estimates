@@ -955,10 +955,14 @@ class _FilterBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final categories = typeFilter == FinanceTxType.incoming
-        ? FinanceCategory.allIncoming
+        ? [...FinanceCategory.allIncoming, FinanceCategory.invoicePayment]
         : typeFilter == FinanceTxType.outgoing
         ? FinanceCategory.allOutgoing
-        : [...FinanceCategory.allIncoming, ...FinanceCategory.allOutgoing];
+        : [
+            ...FinanceCategory.allIncoming,
+            FinanceCategory.invoicePayment,
+            ...FinanceCategory.allOutgoing,
+          ];
 
     return Container(
       color: AppColors.surface,
@@ -1382,7 +1386,7 @@ class _TxnCard extends StatelessWidget {
                   ),
                 ),
               )
-            else
+            else if (txn.invoiceId.isEmpty)
               PopupMenuButton<String>(
                 icon: const Icon(
                   Icons.more_vert,
@@ -2376,7 +2380,9 @@ class _FinanceSummaryWidgetState extends State<FinanceSummaryWidget> {
                   Text('Top Categories', style: AppText.label),
                   const SizedBox(height: 10),
                   ...sortedCats.take(5).map((e) {
-                    final isIn = FinanceCategory.allIncoming.contains(e.key);
+                    final isIn =
+                        e.key == FinanceCategory.invoicePayment ||
+                        FinanceCategory.allIncoming.contains(e.key);
                     final maxAmt = sortedCats.first.value;
                     return _CategoryRow(
                       category: e.key,

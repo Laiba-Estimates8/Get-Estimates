@@ -3,6 +3,7 @@
 ## Office Suite invoices (deployed 2026-11-07)
 
 Adds server-owned sequential invoice snapshots, payment/cancellation events and a global counter.
+The November 8 release adds optional immutable quotation PDF chunks and fixed company issuer and bank snapshots for new invoices.
 See [invoice contract v1](office-invoices.md) for fields, roles, queries, idempotency and retention.
 
 ## Homeowner Layout Planning (2026-10-09; Rules Deployed)
@@ -391,7 +392,7 @@ Required indexes:
 | `attendance/{docId}` | Attendance | office_suite | stable | direct | yes | Attendance id |
 | `payroll/{docId}` | Payroll documents | office_suite | stable | direct | no | Payroll doc id |
 | `salary_logs/{docId}` | Salary history | office_suite | stable | direct | yes | Salary log id |
-| `finance_transactions/{docId}` | Finance operations | office_suite | stable | direct | no | Transaction id |
+| `finance_transactions/{docId}` | Finance operations | office_suite | stable | manual direct, invoice receipts via callable | no | Transaction id or reserved `invoice_payment_<hash>` |
 | `project_receipts/{docId}` | Receipt records | office_suite | stable | direct | no | Receipt id |
 | `receipt_email_queue/{docId}` | Receipt email queue | office_suite | stable | direct | no | Queue doc id |
 | `monthly_employee_report_deliveries/{month_userId}` | Monthly salary/attendance PDF email audit | office_suite, backend | stable | server-authored | no | Month plus employee UID |

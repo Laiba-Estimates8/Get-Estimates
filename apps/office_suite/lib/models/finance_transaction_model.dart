@@ -17,6 +17,7 @@ abstract class FinanceCategory {
   static const projectShare = 'Project Share';
   static const vettingService = 'Vetting Service';
   static const subscription = 'Subscription';
+  static const invoicePayment = 'Invoice Payment';
 
   // Outgoing
   static const salaries = 'Salaries';
@@ -65,6 +66,7 @@ class FinanceTransactionModel {
     this.createdByName = '',
     this.paymentStatus = FinancePaymentStatus.paid,
     this.paidAt,
+    this.invoiceId = '',
   });
 
   final String id;
@@ -79,6 +81,7 @@ class FinanceTransactionModel {
   final String createdByName;
   final String paymentStatus;
   final DateTime? paidAt;
+  final String invoiceId;
 
   bool get isIncoming => type == FinanceTxType.incoming;
 
@@ -97,6 +100,7 @@ class FinanceTransactionModel {
       createdByName: d['createdByName'] as String? ?? '',
       paymentStatus: d['paymentStatus'] as String? ?? FinancePaymentStatus.paid,
       paidAt: (d['paidAt'] as Timestamp?)?.toDate(),
+      invoiceId: d['invoiceId'] as String? ?? '',
     );
   }
 

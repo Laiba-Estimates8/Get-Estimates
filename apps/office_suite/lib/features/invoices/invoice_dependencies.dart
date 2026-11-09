@@ -16,5 +16,7 @@ InvoiceCubit createInvoiceCubit() {
     IssueOfficeInvoice(repository),
     RecordOfficeInvoicePayment(repository),
     CancelOfficeInvoice(repository),
+    RecordOfficeInvoiceResponse(repository),
+    LoadInvoiceQuotation(repository),
   );
 }
