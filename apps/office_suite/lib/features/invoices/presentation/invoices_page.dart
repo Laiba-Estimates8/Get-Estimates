@@ -1519,6 +1519,7 @@ class _InvoiceDetail extends StatelessWidget {
         );
       }
       final draft = invoice.details;
+      final termMilestones = invoice.termMilestones;
       final historyReady =
           !state.eventsLoading &&
           state.eventsError == null &&
@@ -1709,6 +1710,28 @@ class _InvoiceDetail extends StatelessWidget {
                                 ].join(' · '),
                                 style: AppText.bodySmall,
                               ),
+                            ],
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+                      if (termMilestones.isNotEmpty) ...[
+                        _InvoiceDetailCard(
+                          title: 'Milestone schedule',
+                          icon: Icons.event_note_outlined,
+                          children: [
+                            Text(
+                              'From the original payment terms',
+                              style: AppText.bodySmall,
+                            ),
+                            for (final (index, row)
+                                in termMilestones.indexed) ...[
+                              const Divider(height: 18),
+                              _InvoiceAmountRow(
+                                'Milestone ${index + 1} (${row.percent}%)',
+                                row.amountMinor,
+                              ),
+                              Text(row.trigger, style: AppText.bodySmall),
                             ],
                           ],
                         ),

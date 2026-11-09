@@ -72,12 +72,14 @@ class InvoiceDraft {
       ((subtotalMinor - discountMinor) * taxBps + 5000) ~/ 10000;
   int get totalMinor => subtotalMinor - discountMinor + taxMinor;
 
-  List<int> get milestoneAmounts {
+  List<int> get milestoneAmounts => _milestoneAmounts(milestonePercentages);
+
+  List<int> _milestoneAmounts(Iterable<int> percentages) {
     var cumulativePercent = 0;
     var allocated = 0;
     final amounts = <int>[];
     final total = totalMinor;
-    for (final percent in milestonePercentages) {
+    for (final percent in percentages) {
       cumulativePercent += percent;
       final target = (total * cumulativePercent + 50) ~/ 100;
       amounts.add(target - allocated);
@@ -135,6 +137,43 @@ class OfficeInvoice {
   final String customerResponse;
   final List<InvoiceMilestone> milestones;
   final String? lastMilestonePaymentDate;
+
+  // Older invoices may state their full schedule in the issued terms.
+  List<({int percent, String trigger, int amountMinor})> get termMilestones {
+    if (milestones.isNotEmpty) return const [];
+    final clauses = details.terms
+        .split(RegExp(r'[;\r\n]+'))
+        .map((clause) => clause.trim())
+        .where((clause) => clause.isNotEmpty)
+        .toList();
+    if (clauses.length < 2 || clauses.length > InvoiceDraft.maxMilestones) {
+      return const [];
+    }
+    final pattern = RegExp(
+      r'^([1-9]\d?)\s*%\s+((?:advance|after|on|upon|at|before)\b.*)$',
+      caseSensitive: false,
+    );
+    final terms = <({int percent, String trigger})>[];
+    for (final clause in clauses) {
+      final match = pattern.firstMatch(clause);
+      if (match == null || match[2]!.contains('%')) return const [];
+      terms.add((percent: int.parse(match[1]!), trigger: match[2]!));
+    }
+    if (terms.fold(0, (sum, row) => sum + row.percent) != 100) {
+      return const [];
+    }
+    final amounts = details._milestoneAmounts(terms.map((row) => row.percent));
+    if (amounts.any((amount) => amount <= 0)) return const [];
+    return [
+      for (final (index, row) in terms.indexed)
+        (
+          percent: row.percent,
+          trigger: row.trigger,
+          amountMinor: amounts[index],
+        ),
+    ];
+  }
+
   InvoiceMilestone? get nextMilestone =>
       milestones.where((row) => row.balanceMinor > 0).firstOrNull;
   String? get activeDueDate =>

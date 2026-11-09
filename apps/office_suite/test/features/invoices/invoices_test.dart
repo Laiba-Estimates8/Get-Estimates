@@ -13,7 +13,13 @@ import 'package:office_suite/features/invoices/domain/invoice_use_cases.dart';
 import 'package:office_suite/features/invoices/presentation/invoice_cubit.dart';
 import 'package:office_suite/features/invoices/presentation/invoices_page.dart';
 
-InvoiceDraft sampleDraft({int count = 2}) => InvoiceDraft(
+const _workMilestoneTerms =
+    '60% Advance; 30% after Installation of frame; 10% after glass installation & work completion.';
+
+InvoiceDraft sampleDraft({
+  int count = 2,
+  String terms = 'Payment is due by the due date. Please retain your bank transaction reference.',
+}) => InvoiceDraft(
   customerName: 'Test Customer',
   customerPhone: '0300 0000000',
   customerAddress: 'House 24, Example Street, Lahore',
@@ -37,17 +43,18 @@ InvoiceDraft sampleDraft({int count = 2}) => InvoiceDraft(
   discountMinor: 100,
   taxBps: 1750,
   notes: 'Please quote the invoice number with your payment.',
-  terms: 'Payment is due by the due date. Please retain your bank transaction reference.',
+  terms: terms,
 );
 
 OfficeInvoice sampleInvoice({
   String status = 'partial',
   int paidMinor = 1000,
+  InvoiceDraft? draft,
 }) => OfficeInvoice(
   id: 'test-invoice-request-001',
   number: 'GE-INV-000001',
   sequence: 1,
-  details: sampleDraft(),
+  details: draft ?? sampleDraft(),
   status: status,
   paidMinor: paidMinor,
   createdBy: 'test-finance-user',
@@ -290,7 +297,11 @@ void main() {
             home: Scaffold(body: InvoicesPage(createCubit: () => cubit(repo))),
           ),
         );
-        repo.records.add(InvoiceRecords([sampleInvoice()]));
+        repo.records.add(
+          InvoiceRecords([
+            sampleInvoice(draft: sampleDraft(terms: _workMilestoneTerms)),
+          ]),
+        );
         await tester.pumpAndSettle();
         expect(find.text('GE-INV-000001'), findsOneWidget);
         if (width < 600) {
@@ -313,6 +324,17 @@ void main() {
         ]);
         await tester.pumpAndSettle();
         expect(find.text('Customer & site'), findsOneWidget);
+        if (width >= 600) {
+          expect(find.text('Milestone schedule'), findsOneWidget);
+          expect(find.text('Milestone 1 (60%)'), findsOneWidget);
+          expect(find.text('Milestone 2 (30%)'), findsOneWidget);
+          expect(find.text('Milestone 3 (10%)'), findsOneWidget);
+          expect(find.text('after Installation of frame'), findsOneWidget);
+          expect(
+            find.text('after glass installation & work completion.'),
+            findsOneWidget,
+          );
+        }
         expect(find.text('View / download PDF'), findsOneWidget);
         expect(tester.takeException(), isNull);
         await tester.tap(find.byTooltip('Close invoice'));
