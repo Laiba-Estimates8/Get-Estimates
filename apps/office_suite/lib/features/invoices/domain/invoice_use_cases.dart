@@ -34,7 +34,7 @@ class LoadInvoiceQuotation {
 class RecordOfficeInvoicePayment {
   const RecordOfficeInvoicePayment(this.repository);
   final InvoiceRepository repository;
-  Future<InvoiceResult<void>> call({
+  Future<InvoiceResult<InvoiceEvent>> call({
     required String invoiceId,
     required String requestId,
     required int amountMinor,

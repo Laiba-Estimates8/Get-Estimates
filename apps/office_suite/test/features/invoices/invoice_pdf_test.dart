@@ -32,6 +32,72 @@ InvoiceDraft pdfFixture(int count, {String? terms}) => InvoiceDraft(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('a saved milestone payment renders its receipt PDF', () async {
+    const draft = InvoiceDraft(
+      customerName: 'Milestone Preview Customer',
+      customerPhone: '',
+      customerAddress: 'Demo site, Lahore',
+      project: '',
+      quotationReference: '',
+      issuerName: invoiceIssuer,
+      issuerContact: '',
+      invoiceDate: '2026-11-09',
+      dueDate: '2026-11-10',
+      items: [
+        InvoiceLine(
+          description: 'Window installation',
+          unit: 'pcs',
+          quantityMilli: 1000,
+          rateMinor: 10000000,
+        ),
+      ],
+      discountMinor: 0,
+      taxBps: 0,
+      notes: '',
+      terms: '',
+      milestoneDays: 3,
+      milestonePercentages: [50, 25, 25],
+    );
+    final invoice = OfficeInvoice(
+      id: 'receipt-pdf-test-invoice',
+      number: 'GE-INV-5824001',
+      sequence: 1,
+      details: draft,
+      status: 'partial',
+      paidMinor: 7500000,
+      createdBy: 'test-user',
+      createdAt: DateTime(2026, 11, 9),
+      voidReason: '',
+    );
+    final bytes = await InvoicePdf.buildReceipt(
+      invoice,
+      const InvoiceEvent(
+        type: 'payment',
+        actorUid: 'test-user',
+        createdAt: null,
+        amountMinor: 7500000,
+        paymentDate: '2026-11-10',
+        method: 'bank_transfer',
+        reference: 'LOCAL-DEMO',
+        note: '',
+        receipt: InvoicePaymentReceipt(
+          reference: 'GE-INV-5824001-P6DE02AF27C',
+          paidToDateMinor: 7500000,
+          balanceMinor: 2500000,
+          allocations: [
+            (milestoneNumber: 1, percent: 50, amountMinor: 5000000),
+            (milestoneNumber: 2, percent: 25, amountMinor: 2500000),
+          ],
+          nextDueDate: '2026-11-13',
+          nextAmountMinor: 2500000,
+        ),
+      ),
+    );
+    final output = Directory('../../output/pdf/office-invoice-milestones')
+      ..createSync(recursive: true);
+    File('${output.path}/Payment-Receipt-Sample.pdf').writeAsBytesSync(bytes);
+    expect(bytes.take(4), [37, 80, 68, 70]);
+  });
   test('Homeowner themed invoice renders with payment history and 100-item pagination', () async {
     final output = Directory('../../output/pdf/office-invoices-2026-11-07')
       ..createSync(recursive: true);

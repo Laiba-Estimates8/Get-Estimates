@@ -138,7 +138,7 @@ class InvoiceCubit extends Cubit<InvoiceState> {
     }
   }
 
-  Future<bool> pay({
+  Future<InvoiceEvent?> pay({
     required String invoiceId,
     required int amountMinor,
     required String paymentDate,
@@ -146,7 +146,7 @@ class InvoiceCubit extends Cubit<InvoiceState> {
     required String reference,
     required String note,
   }) async {
-    if (state.busy) return false;
+    if (state.busy) return null;
     final payload = jsonEncode([
       invoiceId,
       amountMinor,
@@ -169,16 +169,16 @@ class InvoiceCubit extends Cubit<InvoiceState> {
       reference: reference,
       note: note,
     );
-    if (isClosed) return false;
+    if (isClosed) return null;
     switch (result) {
-      case InvoiceSuccess<void>():
+      case InvoiceSuccess<InvoiceEvent>(:final value):
         _paymentPayload = null;
         _paymentId = null;
         emit(state.copy(busy: false, notice: 'Payment recorded.'));
-        return true;
-      case InvoiceError<void>(:final message):
+        return value;
+      case InvoiceError<InvoiceEvent>(:final message):
         emit(state.copy(busy: false, error: message));
-        return false;
+        return null;
     }
   }
 

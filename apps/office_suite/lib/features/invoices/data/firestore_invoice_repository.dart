@@ -102,7 +102,7 @@ class FirestoreInvoiceRepository implements InvoiceRepository {
   }, (data) => IssuedInvoice(data['id'] as String, data['number'] as String));
 
   @override
-  Future<InvoiceResult<void>> recordPayment({
+  Future<InvoiceResult<InvoiceEvent>> recordPayment({
     required String invoiceId,
     required String requestId,
     required int amountMinor,
@@ -110,15 +110,29 @@ class FirestoreInvoiceRepository implements InvoiceRepository {
     required String method,
     required String reference,
     required String note,
-  }) => _call<void>('recordOfficeInvoicePayment', {
-    'invoiceId': invoiceId,
-    'requestId': requestId,
-    'amountMinor': amountMinor,
-    'paymentDate': paymentDate,
-    'method': method,
-    'reference': reference,
-    'note': note,
-  }, (_) {});
+  }) => _call(
+    'recordOfficeInvoicePayment',
+    {
+      'invoiceId': invoiceId,
+      'requestId': requestId,
+      'amountMinor': amountMinor,
+      'paymentDate': paymentDate,
+      'method': method,
+      'reference': reference,
+      'note': note,
+    },
+    (data) => invoiceEventFromMap({
+      'type': 'payment',
+      'actorUid': '',
+      'amountMinor': amountMinor,
+      'paymentDate': paymentDate,
+      'method': method,
+      'reference': reference,
+      'note': note,
+      if (data['payment'] case final Map saved)
+        ...Map<String, dynamic>.from(saved),
+    }),
+  );
 
   @override
   Future<InvoiceResult<void>> cancel(String invoiceId, String reason) =>

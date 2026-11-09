@@ -13,6 +13,105 @@ class InvoicePdf {
   static const green = PdfColor.fromInt(0xFF4C8F70);
   static const border = PdfColor.fromInt(0xFFD6E4DC);
   static const tint = PdfColor.fromInt(0xFFEAF4EF);
+
+  static Future<Uint8List> buildReceipt(
+    OfficeInvoice invoice,
+    InvoiceEvent payment,
+  ) async {
+    final receipt = payment.receipt!;
+    final logo = pw.MemoryImage(
+      (await rootBundle.load('assets/images/invoice_logo.png')).buffer
+          .asUint8List(),
+    );
+    final doc = pw.Document(
+      title: receipt.reference,
+      author: invoice.details.issuerName,
+    );
+    final rows = <(String, String)>[
+      ('Invoice number', invoice.number),
+      ('Receipt reference', receipt.reference),
+      ('Customer', invoice.details.customerName),
+      ('Payment date', payment.paymentDate),
+      ('Payment method', payment.method.replaceAll('_', ' ')),
+      if (payment.reference.isNotEmpty)
+        ('Transaction reference', payment.reference),
+      for (final entry in receipt.allocations)
+        (
+          entry.milestoneNumber == null
+              ? 'Applied to ${entry.percent}% milestone'
+              : 'Applied to milestone ${entry.milestoneNumber} (${entry.percent}%)',
+          invoiceMoney(entry.amountMinor),
+        ),
+      ('Payment received', invoiceMoney(payment.amountMinor)),
+      (
+        'Total received after this payment',
+        invoiceMoney(receipt.paidToDateMinor),
+      ),
+      ('Remaining invoice balance', invoiceMoney(receipt.balanceMinor)),
+      if (receipt.nextAmountMinor case final next?)
+        ('Next milestone balance', invoiceMoney(next)),
+      if (receipt.nextDueDate case final due?) ('Next payment due', due),
+      (
+        'Invoice status after this payment',
+        receipt.balanceMinor == 0 ? 'Paid in full' : 'Part paid',
+      ),
+    ];
+    doc.addPage(
+      pw.MultiPage(
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.all(36),
+        build: (_) => [
+          pw.Image(logo, width: 140, height: 58, fit: pw.BoxFit.contain),
+          pw.SizedBox(height: 16),
+          pw.Container(
+            width: double.infinity,
+            color: tint,
+            padding: const pw.EdgeInsets.all(16),
+            child: pw.Text(
+              'PAYMENT RECEIPT',
+              style: pw.TextStyle(
+                color: green,
+                fontSize: 20,
+                fontWeight: pw.FontWeight.bold,
+              ),
+            ),
+          ),
+          pw.SizedBox(height: 16),
+          pw.Table(
+            columnWidths: const {
+              0: pw.FlexColumnWidth(2),
+              1: pw.FlexColumnWidth(3),
+            },
+            border: pw.TableBorder(
+              horizontalInside: const pw.BorderSide(color: border),
+            ),
+            children: [
+              for (final (label, value) in rows)
+                pw.TableRow(
+                  children: [
+                    pw.Padding(
+                      padding: const pw.EdgeInsets.all(8),
+                      child: pw.Text(
+                        label,
+                        style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+                      ),
+                    ),
+                    pw.Padding(
+                      padding: const pw.EdgeInsets.all(8),
+                      child: pw.Text(value),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+          pw.SizedBox(height: 16),
+          pw.Text('Issued by ${invoice.details.issuerName}'),
+        ],
+      ),
+    );
+    return doc.save();
+  }
+
   static Future<Uint8List> build(
     InvoiceDraft draft, {
     OfficeInvoice? invoice,
@@ -215,7 +314,14 @@ class InvoicePdf {
                       text(draft.issuerName, bold: true),
                       text(draft.issuerContact),
                       pw.SizedBox(height: 6),
-                      text('Due date: ${draft.dueDate}', bold: true),
+                      if (invoice?.milestones.isNotEmpty == true) ...[
+                        if (invoice!.activeDueDate case final due?)
+                          text('Next milestone due: $due', bold: true),
+                      ] else
+                        text(
+                          '${draft.milestoneDays == null ? 'Due date' : 'First milestone due'}: ${draft.dueDate}',
+                          bold: true,
+                        ),
                       if (draft.quotationReference.isNotEmpty)
                         text('Quotation: ${draft.quotationReference}'),
                     ],
@@ -225,6 +331,27 @@ class InvoicePdf {
             ),
           ),
           pw.SizedBox(height: 14),
+          if (invoice?.milestones.isNotEmpty == true) ...[
+            text('Milestone schedule', bold: true, color: green, size: 13),
+            for (final (index, row) in invoice!.milestones.indexed)
+              text(
+                'Milestone ${index + 1} (${row.percent}%)  |  ${invoiceMoney(row.amountMinor)}  |  '
+                '${row.dueDate ?? 'After previous milestone'}  |  '
+                '${row.balanceMinor == 0 ? 'Paid' : '${invoiceMoney(row.balanceMinor)} remaining'}',
+              ),
+            pw.SizedBox(height: 14),
+          ] else if (draft.milestoneDays case final days?) ...[
+            text('Milestone schedule', bold: true, color: green, size: 13),
+            for (final (index, amount) in draft.milestoneAmounts.indexed)
+              text(
+                'Milestone ${index + 1} (${draft.milestonePercentages[index]}%)'
+                '  |  ${invoiceMoney(amount)}',
+              ),
+            text(
+              'Each next due date is set $days days after the previous milestone is paid.',
+            ),
+            pw.SizedBox(height: 14),
+          ],
           text('Invoice Details', bold: true, color: green, size: 13),
           pw.SizedBox(height: 6),
           pw.Table(

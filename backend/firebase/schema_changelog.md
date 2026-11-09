@@ -1,5 +1,9 @@
 # Shared Firebase Schema Changelog
 
+## 2026-11-09 - Office invoice milestones
+
+- Added optional milestone schedules with custom percentages and immutable payment receipts. The existing payment plan field remains compatible with earlier invoices. See the [invoice contract](office-invoices.md).
+
 ## 2026-11-08 - Office invoice workflow revision
 
 - Added optional work categories and audited customer responses to Office invoices.

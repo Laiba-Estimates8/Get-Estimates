@@ -122,6 +122,55 @@ async function main() {
     assert.equal(racingPayments.filter(result => result.status === "rejected").length, 1);
     assert.equal((await db.doc(`office_invoices/${next.id}`).get()).get("paidMinor"), 10000);
 
+    const milestoneDraft = {...input(), requestId: "invoice-milestone-0001",
+      dueDate: "2026-11-10", milestoneDays: 3, milestonePercentages: [40, 20, 20, 20], discountMinor: 0, taxBps: 0,
+      items: [{description: "Window installation", unit: "pcs", quantityMilli: 1000, rateMinor: 10000000}]};
+    for (const percentages of [[50, 25], [100], [0, 100], [50.5, 49.5], Array(11).fill(9)]) {
+      await assert.rejects(issueInvoice(db, "finance", {...milestoneDraft, milestonePercentages: percentages}), {code: "invalid-argument"});
+    }
+    const milestoneInvoice = await issueInvoice(db, "finance", milestoneDraft);
+    assert.match(milestoneInvoice.number, /^GE-INV-[1-9]\d{3}007$/);
+    assert.deepEqual(await issueInvoice(db, "finance", milestoneDraft), milestoneInvoice);
+    const milestoneRef = db.doc(`office_invoices/${milestoneInvoice.id}`);
+    const schedule = async () => (await milestoneRef.get()).get("paymentPlan.installments");
+    assert.deepEqual((await schedule()).map(row => [row.amountMinor, row.dueDate]),
+      [[4000000, "2026-11-10"], [2000000, null], [2000000, null], [2000000, null]]);
+    const record = async (suffix, amountMinor, paymentDate) => recordInvoicePayment(db, "finance",
+      {...payment, invoiceId: milestoneInvoice.id, requestId: `milestone-payment-${suffix}`,
+        amountMinor, paymentDate});
+    const partial = (await record("partial", 2000000, "2026-11-10")).payment.receipt;
+    assert.equal(partial.nextDueDate, "2026-11-10");
+    assert.equal(partial.nextAmountMinor, 2000000);
+    assert.equal((await schedule())[1].dueDate, null);
+    const first = (await record("first", 2000000, "2026-11-11")).payment.receipt;
+    assert.equal(first.nextDueDate, "2026-11-14");
+    assert.equal(first.nextAmountMinor, 2000000);
+    assert.deepEqual((await record("first", 2000000, "2026-11-11")).payment.receipt, first);
+    await assert.rejects(record("backdated", 100000, "2026-11-10"), {code: "invalid-argument"});
+    const second = (await record("second", 4000000, "2026-11-14")).payment.receipt;
+    assert.deepEqual(second.allocations, [
+      {milestoneNumber: 2, percent: 20, amountMinor: 2000000},
+      {milestoneNumber: 3, percent: 20, amountMinor: 2000000},
+    ]);
+    assert.equal(second.nextDueDate, "2026-11-17");
+    const final = (await record("final", 2000000, "2026-11-17")).payment.receipt;
+    assert.equal(final.nextDueDate, null);
+    assert.equal(final.balanceMinor, 0);
+    assert.equal((await milestoneRef.get()).get("number"), milestoneInvoice.number);
+    assert(first.reference.startsWith(milestoneInvoice.number));
+    assert.notEqual(first.reference, final.reference);
+    assert.deepEqual((await schedule()).map(row => row.dueDate),
+      ["2026-11-10", "2026-11-14", "2026-11-17", "2026-11-17"]);
+    assert.equal((await milestoneRef.get()).get("status"), "paid");
+    assert.deepEqual((await milestoneRef.collection("events").doc("milestone-payment-first").get()).get("receipt"), first);
+    assert.equal((await milestoneRef.collection("events").get()).size, 5);
+
+    const legacyDraft = {...input(), requestId: "invoice-legacy-plan-0001", installmentDays: 3};
+    const legacy = await issueInvoice(db, "finance", legacyDraft);
+    assert.deepEqual(await issueInvoice(db, "finance", legacyDraft), legacy);
+    assert.deepEqual((await db.doc(`office_invoices/${legacy.id}`).get()).get("paymentPlan.installments")
+      .map(row => row.percent), [60, 30, 10]);
+
     // Clients may read records but cannot bypass callables, rename, delete or reset sequences.
     for (const user of ["finance", "admin", "multi"]) {
       const client = env.authenticatedContext(user).firestore();

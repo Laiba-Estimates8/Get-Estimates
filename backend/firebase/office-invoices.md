@@ -2,6 +2,14 @@
 
 Status: deployed to production on 2026-11-07 with verified Office Suite web hosting, invoice callables, and matching root Firestore rules.
 
+## November 9 milestone revision
+
+- New invoices can have 2–10 payment milestones under one invoice number. Issuance accepts optional `milestoneDays` (1–365) and ordered `milestonePercentages` (positive whole percentages totaling 100%). The first date is selected on the invoice. Full payment of each milestone sets the next due date using the actual payment date plus the chosen number of calendar days. Partial payments leave the current due date active.
+- The server-owned `paymentPlan` map stores `daysAfterPayment`, optional `lastPaymentDate`, and milestone rows under the existing `installments` field. Each row has `percent`, `amountMinor`, `paidMinor`, and nullable `dueDate`. Payments apply in order. The difference between consecutive cumulative shares rounded to the nearest paisa determines each amount.
+- New payment events retain immutable `receipt` snapshots. Each allocation has a one-based `milestoneNumber`, `percent` and `amountMinor`, so milestones with the same percentage remain distinct. The payment callable returns the same receipt on retry. The app renders PDFs from each saved event, including earlier events that only stored the allocation percentages.
+- Existing plans and legacy requests using `installmentDays` retain the original allocation and retry semantics.
+- No migration, permission, index, or Storage change is required. Release the issuance and payment callables before enabling the new client.
+
 ## November 8 revision
 
 This revision was deployed to production on November 8, 2026. The four invoice callables and the invoice-related Firestore rules were released before the Office Suite web build. Live QA invoice `GE-INV-2353003` was issued through the web form, displayed the same number in its PDF, and was then cancelled with no payments.
@@ -55,7 +63,7 @@ All writes are through `issueOfficeInvoice`, `recordOfficeInvoicePayment`, and `
 
 Issuance atomically reads the global counter, assigns the next number, creates the complete snapshot, audit event and optional quotation chunks, and increments the counter. Failed validation and rejected transactions consume no number. Duplicate successful requests by the same actor with identical normalized content and attachment return the original invoice. Conflicting key reuse is rejected. Concurrent users serialize on the counter. Cancellation never recycles a number and preserves its attached quotation.
 
-Issued customer, item, price, total, number, date and issuer fields are immutable. Payment changes only paid amount, status and update audit fields. Partial/full payment and its event are atomic and idempotent. Concurrent payments cannot exceed the outstanding balance. Payment date cannot precede invoice date. Payment methods: `bank_transfer`, `cash`, `cheque`, `other`. The system records receipts entered by operators; it does not initiate or verify a bank transfer.
+Issued customer, item, price, total, number, invoice date, original due date and issuer fields are immutable. Payment updates the paid amount, status, audit fields and optional milestone schedule. Partial/full payment and its event are atomic and idempotent. Concurrent payments cannot exceed the outstanding balance. Payment date cannot precede invoice date. Milestone payments must be recorded in payment date order. Payment methods: `bank_transfer`, `cash`, `cheque`, `other`. The system records receipts entered by operators; it does not initiate or verify a bank transfer.
 
 An unpaid invoice can be cancelled with a required reason. Invoices with payments cannot be cancelled; refunds, payment reversals and credit notes are outside v1. There is no hard deletion or tombstone; issued and cancelled records/events are retained indefinitely. Incorrect issued details are corrected by cancelling an unpaid invoice and issuing a new one. No last-write-wins financial edits are allowed.
 

@@ -277,7 +277,9 @@ class _InvoiceWorkspaceState extends State<_InvoiceWorkspace> {
                               style: AppText.h3,
                             ),
                             Text(
-                              'Due ${invoice.details.dueDate}',
+                              invoice.activeDueDate == null
+                                  ? 'Paid in full'
+                                  : 'Due ${invoice.activeDueDate}',
                               style: AppText.bodySmall,
                             ),
                           ],
@@ -386,6 +388,12 @@ class _InvoiceFormState extends State<_InvoiceForm> {
   InvoiceQuotation? attachment;
   String? attachmentError;
   bool pickingQuotation = false;
+  bool useMilestones = false;
+  final milestoneDays = TextEditingController(text: '3');
+  final milestonePercentages = [
+    TextEditingController(),
+    TextEditingController(),
+  ];
   final notes = TextEditingController(), terms = TextEditingController();
   final discount = TextEditingController(text: '0'),
       tax = TextEditingController(text: '0');
@@ -405,6 +413,8 @@ class _InvoiceFormState extends State<_InvoiceForm> {
       terms,
       discount,
       tax,
+      milestoneDays,
+      ...milestonePercentages,
     ]) {
       controller.dispose();
     }
@@ -426,6 +436,14 @@ class _InvoiceFormState extends State<_InvoiceForm> {
     issuerContact: '',
     invoiceDate: _date(invoiceDate),
     dueDate: _date(dueDate),
+    milestoneDays: useMilestones
+        ? int.tryParse(milestoneDays.text.trim())
+        : null,
+    milestonePercentages: useMilestones
+        ? milestonePercentages
+              .map((field) => int.tryParse(field.text.trim()) ?? 0)
+              .toList()
+        : const [],
     items: lines.map((line) => line.value()).toList(),
     discountMinor: parseInvoiceDecimal(discount.text, 2) ?? 0,
     taxBps: parseInvoiceDecimal(tax.text, 2) ?? 0,
@@ -447,6 +465,15 @@ class _InvoiceFormState extends State<_InvoiceForm> {
         ? 'Invoice total must be greater than zero.'
         : draft.subtotalMinor > 100000000000
         ? 'Invoice subtotal exceeds the supported limit.'
+        : useMilestones &&
+              draft.milestonePercentages.fold(
+                    0,
+                    (sum, percent) => sum + percent,
+                  ) !=
+                  100
+        ? 'Milestone percentages must add up to 100%.'
+        : useMilestones && draft.milestoneAmounts.any((amount) => amount < 1)
+        ? 'Each milestone must be worth at least PKR 0.01.'
         : null;
     setState(() => validation = error);
     return error == null ? draft : null;
@@ -554,6 +581,186 @@ class _InvoiceFormState extends State<_InvoiceForm> {
       validator: (value) => required && value!.trim().isEmpty
           ? 'Required'
           : check?.call(value ?? ''),
+    ),
+  );
+
+  Widget _milestoneCard() => Material(
+    color: const Color(0xFFF8FBF9),
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(16),
+      side: const BorderSide(color: Color(0xFFD6E7DE)),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Material(
+          color: _tint,
+          child: SwitchListTile(
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 4,
+            ),
+            hoverColor: Colors.transparent,
+            secondary: const _InvoiceComposerIcon(Icons.flag_outlined),
+            title: Text('Milestones', style: AppText.h3),
+            subtitle: const Text('Split this invoice into scheduled payments.'),
+            value: useMilestones,
+            onChanged: (value) => setState(() => useMilestones = value),
+          ),
+        ),
+        if (useMilestones)
+          Padding(
+            padding: const EdgeInsets.all(14),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final editor = _milestoneRows();
+                final summary = _milestoneSummary();
+                if (constraints.maxWidth < 580) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [editor, const SizedBox(height: 16), summary],
+                  );
+                }
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: editor),
+                    const SizedBox(width: 20),
+                    SizedBox(width: 260, child: summary),
+                  ],
+                );
+              },
+            ),
+          ),
+      ],
+    ),
+  );
+
+  Widget _milestoneRows() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text('Payment split', style: AppText.h3),
+      const SizedBox(height: 10),
+      for (final (index, controller) in milestonePercentages.indexed)
+        Padding(
+          key: ObjectKey(controller),
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Row(
+            children: [
+              Container(
+                width: 30,
+                height: 30,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE1EFE7),
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: Text(
+                  '${index + 1}',
+                  style: const TextStyle(
+                    color: Color(0xFF225D49),
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: field(
+                  controller,
+                  'Milestone ${index + 1} (%)',
+                  maxLength: 2,
+                  keyboardType: TextInputType.number,
+                  check: (value) {
+                    final percent = int.tryParse(value.trim());
+                    return percent == null || percent < 1 || percent > 99
+                        ? 'Enter a whole percentage from 1 to 99.'
+                        : null;
+                  },
+                ),
+              ),
+              if (milestonePercentages.length > 2)
+                IconButton(
+                  tooltip: 'Remove milestone ${index + 1}',
+                  icon: const Icon(Icons.close, size: 18),
+                  onPressed: () {
+                    setState(() => milestonePercentages.removeAt(index));
+                    WidgetsBinding.instance.addPostFrameCallback(
+                      (_) => controller.dispose(),
+                    );
+                  },
+                ),
+            ],
+          ),
+        ),
+      OutlinedButton.icon(
+        onPressed: milestonePercentages.length == InvoiceDraft.maxMilestones
+            ? null
+            : () => setState(
+                () => milestonePercentages.add(TextEditingController()),
+              ),
+        icon: const Icon(Icons.add, size: 18),
+        label: const Text('Add milestone'),
+      ),
+    ],
+  );
+
+  Widget _milestoneSummary() => Container(
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: _tint,
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Schedule summary', style: AppText.h3),
+        const SizedBox(height: 10),
+        ListenableBuilder(
+          listenable: Listenable.merge(milestonePercentages),
+          builder: (context, _) {
+            final total = milestonePercentages.fold(
+              0,
+              (sum, input) => sum + (int.tryParse(input.text.trim()) ?? 0),
+            );
+            final color = total > 100 ? const Color(0xFF9C392C) : _green;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Allocated $total% of 100%', style: AppText.bodySmall),
+                const SizedBox(height: 6),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: LinearProgressIndicator(
+                    value: (total / 100).clamp(0.0, 1.0),
+                    minHeight: 6,
+                    color: color,
+                    backgroundColor: const Color(0xFFD5E7DD),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: 14),
+        field(
+          milestoneDays,
+          'Days after payment',
+          maxLength: 3,
+          keyboardType: TextInputType.number,
+          check: (value) {
+            final days = int.tryParse(value.trim());
+            return days == null || days < 1 || days > 365
+                ? 'Enter 1 to 365 days.'
+                : null;
+          },
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'The next due date is set after the previous milestone is fully paid.',
+          style: AppText.bodySmall,
+        ),
+      ],
     ),
   );
 
@@ -769,10 +976,14 @@ class _InvoiceFormState extends State<_InvoiceForm> {
                                   OutlinedButton.icon(
                                     onPressed: () => _pickDate(true),
                                     icon: const Icon(Icons.event),
-                                    label: Text('Due date: ${_date(dueDate)}'),
+                                    label: Text(
+                                      '${useMilestones ? 'First milestone due' : 'Due date'}: ${_date(dueDate)}',
+                                    ),
                                   ),
                                 ],
                               ),
+                              const SizedBox(height: 12),
+                              _milestoneCard(),
                             ],
                           ),
                           const SizedBox(height: 14),
@@ -1229,6 +1440,17 @@ Future<void> _showPdf(
   load: () => InvoicePdf.build(draft, invoice: invoice, events: events),
 );
 
+Future<void> _showPaymentReceipt(
+  BuildContext context,
+  OfficeInvoice invoice,
+  InvoiceEvent payment,
+) => _showPdfDocument(
+  context,
+  title: 'Receipt · ${invoice.number}',
+  fileName: '${payment.receipt!.reference}.pdf',
+  load: () => InvoicePdf.buildReceipt(invoice, payment),
+);
+
 Future<void> _showPdfDocument(
   BuildContext context, {
   required String title,
@@ -1464,6 +1686,34 @@ class _InvoiceDetail extends StatelessWidget {
                         },
                       ),
                       const SizedBox(height: 12),
+                      if (invoice.milestones.isNotEmpty) ...[
+                        _InvoiceDetailCard(
+                          title: 'Milestone schedule',
+                          icon: Icons.event_note_outlined,
+                          children: [
+                            for (final (index, row)
+                                in invoice.milestones.indexed) ...[
+                              if (index > 0) const Divider(height: 18),
+                              _InvoiceAmountRow(
+                                'Milestone ${index + 1} (${row.percent}%)',
+                                row.amountMinor,
+                              ),
+                              Text(
+                                [
+                                  row.dueDate == null
+                                      ? 'Due after previous milestone'
+                                      : 'Due ${row.dueDate}',
+                                  row.balanceMinor == 0
+                                      ? 'Paid'
+                                      : '${invoiceMoney(row.balanceMinor)} remaining',
+                                ].join(' · '),
+                                style: AppText.bodySmall,
+                              ),
+                            ],
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                      ],
                       _InvoiceDetailCard(
                         title: 'Items & specifications',
                         icon: Icons.list_alt_outlined,
@@ -1584,6 +1834,16 @@ class _InvoiceDetail extends StatelessWidget {
                               in state.events.reversed.indexed) ...[
                             if (index > 0) const Divider(height: 20),
                             _InvoiceHistoryEntry(event: event),
+                            if (event.receipt != null)
+                              TextButton.icon(
+                                onPressed: () => _showPaymentReceipt(
+                                  context,
+                                  invoice,
+                                  event,
+                                ),
+                                icon: const Icon(Icons.picture_as_pdf_outlined),
+                                label: const Text('Payment receipt PDF'),
+                              ),
                           ],
                           const SizedBox(height: 12),
                           Text(
@@ -1624,14 +1884,24 @@ class _InvoiceDetail extends StatelessWidget {
                       FilledButton.icon(
                         onPressed: state.busy
                             ? null
-                            : () => showDialog<void>(
-                                context: context,
-                                barrierDismissible: false,
-                                builder: (_) => BlocProvider.value(
-                                  value: context.read<InvoiceCubit>(),
-                                  child: _PaymentForm(invoice: invoice),
-                                ),
-                              ),
+                            : () async {
+                                final payment = await showDialog<InvoiceEvent>(
+                                  context: context,
+                                  barrierDismissible: false,
+                                  builder: (_) => BlocProvider.value(
+                                    value: context.read<InvoiceCubit>(),
+                                    child: _PaymentForm(invoice: invoice),
+                                  ),
+                                );
+                                if (context.mounted &&
+                                    payment?.receipt != null) {
+                                  await _showPaymentReceipt(
+                                    context,
+                                    invoice,
+                                    payment!,
+                                  );
+                                }
+                              },
                         icon: const Icon(Icons.add_card),
                         label: const Text('Record payment'),
                       ),
@@ -1720,10 +1990,8 @@ class _InvoiceDetailHeader extends StatelessWidget {
                         label: 'Issued ${draft.invoiceDate}',
                         onDark: true,
                       ),
-                      _InvoiceDetailBadge(
-                        label: 'Due ${draft.dueDate}',
-                        onDark: true,
-                      ),
+                      if (invoice.activeDueDate case final due?)
+                        _InvoiceDetailBadge(label: 'Due $due', onDark: true),
                     ],
                   ),
                 ],
@@ -1901,12 +2169,20 @@ class _PaymentFormState extends State<_PaymentForm> {
       reference = TextEditingController(),
       note = TextEditingController();
   DateTime paymentDate = DateTime.now();
+  DateTime get earliestPaymentDate => DateTime.parse(
+    widget.invoice.lastMilestonePaymentDate ??
+        widget.invoice.details.invoiceDate,
+  );
   String method = 'bank_transfer';
   @override
   void initState() {
     super.initState();
-    final issued = DateTime.parse(widget.invoice.details.invoiceDate);
-    if (paymentDate.isBefore(issued)) paymentDate = issued;
+    if (paymentDate.isBefore(earliestPaymentDate)) {
+      paymentDate = earliestPaymentDate;
+    }
+    if (widget.invoice.nextMilestone case final milestone?) {
+      amount.text = (milestone.balanceMinor / 100).toStringAsFixed(2);
+    }
   }
 
   @override
@@ -1936,6 +2212,10 @@ class _PaymentFormState extends State<_PaymentForm> {
                   Text(
                     'Outstanding: ${invoiceMoney(widget.invoice.balanceMinor)}',
                   ),
+                  if (widget.invoice.nextMilestone case final milestone?)
+                    Text(
+                      'Current milestone: ${milestone.percent}% · ${invoiceMoney(milestone.balanceMinor)} due',
+                    ),
                   TextFormField(
                     controller: amount,
                     enabled: !state.busy,
@@ -1974,9 +2254,7 @@ class _PaymentFormState extends State<_PaymentForm> {
                             final date = await showDatePicker(
                               context: context,
                               initialDate: paymentDate,
-                              firstDate: DateTime.parse(
-                                widget.invoice.details.invoiceDate,
-                              ),
+                              firstDate: earliestPaymentDate,
                               lastDate: DateTime(2100),
                             );
                             if (date != null) {
@@ -2017,7 +2295,7 @@ class _PaymentFormState extends State<_PaymentForm> {
                 ? null
                 : () async {
                     if (!form.currentState!.validate()) return;
-                    final ok = await context.read<InvoiceCubit>().pay(
+                    final payment = await context.read<InvoiceCubit>().pay(
                       invoiceId: widget.invoice.id,
                       amountMinor: parseInvoiceDecimal(amount.text, 2)!,
                       paymentDate: _date(paymentDate),
@@ -2025,7 +2303,9 @@ class _PaymentFormState extends State<_PaymentForm> {
                       reference: reference.text.trim(),
                       note: note.text.trim(),
                     );
-                    if (ok && context.mounted) Navigator.pop(context);
+                    if (payment != null && context.mounted) {
+                      Navigator.pop(context, payment);
+                    }
                   },
             child: Text(state.busy ? 'Saving...' : 'Save payment'),
           ),

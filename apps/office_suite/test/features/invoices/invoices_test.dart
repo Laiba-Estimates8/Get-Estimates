@@ -80,7 +80,7 @@ class FakeInvoices implements InvoiceRepository {
   }
 
   @override
-  Future<InvoiceResult<void>> recordPayment({
+  Future<InvoiceResult<InvoiceEvent>> recordPayment({
     required String invoiceId,
     required String requestId,
     required int amountMinor,
@@ -88,7 +88,18 @@ class FakeInvoices implements InvoiceRepository {
     required String method,
     required String reference,
     required String note,
-  }) async => const InvoiceSuccess(null);
+  }) async => InvoiceSuccess(
+    InvoiceEvent(
+      type: 'payment',
+      actorUid: 'test-user',
+      createdAt: null,
+      amountMinor: amountMinor,
+      paymentDate: paymentDate,
+      method: method,
+      reference: reference,
+      note: note,
+    ),
+  );
   @override
   Future<InvoiceResult<void>> cancel(String id, String reason) async =>
       const InvoiceSuccess(null);
@@ -241,7 +252,11 @@ void main() {
             reference: 'receipt',
             note: '',
           ),
-          true,
+          isA<InvoiceEvent>().having(
+            (event) => event.amountMinor,
+            'payment amount',
+            1000,
+          ),
         );
         expect(await bloc.cancel('id', 'Customer requested'), true);
       },
@@ -318,6 +333,36 @@ void main() {
           findsOneWidget,
         );
         expect(find.text('Customer name'), findsOneWidget);
+        final milestones = find.widgetWithText(SwitchListTile, 'Milestones');
+        await tester.ensureVisible(milestones);
+        await tester.tap(milestones);
+        await tester.pumpAndSettle();
+        final editor = tester.getTopLeft(find.text('Payment split'));
+        final summary = tester.getTopLeft(find.text('Schedule summary'));
+        if (width < 600) {
+          expect(summary.dy, greaterThan(editor.dy));
+        } else {
+          expect(summary.dx, greaterThan(editor.dx));
+        }
+        final addMilestone = find.text('Add milestone');
+        await tester.ensureVisible(addMilestone);
+        await tester.tap(addMilestone);
+        await tester.pumpAndSettle();
+        for (final (index, percent) in ['50', '25', '25'].indexed) {
+          final field = find.widgetWithText(
+            TextFormField,
+            'Milestone ${index + 1} (%)',
+          );
+          await tester.ensureVisible(field);
+          await tester.enterText(field, percent);
+          await tester.pump();
+        }
+        expect(find.text('Allocated 100% of 100%'), findsOneWidget);
+        final remove = find.byTooltip('Remove milestone 3');
+        await tester.ensureVisible(remove);
+        await tester.tap(remove);
+        await tester.pumpAndSettle();
+        expect(find.text('Allocated 75% of 100%'), findsOneWidget);
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox());
         await repo.close();

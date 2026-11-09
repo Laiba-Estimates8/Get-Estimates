@@ -21,6 +21,7 @@ class InvoiceLine {
 }
 
 class InvoiceDraft {
+  static const maxMilestones = 10;
   static const workCategories = [
     'Main Gate',
     'Windows',
@@ -48,6 +49,8 @@ class InvoiceDraft {
     this.categories = const [],
     this.quotationAttachment,
     this.bankDetails = invoiceBankDetails,
+    this.milestoneDays,
+    this.milestonePercentages = const [],
   });
   final String customerName,
       customerPhone,
@@ -59,6 +62,8 @@ class InvoiceDraft {
   final List<String> categories;
   final InvoiceQuotation? quotationAttachment;
   final String bankDetails;
+  final int? milestoneDays;
+  final List<int> milestonePercentages;
   String get workSummary =>
       categories.isEmpty ? project : categories.join(', ');
   final int discountMinor, taxBps;
@@ -66,6 +71,21 @@ class InvoiceDraft {
   int get taxMinor =>
       ((subtotalMinor - discountMinor) * taxBps + 5000) ~/ 10000;
   int get totalMinor => subtotalMinor - discountMinor + taxMinor;
+
+  List<int> get milestoneAmounts {
+    var cumulativePercent = 0;
+    var allocated = 0;
+    final amounts = <int>[];
+    final total = totalMinor;
+    for (final percent in milestonePercentages) {
+      cumulativePercent += percent;
+      final target = (total * cumulativePercent + 50) ~/ 100;
+      amounts.add(target - allocated);
+      allocated = target;
+    }
+    return amounts;
+  }
+
   Map<String, dynamic> toMap() => {
     'customerName': customerName,
     'customerPhone': customerPhone,
@@ -81,6 +101,8 @@ class InvoiceDraft {
     'issuerContact': issuerContact,
     'invoiceDate': invoiceDate,
     'dueDate': dueDate,
+    'milestoneDays': ?milestoneDays,
+    if (milestoneDays != null) 'milestonePercentages': milestonePercentages,
     'items': items.map((item) => item.toMap()).toList(),
     'discountMinor': discountMinor,
     'taxBps': taxBps,
@@ -103,21 +125,60 @@ class OfficeInvoice {
     required this.voidReason,
     this.createdByName = 'Office staff',
     this.customerResponse = '',
+    this.milestones = const [],
+    this.lastMilestonePaymentDate,
   });
   final String id, number, status, createdBy, voidReason, createdByName;
   final int sequence, paidMinor;
   final DateTime? createdAt;
   final InvoiceDraft details;
   final String customerResponse;
+  final List<InvoiceMilestone> milestones;
+  final String? lastMilestonePaymentDate;
+  InvoiceMilestone? get nextMilestone =>
+      milestones.where((row) => row.balanceMinor > 0).firstOrNull;
+  String? get activeDueDate =>
+      milestones.isEmpty ? details.dueDate : nextMilestone?.dueDate;
   int get balanceMinor => details.totalMinor - paidMinor;
   String statusOn(DateTime today) {
     if (status == 'void') return 'Cancelled';
     if (status == 'paid') return 'Paid';
     final day =
         '${today.year.toString().padLeft(4, '0')}-${today.month.toString().padLeft(2, '0')}-${today.day.toString().padLeft(2, '0')}';
-    if (details.dueDate.compareTo(day) < 0) return 'Overdue';
+    if (activeDueDate case final due? when due.compareTo(day) < 0) {
+      return 'Overdue';
+    }
     return status == 'partial' ? 'Part paid' : 'Unpaid';
   }
+}
+
+class InvoiceMilestone {
+  const InvoiceMilestone(
+    this.percent,
+    this.amountMinor,
+    this.paidMinor,
+    this.dueDate,
+  );
+  final int percent, amountMinor, paidMinor;
+  final String? dueDate;
+  int get balanceMinor => amountMinor - paidMinor;
+}
+
+class InvoicePaymentReceipt {
+  const InvoicePaymentReceipt({
+    required this.reference,
+    required this.paidToDateMinor,
+    required this.balanceMinor,
+    required this.allocations,
+    this.nextDueDate,
+    this.nextAmountMinor,
+  });
+  final String reference;
+  final int paidToDateMinor, balanceMinor;
+  final List<({int? milestoneNumber, int percent, int amountMinor})>
+  allocations;
+  final String? nextDueDate;
+  final int? nextAmountMinor;
 }
 
 class InvoiceEvent {
@@ -131,10 +192,12 @@ class InvoiceEvent {
     required this.reference,
     required this.note,
     this.actorName = 'Office staff',
+    this.receipt,
   });
   final String type, actorUid, actorName, paymentDate, method, reference, note;
   final DateTime? createdAt;
   final int amountMinor;
+  final InvoicePaymentReceipt? receipt;
 }
 
 class InvoiceRecords {

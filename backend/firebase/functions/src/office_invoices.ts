@@ -121,8 +121,14 @@ export async function issueInvoice(db: admin.firestore.Firestore, uid: string, r
   const invoice = validateInvoice(raw);
   const quotation = parseInvoiceQuotation(raw.quotationAttachment);
   const attachment = quotation ? {quotationAttachment: quotation.metadata} : {};
-  // Preserve the request hash format for retries from clients that issued without an attachment.
-  const fingerprint = hash({...invoice, ...attachment});
+  const usesMilestones = raw.milestoneDays !== undefined || raw.milestonePercentages !== undefined;
+  const paymentPlan = !usesMilestones && raw.installmentDays === undefined ? {} : {
+    paymentPlan: createMilestonePlan(invoice.totalMinor, invoice.dueDate,
+      usesMilestones ? raw.milestoneDays : raw.installmentDays,
+      usesMilestones ? raw.milestonePercentages ?? null : undefined),
+  };
+  // Keep request hashes compatible for previously issued invoices.
+  const fingerprint = hash({...invoice, ...attachment, ...paymentPlan});
   const ref = db.collection("office_invoices").doc(id);
   const counter = db.doc("office_invoice_counters/global");
   return db.runTransaction(async tx => {
@@ -141,7 +147,7 @@ export async function issueInvoice(db: admin.firestore.Firestore, uid: string, r
     const number = invoiceNumber(sequence);
     const now = FieldValue.serverTimestamp();
     tx.set(counter, {lastSequence: sequence, updatedAt: now});
-    tx.create(ref, {...invoice, ...attachment, issuerName: invoiceIssuer, issuerContact: "", bankDetails: invoiceBankDetails,
+    tx.create(ref, {...invoice, ...attachment, ...paymentPlan, issuerName: invoiceIssuer, issuerContact: "", bankDetails: invoiceBankDetails,
       sequence, number, schemaVersion: 1, templateVersion: "homeowner-v1",
       requestHash: fingerprint, status: "issued", paidMinor: 0, createdBy: uid, createdByName: actorName, updatedBy: uid,
       createdAt: now, updatedAt: now, revision: 1});
@@ -158,6 +164,68 @@ export async function issueInvoice(db: admin.firestore.Firestore, uid: string, r
   });
 }
 
+type Milestone = {percent: number; amountMinor: number; paidMinor: number; dueDate: string | null};
+// Keep the stored key compatible with existing local records and older clients.
+type MilestonePlan = {daysAfterPayment: number; installments: Milestone[]; lastPaymentDate?: string};
+
+function createMilestonePlan(total: number, firstDueDate: string, days: unknown, input: unknown): MilestonePlan {
+  const daysAfterPayment = integer(days, "days until next milestone", 1, 365);
+  const legacy = input === undefined;
+  const rawPercentages = legacy ? [60, 30, 10] : input;
+  if (!Array.isArray(rawPercentages) || rawPercentages.length < 2 || rawPercentages.length > 10) {
+    throw new HttpsError("invalid-argument", "Enter between 2 and 10 milestones.");
+  }
+  const percentages = rawPercentages.map(value => integer(value, "milestone percentage", 1, 99));
+  if (percentages.reduce((sum, value) => sum + value, 0) !== 100) {
+    throw new HttpsError("invalid-argument", "Milestone percentages must add up to 100%.");
+  }
+  let cumulativePercent = 0;
+  let allocated = 0;
+  const installments = percentages.map((percent, index) => {
+    cumulativePercent += percent;
+    // Preserve the original rounding and request hashes for legacy retries.
+    const target = legacy && index < percentages.length - 1
+      ? allocated + Math.floor((total * percent + 50) / 100)
+      : Math.floor((total * cumulativePercent + 50) / 100);
+    const amountMinor = target - allocated;
+    if (amountMinor < 1) {
+      throw new HttpsError("invalid-argument", "Each milestone must be worth at least PKR 0.01.");
+    }
+    allocated = target;
+    return {percent, amountMinor, paidMinor: 0, dueDate: index === 0 ? firstDueDate : null};
+  });
+  return {daysAfterPayment, installments};
+}
+
+function applyMilestonePayment(plan: MilestonePlan, amountMinor: number, paymentDate: string) {
+  if (plan.lastPaymentDate && paymentDate < plan.lastPaymentDate) {
+    throw new HttpsError("invalid-argument", "Milestone payments must be recorded in payment date order.");
+  }
+  const due = new Date(`${paymentDate}T00:00:00Z`);
+  due.setUTCDate(due.getUTCDate() + plan.daysAfterPayment);
+  const nextDate = due.toISOString().split("T")[0];
+  const installments = plan.installments.map(row => ({...row}));
+  const allocations: {milestoneNumber: number; percent: number; amountMinor: number}[] = [];
+  let remaining = amountMinor;
+  for (let index = 0; index < installments.length && remaining > 0; index++) {
+    const row = installments[index];
+    const applied = Math.min(remaining, row.amountMinor - row.paidMinor);
+    if (!applied) continue;
+    row.paidMinor += applied;
+    remaining -= applied;
+    allocations.push({milestoneNumber: index + 1, percent: row.percent, amountMinor: applied});
+    const next = installments[index + 1];
+    if (row.paidMinor === row.amountMinor && next && next.dueDate === null) {
+      if (nextDate.length !== 10) throw new HttpsError("invalid-argument", "The next due date is out of range.");
+      next.dueDate = nextDate;
+    }
+  }
+  if (remaining !== 0) throw new HttpsError("failed-precondition", "Payment exceeds the milestone balance.");
+  const next = installments.find(row => row.paidMinor < row.amountMinor);
+  return {plan: {...plan, installments, lastPaymentDate: paymentDate}, allocations, nextDueDate: next?.dueDate ?? null,
+    nextAmountMinor: next ? next.amountMinor - next.paidMinor : null};
+}
+
 export async function recordInvoicePayment(db: admin.firestore.Firestore, uid: string, raw: Data) {
   const id = key(raw.invoiceId), requestId = key(raw.requestId);
   const amountMinor = integer(raw.amountMinor, "payment amount", 1, 200000000000);
@@ -172,7 +240,7 @@ export async function recordInvoicePayment(db: admin.firestore.Firestore, uid: s
   const event = ref.collection("events").doc(requestId);
   const ledgerKey = hash([id, requestId]);
   const ledger = db.collection("finance_transactions").doc(`invoice_payment_${ledgerKey}`);
-  await db.runTransaction(async tx => {
+  return db.runTransaction(async tx => {
     const actorName = await authorize(tx, db, uid);
     const snap = await tx.get(ref);
     const previous = await tx.get(event);
@@ -181,7 +249,8 @@ export async function recordInvoicePayment(db: admin.firestore.Firestore, uid: s
       if (previous.get("requestHash") !== fingerprint || previous.get("actorUid") !== uid) {
         throw new HttpsError("already-exists", "This request ID belongs to another payment.");
       }
-      return;
+      return {ok: true, payment: previous.get("receipt") ? {...payload, actorName: previous.get("actorName"),
+        receipt: previous.get("receipt")} : null};
     }
     if (snap.get("status") === "void") throw new HttpsError("failed-precondition", "A void invoice cannot receive payments.");
     if (paymentDate < snap.get("invoiceDate")) throw new HttpsError("invalid-argument", "Payment cannot precede invoice date.");
@@ -189,21 +258,32 @@ export async function recordInvoicePayment(db: admin.firestore.Firestore, uid: s
     if (paidMinor > snap.get("totalMinor")) throw new HttpsError("failed-precondition", "Payment exceeds the outstanding balance.");
     const now = FieldValue.serverTimestamp();
     const number = snap.get("number") as string;
+    const storedPlan = snap.get("paymentPlan") as MilestonePlan | undefined;
+    const milestonePayment = storedPlan ? applyMilestonePayment(storedPlan, amountMinor, paymentDate) : null;
+    const receipt = {
+      reference: `${number}-P${ledgerKey.slice(0, 10).toUpperCase()}`,
+      paidToDateMinor: paidMinor,
+      balanceMinor: snap.get("totalMinor") - paidMinor,
+      allocations: milestonePayment?.allocations ?? [],
+      nextDueDate: milestonePayment ? milestonePayment.nextDueDate : (paidMinor < snap.get("totalMinor") ? snap.get("dueDate") : null),
+      nextAmountMinor: milestonePayment?.nextAmountMinor ?? null,
+    };
     const paidAt = Timestamp.fromDate(new Date(`${paymentDate}T00:00:00+05:00`));
     tx.update(ref, {paidMinor, status: paidMinor === snap.get("totalMinor") ? "paid" : "partial",
+      ...(milestonePayment ? {paymentPlan: milestonePayment.plan} : {}),
       updatedAt: now, updatedBy: uid, revision: FieldValue.increment(1)});
     tx.create(event, {...payload, type: "payment", requestHash: fingerprint, actorUid: uid, actorName,
-      createdAt: now, financeTransactionId: ledger.id});
+      createdAt: now, financeTransactionId: ledger.id, receipt});
     tx.create(ledger, {
-      transactionId: `${number}-P${ledgerKey.slice(0, 10).toUpperCase()}`,
+      transactionId: receipt.reference,
       type: "incoming", category: "Invoice Payment", concernName: snap.get("customerName"),
       amount: amountMinor / 100, amountMinor, paymentStatus: "Paid",
       remarks: [number, method.replace("_", " "), reference, note].filter(Boolean).join(" | "),
       invoiceId: id, invoiceNumber: number, invoicePaymentEventId: requestId,
       createdAt: paidAt, paidAt, recordedAt: now, createdBy: uid, createdByName: actorName,
     });
+    return {ok: true, payment: {...payload, actorName, receipt}};
   });
-  return {ok: true};
 }
 
 export async function recordInvoiceResponse(db: admin.firestore.Firestore, uid: string, raw: Data) {

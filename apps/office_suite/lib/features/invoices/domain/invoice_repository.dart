@@ -10,7 +10,7 @@ abstract interface class InvoiceRepository {
     InvoiceDraft draft,
     String requestId,
   );
-  Future<InvoiceResult<void>> recordPayment({
+  Future<InvoiceResult<InvoiceEvent>> recordPayment({
     required String invoiceId,
     required String requestId,
     required int amountMinor,

@@ -11,6 +11,11 @@
 
 ## App Compatibility Guidance
 
+### November 9 Office invoice milestones
+
+- Deploy the revised issuance and payment callables before the Office Suite milestone UI. Older clients can still read and pay invoices because schedule allocation happens on the server. The updated client can configure milestone percentages and display the schedule and payment PDFs.
+- Existing invoices retain their terms and numbers. No Firestore rule, index, or Storage change is required.
+
 ### November 8 Office invoice workflow revision (Deployed)
 
 - Deploy the updated Office invoice issuance and payment callables, `recordOfficeInvoiceResponse`, and root Firestore rules before the revised Office Suite client.
