@@ -4,6 +4,8 @@ This folder tracks day-wise changes for `apps/office_suite`.
 
 ## Latest Entries
 
+- [2026-11-10](./2026-11-10.md) - Made product categories easier to find when creating an invoice.
+
 - [2026-11-09](./2026-11-09.md) - Added configurable invoice milestones, a responsive schedule editor, and individual payment receipt PDFs.
 
 - [2026-11-08](./2026-11-08.md) - Published and verified the redesigned invoice form, compact numbering and invoice PDF.

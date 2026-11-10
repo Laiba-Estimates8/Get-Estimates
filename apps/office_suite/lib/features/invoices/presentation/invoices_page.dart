@@ -584,6 +584,58 @@ class _InvoiceFormState extends State<_InvoiceForm> {
     ),
   );
 
+  Widget _productCategoryPicker() => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: _tint,
+      border: Border.all(color: const Color(0xFFA7CDB9)),
+      borderRadius: BorderRadius.circular(16),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const _InvoiceComposerIcon(Icons.category_outlined),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Product category', style: AppText.h3),
+                  Text('Select all that apply', style: AppText.bodySmall),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            for (final category in InvoiceDraft.workCategories)
+              FilterChip(
+                label: Text(category),
+                selected: categories.contains(category),
+                backgroundColor: Colors.white,
+                selectedColor: const Color(0xFFCFE9DA),
+                side: const BorderSide(color: Color(0xFFAACDBB)),
+                onSelected: (selected) => setState(() {
+                  if (selected) {
+                    categories.add(category);
+                  } else {
+                    categories.remove(category);
+                  }
+                }),
+              ),
+          ],
+        ),
+      ],
+    ),
+  );
+
   Widget _milestoneCard() => Material(
     color: const Color(0xFFF8FBF9),
     shape: RoundedRectangleBorder(
@@ -876,6 +928,8 @@ class _InvoiceFormState extends State<_InvoiceForm> {
                                 ],
                               ),
                               const SizedBox(height: 12),
+                              _productCategoryPicker(),
+                              const SizedBox(height: 12),
                               field(
                                 address,
                                 'Site address',
@@ -936,30 +990,6 @@ class _InvoiceFormState extends State<_InvoiceForm> {
                               const _InvoiceComposerTag(
                                 icon: Icons.verified_outlined,
                                 label: 'Issued by $invoiceIssuer',
-                              ),
-                              const SizedBox(height: 12),
-                              ExpansionTile(
-                                title: const Text('Work categories'),
-                                subtitle: Text(
-                                  categories.isEmpty
-                                      ? 'Select all that apply'
-                                      : categories.join(', '),
-                                ),
-                                children: [
-                                  for (final category
-                                      in InvoiceDraft.workCategories)
-                                    CheckboxListTile(
-                                      title: Text(category),
-                                      value: categories.contains(category),
-                                      onChanged: (selected) => setState(() {
-                                        if (selected == true) {
-                                          categories.add(category);
-                                        } else {
-                                          categories.remove(category);
-                                        }
-                                      }),
-                                    ),
-                                ],
                               ),
                               const SizedBox(height: 14),
                               Wrap(
