@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const admin = require("../functions/node_modules/firebase-admin");
 const {initializeTestEnvironment, assertFails, assertSucceeds} = require("@firebase/rules-unit-testing");
 const {doc, collection, getDoc, getDocs, setDoc, updateDoc, deleteDoc} = require("firebase/firestore");
-const {issueInvoice, recordInvoicePayment, recordInvoiceResponse, voidInvoice} = require("../functions/lib/office_invoices");
+const {issueInvoice, editInvoice, recordInvoicePayment, recordInvoiceResponse, voidInvoice} = require("../functions/lib/office_invoices");
 const projectId = "demo-get-estimates-invoices";
 const input = () => ({customerName: "Emulator customer", project: "Windows", issuerName: "Get Estimates",
   invoiceDate: "2026-11-07", dueDate: "2026-11-22", items: [
@@ -170,6 +170,50 @@ async function main() {
     assert.deepEqual(await issueInvoice(db, "finance", legacyDraft), legacy);
     assert.deepEqual((await db.doc(`office_invoices/${legacy.id}`).get()).get("paymentPlan.installments")
       .map(row => row.percent), [60, 30, 10]);
+
+    const counterRef = db.doc("office_invoice_counters/global");
+    const counterBeforeEdit = (await counterRef.get()).get("lastSequence");
+    const originalEdit = await issueInvoice(db, "finance", {...input(),
+      requestId: "invoice-edit-original-0001", milestoneDays: 3, milestonePercentages: [60, 40]});
+    await recordInvoiceResponse(db, "finance", {invoiceId: originalEdit.id,
+      requestId: "edit-original-accepted-001", response: "accepted"});
+    await assert.rejects(editInvoice(db, "finance", {...input(), invoiceId: originalEdit.id,
+      expectedRevision: 2, requestId: "edit-no-change-request-001", reason: "No change",
+      milestoneDays: 3, milestonePercentages: [60, 40]}), {code: "invalid-argument"});
+    const edit = {...input(), invoiceId: originalEdit.id, expectedRevision: 2, requestId: "edit-original-revise-0001",
+      reason: "Correct the agreed scope", customerName: "Corrected customer", number: "FORGED",
+      milestoneDays: 4, milestonePercentages: [50, 50],
+      items: [{description: "Corrected windows", unit: "SFT", quantityMilli: 1500, rateMinor: 20000}]};
+    await assert.rejects(editInvoice(db, "homeowner", edit), {code: "permission-denied"});
+    const edits = await Promise.allSettled([
+      editInvoice(db, "finance", edit),
+      editInvoice(db, "finance", {...edit, requestId: "edit-original-compete-001"}),
+    ]);
+    assert.equal(edits.filter(result => result.status === "fulfilled").length, 1);
+    assert.equal(edits.find(result => result.status === "rejected").reason.code, "aborted");
+    const savedRequest = edits[0].status === "fulfilled" ? edit : {...edit, requestId: "edit-original-compete-001"};
+    const refEdit = db.doc(`office_invoices/${originalEdit.id}`);
+    const updated = (await refEdit.get()).data();
+    assert.equal(updated.number, originalEdit.number);
+    assert.equal(updated.customerName, "Corrected customer");
+    assert.equal(updated.revision, 3);
+    assert.equal(updated.customerResponse, "");
+    assert.equal(updated.items[0].unit, "SFT");
+    assert.equal(updated.paymentPlan.daysAfterPayment, 4);
+    assert.equal(updated.paymentPlan.installments.reduce((sum, row) => sum + row.amountMinor, 0), updated.totalMinor);
+    await editInvoice(db, "finance", savedRequest);
+    const editHistory = (await refEdit.collection("events").doc(savedRequest.requestId).get()).data();
+    assert.equal(editHistory.type, "edited");
+    assert.equal(editHistory.before.customerResponse, "accepted");
+    assert.equal(editHistory.before.customerName, "Emulator customer");
+    assert.equal(editHistory.after.totalMinor, updated.totalMinor);
+    assert.equal((await refEdit.get()).get("revision"), 3);
+    assert.equal((await counterRef.get()).get("lastSequence"), counterBeforeEdit + 1);
+    await recordInvoicePayment(db, "finance", {...payment, invoiceId: originalEdit.id, requestId: "edit-original-paid-0001", amountMinor: 100});
+    await assert.rejects(editInvoice(db, "finance", {...edit, expectedRevision: 4, requestId: "edit-after-payment-0001"}),
+      {code: "failed-precondition"});
+    await assert.rejects(editInvoice(db, "admin", {...edit, invoiceId: cancelledId, requestId: "edit-after-cancel-0001"}),
+      {code: "failed-precondition"});
 
     // Clients may read records but cannot bypass callables, rename, delete or reset sequences.
     for (const user of ["finance", "admin", "multi"]) {

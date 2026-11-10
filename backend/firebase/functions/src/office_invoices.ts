@@ -2,6 +2,7 @@ import * as admin from "firebase-admin";
 import {FieldValue, Timestamp} from "firebase-admin/firestore";
 import {HttpsError, onCall} from "firebase-functions/v2/https";
 import {createHash, randomInt} from "node:crypto";
+import {isDeepStrictEqual} from "node:util";
 
 type Data = Record<string, unknown>;
 const roles = new Set(["admin", "cto", "superadmin", "super_admin", "super admin", "super-admin", "operationsmanager", "financeaccounts"]);
@@ -121,12 +122,8 @@ export async function issueInvoice(db: admin.firestore.Firestore, uid: string, r
   const invoice = validateInvoice(raw);
   const quotation = parseInvoiceQuotation(raw.quotationAttachment);
   const attachment = quotation ? {quotationAttachment: quotation.metadata} : {};
-  const usesMilestones = raw.milestoneDays !== undefined || raw.milestonePercentages !== undefined;
-  const paymentPlan = !usesMilestones && raw.installmentDays === undefined ? {} : {
-    paymentPlan: createMilestonePlan(invoice.totalMinor, invoice.dueDate,
-      usesMilestones ? raw.milestoneDays : raw.installmentDays,
-      usesMilestones ? raw.milestonePercentages ?? null : undefined),
-  };
+  const plan = invoicePaymentPlan(raw, invoice);
+  const paymentPlan = plan ? {paymentPlan: plan} : {};
   // Keep request hashes compatible for previously issued invoices.
   const fingerprint = hash({...invoice, ...attachment, ...paymentPlan});
   const ref = db.collection("office_invoices").doc(id);
@@ -164,9 +161,69 @@ export async function issueInvoice(db: admin.firestore.Firestore, uid: string, r
   });
 }
 
+export async function editInvoice(db: admin.firestore.Firestore, uid: string, raw: Data) {
+  const id = key(raw.invoiceId);
+  const requestId = key(raw.requestId);
+  const expectedRevision = integer(raw.expectedRevision, "invoice revision", 1, Number.MAX_SAFE_INTEGER - 1);
+  const reason = text(raw.reason, "edit reason", 1000, true);
+  if (raw.quotationAttachment !== undefined) {
+    throw new HttpsError("invalid-argument", "The original quotation attachment is retained.");
+  }
+  const invoice = validateInvoice(raw);
+  const paymentPlan = invoicePaymentPlan(raw, invoice) ?? null;
+  const fingerprint = hash({invoice, expectedRevision, reason, paymentPlan});
+  const ref = db.collection("office_invoices").doc(id);
+  const event = ref.collection("events").doc(requestId);
+  await db.runTransaction(async tx => {
+    const actorName = await authorize(tx, db, uid);
+    const snap = await tx.get(ref);
+    const previous = await tx.get(event);
+    if (!snap.exists) throw new HttpsError("not-found", "Invoice not found.");
+    if (previous.exists) {
+      if (previous.get("type") !== "edited" || previous.get("actorUid") !== uid ||
+          previous.get("requestHash") !== fingerprint) {
+        throw new HttpsError("already-exists", "This request ID belongs to another action.");
+      }
+      return;
+    }
+    if (snap.get("status") !== "issued" || snap.get("paidMinor") !== 0) {
+      throw new HttpsError("failed-precondition", "Only active invoices with no recorded payments can be edited.");
+    }
+    if ((snap.get("revision") ?? 1) !== expectedRevision) {
+      throw new HttpsError("aborted", "This invoice changed while you were editing. Reopen it and try again.");
+    }
+    const changes = {...invoice,
+      categories: invoice.categories ?? [],
+      issuerName: snap.get("issuerName") ?? invoiceIssuer,
+      issuerContact: snap.get("issuerContact") ?? "",
+      paymentPlan};
+    const fieldsBefore = Object.fromEntries(Object.keys(changes).map(field => [field,
+      snap.get(field) ?? (field === "categories" ? [] : null)]));
+    if (isDeepStrictEqual(fieldsBefore, changes)) {
+      throw new HttpsError("invalid-argument", "Change at least one invoice field before saving.");
+    }
+    const updated = {...changes, customerResponse: ""};
+    const before = Object.fromEntries(Object.keys(updated).map(field => [field, snap.get(field) ?? null]));
+    const now = FieldValue.serverTimestamp();
+    tx.update(ref, {...updated, paymentPlan: paymentPlan ?? FieldValue.delete(),
+      updatedAt: now, updatedBy: uid, revision: expectedRevision + 1});
+    tx.create(event, {type: "edited", reason, requestHash: fingerprint, actorUid: uid, actorName,
+      createdAt: now, revision: expectedRevision + 1, before, after: updated});
+  });
+  return {ok: true};
+}
+
 type Milestone = {percent: number; amountMinor: number; paidMinor: number; dueDate: string | null};
 // Keep the stored key compatible with existing local records and older clients.
 type MilestonePlan = {daysAfterPayment: number; installments: Milestone[]; lastPaymentDate?: string};
+
+function invoicePaymentPlan(raw: Data, invoice: ReturnType<typeof validateInvoice>): MilestonePlan | undefined {
+  const usesMilestones = raw.milestoneDays !== undefined || raw.milestonePercentages !== undefined;
+  if (!usesMilestones && raw.installmentDays === undefined) return undefined;
+  return createMilestonePlan(invoice.totalMinor, invoice.dueDate,
+    usesMilestones ? raw.milestoneDays : raw.installmentDays,
+    usesMilestones ? raw.milestonePercentages ?? null : undefined);
+}
 
 function createMilestonePlan(total: number, firstDueDate: string, days: unknown, input: unknown): MilestonePlan {
   const daysAfterPayment = integer(days, "days until next milestone", 1, 365);
@@ -341,6 +398,8 @@ function authenticated(uid?: string): string {
 }
 export const issueOfficeInvoice = onCall(options, request =>
   issueInvoice(admin.firestore(), authenticated(request.auth?.uid), request.data ?? {}));
+export const editOfficeInvoice = onCall(options, request =>
+  editInvoice(admin.firestore(), authenticated(request.auth?.uid), request.data ?? {}));
 export const recordOfficeInvoicePayment = onCall(options, request =>
   recordInvoicePayment(admin.firestore(), authenticated(request.auth?.uid), request.data ?? {}));
 export const recordOfficeInvoiceResponse = onCall(options, request =>

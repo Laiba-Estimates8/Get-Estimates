@@ -102,6 +102,20 @@ class FirestoreInvoiceRepository implements InvoiceRepository {
   }, (data) => IssuedInvoice(data['id'] as String, data['number'] as String));
 
   @override
+  Future<InvoiceResult<void>> edit(
+    OfficeInvoice original,
+    InvoiceDraft draft,
+    String reason,
+    String requestId,
+  ) => _call<void>('editOfficeInvoice', {
+    ...draft.toMap(),
+    'invoiceId': original.id,
+    'expectedRevision': original.revision,
+    'reason': reason,
+    'requestId': requestId,
+  }, (_) {});
+
+  @override
   Future<InvoiceResult<InvoiceEvent>> recordPayment({
     required String invoiceId,
     required String requestId,

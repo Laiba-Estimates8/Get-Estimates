@@ -1,5 +1,9 @@
 # Shared Firebase Schema Changelog
 
+## 2026-11-10 - Office invoice revisions
+
+- Added immutable `edited` events with the revision, reason and previous and revised invoice details. Existing records keep their original invoice number and event history.
+
 ## 2026-11-09 - Office invoice milestones
 
 - Added optional milestone schedules with custom percentages and immutable payment receipts. The existing payment plan field remains compatible with earlier invoices. See the [invoice contract](office-invoices.md).

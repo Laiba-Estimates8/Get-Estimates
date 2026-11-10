@@ -11,6 +11,10 @@
 
 ## App Compatibility Guidance
 
+### November 10 Office invoice revisions
+
+- Release `editOfficeInvoice` before the updated Office Suite web form. Earlier clients can still read and pay invoices. Existing Firestore permissions and indexes cover the new revision events.
+
 ### November 9 Office invoice milestones
 
 - Deploy the revised issuance and payment callables before the Office Suite milestone UI. Older clients can still read and pay invoices because schedule allocation happens on the server. The updated client can configure milestone percentages and display the schedule and payment PDFs.

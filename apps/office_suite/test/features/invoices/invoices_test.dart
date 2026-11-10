@@ -66,6 +66,7 @@ class FakeInvoices implements InvoiceRepository {
   final records = StreamController<InvoiceRecords>.broadcast();
   final events = StreamController<List<InvoiceEvent>>.broadcast();
   final requestIds = <String>[];
+  ({OfficeInvoice original, InvoiceDraft draft, String reason})? lastEdit;
   int attempts = 0;
   @override
   Stream<InvoiceRecords> watchRecords() => records.stream;
@@ -111,6 +112,17 @@ class FakeInvoices implements InvoiceRepository {
   Future<InvoiceResult<void>> cancel(String id, String reason) async =>
       const InvoiceSuccess(null);
   @override
+  Future<InvoiceResult<void>> edit(
+    OfficeInvoice original,
+    InvoiceDraft draft,
+    String reason,
+    String requestId,
+  ) async {
+    lastEdit = (original: original, draft: draft, reason: reason);
+    return const InvoiceSuccess(null);
+  }
+
+  @override
   Future<InvoiceResult<void>> recordResponse(
     String invoiceId,
     String requestId,
@@ -126,6 +138,7 @@ InvoiceCubit cubit(FakeInvoices repo) => InvoiceCubit(
   WatchInvoiceRecords(repo),
   WatchInvoiceEvents(repo),
   IssueOfficeInvoice(repo),
+  EditOfficeInvoice(repo),
   RecordOfficeInvoicePayment(repo),
   CancelOfficeInvoice(repo),
   RecordOfficeInvoiceResponse(repo),
@@ -283,6 +296,47 @@ void main() {
       ],
     );
   });
+  testWidgets('unpaid invoice opens prefilled and saves as a revision', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final repo = FakeInvoices();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: InvoicesPage(createCubit: () => cubit(repo))),
+      ),
+    );
+    final original = sampleInvoice(status: 'issued', paidMinor: 0);
+    repo.records.add(InvoiceRecords([original]));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(original.number));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit invoice'));
+    await tester.pumpAndSettle();
+    final name = find.widgetWithText(TextFormField, 'Customer name');
+    expect(
+      tester.widget<TextFormField>(name).controller!.text,
+      'Test Customer',
+    );
+    await tester.enterText(name, 'Corrected customer');
+    final reason = find.widgetWithText(TextFormField, 'Reason for editing');
+    await tester.ensureVisible(reason);
+    await tester.enterText(reason, 'Correct spelling');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save changes'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Save changes').last);
+    await tester.pumpAndSettle();
+    expect(repo.lastEdit?.original.id, original.id);
+    expect(repo.lastEdit?.draft.customerName, 'Corrected customer');
+    expect(repo.lastEdit?.draft.items.first.unit, 'sq ft');
+    expect(repo.lastEdit?.reason, 'Correct spelling');
+    await tester.pumpWidget(const SizedBox());
+    await repo.close();
+  });
   for (final width in [390.0, 1440.0]) {
     testWidgets(
       'invoice register, details and creation form fit a $width viewport',
@@ -324,6 +378,7 @@ void main() {
         ]);
         await tester.pumpAndSettle();
         expect(find.text('Customer & site'), findsOneWidget);
+        expect(find.text('Edit invoice'), findsNothing);
         if (width >= 600) {
           expect(find.text('Milestone schedule'), findsOneWidget);
           expect(find.text('Milestone 1 (60%)'), findsOneWidget);

@@ -11,6 +11,7 @@ OfficeInvoice invoiceFromMap(String id, Map<String, dynamic> data) {
     id: id,
     number: str('number'),
     sequence: number('sequence'),
+    revision: (data['revision'] as num?)?.toInt() ?? 1,
     status: str('status'),
     paidMinor: number('paidMinor'),
     createdBy: str('createdBy'),

@@ -14,6 +14,7 @@ InvoiceCubit createInvoiceCubit() {
     WatchInvoiceRecords(repository),
     WatchInvoiceEvents(repository),
     IssueOfficeInvoice(repository),
+    EditOfficeInvoice(repository),
     RecordOfficeInvoicePayment(repository),
     CancelOfficeInvoice(repository),
     RecordOfficeInvoiceResponse(repository),

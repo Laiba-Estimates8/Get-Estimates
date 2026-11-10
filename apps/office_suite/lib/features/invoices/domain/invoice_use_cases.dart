@@ -24,6 +24,17 @@ class IssueOfficeInvoice {
   ) => repository.issue(draft, requestId);
 }
 
+class EditOfficeInvoice {
+  const EditOfficeInvoice(this.repository);
+  final InvoiceRepository repository;
+  Future<InvoiceResult<void>> call(
+    OfficeInvoice original,
+    InvoiceDraft draft,
+    String reason,
+    String requestId,
+  ) => repository.edit(original, draft, reason, requestId);
+}
+
 class LoadInvoiceQuotation {
   const LoadInvoiceQuotation(this.repository);
   final InvoiceRepository repository;

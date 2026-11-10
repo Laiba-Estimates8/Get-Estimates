@@ -10,6 +10,12 @@ abstract interface class InvoiceRepository {
     InvoiceDraft draft,
     String requestId,
   );
+  Future<InvoiceResult<void>> edit(
+    OfficeInvoice original,
+    InvoiceDraft draft,
+    String reason,
+    String requestId,
+  );
   Future<InvoiceResult<InvoiceEvent>> recordPayment({
     required String invoiceId,
     required String requestId,

@@ -56,6 +56,7 @@ class InvoiceCubit extends Cubit<InvoiceState> {
     this.watchRecords,
     this.watchEvents,
     this.issueInvoice,
+    this.editInvoice,
     this.recordPayment,
     this.cancelInvoice,
     this.recordResponse,
@@ -64,6 +65,7 @@ class InvoiceCubit extends Cubit<InvoiceState> {
   final WatchInvoiceRecords watchRecords;
   final WatchInvoiceEvents watchEvents;
   final IssueOfficeInvoice issueInvoice;
+  final EditOfficeInvoice editInvoice;
   final RecordOfficeInvoicePayment recordPayment;
   final CancelOfficeInvoice cancelInvoice;
   final RecordOfficeInvoiceResponse recordResponse;
@@ -72,6 +74,7 @@ class InvoiceCubit extends Cubit<InvoiceState> {
   StreamSubscription<List<InvoiceEvent>>? _events;
   String? _issuePayload, _issueId, _paymentPayload, _paymentId;
   String? _responsePayload, _responseId;
+  String? _editPayload, _editId;
 
   void start() {
     _records?.cancel();
@@ -135,6 +138,37 @@ class InvoiceCubit extends Cubit<InvoiceState> {
       case InvoiceError<IssuedInvoice>(:final message):
         emit(state.copy(busy: false, error: message));
         return null;
+    }
+  }
+
+  Future<bool> edit(
+    OfficeInvoice original,
+    InvoiceDraft draft,
+    String reason,
+  ) async {
+    if (state.busy) return false;
+    final payload = jsonEncode([
+      original.id,
+      original.revision,
+      draft.toMap(),
+      reason,
+    ]);
+    if (_editPayload != payload) {
+      _editPayload = payload;
+      _editId = newInvoiceRequestId();
+    }
+    emit(state.copy(busy: true));
+    final result = await editInvoice(original, draft, reason, _editId!);
+    if (isClosed) return false;
+    switch (result) {
+      case InvoiceSuccess<void>():
+        _editPayload = null;
+        _editId = null;
+        emit(state.copy(busy: false, notice: '${original.number} updated.'));
+        return true;
+      case InvoiceError<void>(:final message):
+        emit(state.copy(busy: false, error: message));
+        return false;
     }
   }
 

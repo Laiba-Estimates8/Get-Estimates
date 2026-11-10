@@ -2,6 +2,12 @@
 
 Status: deployed to production on 2026-11-07 with verified Office Suite web hosting, invoice callables, and matching root Firestore rules.
 
+## November 10 invoice revisions
+
+- Active invoices with no recorded payments can be revised through `editOfficeInvoice`. The caller provides the revision they opened, a reason, and an idempotency key. The transaction checks invoice access and current payment state, recalculates totals and milestone amounts, and retains the invoice number, sequence, issuer, and original quotation attachment.
+- Each edit adds an immutable `edited` history event with its reason, author, revision number, and before/after invoice details. The customer response returns to Awaiting response after an edit so a revised invoice can be accepted again.
+- Deploy the new callable before releasing the web editor. Existing invoices and events require no migration, index changes, or Firestore rule changes.
+
 ## November 9 milestone revision
 
 - New invoices can have 2–10 payment milestones under one invoice number. Issuance accepts optional `milestoneDays` (1–365) and ordered `milestonePercentages` (positive whole percentages totaling 100%). The first date is selected on the invoice. Full payment of each milestone sets the next due date using the actual payment date plus the chosen number of calendar days. Partial payments leave the current due date active.
@@ -31,7 +37,7 @@ The domain entities and use cases are under `apps/office_suite/lib/features/invo
 
 - `office_invoices/{requestId}`: issued invoice snapshots. IDs are 16-100 characters from `[a-zA-Z0-9_-]`, generated before submission and reused on retry. The single-company sequence never resets by year. There is no client-editable number or counter setting.
 - `office_invoice_counters/global`: server-only `lastSequence` integer and `updatedAt` timestamp. The counter is created lazily in the same transaction as the first invoice. No historical invoice collection is imported or renumbered.
-- `office_invoices/{requestId}/events/{eventId}`: immutable `issued`, `payment` and `void` events. Payment IDs are idempotency keys. Issue and cancellation use deterministic event IDs.
+- `office_invoices/{requestId}/events/{eventId}`: immutable issuance, edit, response, payment and cancellation events. Edits, responses and payments use idempotency keys. Issue and cancellation use deterministic event IDs.
 - `office_invoices/{requestId}/quotation_chunks/{chunkId}`: optional PDF data, stored as binary in ordered 512 KiB chunks so the invoice list never fetches the document bytes. Authorized invoice readers can retrieve the chunks; client writes are denied.
 
 Invoice snapshot maps directly to `OfficeInvoice` and `InvoiceDraft`:
@@ -59,13 +65,13 @@ Events map to `InvoiceEvent`: `type`, `actorUid`, `actorName`, `createdAt`; paym
 
 ## Mutations, concurrency and retention
 
-All writes are through `issueOfficeInvoice`, `recordOfficeInvoicePayment`, and `voidOfficeInvoice` in `us-central1`. Root Firestore rules deny every client create, update and delete on invoices, events and counters. Authorized clients may read invoices/events, but cannot read counters. The server rechecks active profile/roles inside each transaction.
+Invoice writes use the invoice callables in `us-central1`. Root Firestore rules deny every client create, update and delete on invoices, events and counters. Authorized clients may read invoices and events. The server rechecks active profile and roles inside each transaction.
 
 Issuance atomically reads the global counter, assigns the next number, creates the complete snapshot, audit event and optional quotation chunks, and increments the counter. Failed validation and rejected transactions consume no number. Duplicate successful requests by the same actor with identical normalized content and attachment return the original invoice. Conflicting key reuse is rejected. Concurrent users serialize on the counter. Cancellation never recycles a number and preserves its attached quotation.
 
-Issued customer, item, price, total, number, invoice date, original due date and issuer fields are immutable. Payment updates the paid amount, status, audit fields and optional milestone schedule. Partial/full payment and its event are atomic and idempotent. Concurrent payments cannot exceed the outstanding balance. Payment date cannot precede invoice date. Milestone payments must be recorded in payment date order. Payment methods: `bank_transfer`, `cash`, `cheque`, `other`. The system records receipts entered by operators; it does not initiate or verify a bank transfer.
+Issued invoice numbers and issuer snapshots are immutable. An invoice revision is only allowed before a payment is recorded. Payment updates the paid amount, status, audit fields and optional milestone schedule. Partial/full payment and its event are atomic and idempotent. Concurrent payments cannot exceed the outstanding balance. Payment date cannot precede invoice date. Milestone payments must be recorded in payment date order. Payment methods: `bank_transfer`, `cash`, `cheque`, `other`. The system records receipts entered by operators; it does not initiate or verify a bank transfer.
 
-An unpaid invoice can be cancelled with a required reason. Invoices with payments cannot be cancelled; refunds, payment reversals and credit notes are outside v1. There is no hard deletion or tombstone; issued and cancelled records/events are retained indefinitely. Incorrect issued details are corrected by cancelling an unpaid invoice and issuing a new one. No last-write-wins financial edits are allowed.
+An unpaid invoice can be cancelled with a required reason. Invoices with payments cannot be cancelled; refunds, payment reversals and credit notes are outside v1. Issued and cancelled records and events are retained indefinitely. Invoice edits use revision checks to prevent overwriting concurrent changes.
 
 All monetary calculations use integer paisa, with half-up rounding per line and tax. Subtotal limit is PKR 1 billion, tax 0-100%, discount no greater than subtotal, positive final total. No financial value sent by a client is trusted as an authoritative total.
 
@@ -76,7 +82,7 @@ All monetary calculations use integer paisa, with half-up rounding per line and 
 - Quotation PDFs are fetched on demand from `office_invoices/{id}/quotation_chunks` in document ID order. These queries require no composite index, root Storage policy, CORS or project config changes.
 - Firestore snapshot cache supplies available cached reads and exposes `isFromCache`. Issuance and payment/cancellation need a server connection. There is no offline number allocation or queued financial write. Unsaved form input and pending request IDs are session-local; after an interrupted/reloaded session, check the register before issuing again. Server-side records remain durable.
 - The PDF uses copies of the Homeowner logo and watermark, `#4C8F70` green, `#EAF4EF` title band, `#D6E4DC` borders, 36-point A4 margins and 8-point rounded cards. The preview and exported PDF share one generator. PDFs paginate items with repeated column headers and include payment history when available.
-- Preview exports are explicitly unissued. Issued exports include the permanent number and cancellation marking. PDFs are generated from saved data, not uploaded to Storage; the immutable financial snapshot is authoritative. Future PDF template changes must respect `templateVersion` or add a new renderer. Existing Homeowner estimate 'approximate market price' wording is deliberately replaced with invoice wording.
+- Preview exports are explicitly unissued. Issued exports include the permanent number and cancellation marking. PDFs are generated from the latest saved invoice revision. Future PDF template changes must respect `templateVersion` or add a new renderer. Existing Homeowner estimate 'approximate market price' wording is deliberately replaced with invoice wording.
 
 ## Verification and rollout
 

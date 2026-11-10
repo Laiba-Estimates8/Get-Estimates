@@ -129,14 +129,16 @@ class OfficeInvoice {
     this.customerResponse = '',
     this.milestones = const [],
     this.lastMilestonePaymentDate,
+    this.revision = 1,
   });
   final String id, number, status, createdBy, voidReason, createdByName;
-  final int sequence, paidMinor;
+  final int sequence, paidMinor, revision;
   final DateTime? createdAt;
   final InvoiceDraft details;
   final String customerResponse;
   final List<InvoiceMilestone> milestones;
   final String? lastMilestonePaymentDate;
+  bool get canEdit => status == 'issued' && paidMinor == 0;
 
   // Older invoices may state their full schedule in the issued terms.
   List<({int percent, String trigger, int amountMinor})> get termMilestones {

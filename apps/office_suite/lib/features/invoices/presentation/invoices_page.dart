@@ -355,6 +355,19 @@ class _Message extends StatelessWidget {
 }
 
 class _LineControllers {
+  _LineControllers([InvoiceLine? saved]) {
+    if (saved == null) return;
+    description.text = saved.description;
+    rate.text = (saved.rateMinor / 100).toStringAsFixed(2);
+    final value = (saved.quantityMilli / 1000).toStringAsFixed(3);
+    if (saved.unit == 'pcs') {
+      quantity.text = value;
+    } else {
+      measurementUnit = saved.unit;
+      measurement.text = value;
+    }
+  }
+
   final description = TextEditingController(),
       quantity = TextEditingController(),
       measurement = TextEditingController();
@@ -384,7 +397,8 @@ class _LineControllers {
 }
 
 class _InvoiceForm extends StatefulWidget {
-  const _InvoiceForm();
+  const _InvoiceForm({this.original});
+  final OfficeInvoice? original;
   @override
   State<_InvoiceForm> createState() => _InvoiceFormState();
 }
@@ -406,12 +420,50 @@ class _InvoiceFormState extends State<_InvoiceForm> {
     TextEditingController(),
   ];
   final notes = TextEditingController(), terms = TextEditingController();
+  final editReason = TextEditingController();
   final discount = TextEditingController(text: '0'),
       tax = TextEditingController(text: '0');
   final lines = [_LineControllers()];
   DateTime invoiceDate = DateTime.now(),
       dueDate = DateTime.now().add(const Duration(days: 15));
   String? validation;
+
+  @override
+  void initState() {
+    super.initState();
+    final original = widget.original;
+    if (original == null) return;
+    final saved = original.details;
+    customer.text = saved.customerName;
+    phone.text = saved.customerPhone;
+    address.text = saved.customerAddress;
+    quotation.text = saved.quotationReference;
+    categories.addAll(saved.categories);
+    notes.text = saved.notes;
+    terms.text = saved.terms;
+    discount.text = (saved.discountMinor / 100).toStringAsFixed(2);
+    tax.text = (saved.taxBps / 100).toStringAsFixed(2);
+    invoiceDate = DateTime.parse(saved.invoiceDate);
+    dueDate = DateTime.parse(saved.dueDate);
+    lines.single.dispose();
+    lines
+      ..clear()
+      ..addAll(saved.items.map(_LineControllers.new));
+    if (original.milestones.isNotEmpty) {
+      useMilestones = true;
+      milestoneDays.text = (saved.milestoneDays ?? 3).toString();
+      for (final controller in milestonePercentages) {
+        controller.dispose();
+      }
+      milestonePercentages
+        ..clear()
+        ..addAll(
+          original.milestones.map(
+            (row) => TextEditingController(text: row.percent.toString()),
+          ),
+        );
+    }
+  }
 
   @override
   void dispose() {
@@ -422,6 +474,7 @@ class _InvoiceFormState extends State<_InvoiceForm> {
       quotation,
       notes,
       terms,
+      editReason,
       discount,
       tax,
       milestoneDays,
@@ -439,12 +492,13 @@ class _InvoiceFormState extends State<_InvoiceForm> {
     customerName: customer.text.trim(),
     customerPhone: phone.text.trim(),
     customerAddress: address.text.trim(),
-    project: '',
+    project: widget.original?.details.project ?? '',
     categories: InvoiceDraft.workCategories.where(categories.contains).toList(),
     quotationReference: quotation.text.trim(),
     quotationAttachment: attachment,
-    issuerName: invoiceIssuer,
-    issuerContact: '',
+    issuerName: widget.original?.details.issuerName ?? invoiceIssuer,
+    issuerContact: widget.original?.details.issuerContact ?? '',
+    bankDetails: widget.original?.details.bankDetails ?? invoiceBankDetails,
     invoiceDate: _date(invoiceDate),
     dueDate: _date(dueDate),
     milestoneDays: useMilestones
@@ -540,15 +594,23 @@ class _InvoiceFormState extends State<_InvoiceForm> {
     }
   }
 
-  Future<void> _issue() async {
+  Future<void> _save() async {
     final draft = _draft();
     if (draft == null) return;
+    final original = widget.original;
+    final editing = original != null;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Issue this invoice?'),
+        title: Text(
+          editing
+              ? 'Save changes to ${original.number}?'
+              : 'Issue this invoice?',
+        ),
         content: Text(
-          'Total: ${invoiceMoney(draft.totalMinor)}\n\nA permanent sequential number will be generated. Customer, items, rates and totals will be locked. Review the preview before issuing.',
+          'Total: ${invoiceMoney(draft.totalMinor)}\n\n'
+          '${editing ? 'This revision is recorded in invoice history under the same invoice number.' : 'A permanent sequential number will be generated. Review the preview before issuing.'}'
+          '${editing && original.customerResponse.isNotEmpty ? '\nThe customer response will return to Awaiting response.' : ''}',
         ),
         actions: [
           TextButton(
@@ -557,14 +619,17 @@ class _InvoiceFormState extends State<_InvoiceForm> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Issue invoice'),
+            child: Text(editing ? 'Save changes' : 'Issue invoice'),
           ),
         ],
       ),
     );
     if (confirmed != true || !mounted) return;
-    final result = await context.read<InvoiceCubit>().issue(draft);
-    if (result != null && mounted) Navigator.pop(context);
+    final cubit = context.read<InvoiceCubit>();
+    final saved = original == null
+        ? await cubit.issue(draft) != null
+        : await cubit.edit(original, draft, editReason.text.trim());
+    if (saved && mounted) Navigator.pop(context);
   }
 
   Widget field(
@@ -637,9 +702,18 @@ class _InvoiceFormState extends State<_InvoiceForm> {
         child: DropdownButtonHideUnderline(
           child: DropdownButton<String>(
             value: line.measurementUnit,
-            items: const [
-              DropdownMenuItem(value: 'RFT', child: Text('RFT')),
-              DropdownMenuItem(value: 'SFT', child: Text('SFT')),
+            items: [
+              const DropdownMenuItem(value: 'RFT', child: Text('RFT')),
+              const DropdownMenuItem(value: 'SFT', child: Text('SFT')),
+              if (line.measurementUnit != 'RFT' &&
+                  line.measurementUnit != 'SFT')
+                DropdownMenuItem(
+                  value: line.measurementUnit,
+                  child: Text(
+                    line.measurementUnit,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
             ],
             onChanged: line.hasQuantity
                 ? null
@@ -961,6 +1035,7 @@ class _InvoiceFormState extends State<_InvoiceForm> {
             children: [
               _InvoiceComposerHeader(
                 onClose: state.busy ? null : () => Navigator.pop(context),
+                invoiceNumber: widget.original?.number,
               ),
               Expanded(
                 child: AbsorbPointer(
@@ -991,7 +1066,7 @@ class _InvoiceFormState extends State<_InvoiceForm> {
                                   field(
                                     phone,
                                     'Customer phone number',
-                                    required: true,
+                                    required: widget.original == null,
                                     maxLength: 60,
                                     keyboardType: TextInputType.phone,
                                   ),
@@ -1018,17 +1093,27 @@ class _InvoiceFormState extends State<_InvoiceForm> {
                                     'Quotation reference (optional)',
                                     maxLength: 150,
                                   ),
-                                  OutlinedButton.icon(
-                                    onPressed: pickingQuotation
-                                        ? null
-                                        : _pickQuotation,
-                                    icon: const Icon(Icons.attach_file),
-                                    label: Text(
-                                      attachment == null
-                                          ? 'Attach quotation PDF'
-                                          : 'Replace quotation PDF',
+                                  if (widget.original == null)
+                                    OutlinedButton.icon(
+                                      onPressed: pickingQuotation
+                                          ? null
+                                          : _pickQuotation,
+                                      icon: const Icon(Icons.attach_file),
+                                      label: Text(
+                                        attachment == null
+                                            ? 'Attach quotation PDF'
+                                            : 'Replace quotation PDF',
+                                      ),
+                                    )
+                                  else if (widget
+                                          .original
+                                          ?.details
+                                          .quotationAttachment
+                                      case final saved?)
+                                    _InvoiceComposerTag(
+                                      icon: Icons.attach_file,
+                                      label: saved.name,
                                     ),
-                                  ),
                                 ],
                               ),
                               if (attachment case final file?)
@@ -1049,7 +1134,7 @@ class _InvoiceFormState extends State<_InvoiceForm> {
                                     icon: const Icon(Icons.close),
                                   ),
                                 )
-                              else
+                              else if (widget.original == null)
                                 const Text(
                                   'Optional · PDF up to ${InvoiceQuotation.maxMegabytes} MB',
                                   style: AppText.bodySmall,
@@ -1243,10 +1328,22 @@ class _InvoiceFormState extends State<_InvoiceForm> {
                               const SizedBox(height: 18),
                               const Text('Bank details', style: AppText.h3),
                               const SizedBox(height: 8),
-                              const SelectableText(
-                                invoiceBankDetails,
+                              SelectableText(
+                                widget.original?.details.bankDetails ??
+                                    invoiceBankDetails,
                                 style: AppText.body,
                               ),
+                              if (widget.original != null) ...[
+                                const SizedBox(height: 18),
+                                field(
+                                  editReason,
+                                  'Reason for editing',
+                                  required: true,
+                                  maxLength: 1000,
+                                  maxLines: 2,
+                                  width: double.infinity,
+                                ),
+                              ],
                             ],
                           ),
                         ],
@@ -1284,7 +1381,7 @@ class _InvoiceFormState extends State<_InvoiceForm> {
                         FilledButton.icon(
                           onPressed: state.busy || pickingQuotation
                               ? null
-                              : _issue,
+                              : _save,
                           icon: state.busy
                               ? const SizedBox(
                                   width: 16,
@@ -1293,9 +1390,15 @@ class _InvoiceFormState extends State<_InvoiceForm> {
                                     strokeWidth: 2,
                                   ),
                                 )
-                              : const Icon(Icons.lock_outline),
+                              : Icon(
+                                  widget.original == null
+                                      ? Icons.lock_outline
+                                      : Icons.save_outlined,
+                                ),
                           label: Text(
-                            state.busy ? 'Issuing...' : 'Issue & Save',
+                            widget.original == null
+                                ? (state.busy ? 'Issuing...' : 'Issue & Save')
+                                : (state.busy ? 'Saving...' : 'Save changes'),
                           ),
                         ),
                       ],
@@ -1312,9 +1415,10 @@ class _InvoiceFormState extends State<_InvoiceForm> {
 }
 
 class _InvoiceComposerHeader extends StatelessWidget {
-  const _InvoiceComposerHeader({required this.onClose});
+  const _InvoiceComposerHeader({required this.onClose, this.invoiceNumber});
 
   final VoidCallback? onClose;
+  final String? invoiceNumber;
 
   @override
   Widget build(BuildContext context) => ClipRect(
@@ -1353,22 +1457,25 @@ class _InvoiceComposerHeader extends StatelessWidget {
                   onDark: true,
                 ),
                 const SizedBox(width: 12),
-                const Expanded(
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Create invoice',
-                        style: TextStyle(
+                        invoiceNumber == null
+                            ? 'Create invoice'
+                            : 'Edit invoice',
+                        style: const TextStyle(
                           color: Colors.white,
                           fontSize: 22,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      SizedBox(height: 3),
+                      const SizedBox(height: 3),
                       Text(
-                        'Number assigned automatically when issued.',
-                        style: TextStyle(
+                        invoiceNumber ??
+                            'Number assigned automatically when issued.',
+                        style: const TextStyle(
                           color: Color(0xFFDBEEE6),
                           fontSize: 12,
                         ),
@@ -1973,6 +2080,21 @@ class _InvoiceDetail extends StatelessWidget {
                   spacing: 12,
                   runSpacing: 10,
                   children: [
+                    if (invoice.canEdit)
+                      OutlinedButton.icon(
+                        onPressed: state.busy || state.records.fromCache
+                            ? null
+                            : () => showDialog<void>(
+                                context: context,
+                                barrierDismissible: false,
+                                builder: (_) => BlocProvider.value(
+                                  value: context.read<InvoiceCubit>(),
+                                  child: _InvoiceForm(original: invoice),
+                                ),
+                              ),
+                        icon: const Icon(Icons.edit_outlined),
+                        label: const Text('Edit invoice'),
+                      ),
                     OutlinedButton.icon(
                       onPressed: !historyReady
                           ? null
@@ -2223,6 +2345,7 @@ class _InvoiceHistoryEntry extends StatelessWidget {
       'accepted' => (Icons.check_circle_outline, 'Customer accepted'),
       'rejected' => (Icons.highlight_off, 'Customer rejected'),
       'void' => (Icons.cancel_outlined, 'Invoice cancelled'),
+      'edited' => (Icons.edit_outlined, 'Invoice edited'),
       _ => (Icons.receipt_long_outlined, 'Invoice issued'),
     };
     return Row(
