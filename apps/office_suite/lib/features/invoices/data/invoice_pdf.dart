@@ -342,12 +342,9 @@ class InvoicePdf {
                       pw.SizedBox(height: 6),
                       if (invoice?.milestones.isNotEmpty == true) ...[
                         if (invoice!.activeDueDate case final due?)
-                          text('Next milestone due: $due', bold: true),
+                          text('Due date: $due', bold: true),
                       ] else
-                        text(
-                          '${draft.milestoneDays == null ? 'Due date' : 'First milestone due'}: ${draft.dueDate}',
-                          bold: true,
-                        ),
+                        text('Due date: ${draft.dueDate}', bold: true),
                       if (draft.quotationReference.isNotEmpty)
                         text('Quotation: ${draft.quotationReference}'),
                     ],
