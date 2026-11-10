@@ -146,6 +146,9 @@ class InvoicePdf {
             8;
     final payments = events.where((event) => event.type == 'payment');
     final milestonePayments = _milestonePayments(draft, invoice);
+    final showBankDetails =
+        invoice == null ||
+        (invoice.status != 'void' && invoice.balanceMinor > 0);
     pw.Widget text(
       String value, {
       bool bold = false,
@@ -233,6 +236,28 @@ class InvoicePdf {
           padding: const pw.EdgeInsets.only(top: 12),
           child: pw.Column(
             children: [
+              if (showBankDetails)
+                pw.Container(
+                  width: double.infinity,
+                  padding: const pw.EdgeInsets.all(12),
+                  decoration: pw.BoxDecoration(
+                    border: pw.Border.all(color: border),
+                    borderRadius: pw.BorderRadius.circular(8),
+                  ),
+                  child: pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    children: [
+                      text(
+                        'Bank Transfer Details',
+                        bold: true,
+                        color: green,
+                        size: 10,
+                      ),
+                      pw.SizedBox(height: 5),
+                      text(draft.bankDetails),
+                    ],
+                  ),
+                ),
               pw.Divider(color: border),
               text(
                 'This is a system-generated invoice. No signature is required. | Page ${context.pageNumber} of ${context.pagesCount}',
@@ -489,32 +514,6 @@ class InvoicePdf {
               pw.SizedBox(height: 4),
               text(value, overflow: pw.TextOverflow.span),
             ],
-          if (invoice == null ||
-              (invoice.status != 'void' && invoice.balanceMinor > 0)) ...[
-            pw.NewPage(freeSpace: 100),
-            pw.SizedBox(height: 12),
-            pw.Container(
-              width: double.infinity,
-              padding: const pw.EdgeInsets.all(12),
-              decoration: pw.BoxDecoration(
-                border: pw.Border.all(color: border),
-                borderRadius: pw.BorderRadius.circular(8),
-              ),
-              child: pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
-                children: [
-                  text(
-                    'Bank Transfer Details',
-                    bold: true,
-                    color: green,
-                    size: 10,
-                  ),
-                  pw.SizedBox(height: 5),
-                  text(draft.bankDetails),
-                ],
-              ),
-            ),
-          ],
           if (payments.isNotEmpty) ...[
             pw.NewPage(freeSpace: 86),
             pw.SizedBox(height: 16),
