@@ -258,9 +258,6 @@ function applyMilestonePayment(plan: MilestonePlan, amountMinor: number, payment
   if (plan.lastPaymentDate && paymentDate < plan.lastPaymentDate) {
     throw new HttpsError("invalid-argument", "Milestone payments must be recorded in payment date order.");
   }
-  const due = new Date(`${paymentDate}T00:00:00Z`);
-  due.setUTCDate(due.getUTCDate() + plan.daysAfterPayment);
-  const nextDate = due.toISOString().split("T")[0];
   const installments = plan.installments.map(row => ({...row}));
   const allocations: {milestoneNumber: number; percent: number; amountMinor: number}[] = [];
   let remaining = amountMinor;
@@ -271,11 +268,6 @@ function applyMilestonePayment(plan: MilestonePlan, amountMinor: number, payment
     row.paidMinor += applied;
     remaining -= applied;
     allocations.push({milestoneNumber: index + 1, percent: row.percent, amountMinor: applied});
-    const next = installments[index + 1];
-    if (row.paidMinor === row.amountMinor && next && next.dueDate === null) {
-      if (nextDate.length !== 10) throw new HttpsError("invalid-argument", "The next due date is out of range.");
-      next.dueDate = nextDate;
-    }
   }
   if (remaining !== 0) throw new HttpsError("failed-precondition", "Payment exceeds the milestone balance.");
   const next = installments.find(row => row.paidMinor < row.amountMinor);
@@ -343,6 +335,40 @@ export async function recordInvoicePayment(db: admin.firestore.Firestore, uid: s
   });
 }
 
+export async function setInvoiceMilestoneDueDate(db: admin.firestore.Firestore, uid: string, raw: Data) {
+  const id = key(raw.invoiceId);
+  const number = integer(raw.milestoneNumber, "milestone number", 2, 10);
+  const dueDate = date(raw.dueDate, "milestone due date");
+  const ref = db.collection("office_invoices").doc(id);
+  const event = ref.collection("events").doc();
+  await db.runTransaction(async tx => {
+    const actorName = await authorize(tx, db, uid);
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw new HttpsError("not-found", "Invoice not found.");
+    const plan = snap.get("paymentPlan") as MilestonePlan | undefined;
+    const row = plan?.installments[number - 1];
+    if (!plan || !row || snap.get("status") === "void") {
+      throw new HttpsError("failed-precondition", "This milestone cannot be scheduled.");
+    }
+    if (row.dueDate === dueDate) return;
+    const activeIndex = plan.installments.findIndex(item => item.paidMinor < item.amountMinor);
+    if (activeIndex !== number - 1 || row.dueDate !== null) {
+      throw new HttpsError("failed-precondition", "Only the current unscheduled milestone can receive a due date.");
+    }
+    if (dueDate < (plan.lastPaymentDate ?? snap.get("invoiceDate"))) {
+      throw new HttpsError("invalid-argument", "The due date cannot precede the last recorded payment.");
+    }
+    const installments = [...plan.installments];
+    installments[activeIndex] = {...row, dueDate};
+    const now = FieldValue.serverTimestamp();
+    tx.update(ref, {paymentPlan: {...plan, installments}, updatedAt: now, updatedBy: uid,
+      revision: FieldValue.increment(1)});
+    tx.create(event, {type: "milestone_due_date_set", actorUid: uid, actorName, createdAt: now,
+      note: `Milestone ${number} due ${dueDate}`});
+  });
+  return {ok: true};
+}
+
 export async function recordInvoiceResponse(db: admin.firestore.Firestore, uid: string, raw: Data) {
   const id = key(raw.invoiceId), requestId = key(raw.requestId);
   const response = raw.response;
@@ -402,6 +428,8 @@ export const editOfficeInvoice = onCall(options, request =>
   editInvoice(admin.firestore(), authenticated(request.auth?.uid), request.data ?? {}));
 export const recordOfficeInvoicePayment = onCall(options, request =>
   recordInvoicePayment(admin.firestore(), authenticated(request.auth?.uid), request.data ?? {}));
+export const setOfficeInvoiceMilestoneDueDate = onCall(options, request =>
+  setInvoiceMilestoneDueDate(admin.firestore(), authenticated(request.auth?.uid), request.data ?? {}));
 export const recordOfficeInvoiceResponse = onCall(options, request =>
   recordInvoiceResponse(admin.firestore(), authenticated(request.auth?.uid), request.data ?? {}));
 export const voidOfficeInvoice = onCall(options, request =>

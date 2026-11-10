@@ -8,9 +8,14 @@ Status: deployed to production on 2026-11-07 with verified Office Suite web host
 - Each edit adds an immutable `edited` history event with its reason, author, revision number, and before/after invoice details. The customer response returns to Awaiting response after an edit so a revised invoice can be accepted again.
 - Deploy the new callable before releasing the web editor. Existing invoices and events require no migration, index changes, or Firestore rule changes.
 
+## November 10 manual milestone due dates
+
+- Once the previous milestone is fully paid, authorized staff set the next outstanding milestone's due date with `setOfficeInvoiceMilestoneDueDate`. The request includes `invoiceId`, `milestoneNumber`, and `dueDate`. The date cannot precede the last recorded payment. The transaction records a `milestone_due_date_set` history event. A repeated request with the same date returns success without adding a second event.
+- Previously saved due dates remain on the invoice. Receipts reflect the schedule at the time of payment. Deploy the date callable, payment callable, and Office Suite web update together. No data migration or rules change is required.
+
 ## November 9 milestone revision
 
-- New invoices can have 2–10 payment milestones under one invoice number. Issuance accepts optional `milestoneDays` (1–365) and ordered `milestonePercentages` (positive whole percentages totaling 100%). The first date is selected on the invoice. Full payment of each milestone sets the next due date using the actual payment date plus the chosen number of calendar days. Partial payments leave the current due date active.
+- New invoices can have 2–10 payment milestones under one invoice number. Issuance accepts `milestoneDays` (1–365, retained for payload compatibility) and ordered `milestonePercentages` (positive whole percentages totaling 100%). Staff select the first date on the invoice.
 - The server-owned `paymentPlan` map stores `daysAfterPayment`, optional `lastPaymentDate`, and milestone rows under the existing `installments` field. Each row has `percent`, `amountMinor`, `paidMinor`, and nullable `dueDate`. Payments apply in order. The difference between consecutive cumulative shares rounded to the nearest paisa determines each amount.
 - New payment events retain immutable `receipt` snapshots. Each allocation has a one-based `milestoneNumber`, `percent` and `amountMinor`, so milestones with the same percentage remain distinct. The payment callable returns the same receipt on retry. The app renders PDFs from each saved event, including earlier events that only stored the allocation percentages.
 - Existing plans and legacy requests using `installmentDays` retain the original allocation and retry semantics.

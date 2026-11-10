@@ -64,6 +64,16 @@ class RecordOfficeInvoicePayment {
   );
 }
 
+class SetOfficeInvoiceMilestoneDueDate {
+  const SetOfficeInvoiceMilestoneDueDate(this.repository);
+  final InvoiceRepository repository;
+  Future<InvoiceResult<void>> call(
+    String id,
+    int milestoneNumber,
+    String dueDate,
+  ) => repository.setMilestoneDueDate(id, milestoneNumber, dueDate);
+}
+
 class CancelOfficeInvoice {
   const CancelOfficeInvoice(this.repository);
   final InvoiceRepository repository;

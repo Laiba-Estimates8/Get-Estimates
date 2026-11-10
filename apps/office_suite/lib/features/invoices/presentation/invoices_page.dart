@@ -414,7 +414,6 @@ class _InvoiceFormState extends State<_InvoiceForm> {
   String? attachmentError;
   bool pickingQuotation = false;
   bool useMilestones = false;
-  final milestoneDays = TextEditingController(text: '3');
   final milestonePercentages = [
     TextEditingController(),
     TextEditingController(),
@@ -451,7 +450,6 @@ class _InvoiceFormState extends State<_InvoiceForm> {
       ..addAll(saved.items.map(_LineControllers.new));
     if (original.milestones.isNotEmpty) {
       useMilestones = true;
-      milestoneDays.text = (saved.milestoneDays ?? 3).toString();
       for (final controller in milestonePercentages) {
         controller.dispose();
       }
@@ -477,7 +475,6 @@ class _InvoiceFormState extends State<_InvoiceForm> {
       editReason,
       discount,
       tax,
-      milestoneDays,
       ...milestonePercentages,
     ]) {
       controller.dispose();
@@ -502,7 +499,7 @@ class _InvoiceFormState extends State<_InvoiceForm> {
     invoiceDate: _date(invoiceDate),
     dueDate: _date(dueDate),
     milestoneDays: useMilestones
-        ? int.tryParse(milestoneDays.text.trim())
+        ? widget.original?.details.milestoneDays ?? 3
         : null,
     milestonePercentages: useMilestones
         ? milestonePercentages
@@ -806,29 +803,7 @@ class _InvoiceFormState extends State<_InvoiceForm> {
           ),
         ),
         if (useMilestones)
-          Padding(
-            padding: const EdgeInsets.all(14),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final editor = _milestoneRows();
-                final summary = _milestoneSummary();
-                if (constraints.maxWidth < 580) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [editor, const SizedBox(height: 16), summary],
-                  );
-                }
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: editor),
-                    const SizedBox(width: 20),
-                    SizedBox(width: 260, child: summary),
-                  ],
-                );
-              },
-            ),
-          ),
+          Padding(padding: const EdgeInsets.all(14), child: _milestoneRows()),
       ],
     ),
   );
@@ -899,65 +874,6 @@ class _InvoiceFormState extends State<_InvoiceForm> {
         label: const Text('Add milestone'),
       ),
     ],
-  );
-
-  Widget _milestoneSummary() => Container(
-    padding: const EdgeInsets.all(14),
-    decoration: BoxDecoration(
-      color: _tint,
-      borderRadius: BorderRadius.circular(12),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text('Schedule summary', style: AppText.h3),
-        const SizedBox(height: 10),
-        ListenableBuilder(
-          listenable: Listenable.merge(milestonePercentages),
-          builder: (context, _) {
-            final total = milestonePercentages.fold(
-              0,
-              (sum, input) => sum + (int.tryParse(input.text.trim()) ?? 0),
-            );
-            final color = total > 100 ? const Color(0xFF9C392C) : _green;
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('Allocated $total% of 100%', style: AppText.bodySmall),
-                const SizedBox(height: 6),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: LinearProgressIndicator(
-                    value: (total / 100).clamp(0.0, 1.0),
-                    minHeight: 6,
-                    color: color,
-                    backgroundColor: const Color(0xFFD5E7DD),
-                  ),
-                ),
-              ],
-            );
-          },
-        ),
-        const SizedBox(height: 14),
-        field(
-          milestoneDays,
-          'Days after payment',
-          maxLength: 3,
-          keyboardType: TextInputType.number,
-          check: (value) {
-            final days = int.tryParse(value.trim());
-            return days == null || days < 1 || days > 365
-                ? 'Enter 1 to 365 days.'
-                : null;
-          },
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'The next due date is set after the previous milestone is fully paid.',
-          style: AppText.bodySmall,
-        ),
-      ],
-    ),
   );
 
   Future<void> _pickDate(bool due) async {
@@ -1709,6 +1625,9 @@ class _InvoiceDetail extends StatelessWidget {
       }
       final draft = invoice.details;
       final termMilestones = invoice.termMilestones;
+      final activeMilestoneIndex = invoice.milestones.indexWhere(
+        (row) => row.balanceMinor > 0,
+      );
       final historyReady =
           !state.eventsLoading &&
           state.eventsError == null &&
@@ -1890,15 +1809,52 @@ class _InvoiceDetail extends StatelessWidget {
                               ),
                               Text(
                                 [
-                                  row.dueDate == null
-                                      ? 'Due after previous milestone'
-                                      : 'Due ${row.dueDate}',
+                                  if (row.dueDate case final date?)
+                                    'Due $date'
+                                  else if (row.balanceMinor > 0)
+                                    index == activeMilestoneIndex
+                                        ? 'Due date not set'
+                                        : 'Waiting for previous milestone',
                                   row.balanceMinor == 0
                                       ? 'Paid'
                                       : '${invoiceMoney(row.balanceMinor)} remaining',
                                 ].join(' · '),
                                 style: AppText.bodySmall,
                               ),
+                              if (invoice.status != 'void' &&
+                                  index > 0 &&
+                                  index == activeMilestoneIndex &&
+                                  row.dueDate == null)
+                                OutlinedButton.icon(
+                                  icon: const Icon(Icons.event_outlined),
+                                  label: Text(
+                                    'Set milestone ${index + 1} due date',
+                                  ),
+                                  onPressed: state.busy
+                                      ? null
+                                      : () async {
+                                          final firstDate = DateTime.parse(
+                                            invoice.lastMilestonePaymentDate ??
+                                                draft.invoiceDate,
+                                          );
+                                          final due = await showDatePicker(
+                                            context: context,
+                                            initialDate: firstDate,
+                                            firstDate: firstDate,
+                                            lastDate: DateTime(9999, 12, 31),
+                                          );
+                                          if (due == null || !context.mounted) {
+                                            return;
+                                          }
+                                          await context
+                                              .read<InvoiceCubit>()
+                                              .scheduleMilestone(
+                                                invoice.id,
+                                                index + 1,
+                                                _date(due),
+                                              );
+                                        },
+                                ),
                             ],
                           ],
                         ),
@@ -2346,6 +2302,10 @@ class _InvoiceHistoryEntry extends StatelessWidget {
       'rejected' => (Icons.highlight_off, 'Customer rejected'),
       'void' => (Icons.cancel_outlined, 'Invoice cancelled'),
       'edited' => (Icons.edit_outlined, 'Invoice edited'),
+      'milestone_due_date_set' => (
+        Icons.event_outlined,
+        'Milestone due date set',
+      ),
       _ => (Icons.receipt_long_outlined, 'Invoice issued'),
     };
     return Row(

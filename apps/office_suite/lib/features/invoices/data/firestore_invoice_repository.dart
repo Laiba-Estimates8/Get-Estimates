@@ -149,6 +149,17 @@ class FirestoreInvoiceRepository implements InvoiceRepository {
   );
 
   @override
+  Future<InvoiceResult<void>> setMilestoneDueDate(
+    String invoiceId,
+    int milestoneNumber,
+    String dueDate,
+  ) => _call<void>('setOfficeInvoiceMilestoneDueDate', {
+    'invoiceId': invoiceId,
+    'milestoneNumber': milestoneNumber,
+    'dueDate': dueDate,
+  }, (_) {});
+
+  @override
   Future<InvoiceResult<void>> cancel(String invoiceId, String reason) =>
       _call<void>('voidOfficeInvoice', {
         'invoiceId': invoiceId,

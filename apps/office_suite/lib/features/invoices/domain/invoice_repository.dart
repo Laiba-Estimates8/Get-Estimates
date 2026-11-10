@@ -26,6 +26,11 @@ abstract interface class InvoiceRepository {
     required String note,
   });
   Future<InvoiceResult<void>> cancel(String invoiceId, String reason);
+  Future<InvoiceResult<void>> setMilestoneDueDate(
+    String invoiceId,
+    int milestoneNumber,
+    String dueDate,
+  );
   Future<InvoiceResult<void>> recordResponse(
     String invoiceId,
     String requestId,

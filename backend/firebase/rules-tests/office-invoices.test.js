@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const admin = require("../functions/node_modules/firebase-admin");
 const {initializeTestEnvironment, assertFails, assertSucceeds} = require("@firebase/rules-unit-testing");
 const {doc, collection, getDoc, getDocs, setDoc, updateDoc, deleteDoc} = require("firebase/firestore");
-const {issueInvoice, editInvoice, recordInvoicePayment, recordInvoiceResponse, voidInvoice} = require("../functions/lib/office_invoices");
+const {issueInvoice, editInvoice, recordInvoicePayment, setInvoiceMilestoneDueDate, recordInvoiceResponse, voidInvoice} = require("../functions/lib/office_invoices");
 const projectId = "demo-get-estimates-invoices";
 const input = () => ({customerName: "Emulator customer", project: "Windows", issuerName: "Get Estimates",
   invoiceDate: "2026-11-07", dueDate: "2026-11-22", items: [
@@ -138,13 +138,21 @@ async function main() {
     const record = async (suffix, amountMinor, paymentDate) => recordInvoicePayment(db, "finance",
       {...payment, invoiceId: milestoneInvoice.id, requestId: `milestone-payment-${suffix}`,
         amountMinor, paymentDate});
+    const setDueDate = (milestoneNumber, dueDate, actor = "finance") =>
+      setInvoiceMilestoneDueDate(db, actor, {invoiceId: milestoneInvoice.id, milestoneNumber, dueDate});
     const partial = (await record("partial", 2000000, "2026-11-10")).payment.receipt;
     assert.equal(partial.nextDueDate, "2026-11-10");
     assert.equal(partial.nextAmountMinor, 2000000);
     assert.equal((await schedule())[1].dueDate, null);
+    await assert.rejects(setDueDate(2, "2026-11-18"), {code: "failed-precondition"});
     const first = (await record("first", 2000000, "2026-11-11")).payment.receipt;
-    assert.equal(first.nextDueDate, "2026-11-14");
+    assert.equal(first.nextDueDate, null);
     assert.equal(first.nextAmountMinor, 2000000);
+    await assert.rejects(setDueDate(2, "2026-11-18", "homeowner"), {code: "permission-denied"});
+    await assert.rejects(setDueDate(2, "2026-11-10"), {code: "invalid-argument"});
+    await assert.rejects(setDueDate(3, "2026-11-18"), {code: "failed-precondition"});
+    await Promise.all([setDueDate(2, "2026-11-18"), setDueDate(2, "2026-11-18")]);
+    await assert.rejects(setDueDate(2, "2026-11-19"), {code: "failed-precondition"});
     assert.deepEqual((await record("first", 2000000, "2026-11-11")).payment.receipt, first);
     await assert.rejects(record("backdated", 100000, "2026-11-10"), {code: "invalid-argument"});
     const second = (await record("second", 4000000, "2026-11-14")).payment.receipt;
@@ -152,7 +160,9 @@ async function main() {
       {milestoneNumber: 2, percent: 20, amountMinor: 2000000},
       {milestoneNumber: 3, percent: 20, amountMinor: 2000000},
     ]);
-    assert.equal(second.nextDueDate, "2026-11-17");
+    assert.equal(second.nextDueDate, null);
+    await assert.rejects(setDueDate(3, "2026-11-20"), {code: "failed-precondition"});
+    await setDueDate(4, "2026-11-20");
     const final = (await record("final", 2000000, "2026-11-17")).payment.receipt;
     assert.equal(final.nextDueDate, null);
     assert.equal(final.balanceMinor, 0);
@@ -160,10 +170,13 @@ async function main() {
     assert(first.reference.startsWith(milestoneInvoice.number));
     assert.notEqual(first.reference, final.reference);
     assert.deepEqual((await schedule()).map(row => row.dueDate),
-      ["2026-11-10", "2026-11-14", "2026-11-17", "2026-11-17"]);
+      ["2026-11-10", "2026-11-18", null, "2026-11-20"]);
     assert.equal((await milestoneRef.get()).get("status"), "paid");
     assert.deepEqual((await milestoneRef.collection("events").doc("milestone-payment-first").get()).get("receipt"), first);
-    assert.equal((await milestoneRef.collection("events").get()).size, 5);
+    assert.equal((await milestoneRef.collection("events").get()).size, 7);
+    const dateEvents = await milestoneRef.collection("events").where("type", "==", "milestone_due_date_set").get();
+    assert.deepEqual(dateEvents.docs.map(doc => doc.get("note")).sort(),
+      ["Milestone 2 due 2026-11-18", "Milestone 4 due 2026-11-20"]);
 
     const legacyDraft = {...input(), requestId: "invoice-legacy-plan-0001", installmentDays: 3};
     const legacy = await issueInvoice(db, "finance", legacyDraft);

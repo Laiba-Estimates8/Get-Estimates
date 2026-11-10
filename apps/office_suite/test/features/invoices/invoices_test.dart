@@ -50,6 +50,7 @@ OfficeInvoice sampleInvoice({
   String status = 'partial',
   int paidMinor = 1000,
   InvoiceDraft? draft,
+  List<InvoiceMilestone> milestones = const [],
 }) => OfficeInvoice(
   id: 'test-invoice-request-001',
   number: 'GE-INV-000001',
@@ -60,6 +61,7 @@ OfficeInvoice sampleInvoice({
   createdBy: 'test-finance-user',
   createdAt: DateTime(2026, 11, 7, 12),
   voidReason: '',
+  milestones: milestones,
 );
 
 class FakeInvoices implements InvoiceRepository {
@@ -67,6 +69,7 @@ class FakeInvoices implements InvoiceRepository {
   final events = StreamController<List<InvoiceEvent>>.broadcast();
   final requestIds = <String>[];
   ({OfficeInvoice original, InvoiceDraft draft, String reason})? lastEdit;
+  (String, int, String)? lastMilestoneDueDate;
   int attempts = 0;
   @override
   Stream<InvoiceRecords> watchRecords() => records.stream;
@@ -109,6 +112,16 @@ class FakeInvoices implements InvoiceRepository {
     ),
   );
   @override
+  Future<InvoiceResult<void>> setMilestoneDueDate(
+    String invoiceId,
+    int milestoneNumber,
+    String dueDate,
+  ) async {
+    lastMilestoneDueDate = (invoiceId, milestoneNumber, dueDate);
+    return const InvoiceSuccess(null);
+  }
+
+  @override
   Future<InvoiceResult<void>> cancel(String id, String reason) async =>
       const InvoiceSuccess(null);
   @override
@@ -140,6 +153,7 @@ InvoiceCubit cubit(FakeInvoices repo) => InvoiceCubit(
   IssueOfficeInvoice(repo),
   EditOfficeInvoice(repo),
   RecordOfficeInvoicePayment(repo),
+  SetOfficeInvoiceMilestoneDueDate(repo),
   CancelOfficeInvoice(repo),
   RecordOfficeInvoiceResponse(repo),
   LoadInvoiceQuotation(repo),
@@ -337,6 +351,61 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await repo.close();
   });
+  testWidgets('only the next unpaid milestone can be scheduled', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final repo = FakeInvoices();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: InvoicesPage(createCubit: () => cubit(repo))),
+      ),
+    );
+    final draft = sampleDraft();
+    final first = draft.totalMinor ~/ 2;
+    final second = draft.totalMinor - first;
+    final initial = sampleInvoice(
+      draft: draft,
+      milestones: [
+        InvoiceMilestone(50, first, 1000, draft.dueDate),
+        InvoiceMilestone(50, second, 0, null),
+      ],
+    );
+    repo.records.add(InvoiceRecords([initial]));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(initial.number));
+    await tester.pump();
+    repo.events.add([]);
+    await tester.pumpAndSettle();
+    final setDate = find.text('Set milestone 2 due date');
+    expect(setDate, findsNothing);
+
+    repo.records.add(
+      InvoiceRecords([
+        sampleInvoice(
+          draft: draft,
+          paidMinor: first,
+          milestones: [
+            InvoiceMilestone(50, first, first, draft.dueDate),
+            InvoiceMilestone(50, second, 0, null),
+          ],
+        ),
+      ]),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(setDate);
+    await tester.tap(setDate);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(repo.lastMilestoneDueDate, (initial.id, 2, draft.invoiceDate));
+    await tester.pumpWidget(const SizedBox());
+    await repo.close();
+  });
+
   for (final width in [390.0, 1440.0]) {
     testWidgets(
       'invoice register, details and creation form fit a $width viewport',
@@ -414,13 +483,9 @@ void main() {
         await tester.ensureVisible(milestones);
         await tester.tap(milestones);
         await tester.pumpAndSettle();
-        final editor = tester.getTopLeft(find.text('Payment split'));
-        final summary = tester.getTopLeft(find.text('Schedule summary'));
-        if (width < 600) {
-          expect(summary.dy, greaterThan(editor.dy));
-        } else {
-          expect(summary.dx, greaterThan(editor.dx));
-        }
+        expect(find.text('Payment split'), findsOneWidget);
+        expect(find.text('Schedule summary'), findsNothing);
+        expect(find.text('Days after payment'), findsNothing);
         final addMilestone = find.text('Add milestone');
         await tester.ensureVisible(addMilestone);
         await tester.tap(addMilestone);
@@ -434,12 +499,11 @@ void main() {
           await tester.enterText(field, percent);
           await tester.pump();
         }
-        expect(find.text('Allocated 100% of 100%'), findsOneWidget);
         final remove = find.byTooltip('Remove milestone 3');
         await tester.ensureVisible(remove);
         await tester.tap(remove);
         await tester.pumpAndSettle();
-        expect(find.text('Allocated 75% of 100%'), findsOneWidget);
+        expect(find.text('Milestone 3 (%)'), findsNothing);
         final quantity = find.widgetWithText(TextFormField, 'Quantity');
         final measurement = find.widgetWithText(TextFormField, 'RFT/SFT');
         bool isEnabled(Finder field) => tester

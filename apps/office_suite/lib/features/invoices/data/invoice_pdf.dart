@@ -331,27 +331,6 @@ class InvoicePdf {
             ),
           ),
           pw.SizedBox(height: 14),
-          if (invoice?.milestones.isNotEmpty == true) ...[
-            text('Milestone schedule', bold: true, color: green, size: 13),
-            for (final (index, row) in invoice!.milestones.indexed)
-              text(
-                'Milestone ${index + 1} (${row.percent}%)  |  ${invoiceMoney(row.amountMinor)}  |  '
-                '${row.dueDate ?? 'After previous milestone'}  |  '
-                '${row.balanceMinor == 0 ? 'Paid' : '${invoiceMoney(row.balanceMinor)} remaining'}',
-              ),
-            pw.SizedBox(height: 14),
-          ] else if (draft.milestoneDays case final days?) ...[
-            text('Milestone schedule', bold: true, color: green, size: 13),
-            for (final (index, amount) in draft.milestoneAmounts.indexed)
-              text(
-                'Milestone ${index + 1} (${draft.milestonePercentages[index]}%)'
-                '  |  ${invoiceMoney(amount)}',
-              ),
-            text(
-              'Each next due date is set $days days after the previous milestone is paid.',
-            ),
-            pw.SizedBox(height: 14),
-          ],
           text('Invoice Details', bold: true, color: green, size: 13),
           pw.SizedBox(height: 6),
           pw.Table(

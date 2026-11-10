@@ -58,6 +58,7 @@ class InvoiceCubit extends Cubit<InvoiceState> {
     this.issueInvoice,
     this.editInvoice,
     this.recordPayment,
+    this.setMilestoneDueDate,
     this.cancelInvoice,
     this.recordResponse,
     this.loadQuotation,
@@ -67,6 +68,7 @@ class InvoiceCubit extends Cubit<InvoiceState> {
   final IssueOfficeInvoice issueInvoice;
   final EditOfficeInvoice editInvoice;
   final RecordOfficeInvoicePayment recordPayment;
+  final SetOfficeInvoiceMilestoneDueDate setMilestoneDueDate;
   final CancelOfficeInvoice cancelInvoice;
   final RecordOfficeInvoiceResponse recordResponse;
   final LoadInvoiceQuotation loadQuotation;
@@ -213,6 +215,23 @@ class InvoiceCubit extends Cubit<InvoiceState> {
       case InvoiceError<InvoiceEvent>(:final message):
         emit(state.copy(busy: false, error: message));
         return null;
+    }
+  }
+
+  Future<void> scheduleMilestone(
+    String id,
+    int milestoneNumber,
+    String dueDate,
+  ) async {
+    if (state.busy) return;
+    emit(state.copy(busy: true));
+    final result = await setMilestoneDueDate(id, milestoneNumber, dueDate);
+    if (isClosed) return;
+    switch (result) {
+      case InvoiceSuccess<void>():
+        emit(state.copy(busy: false, notice: 'Milestone due date saved.'));
+      case InvoiceError<void>(:final message):
+        emit(state.copy(busy: false, error: message));
     }
   }
 
