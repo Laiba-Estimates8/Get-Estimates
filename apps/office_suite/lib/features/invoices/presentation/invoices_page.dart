@@ -356,20 +356,31 @@ class _Message extends StatelessWidget {
 
 class _LineControllers {
   final description = TextEditingController(),
-      quantity = TextEditingController(text: '1');
+      quantity = TextEditingController(),
+      measurement = TextEditingController();
   final rate = TextEditingController(text: '0');
+  String measurementUnit = 'RFT';
+  bool get hasQuantity => quantity.text.trim().isNotEmpty;
+  bool get hasMeasurement => measurement.text.trim().isNotEmpty;
+
   void dispose() {
     description.dispose();
     quantity.dispose();
+    measurement.dispose();
     rate.dispose();
   }
 
-  InvoiceLine value() => InvoiceLine(
-    description: description.text.trim(),
-    unit: 'pcs',
-    quantityMilli: parseInvoiceDecimal(quantity.text, 3) ?? 0,
-    rateMinor: parseInvoiceDecimal(rate.text, 2) ?? 0,
-  );
+  InvoiceLine value() {
+    final input = hasMeasurement ? measurement.text : quantity.text;
+    return InvoiceLine(
+      description: description.text.trim(),
+      unit: hasMeasurement ? measurementUnit : 'pcs',
+      quantityMilli: input.trim().isEmpty
+          ? 1000
+          : parseInvoiceDecimal(input, 3) ?? 0,
+      rateMinor: parseInvoiceDecimal(rate.text, 2) ?? 0,
+    );
+  }
 }
 
 class _InvoiceForm extends StatefulWidget {
@@ -565,6 +576,10 @@ class _InvoiceFormState extends State<_InvoiceForm> {
     double width = 340,
     TextInputType? keyboardType,
     String? Function(String)? check,
+    bool enabled = true,
+    String? hintText,
+    Widget? suffixIcon,
+    ValueChanged<String>? onChanged,
   }) => SizedBox(
     width: width,
     child: TextFormField(
@@ -572,17 +587,72 @@ class _InvoiceFormState extends State<_InvoiceForm> {
       maxLength: maxLength,
       maxLines: maxLines,
       keyboardType: keyboardType,
+      enabled: enabled,
+      onChanged: onChanged,
       decoration: InputDecoration(
         labelText: label,
+        hintText: hintText,
+        suffixIcon: suffixIcon,
         counterText: '',
         filled: true,
         fillColor: const Color(0xFFF1F6F3),
       ),
-      validator: (value) => required && value!.trim().isEmpty
+      validator: (value) => !enabled
+          ? null
+          : required && value!.trim().isEmpty
           ? 'Required'
           : check?.call(value ?? ''),
     ),
   );
+
+  String? _checkLineSize(String value) {
+    if (value.trim().isEmpty) return null;
+    final amount = parseInvoiceDecimal(value, 3);
+    return amount == null || amount <= 0 || amount > 100000000
+        ? 'Enter a valid amount'
+        : null;
+  }
+
+  List<Widget> _lineQuantityFields(_LineControllers line) => [
+    field(
+      line.quantity,
+      'Quantity',
+      width: 130,
+      hintText: '1',
+      enabled: !line.hasMeasurement,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      onChanged: (_) => setState(() {}),
+      check: _checkLineSize,
+    ),
+    field(
+      line.measurement,
+      'RFT/SFT',
+      width: 184,
+      enabled: !line.hasQuantity,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      onChanged: (_) => setState(() {}),
+      check: _checkLineSize,
+      suffixIcon: Padding(
+        padding: const EdgeInsets.only(right: 8),
+        child: DropdownButtonHideUnderline(
+          child: DropdownButton<String>(
+            value: line.measurementUnit,
+            items: const [
+              DropdownMenuItem(value: 'RFT', child: Text('RFT')),
+              DropdownMenuItem(value: 'SFT', child: Text('SFT')),
+            ],
+            onChanged: line.hasQuantity
+                ? null
+                : (unit) {
+                    if (unit != null) {
+                      setState(() => line.measurementUnit = unit);
+                    }
+                  },
+          ),
+        ),
+      ),
+    ),
+  ];
 
   Widget _productCategoryPicker() => Container(
     width: double.infinity,
@@ -838,7 +908,7 @@ class _InvoiceFormState extends State<_InvoiceForm> {
     listenable: Listenable.merge([
       discount,
       tax,
-      for (final line in lines) ...[line.quantity, line.rate],
+      for (final line in lines) ...[line.quantity, line.measurement, line.rate],
     ]),
     builder: (context, _) {
       final draft = _collectDraft();
@@ -1023,7 +1093,7 @@ class _InvoiceFormState extends State<_InvoiceForm> {
                             icon: Icons.inventory_2_outlined,
                             children: [
                               const Text(
-                                'Quantity defaults to 1. Totals are calculated from quantity and rate.',
+                                'Enter Quantity or RFT/SFT for each item. If both are blank, the rate applies to 1 piece.',
                                 style: AppText.bodySmall,
                               ),
                               ...lines.indexed.map(
@@ -1078,25 +1148,7 @@ class _InvoiceFormState extends State<_InvoiceForm> {
                                                 maxLength: 500,
                                                 maxLines: 2,
                                               ),
-                                              SizedBox(
-                                                width: 130,
-                                                child: field(
-                                                  entry.$2.quantity,
-                                                  'Quantity',
-                                                  check: (value) {
-                                                    final number =
-                                                        parseInvoiceDecimal(
-                                                          value,
-                                                          3,
-                                                        );
-                                                    return number == null ||
-                                                            number <= 0 ||
-                                                            number > 100000000
-                                                        ? 'Invalid quantity'
-                                                        : null;
-                                                  },
-                                                ),
-                                              ),
+                                              ..._lineQuantityFields(entry.$2),
                                               SizedBox(
                                                 width: 160,
                                                 child: field(

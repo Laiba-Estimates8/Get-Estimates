@@ -385,6 +385,34 @@ void main() {
         await tester.tap(remove);
         await tester.pumpAndSettle();
         expect(find.text('Allocated 75% of 100%'), findsOneWidget);
+        final quantity = find.widgetWithText(TextFormField, 'Quantity');
+        final measurement = find.widgetWithText(TextFormField, 'RFT/SFT');
+        bool isEnabled(Finder field) => tester
+            .widget<TextField>(
+              find.descendant(of: field, matching: find.byType(TextField)),
+            )
+            .enabled!;
+        await tester.ensureVisible(quantity);
+        await tester.enterText(quantity, '2');
+        await tester.pump();
+        expect(isEnabled(measurement), false);
+        await tester.enterText(quantity, '');
+        await tester.pump();
+        expect(isEnabled(measurement), true);
+        await tester.ensureVisible(measurement);
+        await tester.enterText(measurement, '12.5');
+        await tester.pump();
+        expect(isEnabled(quantity), false);
+        final rate = find.widgetWithText(TextFormField, 'Rate (PKR)');
+        await tester.ensureVisible(rate);
+        await tester.enterText(rate, '100');
+        await tester.pumpAndSettle();
+        expect(find.text('PKR 1,250.00'), findsOneWidget);
+        await tester.ensureVisible(measurement);
+        await tester.enterText(measurement, '');
+        await tester.pumpAndSettle();
+        expect(isEnabled(quantity), true);
+        expect(find.text('PKR 100.00'), findsOneWidget);
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox());
         await repo.close();
