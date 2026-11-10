@@ -145,6 +145,7 @@ class InvoicePdf {
             ) <=
             8;
     final payments = events.where((event) => event.type == 'payment');
+    final milestonePayments = _milestonePayments(draft, invoice);
     pw.Widget text(
       String value, {
       bool bold = false,
@@ -445,6 +446,17 @@ class InvoicePdf {
                       ),
                       pw.Divider(color: border),
                       amount('Invoice total', draft.totalMinor, bold: true),
+                      if ((invoice?.paidMinor ?? 0) > 0 &&
+                          milestonePayments.isNotEmpty)
+                        text('Remaining payments', bold: true, color: green),
+                      for (final (index, milestone)
+                          in milestonePayments.indexed)
+                        amount(
+                          '${_paymentOrdinal(index + 1)} Payment '
+                          '(${_remainingPercent(milestone, draft.totalMinor)})'
+                          '${milestone.balanceMinor == 0 ? ' - Paid' : ''}',
+                          milestone.balanceMinor,
+                        ),
                       if (invoice != null) ...[
                         amount('Paid', invoice.paidMinor),
                         pw.Container(
@@ -567,4 +579,46 @@ class InvoicePdf {
     );
     return document.save();
   }
+
+  static List<InvoiceMilestone> _milestonePayments(
+    InvoiceDraft draft,
+    OfficeInvoice? invoice,
+  ) {
+    if (invoice == null) {
+      return [
+        for (final (index, amount) in draft.milestoneAmounts.indexed)
+          InvoiceMilestone(draft.milestonePercentages[index], amount, 0, null),
+      ];
+    }
+    if (invoice.milestones.isNotEmpty) return invoice.milestones;
+
+    // Older invoices store the split in their terms and only track total paid.
+    var unallocatedPaid = invoice.paidMinor;
+    return invoice.termMilestones.map((milestone) {
+      final applied = unallocatedPaid.clamp(0, milestone.amountMinor);
+      unallocatedPaid -= applied;
+      return InvoiceMilestone(
+        milestone.percent,
+        milestone.amountMinor,
+        applied,
+        null,
+      );
+    }).toList();
+  }
+
+  static String _remainingPercent(InvoiceMilestone milestone, int totalMinor) {
+    if (milestone.paidMinor == 0 || milestone.balanceMinor == 0) {
+      return '${milestone.percent}%';
+    }
+    final percent = milestone.balanceMinor * 100 / totalMinor;
+    final formatted = NumberFormat('0.##', 'en_PK').format(percent);
+    return formatted == '0' ? '<0.01%' : '$formatted%';
+  }
+
+  static String _paymentOrdinal(int number) => switch (number) {
+    1 => '1st',
+    2 => '2nd',
+    3 => '3rd',
+    _ => '${number}th',
+  };
 }
