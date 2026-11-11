@@ -7,7 +7,7 @@ import {isDeepStrictEqual} from "node:util";
 type Data = Record<string, unknown>;
 const roles = new Set(["admin", "cto", "superadmin", "super_admin", "super admin", "super-admin", "operationsmanager", "financeaccounts"]);
 const inactive = ["disabled", "inactive", "suspended", "blocked", "deleted", "pending_deletion"];
-const workCategories = new Set(["Main Gate", "Windows", "Safety Grills", "Railings", "Glass Work", "Shower Cabin"]);
+const workCategories = new Set(["Main Gate", "Windows", "Safety Grills", "Railings", "Glass Work", "Shower Cabin", "Staircase"]);
 const invoiceIssuer = "Get Estimates";
 const invoiceBankDetails = "United Bank Limited\nAccount title: GET ESTIMATES SMC PVT LTD\nAccount number: 388646632\nBranch code: 1192";
 // Leave room for invoice fields and transaction overhead in Firestore RPCs.

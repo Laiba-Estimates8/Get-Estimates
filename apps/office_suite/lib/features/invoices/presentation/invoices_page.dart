@@ -34,15 +34,41 @@ class _InvoiceWorkspace extends StatefulWidget {
 
 class _InvoiceWorkspaceState extends State<_InvoiceWorkspace> {
   String query = '', status = 'All';
+  final _draftPortal = OverlayPortalController();
+  LocalHistoryEntry? _draftEntry;
 
-  Future<void> _create() => showDialog<void>(
-    context: context,
-    barrierDismissible: false,
-    builder: (_) => BlocProvider.value(
-      value: context.read<InvoiceCubit>(),
-      child: const _InvoiceForm(),
-    ),
-  );
+  void _create() {
+    final entry = LocalHistoryEntry(
+      impliesAppBarDismissal: false,
+      onRemove: () {
+        if (_draftEntry == null) return;
+        FocusManager.instance.primaryFocus?.unfocus();
+        setState(() => _draftEntry = null);
+      },
+    );
+    ModalRoute.of(context)!.addLocalHistoryEntry(entry);
+    setState(() {
+      _draftEntry = entry;
+      _draftPortal.show();
+    });
+  }
+
+  void _closeDraft() {
+    final entry = _draftEntry;
+    setState(() {
+      _draftEntry = null;
+      _draftPortal.hide();
+    });
+    entry?.remove();
+  }
+
+  @override
+  void dispose() {
+    final entry = _draftEntry;
+    _draftEntry = null;
+    entry?.remove();
+    super.dispose();
+  }
 
   void _open(OfficeInvoice invoice) {
     context.read<InvoiceCubit>().select(invoice.id);
@@ -56,7 +82,42 @@ class _InvoiceWorkspaceState extends State<_InvoiceWorkspace> {
   }
 
   @override
-  Widget build(
+  Widget build(BuildContext context) => OverlayPortal.targetsRootOverlay(
+    controller: _draftPortal,
+    overlayChildBuilder: (context) => BlocBuilder<InvoiceCubit, InvoiceState>(
+      builder: (context, state) => Offstage(
+        offstage: _draftEntry == null,
+        child: ExcludeFocus(
+          excluding: _draftEntry == null,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              ModalBarrier(
+                color: Colors.black54,
+                dismissible: !state.busy,
+                onDismiss: () => _draftEntry?.remove(),
+              ),
+              SafeArea(
+                child: FocusScope(
+                  autofocus: true,
+                  child: _InvoiceForm(
+                    onClose: _closeDraft,
+                    onMinimize: () => _draftEntry?.remove(),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+    child: ExcludeFocus(
+      excluding: _draftEntry != null,
+      child: _buildRegister(context),
+    ),
+  );
+
+  Widget _buildRegister(
     BuildContext context,
   ) => BlocConsumer<InvoiceCubit, InvoiceState>(
     listenWhen: (before, after) =>
@@ -97,7 +158,9 @@ class _InvoiceWorkspaceState extends State<_InvoiceWorkspace> {
               FilledButton.icon(
                 onPressed: state.busy ? null : _create,
                 icon: const Icon(Icons.add),
-                label: const Text('Create invoice'),
+                label: Text(
+                  _draftPortal.isShowing ? 'Resume draft' : 'Create invoice',
+                ),
               ),
             ],
           ),
@@ -397,8 +460,9 @@ class _LineControllers {
 }
 
 class _InvoiceForm extends StatefulWidget {
-  const _InvoiceForm({this.original});
+  const _InvoiceForm({this.original, this.onClose, this.onMinimize});
   final OfficeInvoice? original;
+  final VoidCallback? onClose, onMinimize;
   @override
   State<_InvoiceForm> createState() => _InvoiceFormState();
 }
@@ -626,7 +690,15 @@ class _InvoiceFormState extends State<_InvoiceForm> {
     final saved = original == null
         ? await cubit.issue(draft) != null
         : await cubit.edit(original, draft, editReason.text.trim());
-    if (saved && mounted) Navigator.pop(context);
+    if (saved && mounted) _close();
+  }
+
+  void _close() {
+    if (widget.onClose case final onClose?) {
+      onClose();
+    } else {
+      Navigator.pop(context);
+    }
   }
 
   Widget field(
@@ -950,7 +1022,8 @@ class _InvoiceFormState extends State<_InvoiceForm> {
           child: Column(
             children: [
               _InvoiceComposerHeader(
-                onClose: state.busy ? null : () => Navigator.pop(context),
+                onClose: state.busy ? null : _close,
+                onMinimize: state.busy ? null : widget.onMinimize,
                 invoiceNumber: widget.original?.number,
               ),
               Expanded(
@@ -1331,9 +1404,14 @@ class _InvoiceFormState extends State<_InvoiceForm> {
 }
 
 class _InvoiceComposerHeader extends StatelessWidget {
-  const _InvoiceComposerHeader({required this.onClose, this.invoiceNumber});
+  const _InvoiceComposerHeader({
+    required this.onClose,
+    this.onMinimize,
+    this.invoiceNumber,
+  });
 
   final VoidCallback? onClose;
+  final VoidCallback? onMinimize;
   final String? invoiceNumber;
 
   @override
@@ -1399,6 +1477,13 @@ class _InvoiceComposerHeader extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (onMinimize != null)
+                  IconButton(
+                    tooltip: 'Minimize invoice draft',
+                    onPressed: onMinimize,
+                    color: Colors.white,
+                    icon: const Icon(Icons.remove_rounded),
+                  ),
                 IconButton(
                   tooltip: 'Close invoice form',
                   onPressed: onClose,

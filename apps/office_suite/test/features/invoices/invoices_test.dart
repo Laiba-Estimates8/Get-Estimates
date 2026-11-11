@@ -406,6 +406,56 @@ void main() {
     await repo.close();
   });
 
+  testWidgets('invoice draft survives back and minimize until closed', (
+    tester,
+  ) async {
+    final repo = FakeInvoices();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: InvoicesPage(createCubit: () => cubit(repo))),
+      ),
+    );
+    repo.records.add(const InvoiceRecords([]));
+    await tester.pumpAndSettle();
+    final create = find.text('Create invoice');
+    final resume = find.text('Resume draft');
+    final name = find.widgetWithText(TextFormField, 'Customer name');
+    await tester.tap(create);
+    await tester.pumpAndSettle();
+    await tester.enterText(name, 'Draft customer');
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(name, findsNothing);
+    await tester.tap(resume);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextFormField>(name).controller!.text,
+      'Draft customer',
+    );
+
+    await tester.tapAt(const Offset(3, 3));
+    await tester.pumpAndSettle();
+    expect(name, findsNothing);
+    await tester.tap(resume);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Minimize invoice draft'));
+    await tester.pumpAndSettle();
+    expect(name, findsNothing);
+    await tester.tap(resume);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextFormField>(name).controller!.text,
+      'Draft customer',
+    );
+    await tester.tap(find.byTooltip('Close invoice form'));
+    await tester.pumpAndSettle();
+    await tester.tap(create);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextFormField>(name).controller!.text, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+    await repo.close();
+  });
+
   for (final width in [390.0, 1440.0]) {
     testWidgets(
       'invoice register, details and creation form fit a $width viewport',

@@ -24,9 +24,9 @@ test("invoice money uses integer rounding, discount before tax, and server total
   assert.equal((value as Record<string, unknown>).number, undefined);
 });
 test("work categories support multiple selections and no separate project title", () => {
-  const value = validateInvoice({...validInvoice(), project: "", categories: ["Windows", "Shower Cabin"]});
+  const value = validateInvoice({...validInvoice(), project: "", categories: ["Windows", "Shower Cabin", "Staircase"]});
   assert.equal(value.project, "");
-  assert.deepEqual(value.categories, ["Windows", "Shower Cabin"]);
+  assert.deepEqual(value.categories, ["Windows", "Shower Cabin", "Staircase"]);
   assert.throws(() => validateInvoice({...validInvoice(), categories: ["Windows", "Windows"]}),
     {code: "invalid-argument"});
 });

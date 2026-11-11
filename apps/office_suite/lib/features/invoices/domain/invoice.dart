@@ -29,6 +29,7 @@ class InvoiceDraft {
     'Railings',
     'Glass Work',
     'Shower Cabin',
+    'Staircase',
   ];
 
   const InvoiceDraft({
