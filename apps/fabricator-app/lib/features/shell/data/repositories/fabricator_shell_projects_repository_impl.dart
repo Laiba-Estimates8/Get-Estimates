@@ -176,6 +176,7 @@ class FabricatorShellProjectsRepositoryImpl
             budgetText: project.budgetText,
             estimatesText: project.estimatesText,
             dateText: project.dateText,
+            submittedAt: project.submittedAt,
             customerName: project.customerName,
             sizeText: project.sizeText,
             tags: project.tags,

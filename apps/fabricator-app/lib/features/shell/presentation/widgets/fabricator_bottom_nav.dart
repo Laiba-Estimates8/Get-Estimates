@@ -1,4 +1,7 @@
+import 'fabricator_glass_panel.dart';
+
 import 'package:go_router/go_router.dart';
+
 import 'dart:math' as math;
 
 import 'package:app/core/di/injector.dart';
@@ -38,6 +41,7 @@ class FabricatorBottomNav extends StatelessWidget {
     required this.data,
     required this.activeTab,
     this.includeBottomInset = true,
+    this.glass = false,
     this.disableActiveState = false,
     this.useViewPaddingBottomInset = false,
     this.onTabSelected,
@@ -52,6 +56,7 @@ class FabricatorBottomNav extends StatelessWidget {
   final ResponsivePageData data;
   final FabricatorNavTab activeTab;
   final bool includeBottomInset;
+  final bool glass;
   final bool disableActiveState;
   final bool useViewPaddingBottomInset;
   final ValueChanged<FabricatorNavTab>? onTabSelected;
@@ -92,20 +97,10 @@ class FabricatorBottomNav extends StatelessWidget {
       children: [
         Padding(
           padding: EdgeInsets.only(left: horizontal, right: horizontal),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: navColor,
-              borderRadius: BorderRadius.all(Radius.circular(barRadius)),
-              boxShadow: [
-                BoxShadow(
-                  color: isDark
-                      ? const Color(0x22000000)
-                      : const Color(0x140F172A),
-                  blurRadius: 16,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
+          child: _NavSurface(
+            glass: glass,
+            radius: barRadius,
+            color: navColor,
             child: ClipRRect(
               borderRadius: BorderRadius.all(Radius.circular(barRadius)),
               child: Material(
@@ -121,6 +116,7 @@ class FabricatorBottomNav extends StatelessWidget {
                         if (!hiddenTabs.contains(FabricatorNavTab.home))
                           Expanded(
                             child: _BottomNavItem(
+                              glass: glass,
                               label: 'Home',
                               svgAsset:
                                   'assets/images/bottom_nav_home_icon.svg',
@@ -154,12 +150,12 @@ class FabricatorBottomNav extends StatelessWidget {
                                     bloc: getIt<SavedEstimatesCubit>(),
                                     builder: (context, state) {
                                       return _BottomNavItem(
+                                        glass: glass,
                                         label: _label(
                                           FabricatorNavTab.estimates,
                                           'Saved',
                                         ),
-                                        svgAsset:
-                                            'assets/images/bottom_nav_estimates_icon.svg',
+                                        svgAsset: 'assets/images/bottom_nav_estimates_icon.svg',
                                         active:
                                             !disableActiveState &&
                                             activeTab ==
@@ -185,8 +181,7 @@ class FabricatorBottomNav extends StatelessWidget {
                                           if (!context.mounted) return;
                                           showComingSoonSheet(
                                             context,
-                                            message:
-                                                'Saved items will be available for fabricator users in a future update.',
+                                            message: 'Saved items will be available for fabricator users in a future update.',
                                           );
                                         },
                                         data: data,
@@ -194,12 +189,12 @@ class FabricatorBottomNav extends StatelessWidget {
                                     },
                                   )
                                 : _BottomNavItem(
+                                    glass: glass,
                                     label: _label(
                                       FabricatorNavTab.estimates,
                                       'Saved',
                                     ),
-                                    svgAsset:
-                                        'assets/images/bottom_nav_estimates_icon.svg',
+                                    svgAsset: 'assets/images/bottom_nav_estimates_icon.svg',
                                     active:
                                         !disableActiveState &&
                                         activeTab == FabricatorNavTab.estimates,
@@ -216,8 +211,7 @@ class FabricatorBottomNav extends StatelessWidget {
                                       );
                                       showComingSoonSheet(
                                         context,
-                                        message:
-                                            'Saved items will be available for fabricator users in a future update.',
+                                        message: 'Saved items will be available for fabricator users in a future update.',
                                       );
                                     },
                                     data: data,
@@ -226,6 +220,7 @@ class FabricatorBottomNav extends StatelessWidget {
                         if (!hiddenTabs.contains(FabricatorNavTab.bids))
                           Expanded(
                             child: _BottomNavItem(
+                              glass: glass,
                               label: _label(FabricatorNavTab.bids, 'Bids'),
                               svgAsset:
                                   'assets/images/bottom_nav_bids_icon.svg',
@@ -242,15 +237,16 @@ class FabricatorBottomNav extends StatelessWidget {
                                   routeName: AppRouter.fabricatorProjectBids,
                                   outcome: 'authCheck',
                                 );
-                                final result = await FabricatorAuthGate.requireAuth(
-                                  context,
-                                  intent: const FabricatorAuthIntent(
-                                    routeName: AppRouter.fabricatorProjectBids,
-                                  ),
-                                  title: 'Log in to view bids',
-                                  message:
-                                      'Enter your phone number to open project bids and bid chat.',
-                                );
+                                final result =
+                                    await FabricatorAuthGate.requireAuth(
+                                      context,
+                                      intent: const FabricatorAuthIntent(
+                                        routeName:
+                                            AppRouter.fabricatorProjectBids,
+                                      ),
+                                      title: 'Log in to view bids',
+                                      message: 'Enter your phone number to open project bids and bid chat.',
+                                    );
                                 if (!context.mounted ||
                                     result !=
                                         FabricatorAuthRequirementResult
@@ -285,12 +281,12 @@ class FabricatorBottomNav extends StatelessWidget {
                                     bloc: getIt<SavedProjectsCubit>(),
                                     builder: (context, state) {
                                       return _BottomNavItem(
+                                        glass: glass,
                                         label: _label(
                                           FabricatorNavTab.projects,
                                           'Projects',
                                         ),
-                                        svgAsset:
-                                            'assets/images/bottom_nav_projects_icon.svg',
+                                        svgAsset: 'assets/images/bottom_nav_projects_icon.svg',
                                         active:
                                             !disableActiveState &&
                                             activeTab ==
@@ -326,8 +322,7 @@ class FabricatorBottomNav extends StatelessWidget {
                                                     ),
                                                 title:
                                                     'Log in to view projects',
-                                                message:
-                                                    'Enter your phone number to view saved and active projects.',
+                                                message: 'Enter your phone number to view saved and active projects.',
                                               );
                                           if (!context.mounted ||
                                               result !=
@@ -358,12 +353,12 @@ class FabricatorBottomNav extends StatelessWidget {
                                     },
                                   )
                                 : _BottomNavItem(
+                                    glass: glass,
                                     label: _label(
                                       FabricatorNavTab.projects,
                                       'Projects',
                                     ),
-                                    svgAsset:
-                                        'assets/images/bottom_nav_projects_icon.svg',
+                                    svgAsset: 'assets/images/bottom_nav_projects_icon.svg',
                                     active:
                                         !disableActiveState &&
                                         activeTab == FabricatorNavTab.projects,
@@ -387,8 +382,7 @@ class FabricatorBottomNav extends StatelessWidget {
                                                   AppRouter.fabricatorProjects,
                                             ),
                                             title: 'Log in to view projects',
-                                            message:
-                                                'Enter your phone number to view saved and active projects.',
+                                            message: 'Enter your phone number to view saved and active projects.',
                                           );
                                       if (!context.mounted ||
                                           result !=
@@ -419,6 +413,7 @@ class FabricatorBottomNav extends StatelessWidget {
                         if (!hiddenTabs.contains(FabricatorNavTab.profile))
                           Expanded(
                             child: _BottomNavItem(
+                              glass: glass,
                               label: _label(
                                 FabricatorNavTab.profile,
                                 'Profile',
@@ -438,9 +433,9 @@ class FabricatorBottomNav extends StatelessWidget {
                                   routeName: AppRouter.fabricatorProfile,
                                   outcome: 'openSettings',
                                 );
-                                final prev = ModalRoute.of(
-                                  context,
-                                )?.settings.name;
+                                final prev = ModalRoute.of(context)
+                                    ?.settings
+                                    .name;
                                 final returnTo =
                                     (prev != null &&
                                         prev.isNotEmpty &&
@@ -481,6 +476,7 @@ class _BottomNavItem extends StatelessWidget {
     required this.onTap,
     required this.data,
     this.showGlow = false,
+    this.glass = false,
   });
 
   final String label;
@@ -488,6 +484,7 @@ class _BottomNavItem extends StatelessWidget {
   final bool active;
   final VoidCallback onTap;
   final bool showGlow;
+  final bool glass;
   final ResponsivePageData data;
 
   @override
@@ -509,6 +506,14 @@ class _BottomNavItem extends StatelessWidget {
             padding: EdgeInsets.all(showGlow ? 3 : 0),
             decoration: BoxDecoration(
               shape: BoxShape.circle,
+              color: glass && active
+                  ? AppColors.primaryGrStart.withValues(alpha: .12)
+                  : null,
+              border: glass && active
+                  ? Border.all(
+                      color: AppColors.primaryGrStart.withValues(alpha: .14),
+                    )
+                  : null,
               boxShadow: showGlow
                   ? [
                       BoxShadow(
@@ -553,6 +558,41 @@ class _BottomNavItem extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _NavSurface extends StatelessWidget {
+  const _NavSurface({
+    required this.glass,
+    required this.radius,
+    required this.color,
+    required this.child,
+  });
+  final bool glass;
+  final double radius;
+  final Color color;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) {
+    if (glass) {
+      return FabricatorGlassPanel(radius: radius, blur: true, child: child);
+    }
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(radius),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.isDark(context)
+                ? const Color(0x22000000)
+                : const Color(0x140F172A),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: child,
     );
   }
 }

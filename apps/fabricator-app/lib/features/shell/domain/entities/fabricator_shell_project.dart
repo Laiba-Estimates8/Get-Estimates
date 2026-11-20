@@ -17,6 +17,7 @@ class FabricatorShellProject {
     this.tags = const <String>[],
     this.postedAgoText,
     this.vendorId = '',
+    this.submittedAt,
   });
 
   final String projectId;
@@ -33,6 +34,7 @@ class FabricatorShellProject {
   final String? postedAgoText;
   final int customerBudgetPkr;
   final String vendorId;
+  final DateTime? submittedAt;
   final FabricatorShellProjectSource source;
 
   bool get isSavedProject =>

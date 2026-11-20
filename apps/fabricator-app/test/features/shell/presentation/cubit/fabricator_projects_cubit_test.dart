@@ -1,3 +1,5 @@
+import 'package:bloc_test/bloc_test.dart';
+import 'package:app/features/shell/domain/entities/fabricator_business_overview.dart';
 import 'package:app/features/estimates/shared/application/usecases/clear_saved_projects_glow_usecase.dart';
 import 'package:app/features/shell/application/usecases/watch_fabricator_shell_projects_usecase.dart';
 import 'package:app/features/shell/domain/entities/fabricator_shell_project.dart';
@@ -80,5 +82,79 @@ void main() {
       verify(() => clearGlowUseCase()).called(1);
       await cubit.close();
     },
+  );
+
+  blocTest<FabricatorProjectsCubit, FabricatorProjectsState>(
+    'period and metric changes recompute chart without changing project filter',
+    build: () {
+      when(() => repository.watchProjects()).thenAnswer(
+        (_) => Stream.value(
+          FabricatorShellProjectsSnapshot(
+            currentUserId: 'fab-2',
+            projects: [
+              FabricatorShellProject(
+                projectId: 'old-job',
+                title: 'Gate',
+                status: 'accepted',
+                location: '',
+                windowsText: '',
+                budgetText: '',
+                estimatesText: '',
+                dateText: '',
+                customerBudgetPkr: 0,
+                source: FabricatorShellProjectSource.submittedBid,
+                submittedAt: DateTime(2026, 11, 2),
+              ),
+              FabricatorShellProject(
+                projectId: 'recent-bid',
+                title: 'Windows',
+                status: 'pending',
+                location: '',
+                windowsText: '',
+                budgetText: '',
+                estimatesText: '',
+                dateText: '',
+                customerBudgetPkr: 0,
+                source: FabricatorShellProjectSource.submittedBid,
+                submittedAt: DateTime(2026, 11, 19),
+              ),
+            ],
+          ),
+        ),
+      );
+      return FabricatorProjectsCubit(
+        WatchFabricatorShellProjectsUseCase(repository),
+        clearGlowUseCase,
+        now: () => DateTime(2026, 11, 20, 16),
+      );
+    },
+    act: (cubit) async {
+      final ready = cubit.stream.firstWhere((state) => !state.loading);
+      await cubit.start();
+      await ready;
+      cubit.selectOverview(metric: FabricatorOverviewMetric.jobs);
+      cubit.selectOverview(period: FabricatorOverviewPeriod.month);
+    },
+    expect: () => [
+      isA<FabricatorProjectsState>().having((s) => s.loading, 'loading', true),
+      isA<FabricatorProjectsState>().having(
+        (s) => s.overview.chartTotal,
+        'week bids',
+        1,
+      ),
+      isA<FabricatorProjectsState>().having(
+        (s) => s.overview.chartTotal,
+        'week jobs',
+        0,
+      ),
+      isA<FabricatorProjectsState>()
+          .having((s) => s.overview.chartTotal, 'month jobs', 1)
+          .having(
+            (s) => s.filter,
+            'project filter',
+            FabricatorProjectFilter.pending,
+          ),
+    ],
+    verify: (_) => verify(() => repository.watchProjects()).called(1),
   );
 }
