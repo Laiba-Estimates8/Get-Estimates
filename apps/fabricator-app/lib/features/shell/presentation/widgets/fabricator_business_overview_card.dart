@@ -43,6 +43,11 @@ class FabricatorBusinessOverviewCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            const Text(
+              'Business overview',
+              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 16),
             Wrap(
               spacing: 6,
               runSpacing: 4,
@@ -188,15 +193,17 @@ class FabricatorBusinessOverviewCard extends StatelessWidget {
                   _Summary(
                     label: 'Bids',
                     value: unavailable ? '—' : '${overview.submittedBids}',
+                    accent: const Color(0xFF6FCBFF),
                     graphic: const Icon(
-                      Icons.description_outlined,
-                      color: AppColors.primaryGrStart,
-                      size: 20,
+                      Icons.bar_chart_rounded,
+                      color: Color(0xFF6FCBFF),
+                      size: 28,
                     ),
                   ),
                   _Summary(
                     label: 'Accepted',
                     value: unavailable ? '—' : '${overview.activeJobs}',
+                    accent: const Color(0xFFFFCF70),
                     graphic: SizedBox(
                       width: 22,
                       height: 22,
@@ -205,18 +212,19 @@ class FabricatorBusinessOverviewCard extends StatelessWidget {
                         value: unavailable || overview.submittedBids == 0
                             ? 0
                             : overview.activeJobs / overview.submittedBids,
-                        backgroundColor: AppColors.darkBorder,
-                        color: AppColors.primaryGrStart,
+                        backgroundColor: const Color(0xFF8F713D),
+                        color: const Color(0xFFFFCF70),
                       ),
                     ),
                   ),
                   _Summary(
                     label: 'Pending',
                     value: unavailable ? '—' : '${overview.pendingBids}',
+                    accent: const Color(0xFFC8A4FF),
                     graphic: const Icon(
-                      Icons.schedule_rounded,
-                      color: AppColors.primaryGrStart,
-                      size: 20,
+                      Icons.auto_awesome_rounded,
+                      color: Color(0xFFC8A4FF),
+                      size: 26,
                     ),
                   ),
                 ];
@@ -430,18 +438,14 @@ class _Summary extends StatelessWidget {
     required this.label,
     required this.value,
     required this.graphic,
+    required this.accent,
   });
   final String label, value;
   final Widget graphic;
+  final Color accent;
   @override
-  Widget build(BuildContext context) => Container(
-    margin: const EdgeInsets.only(right: 5),
-    padding: const EdgeInsets.all(9),
-    decoration: BoxDecoration(
-      color: Colors.white.withValues(alpha: .055),
-      borderRadius: BorderRadius.circular(13),
-      border: Border.all(color: Colors.white.withValues(alpha: .10)),
-    ),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -452,7 +456,8 @@ class _Summary extends StatelessWidget {
                 value,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
+                  color: accent,
                   fontSize: 20,
                   fontWeight: FontWeight.w600,
                 ),

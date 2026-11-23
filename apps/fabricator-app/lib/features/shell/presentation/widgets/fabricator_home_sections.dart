@@ -7,6 +7,7 @@ import 'package:app/core/router/route_payloads.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/bid_projects/presentation/cubit/fabricator_bid_feed_cubit.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
@@ -57,14 +58,24 @@ class FabricatorHomeActions extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      _action(context, Icons.search_rounded, 'Find leads', onFindLeads),
-      _action(context, Icons.calculate_outlined, 'Calculate', onCalculate),
-      _action(context, Icons.photo_library_outlined, 'Inspiration', onGallery),
+      _action(context, 'fabricator_leads_3d.png', 'Find leads', onFindLeads),
+      _action(
+        context,
+        'fabricator_calculator_3d.png',
+        'Calculate',
+        onCalculate,
+      ),
+      _action(
+        context,
+        'inspiration_gallery_button_icon.svg',
+        'Inspiration',
+        onGallery,
+      ),
     ],
   );
   Widget _action(
     BuildContext context,
-    IconData icon,
+    String imageName,
     String label,
     VoidCallback onTap,
   ) => Expanded(
@@ -79,17 +90,29 @@ class FabricatorHomeActions extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 5),
             child: Column(
               children: [
-                Container(
-                  padding: const EdgeInsets.all(9),
-                  decoration: BoxDecoration(
-                    color: AppColors.primaryGrStart.withValues(alpha: .10),
-                    borderRadius: BorderRadius.circular(13),
-                    border: Border.all(
-                      color: AppColors.primaryGrStart.withValues(alpha: .12),
+                if (imageName.endsWith('.svg'))
+                  Container(
+                    width: 56,
+                    height: 56,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      gradient: AppColors.primaryGrGradient,
+                      borderRadius: BorderRadius.circular(14),
                     ),
+                    child: SvgPicture.asset(
+                      'assets/images/$imageName',
+                      excludeFromSemantics: true,
+                    ),
+                  )
+                else
+                  Image.asset(
+                    'assets/images/$imageName',
+                    width: 56,
+                    height: 56,
+                    cacheWidth: 168,
+                    fit: BoxFit.contain,
+                    excludeFromSemantics: true,
                   ),
-                  child: Icon(icon, color: AppColors.primaryGrStart, size: 22),
-                ),
                 const SizedBox(height: 9),
                 Text(
                   label,

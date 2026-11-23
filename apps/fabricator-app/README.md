@@ -23,6 +23,15 @@ This repository contains the Flutter frontend for the APP project, including onb
 
 ## Recent Implemented Changes
 
+### Business Overview
+
+- The Fabricator homepage groups its heading, period filters, activity graph and summary counts in one card, without nested stat boxes.
+- Summary totals use distinct blue, gold and purple accents with vertical-bar, donut and sparkle graphics.
+- The top header restores the previous avatar, expandable gallery search, messages and notification layout while retaining the updated homepage below it.
+- The header stays fixed at the top while homepage sections scroll beneath it.
+- Find leads and Calculate use transparent 3D illustrations in emerald, ivory and gold. Inspiration uses the same white gallery SVG on green as the Homeowner app.
+
+
 ### Navigation And Routing
 
 - Removed unreachable routes/pages:

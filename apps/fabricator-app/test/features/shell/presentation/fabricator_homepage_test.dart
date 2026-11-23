@@ -222,6 +222,15 @@ void main() {
         });
       }
       expect(find.text('Bids submitted'), findsOneWidget);
+      final search = find.byType(TextField);
+      final headerRect = tester.getRect(search);
+      await tester.drag(
+        find.byType(CustomScrollView).first,
+        const Offset(0, -400),
+      );
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(tester.getRect(search), headerRect);
+      expect(search.hitTestable(), findsOneWidget);
       await tester.ensureVisible(find.text('Aluminium windows'));
       await tester.pump(const Duration(milliseconds: 300));
       await tester.tap(find.text('Aluminium windows'));

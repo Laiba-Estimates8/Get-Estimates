@@ -4,6 +4,8 @@ This folder tracks day-wise changes for `apps/fabricator-app`.
 
 ## Latest Entries
 
+- [2026-11-23](./2026-11-23.md) - Unified Business overview with colorful stats, pinned the restored search header, added 3D shortcuts and matched the Homeowner gallery icon.
+
 - [2026-11-20](./2026-11-20.md) - Added a glassmorphic graph-based homepage in the existing app palette and installed it on Vivo Y21.
 
 - [2026-11-04](./2026-11-04.md) - Prepare patched Firebase TLS dependencies and minimum Flutter/Dart requirements; release rollout pending.

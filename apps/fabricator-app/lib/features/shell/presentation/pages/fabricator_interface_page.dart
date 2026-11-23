@@ -372,59 +372,36 @@ class _FabricatorDashboardScrollState extends State<_FabricatorDashboardScroll>
   Widget build(BuildContext context) {
     final data = widget.data;
     final hPad = widget.contentHorizontalPadding;
-    final safeTop = MediaQuery.paddingOf(context).top;
+    final safeTop = _resolveHeroTopSafeInset(context);
     return CustomScrollView(
       controller: _mainScrollController,
       physics: const AlwaysScrollableScrollPhysics(),
       slivers: [
+        SliverPersistentHeader(
+          pinned: true,
+          delegate: _FixedHomeHeaderDelegate(
+            height: safeTop + 80,
+            child: ColoredBox(
+              color: AppColors.pageBackgroundAlt(context),
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(hPad, safeTop + 12, hPad, 12),
+                child: _RestoredHomeHeader(
+                  data: data,
+                  profileDisplayName: widget.profileDisplayName,
+                  profileImageUrl: widget.profileImageUrl,
+                  hasUnreadNotifications: widget.hasUnreadNotifications,
+                  onOpenProfile: () => unawaited(_openProfile()),
+                ),
+              ),
+            ),
+          ),
+        ),
         SliverPadding(
-          padding: EdgeInsets.fromLTRB(hPad, safeTop + 12, hPad, 0),
+          padding: EdgeInsets.fromLTRB(hPad, 14, hPad, 0),
           sliver: SliverToBoxAdapter(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  children: [
-                    _ProfileInitialChip(
-                      data: data,
-                      displayName: widget.profileDisplayName,
-                      profileImageUrl: widget.profileImageUrl,
-                      alpha: 1,
-                      onOpenProfile: () => unawaited(_openProfile()),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'GET ESTIMATES',
-                            style: TextStyle(
-                              fontSize: 13,
-                              letterSpacing: 1.3,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.textFor(context),
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            'Fabricator',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: AppColors.mutedFor(context),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    _HeaderIcons(
-                      data: data,
-                      hasUnreadNotifications: widget.hasUnreadNotifications,
-                      alpha: 1,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 26),
                 Text(
                   widget.profileDisplayName == 'User'
                       ? 'Welcome to Get Estimates'
@@ -434,16 +411,7 @@ class _FabricatorDashboardScrollState extends State<_FabricatorDashboardScroll>
                     color: AppColors.mutedFor(context),
                   ),
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  'Business overview',
-                  style: TextStyle(
-                    fontSize: 25,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textFor(context),
-                  ),
-                ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 12),
                 BlocBuilder<FabricatorProjectsCubit, FabricatorProjectsState>(
                   builder: (context, state) {
                     final shell = context.watch<FabricatorShellCubit>().state;
@@ -1051,6 +1019,306 @@ class _CarouselCardItem extends StatelessWidget {
                 ),
               ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FixedHomeHeaderDelegate extends SliverPersistentHeaderDelegate {
+  const _FixedHomeHeaderDelegate({required this.height, required this.child});
+
+  final double height;
+  final Widget child;
+
+  @override
+  double get minExtent => height;
+
+  @override
+  double get maxExtent => height;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) => SizedBox.expand(child: child);
+
+  @override
+  bool shouldRebuild(covariant _FixedHomeHeaderDelegate oldDelegate) =>
+      height != oldDelegate.height || child != oldDelegate.child;
+}
+
+class _RestoredHomeHeader extends StatefulWidget {
+  const _RestoredHomeHeader({
+    required this.data,
+    required this.onOpenProfile,
+    required this.profileDisplayName,
+    required this.profileImageUrl,
+    required this.hasUnreadNotifications,
+  });
+
+  final ResponsivePageData data;
+  final VoidCallback onOpenProfile;
+  final String profileDisplayName;
+  final String profileImageUrl;
+  final bool hasUnreadNotifications;
+
+  @override
+  State<_RestoredHomeHeader> createState() => _RestoredHomeHeaderState();
+}
+
+class _RestoredHomeHeaderState extends State<_RestoredHomeHeader> {
+  bool _searchFocused = false;
+  static const _expandAnimDuration = Duration(milliseconds: 260);
+
+  @override
+  Widget build(BuildContext context) {
+    final data = widget.data;
+    final gap = data.sx(8).clamp(6.0, 12.0);
+    final expanded = _searchFocused;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        TweenAnimationBuilder<double>(
+          tween: Tween<double>(end: expanded ? 0.0 : 1.0),
+          duration: _expandAnimDuration,
+          curve: Curves.easeOutCubic,
+          builder: (context, widthFactor, child) {
+            return ClipRect(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                widthFactor: widthFactor,
+                child: child,
+              ),
+            );
+          },
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _ProfileInitialChip(
+                data: data,
+                displayName: widget.profileDisplayName,
+                profileImageUrl: widget.profileImageUrl,
+                alpha: 1.0,
+                onOpenProfile: widget.onOpenProfile,
+              ),
+              SizedBox(width: gap),
+            ],
+          ),
+        ),
+        Expanded(
+          child: _HeroHeaderSearchStrip(
+            data: data,
+            alpha: 1.0,
+            onSearchFocusChanged: (hasFocus) {
+              if (_searchFocused == hasFocus) return;
+              setState(() => _searchFocused = hasFocus);
+            },
+          ),
+        ),
+        TweenAnimationBuilder<double>(
+          tween: Tween<double>(end: expanded ? 0.0 : 1.0),
+          duration: _expandAnimDuration,
+          curve: Curves.easeOutCubic,
+          builder: (context, widthFactor, child) {
+            return ClipRect(
+              child: Align(
+                alignment: Alignment.centerRight,
+                widthFactor: widthFactor,
+                child: child,
+              ),
+            );
+          },
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(width: gap),
+              _HeaderIcons(
+                data: data,
+                hasUnreadNotifications: widget.hasUnreadNotifications,
+                alpha: 1.0,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _HeroHeaderSearchStrip extends StatefulWidget {
+  const _HeroHeaderSearchStrip({
+    required this.data,
+    required this.alpha,
+    this.onSearchFocusChanged,
+  });
+
+  final ResponsivePageData data;
+  final double alpha;
+  final ValueChanged<bool>? onSearchFocusChanged;
+
+  @override
+  State<_HeroHeaderSearchStrip> createState() => _HeroHeaderSearchStripState();
+}
+
+class _HeroHeaderSearchStripState extends State<_HeroHeaderSearchStrip> {
+  final TextEditingController _controller = TextEditingController();
+  final FocusNode _focusNode = FocusNode();
+
+  void _submitSearch() {
+    final q = _controller.text.trim();
+    _logDashboardAction(
+      'shell_home_search_submit',
+      routeName: AppRouter.fabricatorInspirationGallery,
+      outcome: q.isEmpty ? 'emptyQuery' : 'query',
+    );
+    _focusNode.unfocus();
+    if (!mounted) return;
+    context.pushNamed(
+      AppRouter.fabricatorInspirationGallery,
+      extra: q.isEmpty ? null : InspirationGalleryRoutePayload(searchQuery: q),
+    );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(_onTextChanged);
+    _focusNode.addListener(_onFocusChanged);
+  }
+
+  void _onTextChanged() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  void _onFocusChanged() {
+    widget.onSearchFocusChanged?.call(_focusNode.hasFocus);
+  }
+
+  @override
+  void dispose() {
+    _controller.removeListener(_onTextChanged);
+    _focusNode.removeListener(_onFocusChanged);
+    _controller.dispose();
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final data = widget.data;
+    final alpha = widget.alpha;
+    final isDark = AppColors.isDark(context);
+    final h = data.sr(38).clamp(34.0, 42.0);
+    final r = data.sr(19).clamp(14.0, 22.0);
+    final hPad = data.sx(10).clamp(8.0, 14.0);
+    final iconSz = data.sr(20).clamp(18.0, 22.0);
+    final fillColor = _applyScrollAlpha(
+      isDark
+          ? const Color(0xFF353633).withValues(alpha: 0.96)
+          : const Color.fromRGBO(255, 255, 255, 0.94),
+      alpha,
+    );
+    final strokeColor = _applyScrollAlpha(
+      (isDark
+          ? const Color(0xFF5B5C57).withValues(alpha: 0.72)
+          : Colors.white.withValues(alpha: 0.65)),
+      alpha,
+    );
+    final iconColor = _applyScrollAlpha(
+      isDark ? AppColors.darkMutedText : const Color(0xFF5C5C5C),
+      alpha,
+    );
+    final textColor = _applyScrollAlpha(
+      isDark ? AppColors.darkText : const Color(0xFF2E2D2D),
+      alpha,
+    );
+    final hintColor = _applyScrollAlpha(
+      isDark ? AppColors.darkMutedText : const Color(0xFF7A7A7A),
+      alpha,
+    );
+
+    return TapRegion(
+      onTapOutside: (_) => _focusNode.unfocus(),
+      child: Material(
+        color: fillColor,
+        elevation: 4,
+        shadowColor: _applyScrollAlpha(
+          const Color.fromRGBO(0, 0, 0, 0.35),
+          alpha,
+        ),
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(r),
+          side: BorderSide(color: strokeColor, width: 1),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: hPad),
+          child: SizedBox(
+            height: h,
+            child: Row(
+              children: [
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _submitSearch,
+                  child: Icon(
+                    Icons.search_rounded,
+                    size: iconSz,
+                    color: iconColor,
+                  ),
+                ),
+                SizedBox(width: data.sx(6).clamp(4.0, 10.0)),
+                Expanded(
+                  child: TextField(
+                    controller: _controller,
+                    focusNode: _focusNode,
+                    textInputAction: TextInputAction.search,
+                    onSubmitted: (_) => _submitSearch(),
+                    style: TextStyle(
+                      color: textColor,
+                      fontSize: data.sp(13).clamp(12.0, 14.0),
+                      fontWeight: FontWeight.w500,
+                    ),
+                    decoration: InputDecoration(
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      disabledBorder: InputBorder.none,
+                      errorBorder: InputBorder.none,
+                      focusedErrorBorder: InputBorder.none,
+                      filled: false,
+                      fillColor: Colors.transparent,
+                      focusColor: Colors.transparent,
+                      hoverColor: Colors.transparent,
+                      isDense: true,
+                      contentPadding: EdgeInsets.zero,
+                      hintText: 'Search',
+                      hintStyle: TextStyle(
+                        color: hintColor,
+                        fontSize: data.sp(13).clamp(12.0, 14.0),
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ),
+                if (_controller.text.isNotEmpty)
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: _controller.clear,
+                    child: Icon(
+                      Icons.close_rounded,
+                      size: data.sr(18).clamp(16.0, 20.0),
+                      color: iconColor,
+                    ),
+                  ),
+              ],
+            ),
+          ),
         ),
       ),
     );
