@@ -1,0 +1,40 @@
+{
+  "expo": {
+    "name": "SiteLedger Customer",
+    "slug": "siteledger-customer",
+    "version": "1.0.1",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "android": {
+      "package": "com.getestimates.siteledger.customer",
+      "versionCode": 2,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/siteledger-customer-icon.png",
+        "backgroundColor": "#071B3D"
+      }
+    },
+    "ios": {
+      "bundleIdentifier": "com.getestimates.siteledger.customer",
+      "buildNumber": "2"
+    },
+    "web": {
+      "bundler": "metro",
+      "favicon": "./assets/siteledger-customer-icon.png"
+    },
+    "icon": "./assets/siteledger-customer-icon.png",
+    "splash": {
+      "image": "./assets/siteledger-customer-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#071B3D"
+    },
+    "backgroundColor": "#F2F5FA",
+    "androidNavigationBar": {
+      "backgroundColor": "#F2F5FA",
+      "barStyle": "dark-content"
+    },
+    "plugins": [
+      "expo-font",
+      "expo-secure-store"
+    ]
+  }
+}
